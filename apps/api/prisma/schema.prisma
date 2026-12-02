@@ -1,0 +1,153 @@
+// MOF-HR POC — one database, tables prefixed by the module that owns them.
+// A module reads and writes only its own tables; ids of another module's rows are kept as plain
+// values with no foreign key, so a module can later move out to its own service and database.
+
+generator client {
+  provider     = "prisma-client"
+  output       = "../src/generated/prisma"
+  moduleFormat = "cjs"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// ── org ─────────────────────────────────────────────────────────────────────────────────────────
+
+/// A unit in the office's structure. The root has no parent.
+model OrgUnit {
+  id        String  @id
+  parentId  String? @map("parent_id")
+  name      String
+  /// Title of the post that heads the unit, e.g. "ผู้อำนวยการกอง".
+  headTitle String  @map("head_title")
+  /// Position number of the head's post, when the unit has one in the chart.
+  headPosNo String? @map("head_pos_no")
+  sort      Int
+
+  @@map("org_unit")
+}
+
+/// One post on the establishment. Vacant when occupantId is null.
+model OrgPosition {
+  no         String  @id
+  title      String
+  level      String
+  unitId     String  @map("unit_id")
+  /// profile_person.id of the holder (owned by the profile module; no foreign key on purpose).
+  occupantId String? @map("occupant_id")
+  /// recruit_case.no while a recruitment case is open for this post.
+  caseNo     String? @map("case_no")
+  sort       Int
+
+  @@index([unitId])
+  @@map("org_position")
+}
+
+// ── profile ─────────────────────────────────────────────────────────────────────────────────────
+
+/// Personal Profile of one member of staff.
+model ProfilePerson {
+  id        String   @id
+  name      String
+  /// Year of birth in the Buddhist era; the retirement year is this plus 60.
+  bornBe    Int      @map("born_be")
+  startedAt DateTime @map("started_at") @db.Date
+  education String
+  skills    String[]
+  /// Key of another department the person once belonged to (demo data for the cross-department block).
+  otherDept String?  @map("other_dept")
+  status    String
+  /// Path of the person's portrait under the web's public folder (demo: an AI-generated picture).
+  avatarUrl String?  @map("avatar_url")
+  /// recruit_case.no when the profile was created by an appointment in this system.
+  viaCaseNo String?  @map("via_case_no")
+  sort      Int      @default(0)
+
+  ledger ProfileLedgerEntry[]
+
+  @@map("profile_person")
+}
+
+/// Career History Ledger: append-only, never edited.
+model ProfileLedgerEntry {
+  id       String   @id @default(uuid(7))
+  personId String   @map("person_id")
+  at       DateTime @db.Date
+  type     String
+  text     String
+
+  person ProfilePerson @relation(fields: [personId], references: [id], onDelete: Cascade)
+
+  @@index([personId])
+  @@map("profile_ledger_entry")
+}
+
+// ── recruitment ─────────────────────────────────────────────────────────────────────────────────
+
+/// One recruitment case: filling one vacant post through channel (ก).
+model RecruitCase {
+  no         String   @id
+  positionNo String   @map("position_no")
+  status     String
+  /// Box the case ended on, once closed.
+  outcome    String?
+  /// Boxes of the SA flow that are waiting for someone right now.
+  tokens     String[]
+  /// Eligible lists found in the OCSC system (demo data), as JSON.
+  lists      Json
+  listIdx    Int?     @map("list_idx")
+  /// Zero-based place in the ranked list of the candidate being called to report.
+  ptr        Int?
+  personId   String?  @map("person_id")
+  openedAt   DateTime @map("opened_at") @db.Date
+
+  candidates RecruitCandidate[]
+  log        RecruitCaseLog[]
+
+  @@map("recruit_case")
+}
+
+/// A name on the list the owning agency sent (five times the vacancies, at least fifteen).
+model RecruitCandidate {
+  id     String @id @default(uuid(7))
+  caseNo String @map("case_no")
+  no     Int
+  name   String
+  status String
+  score  Int?
+  rank   Int?
+
+  case RecruitCase @relation(fields: [caseNo], references: [no], onDelete: Cascade)
+
+  @@unique([caseNo, no])
+  @@map("recruit_candidate")
+}
+
+/// Audit trail of a case: one row per completed box. Append-only.
+model RecruitCaseLog {
+  id     String   @id @default(uuid(7))
+  caseNo String   @map("case_no")
+  seq    Int
+  box    String
+  /// Lane that completed the box, or "auto" for connector boxes.
+  by     String
+  at     DateTime @db.Date
+  choice String?
+  side   String[]
+
+  case RecruitCase @relation(fields: [caseNo], references: [no], onDelete: Cascade)
+
+  @@unique([caseNo, seq])
+  @@map("recruit_case_log")
+}
+
+// ── shared ──────────────────────────────────────────────────────────────────────────────────────
+
+/// Running numbers issued by the server (R001, R002 …), never by the browser.
+model NumberSeries {
+  key  String @id
+  next Int
+
+  @@map("number_series")
+}

@@ -1,0 +1,19 @@
+# The build context of both images is poc/ (apps/api/Dockerfile, apps/web/Dockerfile).
+# Installs, build output and secrets stay out; each image installs and builds for itself.
+**/node_modules
+**/.next
+**/dist
+**/.turbo
+**/coverage
+**/src/generated
+# A stale incremental-build file makes tsc skip the emit when dist/ is not there.
+**/*.tsbuildinfo
+# Never in an image: the database address lives in .env.
+**/.env
+**/.env.*
+!**/.env.example
+**/*.log
+.git
+docs
+infra
+scripts

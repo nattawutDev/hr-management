@@ -1,0 +1,69 @@
+/* Every colour, size and radius of the web lives here, in two tiers (primitive → semantic).
+   Values follow the team's Figma file (page "Screens"): navy primary, light grey ground, white cards,
+   tinted status pills. See docs/design-reference.md. Light theme only, by decision. */
+:root {
+  /* primitive */
+  --navy-900: #0e1060;
+  --navy-800: #151787; /* Primary, as stated in the Design Directions frame */
+  --navy-700: #23269c;
+  --periwinkle-500: #8082c4;
+  --lavender-300: #c9cbea;
+  --lavender-200: #dcddf1;
+  --lavender-100: #ebebf7;
+  --grey-950: #17181f;
+  --grey-700: #3f4252;
+  --grey-500: #6b6f80;
+  --grey-400: #9396a5;
+  --grey-300: #d4d5dc;
+  --grey-200: #e6e6ea;
+  --grey-100: #f0f0f3;
+  --grey-50: #f6f6f6;
+  --white: #ffffff;
+  --green-700: #1b6b3a;
+  --green-500: #2e9b57;
+  --green-100: #d5eedd;
+  --amber-800: #8a5a0b;
+  --amber-500: #d08a1e;
+  --amber-100: #f6e3c5;
+  --red-700: #a1202b;
+  --red-500: #d43a47;
+  --red-100: #f8d4d7;
+  --sand-100: #f3e2cc;
+
+  /* semantic */
+  --bg: var(--grey-50);
+  --surface: var(--white);
+  --surface-muted: var(--grey-100);
+  --ink: var(--grey-950);
+  --ink-2: var(--grey-700);
+  --muted: var(--grey-500);
+  --faint: var(--grey-400);
+  --line: var(--grey-200);
+  --line-strong: var(--grey-300);
+  --primary: var(--navy-800);
+  --primary-hover: var(--navy-700);
+  --primary-fg: var(--white);
+  --accent: var(--periwinkle-500);
+  --info-bg: var(--lavender-200);
+  --selected-bg: var(--lavender-100);
+  --ok: var(--green-700);
+  --ok-dot: var(--green-500);
+  --ok-bg: var(--green-100);
+  --warn: var(--amber-800);
+  --warn-dot: var(--amber-500);
+  --warn-bg: var(--amber-100);
+  --danger: var(--red-700);
+  --danger-dot: var(--red-500);
+  --danger-bg: var(--red-100);
+
+  /* one colour per lane of the SA's swimlane */
+  --lane-div: #0f766e;
+  --lane-hr: var(--navy-800);
+  --lane-head: #8a640c;
+  --lane-owner: #be123c;
+  --lane-board: #15803d;
+  --lane-cand: #c2410c;
+  --lane-ocsc: #0369a1;
+  --lane-sys: #475569;
+  --lane-auto: var(--grey-400);
+}

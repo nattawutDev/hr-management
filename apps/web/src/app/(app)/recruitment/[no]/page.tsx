@@ -1,0 +1,153 @@
+import type { CaseDetailDto, FlowInfoDto } from "@mofhr/contracts"
+import Link from "next/link"
+import { PresenterTools } from "@/features/recruitment/presenter-tools"
+import { StageStepper } from "@/features/recruitment/stage-stepper"
+import { StepCard } from "@/features/recruitment/step-card"
+import { api } from "@/shared/lib/api"
+import { cn } from "@/shared/lib/cn"
+import { Avatar } from "@/shared/ui/avatar"
+import { thDate } from "@/shared/lib/format"
+import { Card, CardHeader } from "@/shared/ui/card"
+import { BoxChip } from "@/shared/ui/lane"
+import { PageHeader } from "@/shared/ui/page-header"
+import { MockTag, Pill, statusTone } from "@/shared/ui/pill"
+
+export default async function CasePage({ params }: { params: Promise<{ no: string }> }) {
+  const { no } = await params
+  const [k, flow] = await Promise.all([api<CaseDetailDto>(`/recruitment/cases/${no}`), api<FlowInfoDto>("/recruitment/flow")])
+  const current = k.candidates.find((c) => c.rank === k.currentRank)
+  return (
+    <>
+      <PageHeader
+        crumbs={[{ label: "สรรหาและบรรจุ", href: "/recruitment" }, { label: k.no }]}
+        eyebrow={`งานสรรหา ${k.no} · ช่องทาง (ก) คัดเลือกจากบัญชีผู้สอบแข่งขันได้`}
+        title={k.position.fullTitle}
+        meta={
+          <>
+            <span>เลขที่ตำแหน่ง {k.position.no}</span>
+            <span>{k.position.unitName}</span>
+            <span>เปิดเมื่อ {thDate(k.openedAt)}</span>
+            {k.status === "open" ? <Pill tone="warn">รอ {k.waitingFor.join(" · ")}</Pill> : <Pill tone="neutral">ปิดแล้ว</Pill>}
+          </>
+        }
+        actions={k.status === "open" ? <PresenterTools caseNo={k.no} /> : null}
+      />
+      <StageStepper stages={k.stages} />
+
+      <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_400px]">
+        <div className="flex min-w-0 flex-col gap-4">
+          {k.appointee ? (
+            <div className="bg-ok-bg flex flex-wrap items-center gap-x-4 gap-y-2 rounded-card px-5 py-3.5">
+              <Avatar name={k.appointee.name} src={k.appointee.avatarUrl} className="size-10 text-sm" />
+              <span className="text-ok font-semibold">บรรจุแล้ว: {k.appointee.name}</span>
+              <Pill tone={statusTone(k.appointee.status)}>{k.appointee.status}</Pill>
+              <Link href={`/people/${k.appointee.id}`} className="text-primary font-semibold underline-offset-2 hover:underline">ดู profile ›</Link>
+              <Link href="/org" className="text-primary font-semibold underline-offset-2 hover:underline">ดูในผังองค์กร ›</Link>
+            </div>
+          ) : null}
+
+          {k.outcome ? (
+            <Card>
+              <CardHeader title="งานสรรหานี้ปิดแล้ว" />
+              <p className="flex flex-wrap items-center gap-2">
+                <BoxChip id={k.outcome.box} />
+                <span className="flow-text" dangerouslySetInnerHTML={{ __html: k.outcome.text }} />
+              </p>
+            </Card>
+          ) : null}
+
+          {k.active.length > 1 ? <p className="text-muted text-[13px]">มี {k.active.length} งานที่ทำพร้อมกัน</p> : null}
+          {k.active.map((s) => (
+            <StepCard key={s.id} caseNo={k.no} step={s} channels={flow.channels} />
+          ))}
+
+          {k.listsSearched ? (
+            <Card>
+              <CardHeader title="บัญชีผู้สอบแข่งขันได้ที่ค้นพบ" subtitle="ผลค้นหาจากระบบของสำนักงาน ก.พ." aside={<MockTag>จำลองผลค้นหา</MockTag>} />
+              <div className="border-line overflow-x-auto rounded-control border">
+                <table className="w-full min-w-[520px] text-[13px]">
+                  <thead className="bg-surface-muted text-muted text-left text-xs">
+                    <tr>
+                      <th className="px-3 py-2 font-semibold">ส่วนราชการเจ้าของบัญชี</th>
+                      <th className="px-3 py-2 font-semibold">ตำแหน่ง</th>
+                      <th className="px-3 py-2 text-right font-semibold">คงเหลือ</th>
+                      <th className="px-3 py-2 font-semibold">บัญชีหมดอายุ</th>
+                      <th className="px-3 py-2" />
+                    </tr>
+                  </thead>
+                  <tbody className="divide-line divide-y">
+                    {k.lists.map((l, i) => (
+                      <tr key={l.agency} className={cn(k.listIdx === i && "bg-selected")}>
+                        <td className="px-3 py-2.5 font-medium">{l.agency}</td>
+                        <td className="px-3 py-2.5">{l.title}</td>
+                        <td className="px-3 py-2.5 text-right tabular-nums">{l.remain} คน</td>
+                        <td className="px-3 py-2.5 tabular-nums">{thDate(l.expires)}</td>
+                        <td className="px-3 py-2.5">{k.listIdx === i ? <Pill tone="ok">บัญชีที่เลือก</Pill> : null}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </Card>
+          ) : null}
+
+          {k.candidates.length ? (
+            <Card>
+              <CardHeader
+                title={`รายชื่อจากเจ้าของบัญชี ${k.candidates.length} คน`}
+                subtitle={current ? `อยู่ระหว่างเรียกรายงานตัว: ลำดับที่ ${current.rank} ${current.name}` : "5 เท่าของตำแหน่งว่าง แต่ไม่น้อยกว่า 15 คน"}
+                aside={<MockTag>ชื่อและคะแนนสมมติ</MockTag>}
+              />
+              <div className="border-line overflow-x-auto rounded-control border">
+                <table className="w-full min-w-[560px] text-[13px]">
+                  <thead className="bg-surface-muted text-muted text-left text-xs">
+                    <tr>
+                      <th className="px-3 py-2 font-semibold">ลำดับในบัญชีเดิม</th>
+                      <th className="px-3 py-2 font-semibold">ชื่อ-นามสกุล</th>
+                      <th className="px-3 py-2 text-right font-semibold">คะแนนประเมิน</th>
+                      <th className="px-3 py-2 text-right font-semibold">ลำดับที่ขึ้นบัญชี</th>
+                      <th className="px-3 py-2 font-semibold">สถานะ</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-line divide-y">
+                    {k.candidates.map((c) => (
+                      <tr key={c.no} className={cn(c.rank !== null && c.rank === k.currentRank && "bg-selected")}>
+                        <td className="px-3 py-2 tabular-nums">{c.no}</td>
+                        <td className="px-3 py-2 font-medium">{c.name}</td>
+                        <td className="px-3 py-2 text-right tabular-nums">{c.score ?? "—"}</td>
+                        <td className="px-3 py-2 text-right tabular-nums">{c.rank ?? "—"}</td>
+                        <td className="px-3 py-2"><Pill tone={statusTone(c.status)}>{c.status}</Pill></td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </Card>
+          ) : null}
+        </div>
+
+        <Card>
+          <CardHeader title="ประวัติการดำเนินการ" subtitle={`${k.log.length} ขั้น · บันทึกเพิ่มได้อย่างเดียว แก้ย้อนหลังไม่ได้`} />
+          <ol className="relative flex flex-col">
+            {k.log.map((e, i) => (
+              <li key={`${e.box}-${i}`} className="relative flex gap-3 pb-4 last:pb-0">
+                {i < k.log.length - 1 ? <span className="bg-line absolute top-3 bottom-0 left-[5px] w-px" aria-hidden /> : null}
+                <span className="bg-accent relative mt-1.5 size-[11px] shrink-0 rounded-full" aria-hidden />
+                <span className="min-w-0 text-[13px]">
+                  <span className="text-muted block text-xs">
+                    {thDate(e.at)} · {e.byName}
+                  </span>
+                  <span className="mt-0.5 flex flex-wrap items-baseline gap-x-2">
+                    <span className="font-mono text-xs font-semibold">{e.box}</span>
+                    <span className="flow-text" dangerouslySetInnerHTML={{ __html: e.text }} />
+                  </span>
+                  {e.choice ? <Pill tone="info" className="mt-1">เลือก: {e.choice}</Pill> : null}
+                </span>
+              </li>
+            ))}
+          </ol>
+        </Card>
+      </div>
+    </>
+  )
+}

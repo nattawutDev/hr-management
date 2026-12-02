@@ -1,0 +1,47 @@
+import { Body, Controller, Get, HttpCode, Param, Post } from "@nestjs/common"
+import { AutoRunInput, type CaseDetailDto, type CaseSummaryDto, CompleteStepInput, type FlowInfoDto, type RoleKey, StartCaseInput, type TaskDto } from "@mofhr/contracts"
+import { Role } from "../../shared/http/role"
+import { RecruitmentService } from "./recruitment.service"
+
+@Controller("recruitment")
+export class RecruitmentController {
+  constructor(private readonly recruitment: RecruitmentService) {}
+
+  @Get("flow")
+  flow(@Role() _role: RoleKey): FlowInfoDto {
+    return this.recruitment.flowInfo()
+  }
+
+  @Get("tasks")
+  tasks(@Role() role: RoleKey): Promise<TaskDto[]> {
+    return this.recruitment.tasks(role)
+  }
+
+  @Get("cases")
+  list(@Role() _role: RoleKey): Promise<CaseSummaryDto[]> {
+    return this.recruitment.list()
+  }
+
+  @Get("cases/:no")
+  detail(@Role() role: RoleKey, @Param("no") no: string): Promise<CaseDetailDto> {
+    return this.recruitment.detail(no, role)
+  }
+
+  @Post("cases")
+  start(@Role() role: RoleKey, @Body() body: unknown): Promise<{ no: string }> {
+    return this.recruitment.start(StartCaseInput.parse(body).positionNo, role)
+  }
+
+  @Post("cases/:no/steps/:box/complete")
+  @HttpCode(204)
+  async complete(@Role() role: RoleKey, @Param("no") no: string, @Param("box") box: string, @Body() body: unknown): Promise<void> {
+    await this.recruitment.complete(no, box, CompleteStepInput.parse(body ?? {}).choice ?? null, role)
+  }
+
+  /** [mock] Presenter's shortcut. Not part of the real system. */
+  @Post("cases/:no/auto")
+  @HttpCode(204)
+  async auto(@Role() _role: RoleKey, @Param("no") no: string, @Body() body: unknown): Promise<void> {
+    await this.recruitment.auto(no, AutoRunInput.parse(body).until)
+  }
+}

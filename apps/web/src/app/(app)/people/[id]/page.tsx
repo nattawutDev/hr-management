@@ -1,0 +1,192 @@
+import { OTHER_DEPTS, type PersonDetailDto, type PositionDto } from "@mofhr/contracts"
+import { Database, Lock, Pencil } from "lucide-react"
+import Link from "next/link"
+import type { ReactNode } from "react"
+import { KnowledgeGraph } from "@/features/profile/knowledge-graph"
+import { PrintButton } from "@/features/profile/print-button"
+import { api } from "@/shared/lib/api"
+import { thDate } from "@/shared/lib/format"
+import { Avatar } from "@/shared/ui/avatar"
+import { Banner } from "@/shared/ui/banner"
+import { Button } from "@/shared/ui/button"
+import { Card, CardHeader } from "@/shared/ui/card"
+import { PageHeader } from "@/shared/ui/page-header"
+import { MockTag, Pill, Tag, type TagTone, statusTone } from "@/shared/ui/pill"
+
+const LEDGER_TONE: Record<string, TagTone> = { บรรจุ: "neutral", ย้าย: "info", เลื่อนระดับ: "ok", พ้นทดลองงาน: "ok", ออกจากราชการ: "danger" }
+// [mock] Systems named in the ideation deck's Integration Hub. None is connected yet.
+const SYSTEMS = [
+  { code: "SEIS", note: "ทะเบียนประวัติอิเล็กทรอนิกส์ของ ก.พ.", color: "var(--green-700)" },
+  { code: "DPIS", note: "ตำแหน่ง และบัญชีรายชื่อ", color: "var(--lane-ocsc)" },
+  { code: "GMIS", note: "ตามที่ระบุใน deck", color: "var(--periwinkle-500)" },
+  { code: "PRSIS", note: "ตามที่ระบุใน deck", color: "var(--amber-500)" },
+]
+
+/** Time in service from the start date to today, in Thai: "5 ปี 5 เดือน". */
+function serviceLength(startedAt: string): string {
+  const [y, m, d] = startedAt.split("-").map(Number)
+  const now = new Date()
+  let months = (now.getFullYear() - (y ?? 0)) * 12 + (now.getMonth() + 1 - (m ?? 1))
+  if (now.getDate() < (d ?? 1)) months -= 1
+  if (months < 1) return "ไม่ถึง 1 เดือน"
+  const years = Math.floor(months / 12)
+  const rest = months % 12
+  return [years ? `${years} ปี` : "", rest ? `${rest} เดือน` : ""].filter(Boolean).join(" ")
+}
+
+/** W7 of the team's Figma (J02-2 · โปรไฟล์พนักงาน): person card · knowledge graph · career ledger, then cross-department data. */
+export default async function PersonPage({ params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params
+  const [p, positions] = await Promise.all([api<PersonDetailDto>(`/profile/people/${id}`), api<PositionDto[]>("/org/positions")])
+  const pos = positions.find((x) => x.occupant?.id === p.id) ?? null
+  const facts: { label: string; value: ReactNode; wide?: boolean }[] = [
+    { label: "รหัสประจำตัวบุคคล", value: <span className="text-muted tracking-wide">x-xxxx-xxxxx-xx-x</span> },
+    { label: "วันเริ่มรับราชการ", value: thDate(p.startedAt) },
+    { label: "สังกัดปัจจุบัน", value: pos?.unitName ?? "—" },
+    { label: "ระดับ", value: pos?.level ?? "—" },
+    { label: "เลขที่ตำแหน่ง", value: pos?.no ?? "—" },
+    { label: "ปีที่ครบเกษียณ", value: `พ.ศ. ${p.bornBe + 60}` },
+    { label: "คุณวุฒิ", value: p.education, wide: true },
+  ]
+  if (p.viaCaseNo) {
+    facts.push({
+      label: "ที่มา",
+      value: (
+        <Link href={`/recruitment/${p.viaCaseNo}`} className="text-primary underline-offset-2 hover:underline">
+          งานสรรหา {p.viaCaseNo}
+        </Link>
+      ),
+      wide: true,
+    })
+  }
+
+  return (
+    <>
+      <PageHeader
+        crumbs={[{ label: "ข้อมูลบุคลากร", href: "/people" }, { label: "โปรไฟล์พนักงาน" }]}
+        title="โปรไฟล์พนักงาน"
+        actions={
+          <span className="flex flex-wrap items-center gap-2 print:hidden">
+            <PrintButton />
+            <Button disabled title="ยังไม่เปิดให้แก้ไขข้อมูลในระบบต้นแบบ">
+              <Pencil className="size-4" aria-hidden />
+              แก้ไขข้อมูล
+            </Button>
+          </span>
+        }
+      />
+
+      {p.completeness < 100 ? <Banner tone="warn">ข้อมูลในทะเบียนประวัติยังไม่ครบ ({p.completeness}%) — กรุณาตรวจสอบและเพิ่มเติม</Banner> : null}
+
+      <div className="grid gap-4 xl:grid-cols-[minmax(0,453fr)_minmax(0,571fr)_336px]">
+        <Card className="flex flex-col gap-4 print:break-inside-avoid">
+          <h2 className="text-[17px]">ข้อมูลบุคลากร</h2>
+          <div className="flex flex-col items-center gap-2 text-center">
+            <Avatar name={p.name} src={p.avatarUrl} className="size-24 text-3xl" />
+            <p className="mt-1 text-xl leading-[1.4] font-bold">{p.name}</p>
+            <p className="text-muted">{pos?.fullTitle ?? "ไม่ได้ครองตำแหน่ง"}</p>
+            <p className="flex flex-wrap justify-center gap-1.5">
+              {p.status !== "ออกจากราชการ" ? <Tag>ข้าราชการ</Tag> : null}
+              {pos ? <Tag tone="accent">{pos.level}</Tag> : null}
+              <Pill tone={statusTone(p.status)}>{p.status}</Pill>
+            </p>
+          </div>
+          <dl className="border-line grid grid-cols-2 gap-x-4 gap-y-3.5 border-t pt-4">
+            {facts.map((f) => (
+              <div key={f.label} className={f.wide ? "col-span-2 min-w-0" : "min-w-0"}>
+                <dt className="text-muted text-xs">{f.label}</dt>
+                <dd className="font-semibold break-words">{f.value}</dd>
+              </div>
+            ))}
+          </dl>
+          <div className="border-line mt-auto border-t pt-4">
+            <p className="text-muted flex items-baseline justify-between text-[13px]">
+              ความครบถ้วนของข้อมูล<span className="text-ink text-sm font-semibold tabular-nums">{p.completeness}%</span>
+            </p>
+            <div className="bg-line rounded-tag mt-2 h-2 overflow-hidden">
+              <div className="bg-primary rounded-tag h-full" style={{ width: `${p.completeness}%` }} />
+            </div>
+          </div>
+        </Card>
+
+        <Card className="flex flex-col print:break-inside-avoid">
+          <CardHeader title="Personnel Knowledge Graph" subtitle="ความเชื่อมโยงของบุคคล ตำแหน่ง ทักษะ และหน่วยงาน" aside={<MockTag />} />
+          <KnowledgeGraph person={p} position={pos} />
+        </Card>
+
+        <Card className="flex flex-col print:break-inside-avoid">
+          <CardHeader title="Career History Ledger" subtitle="บันทึกถาวร ตรวจสอบย้อนหลังได้" />
+          <p>
+            <Tag>
+              <Lock className="size-3" aria-hidden />
+              แก้ไขไม่ได้
+            </Tag>
+          </p>
+          <ol className="mt-4 mb-5 flex flex-col">
+            {p.ledger.map((e, i) => {
+              const last = i === p.ledger.length - 1
+              return (
+                <li key={`${e.at}-${i}`} className="flex gap-3">
+                  <span className="flex w-2.5 shrink-0 flex-col items-center pt-1" aria-hidden>
+                    <span className={`size-2.5 shrink-0 rounded-full ${i === 0 ? "bg-primary" : "bg-accent"}`} />
+                    {last ? null : <span className="bg-line w-0.5 flex-1" />}
+                  </span>
+                  <div className={`flex min-w-0 flex-1 flex-col items-start gap-1 ${last ? "" : "pb-4"}`}>
+                    <time dateTime={e.at} className="text-muted text-xs tabular-nums">
+                      {thDate(e.at)}
+                    </time>
+                    <Tag tone={LEDGER_TONE[e.type] ?? "neutral"}>{e.type}</Tag>
+                    <p className="text-[13px]">{e.text}</p>
+                  </div>
+                </li>
+              )
+            })}
+          </ol>
+          <dl className="bg-bg rounded-control mt-auto grid grid-cols-2 gap-3 p-3 pt-2.5">
+            <div>
+              <dt className="text-muted text-xs">อายุราชการ</dt>
+              <dd className="font-semibold">{serviceLength(p.startedAt)}</dd>
+            </div>
+            <div>
+              <dt className="text-muted text-xs">บันทึกในสมุด</dt>
+              <dd className="font-semibold tabular-nums">{p.ledger.length} รายการ</dd>
+            </div>
+          </dl>
+        </Card>
+      </div>
+
+      <Card className="print:break-inside-avoid">
+        <CardHeader title="ข้อมูลเชื่อมโยงระหว่างหน่วยงาน (Cross-Department Data)" subtitle="ดึงข้อมูลจากหน่วยงานในสังกัดกระทรวงการคลังตามสิทธิ์ที่ได้รับ (PDPA)" aside={<MockTag />} />
+        <div className="grid gap-4 md:grid-cols-3">
+          {Object.entries(OTHER_DEPTS).map(([key, d]) => (
+            <div key={key} className="bg-bg rounded-control flex items-center gap-3 p-4">
+              <span className="bg-lavender-300 text-primary grid size-10 shrink-0 place-items-center rounded-full text-[13px] font-semibold">{d.short}</span>
+              <span className="min-w-0 flex-1">
+                <span className="block font-semibold">{d.name}</span>
+                <span className="text-muted block text-[13px]">{d.data}</span>
+              </span>
+              {p.otherDept === key ? <Pill tone="ok">เคยสังกัด</Pill> : <span className="text-faint shrink-0 text-[13px]">ไม่พบประวัติ</span>}
+            </div>
+          ))}
+        </div>
+      </Card>
+
+      <Card className="print:break-inside-avoid">
+        <CardHeader title="แหล่งข้อมูลที่เชื่อม (Integration Hub)" subtitle="ข้อมูลแต่ละส่วนของ profile มาจากระบบใด" aside={<MockTag>จำลอง ยังไม่เชื่อมจริง</MockTag>} />
+        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+          {SYSTEMS.map((s) => (
+            <div key={s.code} className="bg-bg rounded-control flex items-center gap-3 p-4">
+              <span className="bg-surface grid size-10 shrink-0 place-items-center rounded-full border-2" style={{ borderColor: s.color, color: s.color }}>
+                <Database className="size-4" aria-hidden />
+              </span>
+              <span className="min-w-0">
+                <span className="block font-mono text-[13px] font-bold">{s.code}</span>
+                <span className="text-muted block text-[13px]">{s.note}</span>
+              </span>
+            </div>
+          ))}
+        </div>
+      </Card>
+    </>
+  )
+}

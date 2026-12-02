@@ -1,0 +1,61 @@
+import type { CaseSummaryDto, FlowInfoDto } from "@mofhr/contracts"
+import Link from "next/link"
+import { api } from "@/shared/lib/api"
+import { thDate } from "@/shared/lib/format"
+import { Banner } from "@/shared/ui/banner"
+import { LinkButton } from "@/shared/ui/button"
+import { Card, CardHeader, StatCard } from "@/shared/ui/card"
+import { PageHeader } from "@/shared/ui/page-header"
+import { Pill } from "@/shared/ui/pill"
+
+export default async function RecruitmentPage() {
+  const [cases, flow] = await Promise.all([api<CaseSummaryDto[]>("/recruitment/cases"), api<FlowInfoDto>("/recruitment/flow")])
+  const open = cases.filter((c) => c.status === "open")
+  return (
+    <>
+      <PageHeader crumbs={[{ label: "สรรหาและบรรจุ" }]} title="งานสรรหา" actions={<LinkButton href="/org" variant="primary">เริ่มจากตำแหน่งว่าง</LinkButton>} />
+      <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+        <StatCard label="งานสรรหาทั้งหมด" value={cases.length} />
+        <StatCard label="กำลังดำเนินการ" value={open.length}>{open.length ? <Pill tone="warn">รอดำเนินการ</Pill> : null}</StatCard>
+        <StatCard label="ปิดแล้ว" value={cases.length - open.length} />
+        <StatCard label="ขั้นตอนใน flow" value={flow.boxes} caption="กล่อง ตามเอกสารของ SA" />
+      </div>
+      <Banner>
+        ต้นแบบนี้เดินได้เฉพาะช่องทาง (ก) คัดเลือกจากบัญชีผู้สอบแข่งขันได้ ข้อความและเส้นทางของทุกขั้นตอนดึงจากไฟล์ {flow.source.join(" และ ")} ของ SA
+      </Banner>
+      <Card>
+        <CardHeader title="รายการงานสรรหา" />
+        <div className="border-line overflow-x-auto rounded-control border">
+          <table className="w-full min-w-[760px] text-[13px]">
+            <thead className="bg-surface-muted text-muted text-left text-xs">
+              <tr>
+                <th className="px-3 py-2 font-semibold">เลขที่</th>
+                <th className="px-3 py-2 font-semibold">ตำแหน่ง</th>
+                <th className="px-3 py-2 font-semibold">หน่วยงาน</th>
+                <th className="px-3 py-2 font-semibold">อยู่ที่ช่วง</th>
+                <th className="px-3 py-2 font-semibold">สถานะ</th>
+                <th className="px-3 py-2 font-semibold">เปิดเมื่อ</th>
+              </tr>
+            </thead>
+            <tbody className="divide-line divide-y">
+              {cases.map((c) => (
+                <tr key={c.no}>
+                  <td className="px-3 py-2.5">
+                    <Link href={`/recruitment/${c.no}`} className="text-primary font-semibold underline-offset-2 hover:underline">{c.no}</Link>
+                  </td>
+                  <td className="px-3 py-2.5 font-medium">{c.position.fullTitle}</td>
+                  <td className="px-3 py-2.5">{c.position.unitName}</td>
+                  <td className="px-3 py-2.5">
+                    {c.stageName} <span className="text-muted font-mono text-xs">{c.tokens.join(" · ")}</span>
+                  </td>
+                  <td className="px-3 py-2.5">{c.status === "open" ? <Pill tone="warn">รอ {c.waitingFor.join(" · ")}</Pill> : <Pill tone="neutral">ปิดแล้ว</Pill>}</td>
+                  <td className="px-3 py-2.5 tabular-nums">{thDate(c.openedAt)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </Card>
+    </>
+  )
+}

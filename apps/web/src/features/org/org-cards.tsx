@@ -41,7 +41,7 @@ function BranchToggle({ unit, kids, open, orientation, onToggle }: Pick<CardProp
       type="button"
       aria-expanded={open}
       aria-label={label}
-      title={label}
+      data-tip={label}
       onClick={() => onToggle(unit.id)}
       className={cn(
         "absolute flex h-6 min-w-6 items-center justify-center gap-0.5 rounded-full border px-1.5 text-xs font-semibold tabular-nums shadow-sm transition-colors after:absolute after:-inset-2.5 after:content-['']",
@@ -144,7 +144,7 @@ export const UnitCard = memo(function UnitCard(props: CardProps) {
           <span className="text-muted flex shrink-0 items-center gap-2 text-xs">
             <Staff unit={unit} />
             {kids > 0 ? (
-              <span className="flex items-center gap-1" title="หน่วยงานย่อย">
+              <span className="flex items-center gap-1" data-tip="จำนวนหน่วยงานย่อย">
                 <Building2 className="size-3.5" aria-hidden />
                 {kids}
               </span>

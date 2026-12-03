@@ -1,5 +1,6 @@
 import type { OrgChartDto } from "@mofhr/contracts"
 import { OrgExplorer } from "@/features/org/org-explorer"
+import { can } from "@/features/shell/role-views"
 import { api, currentRole } from "@/shared/lib/api"
 import { thDate } from "@/shared/lib/format"
 import { Card, CardHeader, StatCard } from "@/shared/ui/card"
@@ -35,6 +36,7 @@ export default async function OrgPage() {
         <OrgExplorer
           units={chart.units}
           role={role}
+          canMatch={can(role, "matching")}
           aside={
             <div>
           <h3 className="text-[15px]">เทียบแผนอัตรากำลัง <span className="text-muted font-normal">· ตามแผน เทียบกับคนครองจริง</span></h3>

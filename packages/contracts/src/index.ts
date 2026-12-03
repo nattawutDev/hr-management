@@ -228,12 +228,138 @@ export interface DashboardDto {
   cases: CaseSummaryDto[]
   mock: true
 }
+// ── position matching (concept page) ───────────────────────────────────────────────────────────
+// A score out of 100 from four open rules (skills, line of work, education, level and experience) over demo
+// data. It is not a trained model: every point can be traced to a fact shown on the screen.
+
+export type MatchFactorKey = "skills" | "line" | "education" | "level"
+export interface MatchFactorDto {
+  key: MatchFactorKey
+  label: string
+  points: number
+  max: number
+  /** One line on how the points were given. */
+  note: string
+}
+/** One skill the post needs, held or not by the person in view. */
+export interface SkillNeedDto {
+  name: string
+  core: boolean
+  held: boolean
+}
+export type MatchTier = "strong" | "good" | "fair" | "weak"
+/** What placing this person in the post would be, in civil-service terms. */
+export type MatchMove = "move" | "promote" | "transfer" | "transfer-promote"
+export interface MatchCandidateDto {
+  /** Person id for สป.กค. staff, the mock id for other departments. */
+  key: string
+  /** Set for สป.กค. staff only: their profile can be opened. */
+  personId: string | null
+  name: string
+  avatarUrl: string | null
+  fullTitle: string
+  level: string
+  unitName: string
+  deptKey: string
+  deptName: string
+  inOrg: boolean
+  years: number
+  score: number
+  tier: MatchTier
+  move: MatchMove
+  moveLabel: string
+  factors: MatchFactorDto[]
+  reasons: string[]
+  cautions: string[]
+  skills: SkillNeedDto[]
+  /** Skills the person holds beyond what the post asks for. */
+  extraSkills: string[]
+}
+/** What the post asks for. [mock] Written for the demo; the real ones would come from the position standards. */
+export interface MatchNeedDto {
+  line: string
+  kind: string
+  core: string[]
+  plus: string[]
+  education: string
+  /** "profile": a written profile of the post · "holders": read from the skills of people holding the same post. */
+  source: "profile" | "holders"
+}
+export interface MatchVacancyDto extends PositionDto {
+  best: number | null
+  bestName: string | null
+  /** People who score 65 or more. */
+  fits: number
+}
+export type MatchChannelKey = "move" | "transfer" | "list"
+export interface MatchChannelDto {
+  key: MatchChannelKey
+  name: string
+  rule: string | null
+  /** The POC can walk this channel end to end (the SA flow, channel ก). */
+  inFlow: boolean
+  fits: number
+  best: number | null
+  bestName: string | null
+  recommended: boolean
+  why: string
+}
+export interface LadderStepDto {
+  level: string
+  /** The old C-grade band the level stands for. */
+  band: string
+}
 export interface MatchDto {
   position: PositionDto | null
-  vacancies: PositionDto[]
-  picks: { person: PersonDto; title: string; unitName: string; score: number }[]
+  vacancies: MatchVacancyDto[]
+  need: MatchNeedDto | null
+  /** Ranked, best first. */
+  candidates: MatchCandidateDto[]
+  /** The person in view: the one asked for, else the first. */
+  pick: MatchCandidateDto | null
+  /** People left out before scoring, by reason. */
+  excluded: { reason: string; count: number }[]
+  channels: MatchChannelDto[]
+  /** The career ladder of the post's kind, lowest first. */
+  ladder: LadderStepDto[]
+  /** Other departments were searched (only roles that may see them). */
+  crossDept: boolean
+  weights: { key: MatchFactorKey; label: string; max: number; how: string }[]
   mock: true
 }
+
+/** One person found by skill. Staff of สป.กค. link to their profile; people of other departments of the
+ *  ministry do not — their record is asked for through the Integration Hub under PDPA. */
+export interface TalentHitDto {
+  personId: string | null
+  name: string
+  avatarUrl: string | null
+  title: string
+  unitName: string
+  deptKey: string
+  deptName: string
+  inOrg: boolean
+  skills: string[]
+  /** Skills of this person that the search asked for. */
+  matched: string[]
+  years: number
+}
+export type TalentScope = "org" | "mof"
+export interface TalentSearchDto {
+  q: string
+  skills: string[]
+  scope: TalentScope
+  dept: string | null
+  hits: TalentHitDto[]
+  /** Every skill held in the scope, with how many people hold it, most common first: the filter chips. */
+  skillCounts: { name: string; count: number }[]
+  /** Departments in the scope with the number of hits in each. */
+  depts: { key: string; name: string; count: number }[]
+  /** People of other departments are invented; สป.กค. staff are the demo data. */
+  mock: true
+}
+/** Roles that may look people up by skill: the office's own staff side. */
+export const TALENT_ROLES: RoleKey[] = ["div", "hr", "head"]
 
 /** RFC 9457 problem details: the shape of every API error. */
 export interface ProblemDto {

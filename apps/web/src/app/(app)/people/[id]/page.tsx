@@ -4,7 +4,8 @@ import Link from "next/link"
 import type { ReactNode } from "react"
 import { KnowledgeGraph } from "@/features/profile/knowledge-graph"
 import { PrintButton } from "@/features/profile/print-button"
-import { api } from "@/shared/lib/api"
+import { can } from "@/features/shell/role-views"
+import { api, currentRole, notFoundOn404 } from "@/shared/lib/api"
 import { thDate } from "@/shared/lib/format"
 import { Avatar } from "@/shared/ui/avatar"
 import { Banner } from "@/shared/ui/banner"
@@ -37,7 +38,8 @@ function serviceLength(startedAt: string): string {
 /** W7 of the team's Figma (J02-2 · โปรไฟล์พนักงาน): person card · knowledge graph · career ledger, then cross-department data. */
 export default async function PersonPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params
-  const [p, positions] = await Promise.all([api<PersonDetailDto>(`/profile/people/${id}`), api<PositionDto[]>("/org/positions")])
+  const [p, positions, role] = await Promise.all([api<PersonDetailDto>(`/profile/people/${id}`).catch(notFoundOn404), api<PositionDto[]>("/org/positions"), currentRole()])
+  const canSearch = can(role, "talent")
   const pos = positions.find((x) => x.occupant?.id === p.id) ?? null
   const facts: { label: string; value: ReactNode; wide?: boolean }[] = [
     { label: "รหัสประจำตัวบุคคล", value: <span className="text-muted tracking-wide">x-xxxx-xxxxx-xx-x</span> },
@@ -63,15 +65,18 @@ export default async function PersonPage({ params }: { params: Promise<{ id: str
   return (
     <>
       <PageHeader
-        crumbs={[{ label: "ข้อมูลบุคลากร", href: "/people" }, { label: "โปรไฟล์พนักงาน" }]}
+        crumbs={[{ label: "ทะเบียนประวัติ", href: "/people" }, { label: p.name }]}
+        back={{ href: "/people", label: "ทะเบียนประวัติทั้งหมด" }}
         title="โปรไฟล์พนักงาน"
         actions={
           <span className="flex flex-wrap items-center gap-2 print:hidden">
             <PrintButton />
-            <Button disabled title="ยังไม่เปิดให้แก้ไขข้อมูลในระบบต้นแบบ">
-              <Pencil className="size-4" aria-hidden />
-              แก้ไขข้อมูล
-            </Button>
+            <span data-tip="ยังไม่เปิดให้แก้ไขข้อมูลในระบบต้นแบบ" tabIndex={0} className="rounded-control">
+              <Button disabled>
+                <Pencil className="size-4" aria-hidden />
+                แก้ไขข้อมูล
+              </Button>
+            </span>
           </span>
         }
       />
@@ -99,8 +104,24 @@ export default async function PersonPage({ params }: { params: Promise<{ id: str
               </div>
             ))}
           </dl>
+          <div className="border-line border-t pt-4">
+            <p className="text-muted text-xs">ทักษะ{canSearch ? " · คลิกเพื่อหาคนที่มีทักษะเดียวกัน" : ""}</p>
+            <p className="mt-1.5 flex flex-wrap gap-1.5">
+              {p.skills.map((k) =>
+                canSearch ? (
+                  <Link key={k} href={`/talent?skills=${encodeURIComponent(k)}`} data-tip={`หาคนที่มีทักษะ “${k}”\nใน สป.กค. และข้ามกรม`} className="bg-ok-bg text-ok hover:ring-ok-dot rounded-tag px-2 py-0.5 text-xs font-semibold transition-shadow hover:ring-2">
+                    {k}
+                  </Link>
+                ) : (
+                  <Tag key={k} tone="ok">
+                    {k}
+                  </Tag>
+                ),
+              )}
+            </p>
+          </div>
           <div className="border-line mt-auto border-t pt-4">
-            <p className="text-muted flex items-baseline justify-between text-[13px]">
+            <p className="text-muted flex items-baseline justify-between text-[13px]" data-tip="สัดส่วนช่องข้อมูลหลักในทะเบียนประวัติที่กรอกครบแล้ว">
               ความครบถ้วนของข้อมูล<span className="text-ink text-sm font-semibold tabular-nums">{p.completeness}%</span>
             </p>
             <div className="bg-line rounded-tag mt-2 h-2 overflow-hidden">
@@ -111,13 +132,13 @@ export default async function PersonPage({ params }: { params: Promise<{ id: str
 
         <Card className="flex flex-col print:break-inside-avoid">
           <CardHeader title="Personnel Knowledge Graph" subtitle="ความเชื่อมโยงของบุคคล ตำแหน่ง ทักษะ และหน่วยงาน" aside={<MockTag />} />
-          <KnowledgeGraph person={p} position={pos} />
+          <KnowledgeGraph person={p} position={pos} canSearch={canSearch} />
         </Card>
 
         <Card className="flex flex-col print:break-inside-avoid">
           <CardHeader title="Career History Ledger" subtitle="บันทึกถาวร ตรวจสอบย้อนหลังได้" />
           <p>
-            <Tag>
+            <Tag className="cursor-help" data-tip="บันทึกเพิ่มได้อย่างเดียว ไม่มีใครแก้ไขหรือลบรายการเดิมได้ เพื่อให้ตรวจสอบย้อนหลังได้">
               <Lock className="size-3" aria-hidden />
               แก้ไขไม่ได้
             </Tag>

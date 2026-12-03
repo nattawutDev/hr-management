@@ -64,7 +64,7 @@ export function OrgToolbar(props: {
                 type="button"
                 aria-pressed={on}
                 aria-label={label}
-                title={label}
+                data-tip={label}
                 onClick={() => props.onOrient(value)}
                 className={cn(TOOL, "h-7", on ? "bg-surface text-ink shadow-sm" : "text-muted")}
               >
@@ -75,31 +75,31 @@ export function OrgToolbar(props: {
           })}
         </div>
         <Sep />
-        <button type="button" className={TOOL} aria-label="ย่อ" title="ย่อ" onClick={props.onZoomOut}>
+        <button type="button" className={TOOL} aria-label="ย่อ" data-tip="ย่อผัง" onClick={props.onZoomOut}>
           <Minus className="size-4" aria-hidden />
         </button>
         <span className="w-11 text-center text-xs tabular-nums" aria-live="polite">
           {Math.round(props.zoom * 100)}%
         </span>
-        <button type="button" className={TOOL} aria-label="ขยาย" title="ขยาย" onClick={props.onZoomIn}>
+        <button type="button" className={TOOL} aria-label="ขยาย" data-tip="ขยายผัง" onClick={props.onZoomIn}>
           <Plus className="size-4" aria-hidden />
         </button>
         <Sep />
-        <button type="button" className={TOOL} aria-label="พอดีจอ" title="พอดีจอ" onClick={props.onFit}>
+        <button type="button" className={TOOL} aria-label="พอดีจอ" data-tip="ย่อให้เห็นทั้งผังในจอเดียว" onClick={props.onFit}>
           <Maximize2 className="size-4" aria-hidden />
         </button>
-        <button type="button" className={TOOL} aria-label="ไปที่หน่วยงานที่เลือก" title="ไปที่หน่วยงานที่เลือก" onClick={props.onCentre}>
+        <button type="button" className={TOOL} aria-label="ไปที่หน่วยงานที่เลือก" data-tip="เลื่อนผังไปที่หน่วยงานที่เลือก" onClick={props.onCentre}>
           <Crosshair className="size-4" aria-hidden />
         </button>
-        <button type="button" className={TOOL} aria-label="วิธีใช้และคำอธิบายสัญลักษณ์" title="วิธีใช้" aria-expanded={help} onClick={() => setHelp((v) => !v)}>
+        <button type="button" className={TOOL} aria-label="วิธีใช้และคำอธิบายสัญลักษณ์" data-tip="วิธีใช้ผัง และความหมายของสีและสัญลักษณ์" aria-expanded={help} onClick={() => setHelp((v) => !v)}>
           <Info className="size-4" aria-hidden />
         </button>
         <Sep />
-        <button type="button" className={TOOL} aria-label="เปิดทั้งหมด" title="เปิดทั้งหมด" onClick={props.onExpandAll}>
+        <button type="button" className={TOOL} aria-label="เปิดทั้งหมด" data-tip="กางทุกหน่วยงานย่อย" onClick={props.onExpandAll}>
           <ChevronsUpDown className="size-4" aria-hidden />
           <span className="hidden 2xl:inline">เปิดทั้งหมด</span>
         </button>
-        <button type="button" className={TOOL} aria-label="ปิดทั้งหมด" title="ปิดทั้งหมด" onClick={props.onCollapseAll}>
+        <button type="button" className={TOOL} aria-label="ปิดทั้งหมด" data-tip="พับเหลือระดับบนสุด" onClick={props.onCollapseAll}>
           <ChevronsDownUp className="size-4" aria-hidden />
           <span className="hidden 2xl:inline">ปิดทั้งหมด</span>
         </button>

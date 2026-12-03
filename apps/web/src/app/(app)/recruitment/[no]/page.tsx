@@ -3,7 +3,8 @@ import Link from "next/link"
 import { PresenterTools } from "@/features/recruitment/presenter-tools"
 import { StageStepper } from "@/features/recruitment/stage-stepper"
 import { StepCard } from "@/features/recruitment/step-card"
-import { api } from "@/shared/lib/api"
+import { ROLE_VIEWS, can } from "@/features/shell/role-views"
+import { api, currentRole, notFoundOn404 } from "@/shared/lib/api"
 import { cn } from "@/shared/lib/cn"
 import { Avatar } from "@/shared/ui/avatar"
 import { thDate } from "@/shared/lib/format"
@@ -14,12 +15,17 @@ import { MockTag, Pill, statusTone } from "@/shared/ui/pill"
 
 export default async function CasePage({ params }: { params: Promise<{ no: string }> }) {
   const { no } = await params
-  const [k, flow] = await Promise.all([api<CaseDetailDto>(`/recruitment/cases/${no}`), api<FlowInfoDto>("/recruitment/flow")])
-  const current = k.candidates.find((c) => c.rank === k.currentRank)
+  const [k, flow, role] = await Promise.all([api<CaseDetailDto>(`/recruitment/cases/${no}`).catch(notFoundOn404), api<FlowInfoDto>("/recruitment/flow"), currentRole()])
+  // What this role sees of a case (features/shell/role-views.ts): the applicant sees no other applicant.
+  const show = ROLE_VIEWS[role].caseView
+  const back = can(role, "recruitment") ? { href: "/recruitment", label: "งานสรรหาทั้งหมด" } : { href: "/tasks", label: "งานของฉัน" }
+  // Nobody is being called while currentRank is null; without the guard the first unranked candidate matched.
+  const current = k.currentRank === null ? undefined : k.candidates.find((c) => c.rank === k.currentRank)
   return (
     <>
       <PageHeader
-        crumbs={[{ label: "สรรหาและบรรจุ", href: "/recruitment" }, { label: k.no }]}
+        crumbs={[{ label: can(role, "recruitment") ? "สรรหาและบรรจุ" : "งานของฉัน", href: back.href }, { label: k.no }]}
+        back={back}
         eyebrow={`งานสรรหา ${k.no} · ช่องทาง (ก) คัดเลือกจากบัญชีผู้สอบแข่งขันได้`}
         title={k.position.fullTitle}
         meta={
@@ -28,21 +34,26 @@ export default async function CasePage({ params }: { params: Promise<{ no: strin
             <span>{k.position.unitName}</span>
             <span>เปิดเมื่อ {thDate(k.openedAt)}</span>
             {k.status === "open" ? <Pill tone="warn">รอ {k.waitingFor.join(" · ")}</Pill> : <Pill tone="neutral">ปิดแล้ว</Pill>}
+            {k.status === "open" && !k.position.occupant && can(role, "matching") ? (
+              <Link href={`/insight/matching?position=${k.position.no}`} className="text-primary font-semibold underline-offset-2 hover:underline" data-tip="ดูผู้ที่เหมาะกับตำแหน่งนี้ ใน สป.กค. และข้ามกรม พร้อมเหตุผล">
+                ผู้เหมาะสมกับตำแหน่งนี้ ›
+              </Link>
+            ) : null}
           </>
         }
         actions={k.status === "open" ? <PresenterTools caseNo={k.no} /> : null}
       />
       <StageStepper stages={k.stages} />
 
-      <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_400px]">
+      <div className={cn("grid items-start gap-4", show.history && "xl:grid-cols-[minmax(0,1fr)_400px]")}>
         <div className="flex min-w-0 flex-col gap-4">
           {k.appointee ? (
             <div className="bg-ok-bg flex flex-wrap items-center gap-x-4 gap-y-2 rounded-card px-5 py-3.5">
               <Avatar name={k.appointee.name} src={k.appointee.avatarUrl} className="size-10 text-sm" />
               <span className="text-ok font-semibold">บรรจุแล้ว: {k.appointee.name}</span>
               <Pill tone={statusTone(k.appointee.status)}>{k.appointee.status}</Pill>
-              <Link href={`/people/${k.appointee.id}`} className="text-primary font-semibold underline-offset-2 hover:underline">ดู profile ›</Link>
-              <Link href="/org" className="text-primary font-semibold underline-offset-2 hover:underline">ดูในผังองค์กร ›</Link>
+              {can(role, "profile") ? <Link href={`/people/${k.appointee.id}`} className="text-primary font-semibold underline-offset-2 hover:underline">ดู profile ›</Link> : null}
+              {can(role, "org") ? <Link href="/org" className="text-primary font-semibold underline-offset-2 hover:underline">ดูในผังองค์กร ›</Link> : null}
             </div>
           ) : null}
 
@@ -56,12 +67,17 @@ export default async function CasePage({ params }: { params: Promise<{ no: strin
             </Card>
           ) : null}
 
-          {k.active.length > 1 ? <p className="text-muted text-[13px]">มี {k.active.length} งานที่ทำพร้อมกัน</p> : null}
+          {k.active.length ? (
+            <h2 className="text-ink-2 -mb-1 flex items-center gap-2 text-[13px] font-semibold">
+              สิ่งที่ต้องทำตอนนี้
+              {k.active.length > 1 ? <span className="text-muted font-normal">· {k.active.length} งานที่ทำพร้อมกัน</span> : null}
+            </h2>
+          ) : null}
           {k.active.map((s) => (
             <StepCard key={s.id} caseNo={k.no} step={s} channels={flow.channels} />
           ))}
 
-          {k.listsSearched ? (
+          {k.listsSearched && show.lists ? (
             <Card>
               <CardHeader title="บัญชีผู้สอบแข่งขันได้ที่ค้นพบ" subtitle="ผลค้นหาจากระบบของสำนักงาน ก.พ." aside={<MockTag>จำลองผลค้นหา</MockTag>} />
               <div className="border-line overflow-x-auto rounded-control border">
@@ -91,7 +107,7 @@ export default async function CasePage({ params }: { params: Promise<{ no: strin
             </Card>
           ) : null}
 
-          {k.candidates.length ? (
+          {k.candidates.length && show.candidates ? (
             <Card>
               <CardHeader
                 title={`รายชื่อจากเจ้าของบัญชี ${k.candidates.length} คน`}
@@ -126,9 +142,11 @@ export default async function CasePage({ params }: { params: Promise<{ no: strin
           ) : null}
         </div>
 
-        <Card>
-          <CardHeader title="ประวัติการดำเนินการ" subtitle={`${k.log.length} ขั้น · บันทึกเพิ่มได้อย่างเดียว แก้ย้อนหลังไม่ได้`} />
-          <ol className="relative flex flex-col">
+        {/* On a wide screen the history stays beside the work and scrolls on its own, newest first. */}
+        {show.history ? (
+        <Card className="xl:sticky xl:top-[88px] xl:flex xl:max-h-[calc(100dvh-112px)] xl:flex-col">
+          <CardHeader title="ประวัติการดำเนินการ" subtitle={`${k.log.length} ขั้น · ใหม่สุดอยู่บน · บันทึกเพิ่มได้อย่างเดียว แก้ย้อนหลังไม่ได้`} />
+          <ol className="relative -mr-3 flex flex-col overflow-y-auto overscroll-contain pr-3 [scrollbar-width:thin]">
             {k.log.map((e, i) => (
               <li key={`${e.box}-${i}`} className="relative flex gap-3 pb-4 last:pb-0">
                 {i < k.log.length - 1 ? <span className="bg-line absolute top-3 bottom-0 left-[5px] w-px" aria-hidden /> : null}
@@ -147,7 +165,14 @@ export default async function CasePage({ params }: { params: Promise<{ no: strin
             ))}
           </ol>
         </Card>
+        ) : null}
       </div>
+      {!show.candidates || !show.history ? (
+        <p className="text-muted flex items-center gap-2 text-xs">
+          <MockTag tip="ในระบบจริงสิทธิ์นี้มาจากบัญชีผู้ใช้ ในต้นแบบมาจากบทบาทที่เลือก">สิทธิ์ตามบทบาท</MockTag>
+          {ROLE_VIEWS[role].scope}
+        </p>
+      ) : null}
     </>
   )
 }

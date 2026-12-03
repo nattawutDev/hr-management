@@ -9,7 +9,7 @@ export default async function PeoplePage() {
   const [people, positions] = await Promise.all([api<PersonDto[]>("/profile/people"), api<PositionDto[]>("/org/positions")])
   return (
     <>
-      <PageHeader crumbs={[{ label: "ข้อมูลบุคลากร" }, { label: "ทะเบียนประวัติ" }]} title="ทะเบียนประวัติ" meta={<><span>{people.filter((p) => p.status !== "ออกจากราชการ").length} คน</span><MockTag>รายชื่อสมมติ</MockTag></>} />
+      <PageHeader crumbs={[{ label: "ทะเบียนประวัติ" }]} title="ทะเบียนประวัติ" meta={<><span>{people.filter((p) => p.status !== "ออกจากราชการ").length} คน</span><MockTag>รายชื่อสมมติ</MockTag></>} />
       <Card>
         <PeopleTable people={people} positions={positions} />
       </Card>

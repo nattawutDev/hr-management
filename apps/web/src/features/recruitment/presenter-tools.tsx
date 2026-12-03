@@ -7,7 +7,7 @@ import { autoRun } from "./actions"
 export function PresenterTools({ caseNo }: { caseNo: string }) {
   return (
     <details className="bg-sand border-warn-dot/40 rounded-control border px-3 py-2">
-      <summary className="text-warn flex items-center gap-2 text-[13px] font-semibold">
+      <summary className="text-warn flex items-center gap-2 text-[13px] font-semibold" data-tip="ทางลัดสำหรับผู้นำเสนอ: เดินงานข้ามหลายขั้นในคลิกเดียว (flow มี 61 กล่อง)">
         <FastForward className="size-4" aria-hidden />
         เครื่องมือผู้นำเสนอ
         <MockTag />

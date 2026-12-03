@@ -1,6 +1,7 @@
 import "server-only"
 import { DEFAULT_ROLE, ROLE_COOKIE, ROLE_HEADER, type ProblemDto, RoleKey } from "@mofhr/contracts"
 import { cookies } from "next/headers"
+import { notFound } from "next/navigation"
 
 const API_URL = process.env.API_URL ?? "http://127.0.0.1:3201"
 
@@ -29,4 +30,10 @@ export async function api<T>(path: string, init?: { method?: "GET" | "POST"; bod
     throw new ApiError(problem ?? { type: "urn:mofhr:unreachable", title: "ติดต่อระบบหลังบ้านไม่ได้", status: res.status, code: "unreachable" })
   }
   return (res.status === 204 ? undefined : await res.json()) as T
+}
+
+/** For a detail page: a 404 from the API becomes the not-found page; any other error is thrown on. */
+export function notFoundOn404(e: unknown): never {
+  if (e instanceof ApiError && e.problem.status === 404) notFound()
+  throw e
 }

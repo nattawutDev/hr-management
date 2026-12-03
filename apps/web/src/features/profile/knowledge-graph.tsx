@@ -2,6 +2,7 @@
 
 import type { PersonDetailDto, PositionDto } from "@mofhr/contracts"
 import { OTHER_DEPTS } from "@mofhr/contracts"
+import Link from "next/link"
 import { useState } from "react"
 import { cn } from "@/shared/lib/cn"
 
@@ -44,7 +45,7 @@ function buildNodes(person: PersonDetailDto, position: PositionDto | null): Grap
 }
 
 /** [mock] Personnel Knowledge Graph of the team's W7 screen: the person in the middle, what they connect to around. */
-export function KnowledgeGraph({ person, position }: { person: PersonDetailDto; position: PositionDto | null }) {
+export function KnowledgeGraph({ person, position, canSearch }: { person: PersonDetailDto; position: PositionDto | null; canSearch?: boolean }) {
   const [tab, setTab] = useState(TABS[0]!.key)
   const all = buildNodes(person, position)
   const kinds = TABS.find((t) => t.key === tab)?.kinds ?? null
@@ -88,16 +89,26 @@ export function KnowledgeGraph({ person, position }: { person: PersonDetailDto; 
             <line key={`${tab}-${i}`} x1={50} y1={50} x2={n.x} y2={n.y} className="stroke-faint" strokeWidth={1.25} vectorEffect="non-scaling-stroke" />
           ))}
         </svg>
-        {placed.map((n, i) => (
-          <span
-            key={`${tab}-${n.kind}-${i}`}
-            title={n.label}
-            className={cn("absolute h-8 -translate-x-1/2 -translate-y-1/2 truncate rounded-full px-3.5 text-[13px] leading-8 font-semibold whitespace-nowrap shadow-[0_1px_0_var(--line)]", KIND[n.kind].pill)}
-            style={{ left: `${n.x}%`, top: `${n.y}%`, maxWidth: `${n.maxW}%` }}
-          >
-            {n.label}
-          </span>
-        ))}
+        {placed.map((n, i) => {
+          const cls = cn("absolute h-8 -translate-x-1/2 -translate-y-1/2 truncate rounded-full px-3.5 text-[13px] leading-8 font-semibold whitespace-nowrap shadow-[0_1px_0_var(--line)]", KIND[n.kind].pill)
+          const style = { left: `${n.x}%`, top: `${n.y}%`, maxWidth: `${n.maxW}%` }
+          // A skill opens the skill search: who else, here or in another department, has it.
+          return n.kind === "skill" && canSearch ? (
+            <Link
+              key={`${tab}-${n.kind}-${i}`}
+              href={`/talent?skills=${encodeURIComponent(n.label)}`}
+              data-tip={`${n.label}\nคลิกเพื่อหาคนที่มีทักษะนี้ ใน สป.กค. และข้ามกรม`}
+              className={cn(cls, "hover:ring-ok-dot transition-shadow hover:ring-2")}
+              style={style}
+            >
+              {n.label}
+            </Link>
+          ) : (
+            <span key={`${tab}-${n.kind}-${i}`} data-tip={n.label} className={cls} style={style}>
+              {n.label}
+            </span>
+          )
+        })}
         <span className="bg-primary text-primary-fg absolute top-1/2 left-1/2 grid size-24 -translate-x-1/2 -translate-y-1/2 place-content-center rounded-full text-center shadow-[0_0_0_6px_var(--lavender-200)]">
           <span className="block max-w-20 truncate text-[15px] leading-[1.4] font-bold">{given}</span>
           <span className="text-lavender-300 block text-xs">(ศูนย์กลาง)</span>

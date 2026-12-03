@@ -1,5 +1,5 @@
 import type { DashboardDto } from "@mofhr/contracts"
-import { Armchair, CalendarClock, ClipboardList, Users } from "lucide-react"
+import { Armchair, CalendarClock, ChevronRight, ClipboardList, Users } from "lucide-react"
 import Link from "next/link"
 import type { ReactNode } from "react"
 import { api } from "@/shared/lib/api"
@@ -9,7 +9,7 @@ import { MockTag, Pill } from "@/shared/ui/pill"
 
 function Tile({ icon, label, value, unit }: { icon: ReactNode; label: string; value: number; unit: string }) {
   return (
-    <div className="bg-surface border-line rounded-card flex items-center gap-4 border px-5 py-4">
+    <div className="glass border-glass-edge shadow-soft rounded-card flex items-center gap-4 border px-5 py-4">
       <span className="bg-info-bg text-primary grid size-14 shrink-0 place-items-center rounded-full">{icon}</span>
       <span>
         <span className="text-muted block text-[13px]">{label}</span>
@@ -62,8 +62,8 @@ export default async function DashboardPage() {
                 </thead>
                 <tbody className="divide-line divide-y">
                   {d.retiring.map((r) => (
-                    <tr key={r.id}>
-                      <td className="px-3 py-2.5"><Link href={`/people/${r.id}`} className="text-primary font-semibold underline-offset-2 hover:underline">{r.name}</Link></td>
+                    <tr key={r.id} className="row-link">
+                      <td className="px-3 py-2.5"><Link href={`/people/${r.id}`} className="row-target text-primary font-semibold">{r.name}</Link></td>
                       <td className="px-3 py-2.5">{r.title}</td>
                       <td className="px-3 py-2.5 tabular-nums">พ.ศ. {r.yearBe}</td>
                     </tr>
@@ -81,11 +81,14 @@ export default async function DashboardPage() {
         {d.cases.length ? (
           <ul className="divide-line divide-y">
             {d.cases.map((c) => (
-              <li key={c.no} className="flex flex-wrap items-center gap-x-4 gap-y-1 py-3 text-[13px]">
-                <Link href={`/recruitment/${c.no}`} className="text-primary font-semibold underline-offset-2 hover:underline">{c.no}</Link>
-                <span className="min-w-[200px] flex-1 font-medium">{c.position.fullTitle}</span>
-                <span className="text-muted">{c.stageName}</span>
-                <Pill tone="warn">รอ {c.waitingFor.join(" · ")}</Pill>
+              <li key={c.no}>
+                <Link href={`/recruitment/${c.no}`} className="group hover:bg-selected -mx-3 flex flex-wrap items-center gap-x-4 gap-y-1 rounded-control px-3 py-3 text-[13px] transition-colors">
+                  <span className="text-primary font-semibold">{c.no}</span>
+                  <span className="min-w-[200px] flex-1 font-medium">{c.position.fullTitle}</span>
+                  <span className="text-muted">{c.stageName}</span>
+                  <Pill tone="warn">รอ {c.waitingFor.join(" · ")}</Pill>
+                  <ChevronRight className="text-faint group-hover:text-primary size-4 transition-[color,translate] group-hover:translate-x-0.5" aria-hidden />
+                </Link>
               </li>
             ))}
           </ul>

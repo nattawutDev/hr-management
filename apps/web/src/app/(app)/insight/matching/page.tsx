@@ -1,73 +1,70 @@
-import type { MatchDto } from "@mofhr/contracts"
-import { Briefcase } from "lucide-react"
-import Link from "next/link"
-import { ScoreRing } from "@/features/insight/score-ring"
-import { api } from "@/shared/lib/api"
-import { cn } from "@/shared/lib/cn"
-import { Avatar } from "@/shared/ui/avatar"
-import { Banner } from "@/shared/ui/banner"
-import { Card, CardHeader } from "@/shared/ui/card"
+import type { MatchDto, RoleKey } from "@mofhr/contracts"
+import { Building2 } from "lucide-react"
+import { CandidateList } from "@/features/insight/match-candidates"
+import { ChannelRow } from "@/features/insight/match-channels"
+import { CompareTable } from "@/features/insight/match-compare"
+import { MatchDetail } from "@/features/insight/match-detail"
+import { GrowthPanel } from "@/features/insight/match-growth"
+import { VacancyStrip } from "@/features/insight/match-vacancies"
+import { PrintButton } from "@/features/profile/print-button"
+import { can } from "@/features/shell/role-views"
+import { api, currentRole } from "@/shared/lib/api"
+import { LinkButton } from "@/shared/ui/button"
+import { Card } from "@/shared/ui/card"
 import { PageHeader } from "@/shared/ui/page-header"
-import { MockTag, Pill } from "@/shared/ui/pill"
+import { MockTag } from "@/shared/ui/pill"
 
-export default async function MatchingPage({ searchParams }: { searchParams: Promise<{ position?: string }> }) {
-  const { position } = await searchParams
-  const m = await api<MatchDto>(`/insight/matching${position ? `?position=${encodeURIComponent(position)}` : ""}`)
+const MAY_START: RoleKey[] = ["div", "hr"]
+
+/**
+ * Position matching, end to end: pick a vacant post → who fits it (in สป.กค. and across the ministry) and why →
+ * their gaps and ladder → side by side → the way to fill it, with the real action (open or start the case).
+ * Layout follows the team's Figma J03-6. [mock] Concept page: the post profiles and other departments' staff are
+ * invented, and the score comes from open rules, not a model.
+ */
+export default async function MatchingPage({ searchParams }: { searchParams: Promise<{ position?: string; pick?: string }> }) {
+  const { position, pick } = await searchParams
+  const qs = new URLSearchParams()
+  if (position) qs.set("position", position)
+  if (pick) qs.set("pick", pick)
+  const [m, role] = await Promise.all([api<MatchDto>(`/insight/matching${qs.size ? `?${qs.toString()}` : ""}`), currentRole()])
+
   return (
     <>
-      <PageHeader crumbs={[{ label: "ตัวอย่างแนวคิด" }, { label: "จับคู่ตำแหน่ง" }]} title="ระบบจับคู่ตำแหน่ง" actions={<MockTag>ตัวอย่างแนวคิด ยังไม่มีใน flow ของ SA</MockTag>} />
-      <Banner tone="warn">คะแนนในหน้านี้เป็นค่าสมมติ ยังไม่มีการคำนวณจริง ใช้เพื่อให้เห็นภาพหน้าจอเท่านั้น</Banner>
+      <PageHeader
+        crumbs={[{ label: "สรรหาและบรรจุ", href: can(role, "recruitment") ? "/recruitment" : undefined }, { label: "จับคู่ตำแหน่งว่าง" }]}
+        title="จับคู่บุคลากรกับตำแหน่งว่าง"
+        meta={
+          <>
+            <span>เสนอผู้ที่เหมาะสมพร้อมเหตุผล ทั้งใน สป.กค. และข้ามกรม แล้วแนะนำช่องทางสรรหา</span>
+            <MockTag tip={"ตัวอย่างแนวคิด ยังไม่มีใน flow ของ SA\nคะแนนคิดจากเกณฑ์เปิดเผย 4 ด้านบนข้อมูลสาธิต ไม่ใช่โมเดล AI\nทักษะที่ตำแหน่งต้องการและบุคลากรกรมอื่นเป็นข้อมูลสมมติ"}>ตัวอย่างแนวคิด · ข้อมูลสาธิต</MockTag>
+          </>
+        }
+        actions={m.position ? <PrintButton label="ส่งออก Shortlist" tip="พิมพ์หรือบันทึกหน้านี้เป็น PDF" /> : null}
+      />
+
       {m.position ? (
-        <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
-          <Card>
-            <CardHeader title="ผู้ที่เหมาะสม" subtitle="บุคลากรภายในที่ใกล้เคียงกับตำแหน่งที่เลือก" />
-            <ol className="flex flex-col gap-3">
-              {m.picks.map((p, i) => (
-                <li key={p.person.id} className="border-line relative flex items-center gap-4 rounded-control border py-3 pr-4 pl-12">
-                  <span className="bg-accent text-primary-fg absolute top-0 left-3 grid h-8 w-6 place-items-center rounded-b text-xs font-bold">{i + 1}</span>
-                  <Avatar name={p.person.name} src={p.person.avatarUrl} className="size-14 text-lg" />
-                  <span className="min-w-0 flex-1">
-                    <Link href={`/people/${p.person.id}`} className="font-semibold underline-offset-2 hover:underline">{p.person.name}</Link>
-                    <span className="text-muted block text-[13px]">{p.title}</span>
-                    <Pill tone="info" dot={false} className="mt-1">{p.unitName}</Pill>
-                  </span>
-                  <span className="text-center">
-                    <ScoreRing value={p.score} label="ความเหมาะสม" />
-                    <span className="text-muted block text-xs">ความเหมาะสม</span>
-                  </span>
-                </li>
-              ))}
-              {m.picks.length ? null : <li className="text-muted text-[13px]">ไม่มีข้อมูลตัวอย่างสำหรับตำแหน่งนี้</li>}
-            </ol>
-          </Card>
-          <Card>
-            <CardHeader title="การจับคู่ตำแหน่ง" subtitle="เลือกตำแหน่งว่างเพื่อดูผู้ที่ใกล้เคียง" />
-            <ul className="flex flex-col gap-2">
-              {m.vacancies.map((v) => (
-                <li key={v.no}>
-                  <Link href={`/insight/matching?position=${v.no}`} className={cn("flex items-center gap-3 rounded-control border px-4 py-3", v.no === m.position!.no ? "border-primary bg-selected" : "border-line hover:bg-surface-muted")}>
-                    <span className="bg-info-bg text-primary grid size-10 shrink-0 place-items-center rounded-full"><Briefcase className="size-5" aria-hidden /></span>
-                    <span className="min-w-0 flex-1">
-                      <span className="block font-semibold">{v.fullTitle}</span>
-                      <span className="text-muted block text-[13px]">{v.unitName} · เลขที่ {v.no}</span>
-                    </span>
-                    {v.caseNo ? <Pill tone="warn">กำลังสรรหา {v.caseNo}</Pill> : <Pill tone="neutral">ว่าง</Pill>}
-                  </Link>
-                </li>
-              ))}
-            </ul>
-            {m.picks[0] ? (
-              <div className="mt-6 flex flex-col items-center gap-2">
-                <Pill tone="info" dot={false}>ผลการจับคู่</Pill>
-                <ScoreRing value={m.picks[0].score} size={150} label="Compatibility Score" />
-                <p className="font-semibold">Compatibility Score</p>
-                <p className="text-muted text-[13px]">{m.picks[0].person.name} กับ {m.position.fullTitle}</p>
-              </div>
-            ) : null}
-          </Card>
-        </div>
+        <>
+          <VacancyStrip vacancies={m.vacancies} at={m.position.no} />
+          <ChannelRow channels={m.channels} position={m.position} canStart={MAY_START.includes(role)} />
+          <div className="grid items-start gap-4 lg:grid-cols-2 xl:grid-cols-[minmax(0,0.95fr)_minmax(0,1.15fr)_minmax(0,0.95fr)]">
+            <CandidateList m={m} position={m.position.no} />
+            <MatchDetail m={m} position={m.position} c={m.pick} canProfile={can(role, "profile")} />
+            <div className="lg:col-span-2 xl:col-span-1">
+              <GrowthPanel m={m} position={m.position} c={m.pick} canTalent={can(role, "talent")} />
+            </div>
+          </div>
+          <CompareTable m={m} position={m.position.no} />
+        </>
       ) : (
-        <Card><p className="text-muted">ตอนนี้ไม่มีตำแหน่งว่าง</p></Card>
+        <Card className="flex flex-col items-center gap-3 py-10 text-center">
+          <Building2 className="text-faint size-9" aria-hidden />
+          <p className="font-semibold">ตอนนี้ไม่มีตำแหน่งว่าง</p>
+          <p className="text-muted text-[13px]">ทุกตำแหน่งในโครงสร้างมีผู้ครองอยู่ ระบบจะจับคู่ให้เมื่อมีตำแหน่งว่าง</p>
+          <LinkButton href="/org" size="sm">
+            ดูโครงสร้างและอัตรากำลัง
+          </LinkButton>
+        </Card>
       )}
     </>
   )

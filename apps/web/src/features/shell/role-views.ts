@@ -1,0 +1,71 @@
+import type { RoleKey } from "@mofhr/contracts"
+
+/**
+ * What each role sees. [mock] The POC has no sign-in: the role comes from the demo switcher. In the real
+ * system the same table would come from the person's rights, and the API would enforce it on every read too
+ * (today it does for the cross-department talent search only).
+ *
+ * Kept in one place so the lead can move a page in or out of a role in one line.
+ */
+export type PageKey = "home" | "tasks" | "people" | "profile" | "talent" | "org" | "recruitment" | "case" | "matching" | "dashboard"
+
+/** staff: the office's own side · exec: the head of the agency · partner: outside agencies · applicant: the person applying. */
+export type Space = "staff" | "exec" | "committee" | "partner" | "applicant"
+
+export interface RoleView {
+  space: Space
+  /** Short name for the header pill. */
+  short: string
+  /** One line on whose screen this is, under the greeting. */
+  scope: string
+  pages: PageKey[]
+  /** Parts of a recruitment case this role sees. */
+  caseView: { candidates: boolean; lists: boolean; history: boolean }
+  /** May see which steps wait for other roles (the presenter's map of the flow). */
+  seesOthersQueue: boolean
+}
+
+const ALL: PageKey[] = ["home", "tasks", "people", "profile", "talent", "org", "recruitment", "case", "matching", "dashboard"]
+const FULL_CASE = { candidates: true, lists: true, history: true }
+
+export const ROLE_VIEWS: Record<RoleKey, RoleView> = {
+  hr: { space: "staff", short: "สบค.", scope: "เห็นทุกส่วนของระบบ ในฐานะเจ้าของงานสรรหา", pages: ALL, caseView: FULL_CASE, seesOthersQueue: true },
+  div: { space: "staff", short: "กอง / สำนัก", scope: "เห็นโครงสร้าง ตำแหน่ง บุคลากร และงานสรรหาของหน่วยงาน", pages: ["home", "tasks", "people", "profile", "talent", "org", "recruitment", "case"], caseView: FULL_CASE, seesOthersQueue: true },
+  head: { space: "exec", short: "ผู้บริหาร", scope: "เห็นภาพรวมผู้บริหาร งานที่รออนุมัติ และข้อมูลทั้งหมดเพื่อตัดสินใจ", pages: ALL, caseView: FULL_CASE, seesOthersQueue: true },
+  board: { space: "committee", short: "คณะกรรมการ", scope: "เห็นเฉพาะงานสรรหาที่ต้องประเมิน", pages: ["home", "tasks", "recruitment", "case"], caseView: FULL_CASE, seesOthersQueue: false },
+  owner: { space: "partner", short: "เจ้าของบัญชี", scope: "หน่วยงานภายนอก เห็นเฉพาะคำขอใช้บัญชีที่ส่งถึงหน่วยงานของคุณ", pages: ["home", "tasks", "case"], caseView: { candidates: true, lists: true, history: false }, seesOthersQueue: false },
+  ocsc: { space: "partner", short: "ก.พ.", scope: "หน่วยงานภายนอก เห็นเฉพาะรายงานผลการคัดเลือกที่ส่งถึง ก.พ.", pages: ["home", "tasks", "case"], caseView: { candidates: true, lists: false, history: false }, seesOthersQueue: false },
+  cand: { space: "applicant", short: "ผู้สมัคร", scope: "เห็นเฉพาะขั้นตอนของตัวเอง ไม่เห็นข้อมูลของผู้สมัครคนอื่น", pages: ["home", "tasks", "case"], caseView: { candidates: false, lists: false, history: false }, seesOthersQueue: false },
+}
+
+/** Which page an address is. Unknown addresses are left to the router (404). */
+export function pageOf(path: string): PageKey | null {
+  if (path === "/") return "home"
+  if (path === "/tasks") return "tasks"
+  if (path === "/people") return "people"
+  if (path.startsWith("/people/")) return "profile"
+  if (path === "/talent") return "talent"
+  if (path === "/org") return "org"
+  if (path === "/recruitment") return "recruitment"
+  if (path.startsWith("/recruitment/")) return "case"
+  if (path === "/insight/matching") return "matching"
+  if (path === "/insight/dashboard") return "dashboard"
+  return null
+}
+
+export function can(role: RoleKey, page: PageKey): boolean {
+  return ROLE_VIEWS[role].pages.includes(page)
+}
+
+export const PAGE_NAMES: Record<PageKey, string> = {
+  home: "หน้าหลัก",
+  tasks: "งานของฉัน",
+  people: "ทะเบียนประวัติ",
+  profile: "โปรไฟล์บุคลากร",
+  talent: "ค้นหาตามทักษะ",
+  org: "โครงสร้างและอัตรากำลัง",
+  recruitment: "รายการงานสรรหา",
+  case: "งานสรรหา",
+  matching: "จับคู่ตำแหน่งว่าง",
+  dashboard: "ภาพรวมผู้บริหาร",
+}

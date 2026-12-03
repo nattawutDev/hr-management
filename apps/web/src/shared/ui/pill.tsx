@@ -13,9 +13,9 @@ const TONE: Record<Tone, { box: string; dot: string }> = {
 }
 
 /** A status in words, with a dot so the tone is never carried by colour alone. */
-export function Pill({ tone = "neutral", dot = true, children, className }: { tone?: Tone; dot?: boolean; children: ReactNode; className?: string }) {
+export function Pill({ tone = "neutral", dot = true, children, className, ...rest }: { tone?: Tone; dot?: boolean; children: ReactNode; className?: string; "data-tip"?: string }) {
   return (
-    <span className={cn("inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-semibold whitespace-nowrap", TONE[tone].box, className)}>
+    <span className={cn("inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-semibold whitespace-nowrap", TONE[tone].box, className)} {...rest}>
       {dot ? <span className={cn("size-1.5 rounded-full", TONE[tone].dot)} aria-hidden /> : null}
       {children}
     </span>
@@ -34,14 +34,18 @@ const TAG: Record<TagTone, string> = {
 }
 
 /** A square-cornered label (the Figma "Tag"): a kind or a category, not a status. Statuses use Pill. */
-export function Tag({ tone = "neutral", children, className }: { tone?: TagTone; children: ReactNode; className?: string }) {
-  return <span className={cn("rounded-tag inline-flex items-center gap-1 px-2 py-0.5 text-xs leading-[1.6] font-semibold whitespace-nowrap", TAG[tone], className)}>{children}</span>
+export function Tag({ tone = "neutral", children, className, ...rest }: { tone?: TagTone; children: ReactNode; className?: string; "data-tip"?: string }) {
+  return (
+    <span className={cn("rounded-tag inline-flex items-center gap-1 px-2 py-0.5 text-xs leading-[1.6] font-semibold whitespace-nowrap", TAG[tone], className)} {...rest}>
+      {children}
+    </span>
+  )
 }
 
 /** Marks anything that is not the real thing yet: invented data, a simulated system, a concept page. */
-export function MockTag({ children = "จำลอง" }: { children?: ReactNode }) {
+export function MockTag({ children = "จำลอง", tip = "ส่วนนี้เป็นข้อมูลหรือระบบจำลองเพื่อสาธิต ยังไม่ใช่ของจริง" }: { children?: ReactNode; tip?: string }) {
   return (
-    <Pill tone="mock" dot={false}>
+    <Pill tone="mock" dot={false} className="cursor-help" data-tip={tip}>
       {children}
     </Pill>
   )

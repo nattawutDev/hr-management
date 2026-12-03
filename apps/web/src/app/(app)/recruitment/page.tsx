@@ -1,4 +1,5 @@
 import type { CaseSummaryDto, FlowInfoDto } from "@mofhr/contracts"
+import { ChevronRight, Plus } from "lucide-react"
 import Link from "next/link"
 import { api } from "@/shared/lib/api"
 import { thDate } from "@/shared/lib/format"
@@ -13,7 +14,7 @@ export default async function RecruitmentPage() {
   const open = cases.filter((c) => c.status === "open")
   return (
     <>
-      <PageHeader crumbs={[{ label: "สรรหาและบรรจุ" }]} title="งานสรรหา" actions={<LinkButton href="/org" variant="primary">เริ่มจากตำแหน่งว่าง</LinkButton>} />
+      <PageHeader crumbs={[{ label: "สรรหาและบรรจุ" }]} title="งานสรรหา" actions={<LinkButton href="/org" variant="primary"><Plus className="size-4" aria-hidden />เริ่มจากตำแหน่งว่าง</LinkButton>} />
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
         <StatCard label="งานสรรหาทั้งหมด" value={cases.length} />
         <StatCard label="กำลังดำเนินการ" value={open.length}>{open.length ? <Pill tone="warn">รอดำเนินการ</Pill> : null}</StatCard>
@@ -24,7 +25,7 @@ export default async function RecruitmentPage() {
         ต้นแบบนี้เดินได้เฉพาะช่องทาง (ก) คัดเลือกจากบัญชีผู้สอบแข่งขันได้ ข้อความและเส้นทางของทุกขั้นตอนดึงจากไฟล์ {flow.source.join(" และ ")} ของ SA
       </Banner>
       <Card>
-        <CardHeader title="รายการงานสรรหา" />
+        <CardHeader title="รายการงานสรรหา" subtitle="คลิกแถวเพื่อเปิดงานสรรหา" />
         <div className="border-line overflow-x-auto rounded-control border">
           <table className="w-full min-w-[760px] text-[13px]">
             <thead className="bg-surface-muted text-muted text-left text-xs">
@@ -35,21 +36,23 @@ export default async function RecruitmentPage() {
                 <th className="px-3 py-2 font-semibold">อยู่ที่ช่วง</th>
                 <th className="px-3 py-2 font-semibold">สถานะ</th>
                 <th className="px-3 py-2 font-semibold">เปิดเมื่อ</th>
+                <th className="w-8 px-3 py-2" />
               </tr>
             </thead>
             <tbody className="divide-line divide-y">
               {cases.map((c) => (
-                <tr key={c.no}>
-                  <td className="px-3 py-2.5">
-                    <Link href={`/recruitment/${c.no}`} className="text-primary font-semibold underline-offset-2 hover:underline">{c.no}</Link>
+                <tr key={c.no} className="row-link group">
+                  <td className="px-3 py-3">
+                    <Link href={`/recruitment/${c.no}`} className="row-target text-primary font-semibold">{c.no}</Link>
                   </td>
-                  <td className="px-3 py-2.5 font-medium">{c.position.fullTitle}</td>
-                  <td className="px-3 py-2.5">{c.position.unitName}</td>
-                  <td className="px-3 py-2.5">
+                  <td className="px-3 py-3 font-medium">{c.position.fullTitle}</td>
+                  <td className="px-3 py-3">{c.position.unitName}</td>
+                  <td className="px-3 py-3">
                     {c.stageName} <span className="text-muted font-mono text-xs">{c.tokens.join(" · ")}</span>
                   </td>
-                  <td className="px-3 py-2.5">{c.status === "open" ? <Pill tone="warn">รอ {c.waitingFor.join(" · ")}</Pill> : <Pill tone="neutral">ปิดแล้ว</Pill>}</td>
-                  <td className="px-3 py-2.5 tabular-nums">{thDate(c.openedAt)}</td>
+                  <td className="px-3 py-3">{c.status === "open" ? <Pill tone="warn">รอ {c.waitingFor.join(" · ")}</Pill> : <Pill tone="neutral">ปิดแล้ว</Pill>}</td>
+                  <td className="px-3 py-3 tabular-nums">{thDate(c.openedAt)}</td>
+                  <td className="px-3 py-3"><ChevronRight className="text-faint group-hover:text-primary size-4 transition-[color,translate] group-hover:translate-x-0.5" aria-hidden /></td>
                 </tr>
               ))}
             </tbody>

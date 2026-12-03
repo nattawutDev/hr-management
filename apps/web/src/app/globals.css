@@ -29,20 +29,66 @@
   --color-danger-dot: var(--danger-dot);
   --color-danger-bg: var(--danger-bg);
   --color-sand: var(--sand-100);
+  --color-sky: var(--sky-300);
+  --color-navy-900: var(--navy-900);
+  --color-navy-700: var(--navy-700);
+  --color-glass: var(--glass);
+  --color-glass-strong: var(--glass-strong);
+  --color-glass-edge: var(--glass-edge);
+  --color-glass-line: var(--glass-line);
+  --color-glass-dark: var(--glass-dark);
+  --color-glass-dark-hover: var(--glass-dark-hover);
+  --color-glass-dark-edge: var(--glass-dark-edge);
   --font-sans: var(--font-plex), "Noto Sans Thai", "Leelawadee UI", Tahoma, sans-serif;
   --font-mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
-  --radius-card: 12px;
-  --radius-control: 8px;
+  --radius-card: 14px;
+  --radius-control: 10px;
   --radius-tag: 4px;
+  --radius-hero: 22px;
+  --shadow-soft: var(--elev-soft);
+  --shadow-raised: var(--elev-raised);
+  --shadow-float: var(--elev-float);
+  --ease-fluid: var(--motion-ease);
+}
+
+/* Frosted glass: the page behind shows through, blurred. Light chrome uses `glass`; on the navy hero, `glass-dark`. */
+@utility glass {
+  background-color: var(--glass);
+  -webkit-backdrop-filter: blur(22px) saturate(180%);
+  backdrop-filter: blur(22px) saturate(180%);
+}
+@utility glass-strong {
+  background-color: var(--glass-strong);
+  -webkit-backdrop-filter: blur(28px) saturate(190%);
+  backdrop-filter: blur(28px) saturate(190%);
+}
+@utility glass-dark {
+  background-color: var(--glass-dark);
+  -webkit-backdrop-filter: blur(16px) saturate(160%);
+  backdrop-filter: blur(16px) saturate(160%);
 }
 
 @layer base {
   html {
     @apply font-sans;
+    scroll-behavior: smooth;
   }
   /* Thai tone marks need room: line-height never drops below 1.5 for running text. */
   body {
     @apply bg-bg text-ink text-sm leading-[1.6] antialiased;
+    min-height: 100dvh;
+  }
+  /* Soft blurred light behind every page — the depth the glass surfaces float on. */
+  body::before {
+    content: "";
+    position: fixed;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+    background:
+      radial-gradient(42rem 30rem at 4% -8%, var(--aura-1), transparent 70%),
+      radial-gradient(38rem 28rem at 98% 2%, var(--aura-2), transparent 70%),
+      radial-gradient(48rem 32rem at 55% 112%, var(--aura-3), transparent 72%);
   }
   h1,
   h2,
@@ -59,6 +105,303 @@
   }
   button:disabled {
     cursor: not-allowed;
+  }
+  [popover] {
+    color: inherit;
+  }
+}
+
+@media print {
+  body::before {
+    display: none;
+  }
+}
+
+/* ── Page entrance: each block of a page rises in, a beat apart. Only new blocks animate,
+      so a server action that re-renders the page in place does not replay it. ── */
+@keyframes page-rise {
+  from {
+    opacity: 0;
+    translate: 0 10px;
+  }
+}
+.page > * {
+  animation: page-rise var(--motion-slow) var(--motion-ease) backwards;
+}
+.page > :nth-child(2) {
+  animation-delay: 40ms;
+}
+.page > :nth-child(3) {
+  animation-delay: 80ms;
+}
+.page > :nth-child(4) {
+  animation-delay: 120ms;
+}
+.page > :nth-child(n + 5) {
+  animation-delay: 160ms;
+}
+
+/* ── Loading skeleton ── */
+@keyframes shimmer {
+  to {
+    background-position: -200% 0;
+  }
+}
+.skeleton {
+  background: linear-gradient(90deg, var(--grey-100) 0%, var(--grey-200) 40%, var(--grey-100) 80%);
+  background-size: 200% 100%;
+  animation: shimmer 1.4s linear infinite;
+  border-radius: var(--radius-tag);
+}
+
+/* LinkPending: a short bar running along a link while its page is on the way. */
+@keyframes link-run {
+  from {
+    translate: -100% 0;
+  }
+  to {
+    translate: 300% 0;
+  }
+}
+
+/* ── A table row that opens something: the whole row is the target ── */
+.row-link {
+  position: relative;
+  transition: background-color var(--motion-fast) ease;
+}
+.row-link:hover {
+  background-color: var(--selected-bg);
+}
+.row-link:has(.row-target:focus-visible) {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+.row-link .row-target::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+}
+.row-link .row-target:focus-visible {
+  outline: none;
+}
+
+/* ── Native popovers (menus, the mobile sheet): fade and settle in, scrim blurs the page ── */
+.pop {
+  inset: auto;
+  margin: 0;
+  border: 0;
+  padding: 0;
+  background: transparent;
+  overflow: visible;
+  opacity: 0;
+  translate: 0 -6px;
+  scale: 0.98;
+  transform-origin: top right;
+  transition:
+    opacity var(--motion-base) var(--motion-ease),
+    translate var(--motion-base) var(--motion-ease),
+    scale var(--motion-base) var(--motion-ease),
+    overlay var(--motion-base) allow-discrete,
+    display var(--motion-base) allow-discrete;
+}
+.pop:popover-open {
+  opacity: 1;
+  translate: 0 0;
+  scale: 1;
+}
+@starting-style {
+  .pop:popover-open {
+    opacity: 0;
+    translate: 0 -6px;
+    scale: 0.98;
+  }
+}
+
+.sheet {
+  inset: 0 auto 0 0;
+  margin: 0;
+  border: 0;
+  padding: 0;
+  height: 100dvh;
+  max-height: none;
+  width: min(360px, 88vw);
+  background: transparent;
+  translate: -100% 0;
+  transition:
+    translate var(--motion-slow) var(--motion-ease),
+    overlay var(--motion-slow) allow-discrete,
+    display var(--motion-slow) allow-discrete;
+}
+.sheet:popover-open {
+  translate: 0 0;
+}
+@starting-style {
+  .sheet:popover-open {
+    translate: -100% 0;
+  }
+}
+.sheet::backdrop,
+.pop-scrim::backdrop {
+  background: var(--scrim);
+  -webkit-backdrop-filter: blur(6px);
+  backdrop-filter: blur(6px);
+  opacity: 0;
+  transition:
+    opacity var(--motion-base) ease,
+    overlay var(--motion-base) allow-discrete,
+    display var(--motion-base) allow-discrete;
+}
+.sheet:popover-open::backdrop,
+.pop-scrim:popover-open::backdrop {
+  opacity: 1;
+}
+@starting-style {
+  .sheet:popover-open::backdrop,
+  .pop-scrim:popover-open::backdrop {
+    opacity: 0;
+  }
+}
+
+/* The bell rings twice when work arrives for the current role. */
+@keyframes bell {
+  0%,
+  24%,
+  100% {
+    rotate: 0deg;
+  }
+  4% {
+    rotate: 14deg;
+  }
+  9% {
+    rotate: -12deg;
+  }
+  14% {
+    rotate: 8deg;
+  }
+  19% {
+    rotate: -4deg;
+  }
+}
+
+.bell-ring {
+  transform-origin: top center;
+  animation: bell 2.4s ease-in-out 1s 2;
+}
+
+/* ── Tooltip (TooltipLayer): dark frosted bubble, fades in and settles from the side it opens on ── */
+.tip {
+  position: fixed;
+  inset: auto;
+  margin: 0;
+  border: 0;
+  max-width: 300px;
+  padding: 7px 11px;
+  border-radius: var(--radius-control);
+  background: var(--tip-bg);
+  color: var(--tip-fg);
+  -webkit-backdrop-filter: blur(14px) saturate(160%);
+  backdrop-filter: blur(14px) saturate(160%);
+  box-shadow: var(--elev-float);
+  font-size: 12.5px;
+  line-height: 1.55;
+  font-weight: 500;
+  white-space: pre-line;
+  pointer-events: none;
+  opacity: 0;
+  translate: 0 -3px;
+  transition:
+    opacity var(--motion-fast) ease,
+    translate var(--motion-fast) var(--motion-ease),
+    overlay var(--motion-fast) allow-discrete,
+    display var(--motion-fast) allow-discrete;
+}
+.tip[data-side="top"] {
+  translate: 0 3px;
+}
+.tip:popover-open {
+  opacity: 1;
+  translate: 0 0;
+}
+@starting-style {
+  .tip:popover-open {
+    opacity: 0;
+  }
+}
+
+/* ── ⌘K search: a modal dialog high on the screen, page blurred behind ── */
+.palette {
+  margin: 14vh auto auto;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  max-height: none;
+  overflow: visible;
+  opacity: 0;
+  translate: 0 -8px;
+  scale: 0.98;
+  transition:
+    opacity var(--motion-base) var(--motion-ease),
+    translate var(--motion-base) var(--motion-ease),
+    scale var(--motion-base) var(--motion-ease),
+    overlay var(--motion-base) allow-discrete,
+    display var(--motion-base) allow-discrete;
+}
+.palette[open] {
+  opacity: 1;
+  translate: 0 0;
+  scale: 1;
+}
+@starting-style {
+  .palette[open] {
+    opacity: 0;
+    translate: 0 -8px;
+    scale: 0.98;
+  }
+}
+.palette::backdrop {
+  background: var(--scrim);
+  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
+  opacity: 0;
+  transition:
+    opacity var(--motion-base) ease,
+    overlay var(--motion-base) allow-discrete,
+    display var(--motion-base) allow-discrete;
+}
+.palette[open]::backdrop {
+  opacity: 1;
+}
+@starting-style {
+  .palette[open]::backdrop {
+    opacity: 0;
+  }
+}
+
+/* ── Hero orbs: big blurred lights on the navy hero ── */
+.orb {
+  position: absolute;
+  border-radius: 9999px;
+  filter: blur(48px);
+  pointer-events: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  .page > *,
+  .skeleton,
+  .bell-ring {
+    animation: none;
+  }
+  .pop,
+  .tip,
+  .palette,
+  .palette::backdrop,
+  .sheet,
+  .sheet::backdrop,
+  .pop-scrim::backdrop {
+    transition: none;
   }
 }
 

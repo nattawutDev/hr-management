@@ -41,4 +41,4 @@ New migration: change `apps/api/prisma/schema.prisma`, write the SQL into a new 
 
 ## Not done yet
 
-Lint rules that enforce the module boundaries · OpenAPI · audit table beyond the case log · unit tests for the API's services and any test for the web (the flow itself is covered: `pnpm test` for the state machine, `pnpm e2e` through the running API) · forms specific to each step (every step is one card with a confirm or a choice) · real sign-in.
+Lint rules that enforce the module boundaries · OpenAPI · audit table beyond the case log · unit tests for most of the API's services and any test for the web (covered: the flow's state machine and the position-matching rules by `pnpm test`, the flow through the running API by `pnpm e2e`) · forms specific to each step (every step is one card with a confirm or a choice) · real sign-in.

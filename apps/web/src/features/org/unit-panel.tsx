@@ -4,7 +4,7 @@
 // selected unit's own positions, each one a filled seat (the occupant) or a vacant slot.
 
 import type { PositionDto, RoleKey, UnitDto } from "@mofhr/contracts"
-import { ChevronRight } from "lucide-react"
+import { ChevronRight, GitCompareArrows } from "lucide-react"
 import Link from "next/link"
 import { startCase } from "@/features/recruitment/actions"
 import { cn } from "@/shared/lib/cn"
@@ -15,7 +15,7 @@ import { SubmitButton } from "@/shared/ui/submit-button"
 const MAY_START: RoleKey[] = ["div", "hr"]
 const LINK = "text-primary font-medium underline-offset-2 hover:underline"
 
-export function UnitPanel({ unit, role }: { unit: UnitDto; role: RoleKey }) {
+export function UnitPanel({ unit, role, canMatch = false }: { unit: UnitDto; role: RoleKey; canMatch?: boolean }) {
   return (
     <section aria-label={`ตำแหน่งใน ${unit.name}`} id="org-unit-panel" className="scroll-mt-4">
       <h3 className="text-[15px]">
@@ -24,7 +24,7 @@ export function UnitPanel({ unit, role }: { unit: UnitDto; role: RoleKey }) {
       {unit.positions.length ? (
         <ul className="divide-line mt-2 divide-y">
           {unit.positions.map((p) => (
-            <PositionRow key={p.no} p={p} canStart={MAY_START.includes(role)} />
+            <PositionRow key={p.no} p={p} canStart={MAY_START.includes(role)} canMatch={canMatch} />
           ))}
         </ul>
       ) : (
@@ -36,7 +36,7 @@ export function UnitPanel({ unit, role }: { unit: UnitDto; role: RoleKey }) {
 
 /** One position: the occupant when filled; a "ว่าง" slot when vacant, with the case it is being recruited by or the
  *  button that starts one. */
-function PositionRow({ p, canStart }: { p: PositionDto; canStart: boolean }) {
+function PositionRow({ p, canStart, canMatch }: { p: PositionDto; canStart: boolean; canMatch: boolean }) {
   return (
     <li className={cn("flex flex-wrap items-center gap-x-4 gap-y-1 px-2 py-2.5", !p.occupant && "bg-warn-bg/40 rounded-control")}>
       <span className="text-muted w-9 font-mono text-xs">{p.no}</span>
@@ -59,21 +59,33 @@ function PositionRow({ p, canStart }: { p: PositionDto; canStart: boolean }) {
           <Link href={`/recruitment/${p.caseNo}`} className={LINK}>
             กำลังสรรหา {p.caseNo}
           </Link>
+          {canMatch ? <MatchLink no={p.no} /> : null}
         </span>
       ) : (
         <span className="flex items-center gap-2">
           <Pill tone="warn">ว่าง</Pill>
           {canStart ? (
-            <form action={startCase.bind(null, p.no)}>
+            <form action={startCase.bind(null, p.no)} data-tip={`เปิดงานสรรหาใหม่สำหรับตำแหน่ง ${p.no}\nเดินตาม flow ของ SA ตั้งแต่ขั้นแรก`}>
               <SubmitButton size="sm" pendingLabel="กำลังเปิดงาน…">
                 เริ่มสรรหา
               </SubmitButton>
             </form>
           ) : (
-            <span className="text-muted text-xs">เริ่มสรรหาได้โดย กอง / สำนัก หรือ สบค.</span>
+            <span className="text-muted cursor-help text-xs" data-tip="สลับเป็นบทบาท กอง / สำนัก หรือ สบค. เพื่อเริ่มสรรหา">เริ่มสรรหาได้โดย กอง / สำนัก หรือ สบค.</span>
           )}
+          {canMatch ? <MatchLink no={p.no} /> : null}
         </span>
       )}
     </li>
+  )
+}
+
+/** A vacant post opens the position matching on itself: who in the office or the ministry could fill it. */
+function MatchLink({ no }: { no: string }) {
+  return (
+    <Link href={`/insight/matching?position=${no}`} className="text-primary hover:bg-selected inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[13px] font-semibold transition-colors" data-tip="ดูผู้ที่เหมาะกับตำแหน่งนี้ ใน สป.กค. และข้ามกรม พร้อมเหตุผล">
+      <GitCompareArrows className="size-3.5" aria-hidden />
+      หาผู้เหมาะสม
+    </Link>
   )
 }

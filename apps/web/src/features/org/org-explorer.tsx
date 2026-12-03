@@ -7,7 +7,7 @@ import { buildIndex } from "./org-model"
 import { UnitPanel } from "./unit-panel"
 
 /** The org chart page body: MFA's canvas over HR's units, the selected unit's positions under it, and `aside`. */
-export function OrgExplorer({ units, role, aside }: { units: UnitDto[]; role: RoleKey; aside?: ReactNode }) {
+export function OrgExplorer({ units, role, canMatch = false, aside }: { units: UnitDto[]; role: RoleKey; canMatch?: boolean; aside?: ReactNode }) {
   const index = useMemo(() => buildIndex(units), [units])
   // Opens on the first unit that has a vacancy with no recruitment case: the demo's point.
   const [selectedId, setSelectedId] = useState<string | null>(() => units.find((u) => u.positions.some((p) => !p.occupant && !p.caseNo))?.id ?? null)
@@ -26,7 +26,7 @@ export function OrgExplorer({ units, role, aside }: { units: UnitDto[]; role: Ro
         }}
       />
       <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_420px]">
-        <UnitPanel unit={chosen} role={role} />
+        <UnitPanel unit={chosen} role={role} canMatch={canMatch} />
         <div className="min-w-0">{aside}</div>
       </div>
     </div>

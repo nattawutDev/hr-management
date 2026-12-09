@@ -9,6 +9,15 @@ import { can, pageOf } from "./features/shell/role-views"
 export function proxy(request: NextRequest) {
   // A server action posts to the page it was called from; let it through, the role menu then moves on.
   if (request.headers.has("next-action")) return NextResponse.next()
+  // Links all over the site name what holds a post as /recruitment/<no>. A case (R…) lives there; an exam (E…) and a
+  // special selection (S…, G… for the scholars) have their own screens.
+  const held = /^\/recruitment\/([ESG])(\d{3})$/.exec(request.nextUrl.pathname)
+  if (held) {
+    const url = request.nextUrl.clone()
+    url.pathname = held[1] === "E" ? `/recruitment/exams/E${held[2]}` : "/recruitment/special"
+    url.search = held[1] === "G" ? "?type=scholar" : ""
+    return NextResponse.redirect(url)
+  }
   const page = pageOf(request.nextUrl.pathname)
   if (!page) return NextResponse.next()
   const parsed = RoleKey.safeParse(request.cookies.get(ROLE_COOKIE)?.value)

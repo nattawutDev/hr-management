@@ -2,7 +2,7 @@
 
 Web (Next.js) + one API (NestJS, modules by domain) + one PostgreSQL. Built 3 Dec 2026 for a demo to executives on 4 Dec 2026.
 
-Read first: `docs/design-reference.md` (what the screens are built from) · `docs/structure.md` (where things go, who may import whom) · `../CONTEXT.md` (the words to use) · `../.scratch/mof-hr-poc/map.md` (open decisions).
+Read first: `docs/design-reference.md` (what the screens are built from) · `docs/structure.md` (where things go, who may import whom) · `../CONTEXT.md` (the words to use) · `../.scratch/mof-hr-poc/map.md` (open decisions) · `docs/review-2026-12-08.md` (what the 8 Dec review asked for, and its order).
 
 ## Rules from the lead
 
@@ -16,6 +16,7 @@ Read first: `docs/design-reference.md` (what the screens are built from) · `doc
 ## Code rules
 
 - Comments in English. Thai lives in UI text and seed data.
+- The recruitment menu has a hub and one screen set per channel (`docs/design-reference.md` §8). Channel (ก) is the SA's flow (`recruitment/flow/`); channels (ข) and (ค) live in `recruitment/channels/` on the table `recruit_opening`, with steps taken from the SANHA guide, not from the SA.
 - A module owns its tables and its repository. Other modules import only its `index.ts`. Allowed: `org → profile` · `recruitment → org, profile` · `insight → org, profile, recruitment` · `demo → all`.
 - Only repositories touch Prisma. Rules live in services and in `recruitment/flow/machine.ts` (pure, tested).
 - Every colour, size and radius comes from `apps/web/src/styles/tokens.css`. No literal colours in components.
@@ -32,7 +33,7 @@ pnpm db:apply          # apply pending migrations to the database in .env
 pnpm build             # contracts → api → web
 pnpm serve             # API :3201 + web :3200  →  http://localhost:3200
 pnpm test              # flow state machine tests
-pnpm e2e               # walks real cases through the running API and checks every route against the SA flow (resets demo data)
+pnpm e2e               # walks real cases through the running API and checks every route against the SA flow, then the exam and special-selection channels (resets demo data)
 ```
 
 Docker: one image per app, both built from `poc/` (`docker build -f apps/api/Dockerfile -t mofhr-api .` · `docker build -f apps/web/Dockerfile -t mofhr-web .`). The API image needs `DATABASE_URL` and answers `GET /api/v1/health`; the web image needs `API_URL`. Neither image applies migrations. Built and run together on this machine on 3 Dec 2026; not deployed anywhere (rule 1).
@@ -41,4 +42,4 @@ New migration: change `apps/api/prisma/schema.prisma`, write the SQL into a new 
 
 ## Not done yet
 
-Lint rules that enforce the module boundaries · OpenAPI · audit table beyond the case log · unit tests for most of the API's services and any test for the web (covered: the flow's state machine and the position-matching rules by `pnpm test`, the flow through the running API by `pnpm e2e`) · forms specific to each step (every step is one card with a confirm or a choice) · real sign-in.
+Lint rules that enforce the module boundaries · OpenAPI · audit table beyond the case log · unit tests for most of the API's services and any test for the web (covered: the flow's state machine and the position-matching rules by `pnpm test`, the flow through the running API by `pnpm e2e`) · forms specific to each step of channel (ก) (every step is one card with a confirm or a choice) · channels (ข), (ค), (ง) in the SA's flow (their steps here are SANHA's) and tasks for other roles on them · real sign-in.

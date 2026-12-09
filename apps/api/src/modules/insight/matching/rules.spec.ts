@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest"
 import { POSITIONS_SEED, UNITS_SEED } from "../../org/org.seed"
 import { PEOPLE_SEED } from "../../profile/profile.seed"
 import { OTHER_DEPT_STAFF } from "../talent.mock"
-import { type Person, type Seat, channels, kindOf, rank, splitTitle } from "./rules"
+import { type Person, type Seat, channels, genderOf, kindOf, rank, splitTitle } from "./rules"
 
 const NOW_BE = 2569
 const FLOW_CHANNELS = [
@@ -27,13 +27,13 @@ function seedPool(crossDept = true): { pool: Person[]; seats: Map<string, Seat> 
     pool.push({
       key: p.id, personId: p.id, name: p.name, avatarUrl: null, title, level, fullTitle, unitId, unitName: unitName.get(unitId)!,
       deptKey: "ops", deptName: "สำนักงานปลัดกระทรวงการคลัง", inOrg: true, skills: p.skills, education: p.education,
-      years: NOW_BE - (Number(p.startedAt.slice(0, 4)) + 543), retireBe: p.bornBe + 60, onProbation: false, vacantInUnit: vacant.get(unitId) ?? 0,
+      years: NOW_BE - (Number(p.startedAt.slice(0, 4)) + 543), bornBe: p.bornBe, retireBe: p.bornBe + 60, onProbation: false, vacantInUnit: vacant.get(unitId) ?? 0,
     })
   }
   if (crossDept)
     for (const m of OTHER_DEPT_STAFF) {
       const t = splitTitle(m.title)
-      pool.push({ key: m.id, personId: null, name: m.name, avatarUrl: null, title: t.title, level: t.level, fullTitle: m.title, unitId: null, unitName: m.unitName, deptKey: m.dept, deptName: m.dept, inOrg: false, skills: m.skills, education: m.education, years: m.years, retireBe: null, onProbation: false, vacantInUnit: 0 })
+      pool.push({ key: m.id, personId: null, name: m.name, avatarUrl: null, title: t.title, level: t.level, fullTitle: m.title, unitId: null, unitName: m.unitName, deptKey: m.dept, deptName: m.dept, inOrg: false, skills: m.skills, education: m.education, years: m.years, bornBe: m.bornBe, retireBe: null, onProbation: false, vacantInUnit: 0 })
     }
   return { pool, seats }
 }
@@ -111,5 +111,30 @@ describe("matching on the demo data", () => {
     const r = rank(own.seats.get("104")!, own.pool, NOW_BE)
     expect(r.candidates.every((c) => c.inOrg)).toBe(true)
     expect(channels(r.candidates, FLOW_CHANNELS, false).find((c) => c.key === "transfer")!.why).toContain("ไม่เห็น")
+  })
+
+  it("checks the ก.พ. criteria it can: a degree outside the line fails and blocks; what it cannot see is left to a person", () => {
+    const r = rank(seats.get("104")!, pool, NOW_BE)
+    const x04 = r.candidates.find((c) => c.key === "x04")!
+    expect(x04.checks.find((c) => c.label.startsWith("คุณวุฒิ"))!.state).toBe("pass")
+    expect(x04.checks.find((c) => c.label.startsWith("ผลการประเมิน"))!.state).toBe("check")
+    const p13 = r.candidates.find((c) => c.key === "p13")! // accounting degree, HR post
+    expect(p13.checks.find((c) => c.label.startsWith("คุณวุฒิ"))!.state).toBe("fail")
+  })
+
+  it("names what to develop, core skills first, with how many สป.กค. staff could teach each", () => {
+    const x04 = rank(seats.get("104")!, pool, NOW_BE).candidates.find((c) => c.key === "x04")!
+    expect(x04.develop.filter((d) => d.core).map((d) => d.skill)).toEqual(["บริหารงานบุคคล", "กฎหมายข้าราชการพลเรือน"])
+    expect(x04.develop[0]!.mentors).toBeGreaterThanOrEqual(1) // the HR director holds it
+    expect(x04.develop.findIndex((d) => !d.core)).toBeGreaterThan(x04.develop.findLastIndex((d) => d.core))
+  })
+
+  it("reads gender from the title in the name, and age from the year of birth", () => {
+    expect(genderOf("นางสาวณิชาภา วงศ์ทองดี")).toBe("หญิง")
+    expect(genderOf("นางรัตนาภรณ์ ทองสัมฤทธิ์")).toBe("หญิง")
+    expect(genderOf("นายอนุชา พรหมวิเศษ")).toBe("ชาย")
+    expect(genderOf("ดร.สมชาย")).toBeNull()
+    const x04 = rank(seats.get("104")!, pool, NOW_BE).candidates.find((c) => c.key === "x04")!
+    expect(x04.age).toBe(NOW_BE - 2542)
   })
 })

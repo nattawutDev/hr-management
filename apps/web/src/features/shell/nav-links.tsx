@@ -6,9 +6,8 @@ import Link from "next/link"
 import { usePathname } from "next/navigation"
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react"
 import { cn } from "@/shared/lib/cn"
-import { MockTag } from "@/shared/ui/pill"
 import { useAnchoredPopover } from "@/shared/ui/use-anchored-popover"
-import { type NavEntry, type NavGroup, type NavLeaf, entryActive, entryKey, isActive, navFor } from "./nav-items"
+import { type NavEntry, type NavGroup, type NavLeaf, entryActive, entryKey, leafActive, navFor } from "./nav-items"
 
 type Badges = Record<string, number>
 
@@ -114,7 +113,7 @@ export function NavLinks({ role, badges }: { role: RoleKey; badges: Badges }) {
             onClick={(ev) => {
               if (!ev.metaKey && !ev.ctrlKey && !ev.shiftKey && ev.button === 0) setClicked(key)
             }}
-            aria-current={isActive(e.href, path) ? "page" : undefined}
+            aria-current={leafActive(e, path) ? "page" : undefined}
             className={cn("group relative flex shrink-0 items-center px-0.5 text-[13.5px] whitespace-nowrap outline-none", on ? "text-primary" : "text-muted hover:text-ink")}
           >
             <ItemFace entry={e} on={on} icons={fit.icons} badge={badgeOf(e, badges)} />
@@ -258,7 +257,7 @@ function MenuPanel({ title, hint, leaves, path, onPick }: { title: string; hint:
 }
 
 function LeafRow({ leaf, path, badge, onPick }: { leaf: NavLeaf; path: string; badge: number; onPick: () => void }) {
-  const on = isActive(leaf.href, path)
+  const on = leafActive(leaf, path)
   const Icon = leaf.icon
   return (
     <Link href={leaf.href} onClick={onPick} aria-current={on ? "page" : undefined} className={cn("group flex items-center gap-3 rounded-control px-3 py-2.5 transition-colors", on ? "bg-selected" : "hover:bg-surface-muted/80")}>
@@ -268,7 +267,6 @@ function LeafRow({ leaf, path, badge, onPick }: { leaf: NavLeaf; path: string; b
       <span className="min-w-0 flex-1">
         <span className={cn("flex items-center gap-2 text-[13.5px]", on ? "text-primary font-semibold" : "font-medium")}>
           {leaf.label}
-          {leaf.concept ? <MockTag>แนวคิด</MockTag> : null}
         </span>
         <span className="text-muted block text-xs">{leaf.hint}</span>
       </span>

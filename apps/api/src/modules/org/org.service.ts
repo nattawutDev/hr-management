@@ -11,7 +11,7 @@ type PositionRow = NonNullable<Awaited<ReturnType<OrgRepository["position"]>>>
 
 /** Operational grades are written joined to the title ("นิติกรปฏิบัติการ"); management titles stand alone. */
 export function fullTitle(title: string, level: string): string {
-  return /^(ปฏิบัติ|ชำนาญ)/.test(level) ? `${title}${level}` : title
+  return /^(ปฏิบัติ|ชำนาญ|เชี่ยวชาญ|ทรงคุณวุฒิ|อาวุโส|ทักษะพิเศษ)/.test(level) ? `${title}${level}` : title
 }
 
 @Injectable()

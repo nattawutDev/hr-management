@@ -15,6 +15,16 @@ export function today(): string {
   const now = new Date()
   return iso(new Date(now.getTime() - now.getTimezoneOffset() * 60_000))
 }
+/** Whole days from `a` to `b` (negative when b is earlier). */
+export function daysBetween(a: string, b: string): number {
+  return Math.round((toDate(b).getTime() - toDate(a).getTime()) / 86_400_000)
+}
+const MONTHS = ["ม.ค.", "ก.พ.", "มี.ค.", "เม.ย.", "พ.ค.", "มิ.ย.", "ก.ค.", "ส.ค.", "ก.ย.", "ต.ค.", "พ.ย.", "ธ.ค."]
+/** "2026-12-03" → "3 ธ.ค. 2569", for sentences the API writes (status lines, event logs). */
+export function thDate(s: string): string {
+  const [y, m, d] = s.split("-").map(Number)
+  return `${d} ${MONTHS[(m ?? 1) - 1]} ${(y ?? 0) + 543}`
+}
 /** Buddhist-era year of an ISO date. */
 export function beYear(s: string): number {
   return Number(s.slice(0, 4)) + 543

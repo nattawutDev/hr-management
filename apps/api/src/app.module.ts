@@ -1,6 +1,6 @@
 import { Module } from "@nestjs/common"
 import { DemoModule } from "./modules/demo/demo.module"
-import { InsightModule } from "./modules/insight/insight.module"
+import { InsightModule } from "./modules/insight"
 import { OrgModule } from "./modules/org"
 import { ProfileModule } from "./modules/profile"
 import { RecruitmentModule } from "./modules/recruitment"

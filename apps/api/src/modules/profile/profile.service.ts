@@ -33,14 +33,31 @@ export class ProfileService {
   }
 
   /** A new member of staff, created by an appointment order. Starts on probation. */
-  async createFromAppointment(input: { id: string; name: string; at: string; caseNo: string; orderText: string }, tx?: Tx): Promise<void> {
+  async createFromAppointment(input: { id: string; name: string; at: string; caseNo: string; orderText: string; bornBe?: number; education?: string; skills?: string[] }, tx?: Tx): Promise<void> {
     // newest first in the staff list, without a count query: the sort key is the negated time of creation
     const sort = Math.floor(Date.now() / 1000)
     await this.repo.create(
-      { id: input.id, name: input.name, bornBe: 2542, startedAt: toDate(input.at), education: "ตามหลักฐานการสมัคร (สมมติ)", skills: ["ผ่านการประเมินความเหมาะสมกับตำแหน่ง"], otherDept: null, status: STATUS.probation, viaCaseNo: input.caseNo, avatarUrl: newcomerAvatar(input.name, input.id), sort: -sort },
+      {
+        id: input.id, name: input.name, bornBe: input.bornBe ?? 2542, startedAt: toDate(input.at), education: input.education ?? "ตามหลักฐานการสมัคร (สมมติ)",
+        skills: input.skills ?? ["ผ่านการประเมินความเหมาะสมกับตำแหน่ง"], otherDept: null, status: STATUS.probation, viaCaseNo: input.caseNo, avatarUrl: newcomerAvatar(input.name, input.id), sort: -sort,
+      },
       tx,
     )
     await this.repo.addLedger(input.id, { at: toDate(input.at), type: "บรรจุ", text: input.orderText }, tx)
+  }
+
+  /**
+   * A civil servant brought in by transfer from another department: their record comes with them, and they hold the
+   * post at once (no probation). Two ledger lines: where they were first appointed, and the transfer.
+   */
+  async createFromTransfer(input: { id: string; name: string; bornBe: number; startedAt: string; education: string; skills: string[]; avatarUrl: string; otherDept: string | null; fromDept: string; at: string; text: string }, tx?: Tx): Promise<void> {
+    const sort = Math.floor(Date.now() / 1000)
+    await this.repo.create(
+      { id: input.id, name: input.name, bornBe: input.bornBe, startedAt: toDate(input.startedAt), education: input.education, skills: input.skills, otherDept: input.otherDept, status: STATUS.active, viaCaseNo: null, avatarUrl: input.avatarUrl, sort: -sort },
+      tx,
+    )
+    await this.repo.addLedger(input.id, { at: toDate(input.startedAt), type: "บรรจุ", text: `บรรจุและแต่งตั้งเข้ารับราชการ ที่${input.fromDept}` }, tx)
+    await this.repo.addLedger(input.id, { at: toDate(input.at), type: "รับโอน", text: input.text }, tx)
   }
 
   /** A change of status always leaves a line in the career ledger. */

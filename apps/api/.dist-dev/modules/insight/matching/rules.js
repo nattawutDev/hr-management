@@ -5,6 +5,7 @@ exports.kindOf = kindOf;
 exports.splitTitle = splitTitle;
 exports.needOf = needOf;
 exports.needDto = needDto;
+exports.genderOf = genderOf;
 exports.tierOf = tierOf;
 exports.score = score;
 exports.rank = rank;
@@ -71,14 +72,25 @@ function needOf(seat, pool) {
 function needDto(seat, need) {
     return { line: seat.title, kind: `ประเภท${kindOf(seat.level).kind}`, core: need.core, plus: need.plus, education: need.education, source: need.source };
 }
+/** Read from the title in the name. "นางสาว" and "นาง" are tried before "นาย". */
+function genderOf(name) {
+    if (/^(นางสาว|นาง|น\.ส\.)/.test(name))
+        return "หญิง";
+    if (/^นาย/.test(name))
+        return "ชาย";
+    return null;
+}
 function tierOf(score) {
     return score >= 80 ? "strong" : score >= 65 ? "good" : score >= 50 ? "fair" : "weak";
 }
 function list(xs) {
     return xs.join(", ");
 }
-/** Score one person against one post, or say why they are left out. */
-function score(seat, need, p, nowBe) {
+/**
+ * Score one person against one post, or say why they are left out. `mentors` counts the สป.กค. staff holding each
+ * skill, so a gap can point at people who could teach it.
+ */
+function score(seat, need, p, nowBe, mentors = new Map()) {
     if (p.onProbation)
         return { ok: false, reason: "อยู่ระหว่างทดลองปฏิบัติหน้าที่ราชการ" };
     if (p.inOrg && p.unitId === seat.unitId)
@@ -166,9 +178,10 @@ function score(seat, need, p, nowBe) {
         cautions.push(`ต่างสายงาน (${p.title}) ต้องเปลี่ยนสายงานและตรวจคุณสมบัติเฉพาะตำแหน่ง`);
     }
     // Education
+    const eduOk = need.eduKeys.some((w) => p.education.includes(w));
     if (!need.eduKeys.length)
         add("education", 0.5, "ตำแหน่งนี้ยังไม่มีเกณฑ์คุณวุฒิ ให้คะแนนกลาง");
-    else if (need.eduKeys.some((w) => p.education.includes(w))) {
+    else if (eduOk) {
         add("education", 1, `${p.education} ตรงกับสายงาน`);
         reasons.push(`คุณวุฒิ${p.education}ตรงกับที่ตำแหน่งต้องการ`);
     }
@@ -198,6 +211,19 @@ function score(seat, need, p, nowBe) {
         cautions.push(`ถ้าย้าย ${p.unitName} จะมีตำแหน่งว่างเป็น ${p.vacantInUnit + 1} อัตรา`);
     else
         cautions.push(`ต้องขอข้อมูลจาก${p.deptName}ผ่าน Integration Hub (PDPA) และ${p.deptName}ต้องยินยอมให้โอน`);
+    // The ก.พ. criteria this system can check. Only a definite "fail" blocks an import; "check" is for a person to do.
+    const eduState = !need.eduKeys.length ? "check" : eduOk ? "pass" : "fail";
+    const checks = [
+        { label: "คุณวุฒิตรงตามมาตรฐานกำหนดตำแหน่ง", state: eduState, note: !need.eduKeys.length ? "ตำแหน่งนี้ยังไม่มีเกณฑ์คุณวุฒิในระบบ" : eduOk ? p.education : `${p.education} · ต้องการ ${need.education}` },
+        { label: "ระดับและประเภทตำแหน่ง", state: promote || crossKind ? "check" : "pass", note: promote ? `เลื่อนจาก${p.level}: ต้องครบระยะเวลาในระดับเดิมและผ่านการประเมิน` : crossKind ? `ต่างประเภทตำแหน่ง (${k.kind} → ${s.kind})` : `ระดับ${p.level}เท่ากับตำแหน่ง` },
+        { label: "สายงาน", state: sameLine ? "pass" : "check", note: sameLine ? `สายงาน${p.title}เดียวกัน` : `เปลี่ยนสายงานจาก${p.title}: ต้องผ่านคุณสมบัติเฉพาะของสายงานนี้` },
+        { label: "ผลการประเมิน 2 รอบล่าสุด", state: "check", note: "ยังไม่เชื่อมผลการประเมินจาก DPIS" },
+        { label: "ไม่อยู่ระหว่างถูกดำเนินการทางวินัย", state: "check", note: "ยังไม่เชื่อมข้อมูลวินัย" },
+    ];
+    const develop = [
+        ...coreMiss.map((skill) => ({ skill, core: true, mentors: mentors.get(skill) ?? 0, how: "ทักษะหลัก: อบรมและฝึกกับพี่เลี้ยง ก่อนหรือภายใน 6 เดือนแรก" })),
+        ...need.plus.filter((x) => !has.has(x)).map((skill) => ({ skill, core: false, mentors: mentors.get(skill) ?? 0, how: "ทักษะเสริม: เรียนรู้ระหว่างปฏิบัติงาน" })),
+    ];
     const total = factors.reduce((sum, f) => sum + f.points, 0);
     const move = p.inOrg ? (promote ? "promote" : "move") : promote ? "transfer-promote" : "transfer";
     const moveLabel = `${p.inOrg ? "ย้ายภายใน สป.กค." : `รับโอนจาก${p.deptName}`}${promote ? " และเลื่อนระดับ" : ""}${sameLine ? "" : " · เปลี่ยนสายงาน"}`;
@@ -210,16 +236,22 @@ function score(seat, need, p, nowBe) {
             deptKey: p.deptKey, deptName: p.deptName, inOrg: p.inOrg, years: p.years,
             score: total, tier: tierOf(total), move, moveLabel, factors, reasons, cautions, skills,
             extraSkills: p.skills.filter((x) => !wanted.has(x)),
+            line: p.title, education: p.education, age: p.bornBe !== null ? nowBe - p.bornBe : null, gender: genderOf(p.name), checks, develop, nomination: null,
         },
     };
 }
 /** Everyone in the pool against one post: ranked, best first; the people left out counted by reason. */
 function rank(seat, pool, nowBe) {
     const need = needOf(seat, pool);
+    const mentors = new Map();
+    for (const p of pool)
+        if (p.inOrg)
+            for (const k of p.skills)
+                mentors.set(k, (mentors.get(k) ?? 0) + 1);
     const candidates = [];
     const out = new Map();
     for (const p of pool) {
-        const r = score(seat, need, p, nowBe);
+        const r = score(seat, need, p, nowBe, mentors);
         if (r.ok)
             candidates.push(r.candidate);
         else

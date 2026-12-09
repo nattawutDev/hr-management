@@ -1,5 +1,6 @@
 import { Injectable, Logger, type OnApplicationBootstrap } from "@nestjs/common"
 import { PrismaService } from "../../shared/prisma/prisma.service"
+import { InsightService } from "../insight"
 import { OrgService } from "../org"
 import { ProfileService } from "../profile"
 import { RecruitmentService } from "../recruitment"
@@ -14,6 +15,7 @@ export class DemoService implements OnApplicationBootstrap {
     private readonly org: OrgService,
     private readonly profile: ProfileService,
     private readonly recruitment: RecruitmentService,
+    private readonly insight: InsightService,
   ) {}
 
   async onApplicationBootstrap(): Promise<void> {
@@ -27,6 +29,7 @@ export class DemoService implements OnApplicationBootstrap {
   async reset(): Promise<void> {
     await this.prisma.$transaction(
       async (tx) => {
+        await this.insight.clear(tx)
         await this.recruitment.clear(tx)
         await this.org.clear(tx)
         await this.profile.clear(tx)

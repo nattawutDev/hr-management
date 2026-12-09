@@ -1,7 +1,7 @@
 "use client"
 
 import type { PersonDetailDto, PositionDto } from "@mofhr/contracts"
-import { OTHER_DEPTS } from "@mofhr/contracts"
+import { OTHER_DEPTS, holdLabel } from "@mofhr/contracts"
 import Link from "next/link"
 import { useState } from "react"
 import { cn } from "@/shared/lib/cn"
@@ -40,7 +40,7 @@ function buildNodes(person: PersonDetailDto, position: PositionDto | null): Grap
   nodes.push({ kind: "unit", label: person.education })
   const other = person.otherDept ? OTHER_DEPTS[person.otherDept] : undefined
   if (other) nodes.push({ kind: "unit", label: other.name })
-  if (person.viaCaseNo) nodes.push({ kind: "doc", label: `งานสรรหา ${person.viaCaseNo}` })
+  if (person.viaCaseNo) nodes.push({ kind: "doc", label: holdLabel(person.viaCaseNo) })
   return nodes
 }
 

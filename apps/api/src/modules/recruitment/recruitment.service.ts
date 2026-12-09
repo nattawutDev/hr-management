@@ -1,5 +1,5 @@
 import { Injectable } from "@nestjs/common"
-import { type CaseDetailDto, type CaseSummaryDto, type FlowInfoDto, type PositionDto, type RoleKey, type StepViewDto, type TaskDto, laneName } from "@mofhr/contracts"
+import { type CaseDetailDto, type CaseSummaryDto, type FlowInfoDto, type PositionDto, type RoleKey, type StepViewDto, type TaskDto, holdLabel, laneName } from "@mofhr/contracts"
 import { addDays, today } from "../../shared/dates"
 import { DomainError, notFound } from "../../shared/http/domain-error"
 import type { Tx } from "../../shared/prisma/prisma.service"
@@ -7,6 +7,9 @@ import { OrgService } from "../org"
 import { ProfileService, STATUS } from "../profile"
 import { FLOW, STAGES, stageOf } from "./flow/flow"
 import { type CaseState, type Effect, autoStep, choiceBlocked, choicesOf, complete, current, newCase, settle } from "./flow/machine"
+import { ExamService } from "./channels/exam.service"
+import { OpeningRepository } from "./channels/opening.repository"
+import { SpecialService } from "./channels/special.service"
 import { RecruitmentRepository, type Snapshot, snapshot } from "./recruitment.repository"
 
 /** Roles that may open a case from a vacant post: the unit that has the vacancy (A01) and HR (A02). */
@@ -18,6 +21,9 @@ export class RecruitmentService {
     private readonly repo: RecruitmentRepository,
     private readonly org: OrgService,
     private readonly profile: ProfileService,
+    private readonly openings: OpeningRepository,
+    private readonly exams: ExamService,
+    private readonly special: SpecialService,
   ) {}
 
   flowInfo(): FlowInfoDto {
@@ -27,6 +33,19 @@ export class RecruitmentService {
   async list(): Promise<CaseSummaryDto[]> {
     const [cases, positions] = await Promise.all([this.repo.loadAll(), this.org.positions()])
     return cases.map((k) => summary(k, positions.find((p) => p.no === k.positionNo)!))
+  }
+
+  /** For the hub: every case, and the last thing someone did on each. */
+  async overview(positions: PositionDto[]): Promise<{ cases: CaseSummaryDto[]; events: { no: string; title: string; at: string; text: string }[] }> {
+    const cases = await this.repo.loadAll()
+    const post = (k: CaseState) => positions.find((p) => p.no === k.positionNo)
+    return {
+      cases: cases.flatMap((k) => (post(k) ? [summary(k, post(k)!)] : [])),
+      events: cases.flatMap((k) => {
+        const last = [...k.log].reverse().find((e) => e.by !== "auto")
+        return last && post(k) ? [{ no: k.no, title: post(k)!.fullTitle, at: last.at, text: FLOW.byId.get(last.box)!.text + (last.choice ? ` → ${last.choice}` : "") }] : []
+      }),
+    }
   }
 
   async tasks(role: RoleKey): Promise<TaskDto[]> {
@@ -71,7 +90,7 @@ export class RecruitmentService {
   private async open(positionNo: string, at: string, tx: Tx): Promise<{ no: string }> {
     const pos = await this.org.position(positionNo, tx)
     if (pos.occupant) throw new DomainError("position_filled", 409, "ตำแหน่งนี้มีผู้ครองแล้ว")
-    if (pos.caseNo) throw new DomainError("case_exists", 409, `ตำแหน่งนี้มีงานสรรหา ${pos.caseNo} เปิดอยู่แล้ว`)
+    if (pos.caseNo) throw new DomainError("case_exists", 409, `ตำแหน่งนี้มี${holdLabel(pos.caseNo)} เปิดอยู่แล้ว`)
     const no = `R${String(await this.repo.nextNumber("recruit_case", tx)).padStart(3, "0")}`
     // [mock] Lists found in the OCSC system: invented agencies and figures.
     const k = newCase(no, positionNo, at, [
@@ -156,9 +175,13 @@ export class RecruitmentService {
     await this.run(a.no, (k) => k.tokens.includes("B05"), 300, addDays(t, -40), true, tx)
     const b = await this.open("412", addDays(t, -9), tx)
     await this.run(b.no, (k) => k.tokens.includes("A09"), 300, addDays(t, -8), true, tx)
+    // channels (ข) and (ค): one exam taking applications, one selection of an expert, this year's scholars
+    await this.exams.seed(tx)
+    await this.special.seed(tx)
   }
-  clear(tx: Tx): Promise<void> {
-    return this.repo.clear(tx)
+  async clear(tx: Tx): Promise<void> {
+    await this.openings.clear(tx)
+    await this.repo.clear(tx)
   }
 }
 
@@ -169,6 +192,9 @@ function summary(k: CaseState, position: PositionDto): CaseSummaryDto {
     stageName: k.tokens.length ? STAGES[stageOf(k.tokens[0]!)]!.name : "ปิดแล้ว",
     waitingFor: waiting,
     outcome: k.outcome && k.status === "closed" ? { box: k.outcome, text: FLOW.byId.get(k.outcome)!.text } : null,
+    candidateCount: k.cands.length,
+    stageAt: k.tokens.length ? stageOf(k.tokens[0]!) + 1 : STAGES.length,
+    stageCount: STAGES.length,
   }
 }
 

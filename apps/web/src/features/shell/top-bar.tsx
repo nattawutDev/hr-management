@@ -20,8 +20,9 @@ export async function TopBar() {
   const mine = tasks.filter((t) => t.mine)
   const load: Record<string, number> = {}
   for (const t of tasks) load[t.step.lane] = (load[t.step.lane] ?? 0) + 1
+  // Whom the work waits on, for the bell: only for roles that may see other roles' queues.
   const elsewhere: LaneLoad[] = Object.entries(load)
-    .filter(([lane]) => lane !== role)
+    .filter(([lane]) => lane !== role && ROLE_VIEWS[role].seesOthersQueue)
     .map(([lane, count]) => ({ lane, laneName: laneName(lane as TaskDto["step"]["lane"]), count }))
     .sort((a, b) => b.count - a.count)
   const badges = { "/tasks": mine.length }

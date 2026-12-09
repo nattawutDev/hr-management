@@ -18,6 +18,9 @@ const org_1 = require("../org");
 const profile_1 = require("../profile");
 const flow_1 = require("./flow/flow");
 const machine_1 = require("./flow/machine");
+const exam_service_1 = require("./channels/exam.service");
+const opening_repository_1 = require("./channels/opening.repository");
+const special_service_1 = require("./channels/special.service");
 const recruitment_repository_1 = require("./recruitment.repository");
 /** Roles that may open a case from a vacant post: the unit that has the vacancy (A01) and HR (A02). */
 const MAY_START = ["div", "hr"];
@@ -25,10 +28,16 @@ let RecruitmentService = class RecruitmentService {
     repo;
     org;
     profile;
-    constructor(repo, org, profile) {
+    openings;
+    exams;
+    special;
+    constructor(repo, org, profile, openings, exams, special) {
         this.repo = repo;
         this.org = org;
         this.profile = profile;
+        this.openings = openings;
+        this.exams = exams;
+        this.special = special;
     }
     flowInfo() {
         return { source: flow_1.FLOW.source, boxes: flow_1.FLOW.steps.length, channels: flow_1.FLOW.channels.map((c) => ({ ...c, inScope: c.name.startsWith("(ก)") })) };
@@ -36,6 +45,18 @@ let RecruitmentService = class RecruitmentService {
     async list() {
         const [cases, positions] = await Promise.all([this.repo.loadAll(), this.org.positions()]);
         return cases.map((k) => summary(k, positions.find((p) => p.no === k.positionNo)));
+    }
+    /** For the hub: every case, and the last thing someone did on each. */
+    async overview(positions) {
+        const cases = await this.repo.loadAll();
+        const post = (k) => positions.find((p) => p.no === k.positionNo);
+        return {
+            cases: cases.flatMap((k) => (post(k) ? [summary(k, post(k))] : [])),
+            events: cases.flatMap((k) => {
+                const last = [...k.log].reverse().find((e) => e.by !== "auto");
+                return last && post(k) ? [{ no: k.no, title: post(k).fullTitle, at: last.at, text: flow_1.FLOW.byId.get(last.box).text + (last.choice ? ` → ${last.choice}` : "") }] : [];
+            }),
+        };
     }
     async tasks(role) {
         const [cases, positions] = await Promise.all([this.repo.loadAll(), this.org.positions()]);
@@ -78,7 +99,7 @@ let RecruitmentService = class RecruitmentService {
         if (pos.occupant)
             throw new domain_error_1.DomainError("position_filled", 409, "ตำแหน่งนี้มีผู้ครองแล้ว");
         if (pos.caseNo)
-            throw new domain_error_1.DomainError("case_exists", 409, `ตำแหน่งนี้มีงานสรรหา ${pos.caseNo} เปิดอยู่แล้ว`);
+            throw new domain_error_1.DomainError("case_exists", 409, `ตำแหน่งนี้มี${(0, contracts_1.holdLabel)(pos.caseNo)} เปิดอยู่แล้ว`);
         const no = `R${String(await this.repo.nextNumber("recruit_case", tx)).padStart(3, "0")}`;
         // [mock] Lists found in the OCSC system: invented agencies and figures.
         const k = (0, machine_1.newCase)(no, positionNo, at, [
@@ -166,9 +187,13 @@ let RecruitmentService = class RecruitmentService {
         await this.run(a.no, (k) => k.tokens.includes("B05"), 300, (0, dates_1.addDays)(t, -40), true, tx);
         const b = await this.open("412", (0, dates_1.addDays)(t, -9), tx);
         await this.run(b.no, (k) => k.tokens.includes("A09"), 300, (0, dates_1.addDays)(t, -8), true, tx);
+        // channels (ข) and (ค): one exam taking applications, one selection of an expert, this year's scholars
+        await this.exams.seed(tx);
+        await this.special.seed(tx);
     }
-    clear(tx) {
-        return this.repo.clear(tx);
+    async clear(tx) {
+        await this.openings.clear(tx);
+        await this.repo.clear(tx);
     }
 };
 exports.RecruitmentService = RecruitmentService;
@@ -176,7 +201,10 @@ exports.RecruitmentService = RecruitmentService = __decorate([
     (0, common_1.Injectable)(),
     __metadata("design:paramtypes", [recruitment_repository_1.RecruitmentRepository,
         org_1.OrgService,
-        profile_1.ProfileService])
+        profile_1.ProfileService,
+        opening_repository_1.OpeningRepository,
+        exam_service_1.ExamService,
+        special_service_1.SpecialService])
 ], RecruitmentService);
 function summary(k, position) {
     const waiting = [...new Set(k.tokens.map((t) => (0, contracts_1.laneName)(flow_1.FLOW.byId.get(t).lk)))];
@@ -185,6 +213,9 @@ function summary(k, position) {
         stageName: k.tokens.length ? flow_1.STAGES[(0, flow_1.stageOf)(k.tokens[0])].name : "ปิดแล้ว",
         waitingFor: waiting,
         outcome: k.outcome && k.status === "closed" ? { box: k.outcome, text: flow_1.FLOW.byId.get(k.outcome).text } : null,
+        candidateCount: k.cands.length,
+        stageAt: k.tokens.length ? (0, flow_1.stageOf)(k.tokens[0]) + 1 : flow_1.STAGES.length,
+        stageCount: flow_1.STAGES.length,
     };
 }
 function stepView(k, box, role) {

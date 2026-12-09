@@ -1,4 +1,4 @@
-import { OTHER_DEPTS, type PersonDetailDto, type PositionDto } from "@mofhr/contracts"
+import { OTHER_DEPTS, type PersonDetailDto, type PositionDto, holdLabel } from "@mofhr/contracts"
 import { Database, Lock, Pencil } from "lucide-react"
 import Link from "next/link"
 import type { ReactNode } from "react"
@@ -14,7 +14,7 @@ import { Card, CardHeader } from "@/shared/ui/card"
 import { PageHeader } from "@/shared/ui/page-header"
 import { MockTag, Pill, Tag, type TagTone, statusTone } from "@/shared/ui/pill"
 
-const LEDGER_TONE: Record<string, TagTone> = { บรรจุ: "neutral", ย้าย: "info", เลื่อนระดับ: "ok", พ้นทดลองงาน: "ok", ออกจากราชการ: "danger" }
+const LEDGER_TONE: Record<string, TagTone> = { บรรจุ: "neutral", ย้าย: "info", รับโอน: "accent", เลื่อนระดับ: "ok", พ้นทดลองงาน: "ok", ออกจากราชการ: "danger" }
 // [mock] Systems named in the ideation deck's Integration Hub. None is connected yet.
 const SYSTEMS = [
   { code: "SEIS", note: "ทะเบียนประวัติอิเล็กทรอนิกส์ของ ก.พ.", color: "var(--green-700)" },
@@ -36,8 +36,8 @@ function serviceLength(startedAt: string): string {
 }
 
 /** W7 of the team's Figma (J02-2 · โปรไฟล์พนักงาน): person card · knowledge graph · career ledger, then cross-department data. */
-export default async function PersonPage({ params }: { params: Promise<{ id: string }> }) {
-  const { id } = await params
+export default async function PersonPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ from?: string }> }) {
+  const [{ id }, { from }] = await Promise.all([params, searchParams])
   const [p, positions, role] = await Promise.all([api<PersonDetailDto>(`/profile/people/${id}`).catch(notFoundOn404), api<PositionDto[]>("/org/positions"), currentRole()])
   const canSearch = can(role, "talent")
   const pos = positions.find((x) => x.occupant?.id === p.id) ?? null
@@ -55,7 +55,7 @@ export default async function PersonPage({ params }: { params: Promise<{ id: str
       label: "ที่มา",
       value: (
         <Link href={`/recruitment/${p.viaCaseNo}`} className="text-primary underline-offset-2 hover:underline">
-          งานสรรหา {p.viaCaseNo}
+          {holdLabel(p.viaCaseNo)}
         </Link>
       ),
       wide: true,
@@ -81,6 +81,44 @@ export default async function PersonPage({ params }: { params: Promise<{ id: str
         }
       />
 
+      {from === "matching" && pos ? (
+        <Banner>
+          <span className="flex flex-wrap items-center justify-between gap-2">
+            <span>
+              นำเข้าตำแหน่งเรียบร้อย: {p.name} ดำรงตำแหน่ง{pos.fullTitle} {pos.unitName} แล้ว (บันทึกในประวัติด้านล่าง)
+            </span>
+            <span className="flex gap-3 font-semibold">
+              {can(role, "org") ? (
+                <Link href="/org" className="underline-offset-2 hover:underline">
+                  ดูในผังองค์กร ›
+                </Link>
+              ) : null}
+              <Link href="/insight/matching" className="underline-offset-2 hover:underline">
+                จับคู่ตำแหน่งว่างต่อ ›
+              </Link>
+            </span>
+          </span>
+        </Banner>
+      ) : null}
+      {from === "special" && pos ? (
+        <Banner>
+          <span className="flex flex-wrap items-center justify-between gap-2">
+            <span>
+              บรรจุเรียบร้อย: {p.name} ดำรงตำแหน่ง{pos.fullTitle} {pos.unitName} แล้ว (บันทึกในประวัติด้านล่าง)
+            </span>
+            <span className="flex gap-3 font-semibold">
+              {can(role, "org") ? (
+                <Link href="/org" className="underline-offset-2 hover:underline">
+                  ดูในผังองค์กร ›
+                </Link>
+              ) : null}
+              <Link href="/recruitment/special" className="underline-offset-2 hover:underline">
+                กลับไปคัดเลือกพิเศษ ›
+              </Link>
+            </span>
+          </span>
+        </Banner>
+      ) : null}
       {p.completeness < 100 ? <Banner tone="warn">ข้อมูลในทะเบียนประวัติยังไม่ครบ ({p.completeness}%) — กรุณาตรวจสอบและเพิ่มเติม</Banner> : null}
 
       <div className="grid gap-4 xl:grid-cols-[minmax(0,453fr)_minmax(0,571fr)_336px]">

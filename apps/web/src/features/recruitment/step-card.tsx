@@ -1,11 +1,11 @@
 import type { ChannelDto, StepViewDto } from "@mofhr/contracts"
-import { Info, Repeat2 } from "lucide-react"
+import { Info } from "lucide-react"
 import { cn } from "@/shared/lib/cn"
 import { Banner } from "@/shared/ui/banner"
 import { BoxChip, LaneTag } from "@/shared/ui/lane"
 import { MockTag, Pill } from "@/shared/ui/pill"
 import { SubmitButton } from "@/shared/ui/submit-button"
-import { completeStep, switchRoleTo } from "./actions"
+import { completeStep } from "./actions"
 
 /** Box text comes from the API already escaped, with <b> as its only tag (scripts/build-flow.py). */
 function FlowText({ html, className }: { html: string; className?: string }) {
@@ -102,17 +102,9 @@ export function StepCard({ caseNo, step, channels }: { caseNo: string; step: Ste
             <MockTag />
           </form>
         ) : !step.canAct ? (
-          <div className="bg-surface-muted flex w-full flex-wrap items-center gap-3 rounded-control px-4 py-3 text-[13px]">
-            <span className="min-w-0 flex-1">
-              ขั้นนี้เป็นงานของ <b className="font-semibold">{step.laneName}</b>
-              <span className="text-muted block text-xs">คุณเปิดดูได้ แต่ดำเนินการแทนไม่ได้ สลับบทบาทเพื่อเดินงานต่อ</span>
-            </span>
-            <form action={switchRoleTo.bind(null, step.lane)} data-tip={`สาธิต: สลับไปเป็น ${step.laneName} เพื่อทำขั้นนี้ต่อ`}>
-              <SubmitButton variant="primary" size="sm" pendingLabel="กำลังสลับ…">
-                <Repeat2 className="size-4" aria-hidden />
-                สลับเป็นบทบาทนี้
-              </SubmitButton>
-            </form>
+          <div className="bg-surface-muted w-full rounded-control px-4 py-3 text-[13px]">
+            ขั้นนี้เป็นงานของ <b className="font-semibold">{step.laneName}</b>
+            <span className="text-muted block text-xs">คุณเปิดดูได้ แต่ดำเนินการแทนไม่ได้ ระบบจะแจ้ง{step.laneName}ให้ดำเนินการ</span>
           </div>
         ) : step.choices ? (
           step.choices.map((c) => (

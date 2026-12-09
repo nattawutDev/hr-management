@@ -7,8 +7,7 @@ import Link from "next/link"
 import { usePathname } from "next/navigation"
 import { useEffect, useId, useRef } from "react"
 import { cn } from "@/shared/lib/cn"
-import { MockTag } from "@/shared/ui/pill"
-import { type NavLeaf, isActive, navFor } from "./nav-items"
+import { type NavLeaf, leafActive, navFor } from "./nav-items"
 import { ROLE_VIEWS } from "./role-views"
 
 /** Below 1280px the menu folds into a sheet that slides in from the left, grouped as on the bar, a line per page. */
@@ -23,7 +22,7 @@ export function MobileNav({ role, badges }: { role: RoleKey; badges: Record<stri
   const entries = navFor(role)
 
   const row = (item: NavLeaf, label = item.label) => {
-    const on = isActive(item.href, path)
+    const on = leafActive(item, path)
     const Icon = item.icon
     const badge = badges[item.href] ?? 0
     return (
@@ -40,7 +39,6 @@ export function MobileNav({ role, badges }: { role: RoleKey; badges: Record<stri
           <span className="min-w-0 flex-1">
             <span className="flex items-center gap-2 font-semibold">
               {label}
-              {item.concept ? <MockTag>แนวคิด</MockTag> : null}
             </span>
             <span className={cn("block truncate text-xs", on ? "text-lavender-300" : "text-muted")}>{item.hint}</span>
           </span>

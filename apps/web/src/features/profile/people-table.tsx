@@ -1,6 +1,6 @@
 "use client"
 
-import type { PersonDto, PositionDto } from "@mofhr/contracts"
+import { type PersonDto, type PositionDto, holdLabel } from "@mofhr/contracts"
 import { ChevronRight, Search, SearchX, X } from "lucide-react"
 import Link from "next/link"
 import { useState } from "react"
@@ -49,7 +49,7 @@ export function PeopleTable({ people, positions }: { people: PersonDto[]; positi
                     <Avatar name={p.name} src={p.avatarUrl} className="size-9 text-[13px]" />
                     <span>
                       <Link href={`/people/${p.id}`} className="row-target text-primary font-semibold">{p.name}</Link>
-                      {p.viaCaseNo ? <span className="text-muted block text-xs">บรรจุผ่านงานสรรหา {p.viaCaseNo}</span> : null}
+                      {p.viaCaseNo ? <span className="text-muted block text-xs">บรรจุผ่าน{holdLabel(p.viaCaseNo)}</span> : null}
                     </span>
                   </span>
                 </td>

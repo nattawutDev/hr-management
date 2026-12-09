@@ -12,11 +12,12 @@ const org_1 = require("../org");
 const profile_1 = require("../profile");
 const recruitment_1 = require("../recruitment");
 const insight_controller_1 = require("./insight.controller");
+const insight_repository_1 = require("./insight.repository");
 const insight_service_1 = require("./insight.service");
 let InsightModule = class InsightModule {
 };
 exports.InsightModule = InsightModule;
 exports.InsightModule = InsightModule = __decorate([
-    (0, common_1.Module)({ imports: [org_1.OrgModule, profile_1.ProfileModule, recruitment_1.RecruitmentModule], controllers: [insight_controller_1.InsightController], providers: [insight_service_1.InsightService] })
+    (0, common_1.Module)({ imports: [org_1.OrgModule, profile_1.ProfileModule, recruitment_1.RecruitmentModule], controllers: [insight_controller_1.InsightController], providers: [insight_repository_1.InsightRepository, insight_service_1.InsightService], exports: [insight_service_1.InsightService] })
 ], InsightModule);
 //# sourceMappingURL=insight.module.js.map

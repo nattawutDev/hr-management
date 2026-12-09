@@ -1,8 +1,7 @@
 import { type CaseSummaryDto, type DashboardDto, type OrgChartDto, ROLES, type RoleKey, type TaskDto, laneName } from "@mofhr/contracts"
-import { ArrowRight, BriefcaseBusiness, CalendarClock, ChartPie, ClipboardList, Eye, IdCard, ListTodo, Network, Repeat2, UserCheck, Users } from "lucide-react"
+import { ArrowRight, BriefcaseBusiness, CalendarClock, ChartPie, ClipboardList, Eye, IdCard, ListTodo, Network, UserCheck, Users } from "lucide-react"
 import Link from "next/link"
 import type { ReactNode } from "react"
-import { switchRoleTo } from "@/features/recruitment/actions"
 import { TaskList } from "@/features/recruitment/task-row"
 import { PAGE_NAMES, ROLE_VIEWS, can } from "@/features/shell/role-views"
 import { api, currentRole } from "@/shared/lib/api"
@@ -10,8 +9,7 @@ import { LinkButton } from "@/shared/ui/button"
 import { Card, CardHeader, StatCard } from "@/shared/ui/card"
 import { LinkPending } from "@/shared/ui/link-pending"
 import { PageHeader } from "@/shared/ui/page-header"
-import { MockTag, Pill } from "@/shared/ui/pill"
-import { SubmitButton } from "@/shared/ui/submit-button"
+import { Pill } from "@/shared/ui/pill"
 
 /**
  * Home differs by role. Every role gets one clear next step first (the hero). Beside it: the office's staff
@@ -44,7 +42,7 @@ export default async function HomePage() {
         caption="เส้นทางของงาน ตั้งแต่ตำแหน่งว่างจนมีทะเบียนประวัติ"
         tiles={[
           { href: "/org", title: "เห็นตำแหน่งว่าง", note: `ผังองค์กร · ว่าง ${chart.totals.vacant} ตำแหน่ง`, icon: <Network />, ok: can(role, "org") },
-          { href: "/recruitment", title: "สรรหาจากบัญชี", note: "เดินตาม flow ของ SA ทีละขั้น", icon: <BriefcaseBusiness />, ok: can(role, "recruitment") },
+          { href: "/recruitment", title: "เลือกช่องทางสรรหา", note: "คัดสรร · บัญชี · แข่งขัน · คัดเลือกพิเศษ · รับโอน", icon: <BriefcaseBusiness />, ok: can(role, "recruitment") },
           { href: open[0] ? `/recruitment/${open[0].no}` : "/recruitment", title: "สั่งบรรจุ", note: "ตำแหน่งเปลี่ยนเป็นมีผู้ครอง", icon: <UserCheck />, ok: can(role, "case") },
           { href: "/people", title: "ทะเบียนประวัติ", note: "โปรไฟล์ของคนที่บรรจุ", icon: <IdCard />, ok: can(role, "people") },
         ]}
@@ -58,7 +56,7 @@ export default async function HomePage() {
         tiles={[
           { href: "/insight/dashboard", title: `${dash.people} คน`, note: "อัตรากำลังที่ครองอยู่", icon: <Users />, ok: true },
           { href: "/org", title: `${dash.vacant} ตำแหน่ง`, note: "ตำแหน่งว่าง", icon: <Network />, ok: true },
-          { href: "/recruitment", title: `${dash.openCases} งาน`, note: "งานสรรหาที่เปิดอยู่", icon: <ClipboardList />, ok: true },
+          { href: "/recruitment/cases", title: `${dash.openCases} งาน`, note: "งานสรรหาที่เปิดอยู่", icon: <ClipboardList />, ok: true },
           { href: "/insight/dashboard", title: `${dash.retiring.length} คน`, note: `ครบเกษียณภายใน พ.ศ. ${dash.retiringWithinBe}`, icon: <CalendarClock />, ok: true },
         ]}
       />
@@ -96,7 +94,7 @@ export default async function HomePage() {
           <StatCard label="งานที่รอคุณ" value={mine.length} icon={<ListTodo />} href="/tasks" tip="ขั้นตอนที่ถึงคิวบทบาทของคุณ · คลิกเพื่อดูทั้งหมด">
             {mine.length ? <Pill tone="warn">ต้องดำเนินการ</Pill> : <Pill tone="ok">ไม่มีงานค้าง</Pill>}
           </StatCard>
-          <StatCard label="งานสรรหาที่เปิดอยู่" value={cases.filter((c) => c.status === "open").length} icon={<ClipboardList />} href={can(role, "recruitment") ? "/recruitment" : undefined} caption={`ทั้งหมด ${cases.length} งาน`} tip="งานสรรหาที่ยังเดินอยู่ตาม flow ของ SA" />
+          <StatCard label="งานสรรหาที่เปิดอยู่" value={cases.filter((c) => c.status === "open").length} icon={<ClipboardList />} href={can(role, "recruitment") ? "/recruitment/cases" : undefined} caption={`ทั้งหมด ${cases.length} งาน`} tip="งานสรรหาที่ยังเดินอยู่ตาม flow ของ SA" />
           <StatCard label="ตำแหน่งว่าง" value={chart.totals.vacant} icon={<Network />} href={can(role, "org") ? "/org" : undefined} caption={`จาก ${chart.totals.total} ตำแหน่ง`} tip="ตำแหน่งตามกรอบอัตรากำลังที่ยังไม่มีผู้ครอง · คลิกเพื่อดูในผังองค์กร" />
           <StatCard label="บุคลากร" value={chart.totals.filled} icon={<Users />} href={can(role, "people") ? "/people" : undefined} caption="คนครองตำแหน่ง" tip="บุคลากรที่ครองตำแหน่งอยู่ · คลิกเพื่อเปิดทะเบียนประวัติ" />
         </div>
@@ -120,7 +118,8 @@ export default async function HomePage() {
 /** The navy hero: the next step for this role, or which role the flow waits on. `aside` differs by role. */
 function Hero({ role, mine, busiest, aside }: { role: RoleKey; mine: TaskDto[]; busiest: [string, number] | undefined; aside: ReactNode }) {
   const next = mine[0]
-  const other = busiest ? laneName(busiest[0] as TaskDto["step"]["lane"]) : null
+  // Only roles that may see other roles' queues are told whom the work waits on (outside agencies and the applicant are not).
+  const other = busiest && ROLE_VIEWS[role].seesOthersQueue ? laneName(busiest[0] as TaskDto["step"]["lane"]) : null
   return (
     <section className="text-primary-fg shadow-float rounded-hero relative isolate overflow-hidden bg-[linear-gradient(135deg,var(--navy-900)_0%,var(--navy-800)_55%,var(--navy-700)_100%)]">
       <span aria-hidden className="orb -top-28 -left-20 size-96 opacity-60" style={{ background: "var(--accent)" }} />
@@ -157,13 +156,17 @@ function Hero({ role, mine, busiest, aside }: { role: RoleKey; mine: TaskDto[]; 
             <>
               <h2 className="mt-4 text-[22px] leading-[1.45] font-bold text-balance md:text-[26px]">ขั้นตอนถัดไปรอ {other}</h2>
               <p className="text-lavender-300 mt-2 text-[13px]">รออยู่ {busiest[1]} งาน ระบบจะแจ้งเมื่อถึงขั้นของคุณ</p>
-              <form action={switchRoleTo.bind(null, busiest[0])} className="mt-6 flex flex-wrap items-center gap-3">
-                <SubmitButton variant="inverse" size="lg" pendingLabel="กำลังสลับบทบาท…">
-                  <Repeat2 className="size-[18px]" aria-hidden />
-                  สลับเป็น {other}
-                </SubmitButton>
-                <MockTag>สำหรับผู้สาธิต</MockTag>
-              </form>
+              <div className="mt-6 flex flex-wrap items-center gap-3">
+                <LinkButton href="/tasks" variant="inverse" size="lg" className="group" tip="ดูว่าแต่ละขั้นรอใครอยู่">
+                  ดูงานที่รออยู่
+                  <ArrowRight className="size-[18px] transition-transform group-hover:translate-x-0.5" aria-hidden />
+                </LinkButton>
+              </div>
+            </>
+          ) : busiest ? (
+            <>
+              <h2 className="mt-4 text-[22px] leading-[1.45] font-bold md:text-[26px]">ยังไม่ถึงขั้นของคุณ</h2>
+              <p className="text-lavender-300 mt-2 text-[13px]">ระบบจะแจ้งที่กระดิ่งและหน้างานของฉันเมื่อถึงขั้นของคุณ</p>
             </>
           ) : (
             <>

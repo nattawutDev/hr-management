@@ -70,13 +70,17 @@ behind every page. Radii went up a step (card 14, control 10).
 
 Where this departs from the Figma, and why:
 - Top bar: the gear (no settings page) is gone; the bell is real — it counts and lists the steps waiting for
-  the current role, and offers to switch role when none wait. The person block opens a menu that holds the
-  role switcher [mock] (with how many steps wait for each role) and "เริ่มข้อมูลสาธิตใหม่", now behind a
-  confirm step (it was a bare footer link that wiped the demo in one click).
+  the current role; when none wait it says which roles the work waits on (staff and the head only). The person
+  block (the account menu) opens a menu that holds the role switcher [mock] (with how many steps wait for each
+  role) and "เริ่มข้อมูลสาธิตใหม่", now behind a confirm step (it was a bare footer link that wiped the demo in one
+  click). **The account menu is the only place to change role** (lead, 8 Dec 2026, after the review asked to
+  remove the role-switch buttons): the bell, the home hero, the task list, the step cards and the presenter's
+  shortcut no longer switch it.
 - Menu items carry icons from 1440px up; below 1280px the menu folds into a sheet with a line per item.
   The active underline slides to the clicked item at once; "งานของฉัน" shows a count badge.
 - Home opens with one hero: the next step for this role and a "ทำต่อ" button, or which role the flow waits
-  on and a button to switch to it; the four-step story sits beside it as frosted tiles.
+  on and a link to the waiting work (outside agencies and the applicant are only told it is not their turn yet);
+  the four-step story sits beside it as frosted tiles.
 - Whole rows open their record (tasks, case list, people, dashboard lists), not only the small link.
 - Every route answers a click at once with a skeleton (`loading.tsx` per section, plus one per detail page);
   page blocks rise in (`.page` in `globals.css`, off under reduced motion). Detail pages get a "← back" link,
@@ -97,7 +101,7 @@ office or across departments.
   of the agency sees the numbers, outside agencies and the applicant see what their screen is for. The applicant
   never sees other applicants; outside agencies do not see the internal history.
 - **Menu** — at most six items: หน้าหลัก · งานของฉัน · บุคลากร ▾ (ทะเบียนประวัติ, ค้นหาตามทักษะ) · โครงสร้างและอัตรากำลัง ·
-  สรรหาและบรรจุ ▾ (งานสรรหา, จับคู่ตำแหน่งว่าง) · ภาพรวมผู้บริหาร, filtered by role (a menu left with one page becomes
+  สรรหาและบรรจุ ▾ (ภาพรวมสรรหา and one entry per channel, see §8) · ภาพรวมผู้บริหาร, filtered by role (a menu left with one page becomes
   that page). The bar measures itself: drops icons, then moves trailing items into "เพิ่มเติม" — items never overlap.
 - **Tooltips** — one `TooltipLayer`; any element with `data-tip` explains itself on hover or keyboard focus.
   The SA's source references and box numbers moved into tooltips, out of the way of the person doing the step.
@@ -106,32 +110,134 @@ office or across departments.
   staff of other departments are invented (`apps/api/src/modules/insight/talent.mock.ts`) and their profile is
   behind a mocked cross-department request (PDPA). Skills on a profile open this search.
 
-## 7. Position matching (`/insight/matching`, lead, 3 Dec 2026)
+## 7. Position matching (`/insight/matching`, lead, 3 and 8 Dec 2026)
 
-The lead asked for the matching page to be "ฉลาด และครบวงจร". The old page showed three invented scores
-(92 / 88 / 85) on the first three people it found; for the HR officer post it put a procurement officer first.
+3 Dec: the lead asked for the page to be "ฉลาด และครบวงจร"; it first followed the team's Figma **J03-6**. 8 Dec: after the
+review with พี่นิม (who liked this menu: keep it), the lead said to rebuild it on the **SANHA** screens 01, 01b and 01c
+(Figma `qKoUBX6FRvH3svVFEOTer4`), with **our POC as the base and SANHA as the guide** ("ยึดหลักคือของเรา").
 
-Layout follows the team's Figma **J03-6 "จับคู่ตำแหน่งด้วย AI"** (node 439:3618): ranked list with score bars
-(left) · the post, a score ring, reasons and the "AI เสนอ คนตัดสิน" banner (middle) · career ladder and skill gap
-with the พร้อม / ควรพัฒนา / ต้องพัฒนาเร่งด่วน legend (right) · "ส่งออก Shortlist" top right.
+Three screens, each saying where it sits (`MatchSteps`: เลือกคนที่เหมาะ → เปรียบเทียบ → ตรวจรายบุคคลและนำเข้า; the meeting
+asked to show "ผู้ใช้ต้องทำอะไร ที่หน้าจอไหน"):
+- **01 list** `/insight/matching?position=` — target post card (core skills, numbers, เปลี่ยนตำแหน่ง, recommended channel
+  folded under it, a banner when the post is held up) · filters on the left (สายงาน, ระดับ with counts, อายุ two-thumb
+  slider, เพศ, ทักษะ chips, หน่วยงาน, ประสบการณ์) · ranked table with rings, 8 a page · chips of filters in use · a navy bar
+  for the people ticked (เปรียบเทียบผู้สมัคร, นำเข้าตำแหน่งว่าง). Filtering runs in the page: the pool is tens of people.
+- **01b compare** `/insight/matching/compare?position=&ids=&pick=` — cards of the people ticked (or the top 4) · the match
+  in the middle (ring, reasons ✓/⚠) · ladder and skill gap on the right · below: score make-up with weights, the ก.พ.
+  criteria, what to develop · our side-by-side table last.
+- **01c person** `/insight/matching/person/[key]?position=` — profile, skills (needed ones lit), **status in 4 steps**
+  with its actions · score panel · work history (career ledger) · ladder and gap · ก.พ. criteria · what to develop.
+  Back goes to the page the person came from (history), as SANHA asks.
 
-Where it departs from J03-6, and why:
-- **Vacancy cards on top**: J03-6 sits inside one recruitment; this page starts from any vacant post, so each
-  card shows its case and the best score at a glance.
-- **Channel row**: the three ways to fill the post (ย้ายภายใน · (ง) รับโอน · (ก) บัญชีผู้สอบแข่งขันได้) with the
-  recommended one marked and the reason. Only (ก) is in the POC flow, so only it carries a real action (open the
-  running case, or start one). J03-6's "ส่งให้คณะกรรมการพิจารณา" is not used: no such step exists in the SA flow.
-- **Comparison table** under the columns: the top three (and the person in view) side by side, best of each row green.
-- **Not called AI.** The score is four open rules (`apps/api/src/modules/insight/matching/rules.ts`, tested in
-  `rules.spec.ts`): skills 45 · line of work 25 · education 15 · level and experience 15. People above the post's
-  level, in the same unit, in management, or on probation are left out and counted by reason. Every point and
-  every reason on screen traces to one fact.
-- **Ladder bands** use the real level-to-C-grade equivalents (ปฏิบัติการ 3–5 … ทรงคุณวุฒิ 10–11), not J03-6's.
+**นำเข้าตำแหน่งว่าง** (insight module, table `insight_nomination`): confirm dialog → consent request to the home unit
+(สป.กค. staff) or home department (others) → [mock] the answer is entered for that agency (no Integration Hub yet) →
+import: สป.กค. staff move (their old post falls vacant, a "ย้าย" line on their ledger); other departments' staff get a
+new profile by transfer ("รับโอน"). สบค. only (API: 403 otherwise). One live nomination per post (one seat). A person
+can be put forward for one post at a time. A definite fail in the ก.พ. checks blocks it. **Not while the post has an open
+recruitment case, exam or selection** (one post, one channel, see §8): after a demo reset that means 104, 412, 202 and
+402; 212, 422 and 502 are free.
+The profile opens after an import with a banner and links to the org chart and back to matching.
 
-[mock] What each post asks for is written for the demo (`matching/needs.mock.ts`, with per-unit lists for
-the two IT groups); other departments' staff come from `talent.mock.ts` (now with a degree each, plus two people
-at entry level) and are listed only for roles that may search them (`TALENT_ROLES`).
+Where it departs from SANHA, and why:
+- Our shell, navy, tokens and components; SANHA's sidebar and bright blue are not used.
+- **Not called AI.** Scores come from the four open rules (skills 45 · line of work 25 · education 15 · level and
+  experience 15), shown as "คะแนนแต่ละด้าน × น้ำหนัก" like SANHA's card. Tiers stay 80/65/50 (SANHA: 90/75): our coarse
+  rules do not reach 90 on this data.
+- **One post = one seat.** Our org data is by position number; SANHA counts posts by title (อัตราว่าง 3). The ticks are
+  for comparing (up to 4); the import takes exactly one person.
+- **Only what the data can show.** No competency scores, no 4-round evaluation chart, no 0–100 skill levels, no civil
+  servant ID: the POC has no such data. The ก.พ. card marks "ผลการประเมิน" and "วินัย" as ต้องตรวจเพิ่ม (no DPIS link).
+- **Development** points at mentors who hold the missing skill (the talent search, real) instead of invented courses.
+- The recommended channel (ย้าย / (ง) รับโอน / (ก) บัญชี) is ours; SANHA splits channels into menus.
 
-Links into the page: "หาผู้เหมาะสม" on every vacant post in the org chart's unit panel, and "ผู้เหมาะสมกับตำแหน่งนี้"
-on an open case. Links out: profile, the cross-department request, the talent search for a missing core skill,
-the case.
+Links in: "หาผู้เหมาะสม" on vacant posts in the org chart's unit panel, "ผู้เหมาะสมกับตำแหน่งนี้" on an open case.
+
+[mock] Post profiles (`matching/needs.mock.ts`), other departments' staff (`talent.mock.ts`, now with degree and year of
+birth) and the consent answer. Tests: `apps/api/src/modules/insight/matching/rules.spec.ts`.
+
+## 8. The recruitment menu (`/recruitment…`, lead, 9 Dec 2026)
+
+The lead: "เมนูสรรหาและบรรจุ เอาตาม figma SANHA". The same rule as §7 holds: **our POC is the base** (shell, navy, tokens,
+components, the SA's flow for channel ก) and **SANHA is the guide** for which screens exist and what each asks the user to
+do. It also answers the 8 Dec review ("หน้าจอแสดงแค่ Process ต้องเห็นว่าผู้ใช้ทำอะไร ที่หน้าจอไหน"). SANHA screens read:
+00 · 02 · 02b · 02c · 03 · 03b · 04 (01, 01b, 01c are §7).
+
+The menu "สรรหาและบรรจุ" is now a hub and one entry per way of filling a post:
+
+| Entry | Address | SANHA | SA's channel (A06) | Data |
+|---|---|---|---|---|
+| ภาพรวมสรรหา | `/recruitment` | 00 | — | real: chart, cases, openings, nominations |
+| คัดสรร · จับคู่ตำแหน่งว่าง | `/insight/matching` | 01 · 01b · 01c | none (a move inside สป.กค.) | §7 |
+| คัดเลือกจากบัญชี | `/recruitment/cases`, `/recruitment/R…` | not in SANHA | (ก), the only one the SA draws | the SA flow, unchanged |
+| แข่งขัน | `/recruitment/exams`, `/new`, `/E…` | 02 · 02b · 02c | (ข) | exams are kept; applicants and scores are generated |
+| คัดเลือกพิเศษ | `/recruitment/special` (`?type=scholar`) | 03 · 03b | (ค) | [mock] people; real posts |
+| รับโอน | `/recruitment/transfer` | 04 | (ง) | the matching's data and its nominations (§7) |
+
+- **00 hub**, drawn three times on 9 Dec. First: the guide's structure in our plainest components (the lead: "ทำจาก FIGMA
+  ไหม ขอสวยกว่านี้"). Second: the guide's look part by part. Third, after "สวยกว่านี้ได้ไหม": the guide's parts in the
+  depth of our own home page (§5), which is what stands now:
+  - **the figures on a navy hero** (the home hero's gradient and blurred lights): the number of vacant posts as the
+    headline; under it **one segment per vacant post**, its white part showing how far that post's recruitment has come
+    (hover names the post, a click jumps to its row and lights it); three frosted tiles for under way (with a ring for
+    the share), not started, and appointed through the system;
+  - a card per channel: navy icon square, the SA letter as a chip (name and rule read from the flow file in the
+    tooltip), two figures, an arrow that fills on hover, a line of the brand colours drawn along the top edge, the
+    channel's icon very faint behind the text;
+  - the table of **vacant posts** flush in its card: an icon per row (the channel's, or a dashed ring when idle),
+    **steps as segments** ("ขั้น 4 / 6"; the guide's bar shows approved quota, which we do not have), round channel chips,
+    a dot for the status, a totals row; an idle post offers the channels it can start on, each a link with the post
+    already chosen;
+  - the five latest events as a **timeline** (channel icon, "2 วันก่อน", what happened, which work);
+  - "ดาวน์โหลดรายงาน" downloads the table as CSV. Bars and the ring draw themselves once (`grow-x`, `ring-draw` in
+    `globals.css`, off under reduced motion). `FigureCard` (the guide's white figure card) stays on the exam and scholar
+    screens.
+- **02 exams**: figures · status tabs with counts, search, unit · one card per exam (status line, dates, the post it fills,
+  three figures of which the third changes with the step, the "…" menu, ดูผู้สมัคร) over the **five-step strip**
+  (เปิดรับสมัคร → ตรวจคุณสมบัติ → สอบข้อเขียน → สอบสัมภาษณ์ → ประกาศผล / บรรจุ). Drafts sit in their own card.
+- **02b new exam**: four numbered parts (post, details, dates, scores) and, on the right, the summary and the completeness
+  ticks that follow what is typed; publish is disabled until the form is complete and says what is missing; dates are
+  checked for order on every change (`examProblems` in contracts, shared by the form and the API); draft or publish.
+- **02c one exam**: the strip · **"สิ่งที่ต้องทำตอนนี้"** (the step's action in a sentence, a confirm dialog for what others
+  will see) · four figures that filter · the applicants (tabs, search, sort, 8 a page, export as CSV that Excel opens,
+  an application dialog per row) · scoring table · the exam's events.
+- **03 experts**: the post, must-have criteria, weighted criteria on the left; funnel, the people who met every must-have,
+  the interviewees side by side on the right. One action: the committee's choice, which appoints.
+- **03b scholars**: figures, the matching rule, a card per scholar with the post their contract and degree lead to.
+  A free post: บรรจุเข้าตำแหน่ง. No post: แจ้งต้นสังกัดขออัตรา (recorded only).
+- **04 transfer**: choose the destination post · sources → destination · the seat · the stages a request passes through
+  (they filter) · the people. A request is the matching's "นำเข้าตำแหน่งว่าง", made on 01c.
+
+**One post, one channel.** `org_position.case_no` names what holds a vacant post: `R…` a case (ก), `E…` an exam (ข),
+`S…` a selection of an expert (ค). The exam form, the case start, the scholars and the matching all read it. A link to
+`/recruitment/<no>` reaches the right screen for any of them (`proxy.ts` sends E / S / G on). Known gap: a nomination from
+the matching does not hold the post against a new case or exam; its import is refused while one is open.
+
+**API** (recruitment module, `channels/`): table `recruit_opening` (one row per exam, selection or scholars' batch; what
+the channel keeps is JSON) · `exam.ts` pure rules with tests · `GET|POST /recruitment/exams…`, `GET /recruitment/special`,
+`POST …/experts/:no/select`, `…/scholars/:id/place|ask` · สบค. only for every write (403 otherwise). The hub is
+`GET /insight/recruiting` (insight reads the other modules; nothing kept). Appointing through (ข) or (ค) creates the
+profile (probation) and fills the post, as the SA flow's B21 does for (ก).
+
+Where it departs from SANHA, and why:
+- **Five channels, not four**: SANHA has no screen for the SA's channel (ก), the one flow the SA has drawn and the POC
+  walks role by role. It stays, as its own entry. SANHA's คัดสรร is not one of the SA's four.
+- **No "อนุมัติกรอบให้จ้าง" figures**: the POC has no approved-quota data; the SA decides the budget inside a case (A03).
+  The hub counts vacant posts, posts under way and idle ones instead.
+- **One post = one seat** (as §7): an exam opens exactly one seat, the stepper for the number is shown but fixed; a post
+  cannot be split between channels as SANHA's "แข่งขัน 9 · รับโอน 3".
+- **Not called AI** (as §7): an applicant's "ความเหมาะสม" is four open rules (degree, ภาค ก, GPA, higher degree), shown
+  in the tooltip and the application dialog. The experts' table has no AI ring: the committee's weighted score ranks.
+- **Who appoints**: (ข) and (ค) let สบค. record the appointment; the dialogs say the real system needs the order of the
+  authority under ม.57 (the SA flow's B21 lane). No task is raised for other roles on these channels yet.
+- **Not built**: forms "เปิดตำแหน่งคัดเลือกพิเศษ" and "นำเข้ารายชื่อนักเรียนทุน" (SANHA marks the first as not designed), the
+  third kind ผู้มีความสามารถพิเศษ, the PDF attachment, editing a published exam, the funnel as a filter.
+
+[mock] Exam applicants and their scores (`channels/exam.mock.ts`, generated: the same exam always yields the same people;
+they "apply" day by day across the window) · experts and scholars (`channels/special.mock.ts`) · the request to a unit for
+a post (recorded, not sent). Two vacant posts were added to the chart's seed for the seeded examples: 202 (exam E001) and
+402 (selection S001). After a demo reset: 104, 412 held by cases, 202 by E001, 402 by S001; 212, 422, 502 are free.
+
+Tests: `apps/api/src/modules/recruitment/channels/exam.spec.ts` · scenario 6 of `scripts/e2e-flow.mjs`.
+
+How the SANHA file was read on 9 Dec: the Figma connector had run out of calls (Starter plan), so the file was opened in
+the lead's Chrome and read through the page's own `figma` object, read-only (texts with positions, then screenshots).

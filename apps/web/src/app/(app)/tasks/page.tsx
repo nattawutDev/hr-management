@@ -1,21 +1,17 @@
 import { ROLES, type TaskDto } from "@mofhr/contracts"
-import { Repeat2 } from "lucide-react"
-import { switchRoleTo } from "@/features/recruitment/actions"
 import { ROLE_VIEWS } from "@/features/shell/role-views"
 import { TaskList } from "@/features/recruitment/task-row"
 import { api, currentRole } from "@/shared/lib/api"
 import { Card, CardHeader } from "@/shared/ui/card"
 import { LaneTag } from "@/shared/ui/lane"
 import { PageHeader } from "@/shared/ui/page-header"
-import { MockTag } from "@/shared/ui/pill"
-import { SubmitButton } from "@/shared/ui/submit-button"
 
 export default async function TasksPage() {
   const [role, tasks] = await Promise.all([currentRole(), api<TaskDto[]>("/recruitment/tasks")])
   const info = ROLES.find((r) => r.key === role)!
   const mine = tasks.filter((t) => t.mine)
   const others = tasks.filter((t) => !t.mine)
-  // The other roles' waiting steps, one group per role, each with a way to become that role. [mock]
+  // The other roles' waiting steps, one group per role: who the work waits on, readable but not actionable here.
   const groups = [...Map.groupBy(others, (t) => t.step.lane)].map(([lane, list]) => ({ lane, name: list[0]!.step.laneName, list }))
   return (
     <>
@@ -26,22 +22,14 @@ export default async function TasksPage() {
       </Card>
       {ROLE_VIEWS[role].seesOthersQueue ? (
       <Card>
-        <CardHeader title={`รอผู้รับผิดชอบอื่น ${others.length} รายการ`} subtitle="เปิดดูได้ แต่ดำเนินการแทนไม่ได้ สลับบทบาทเพื่อเดินงานต่อ" aside={<MockTag>สลับบทบาทเพื่อสาธิต</MockTag>} />
+        <CardHeader title={`รอผู้รับผิดชอบอื่น ${others.length} รายการ`} subtitle="เปิดดูได้ แต่ดำเนินการแทนไม่ได้ ระบบแจ้งผู้รับผิดชอบแต่ละขั้นให้แล้ว" />
         {groups.length ? (
           <div className="flex flex-col gap-5">
             {groups.map((g) => (
               <section key={g.lane} aria-label={g.name}>
-                <div className="bg-surface-muted/70 mb-1 flex flex-wrap items-center justify-between gap-2 rounded-control px-3 py-2">
-                  <span className="flex items-center gap-2 text-[13px]">
-                    <LaneTag lane={g.list[0]!.step.lane} name={g.name} />
-                    <span className="text-muted">· {g.list.length} งาน</span>
-                  </span>
-                  <form action={switchRoleTo.bind(null, g.lane)}>
-                    <SubmitButton variant="outline" size="sm" pendingLabel="กำลังสลับ…">
-                      <Repeat2 className="size-4" aria-hidden />
-                      สลับเป็นบทบาทนี้
-                    </SubmitButton>
-                  </form>
+                <div className="bg-surface-muted/70 mb-1 flex flex-wrap items-center gap-2 rounded-control px-3 py-2 text-[13px]">
+                  <LaneTag lane={g.list[0]!.step.lane} name={g.name} />
+                  <span className="text-muted">· {g.list.length} งาน</span>
                 </div>
                 <TaskList tasks={g.list} muted empty="ไม่มี" />
               </section>

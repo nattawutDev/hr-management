@@ -71,7 +71,7 @@ function PositionRow({ p, canStart, canMatch }: { p: PositionDto; canStart: bool
               </SubmitButton>
             </form>
           ) : (
-            <span className="text-muted cursor-help text-xs" data-tip="สลับเป็นบทบาท กอง / สำนัก หรือ สบค. เพื่อเริ่มสรรหา">เริ่มสรรหาได้โดย กอง / สำนัก หรือ สบค.</span>
+            <span className="text-muted cursor-help text-xs" data-tip="เริ่มสรรหาได้เฉพาะบทบาท กอง / สำนัก หรือ สบค.">เริ่มสรรหาได้โดย กอง / สำนัก หรือ สบค.</span>
           )}
           {canMatch ? <MatchLink no={p.no} /> : null}
         </span>

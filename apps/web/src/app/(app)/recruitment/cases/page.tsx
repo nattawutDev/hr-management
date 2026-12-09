@@ -1,0 +1,81 @@
+import type { CaseSummaryDto, FlowInfoDto } from "@mofhr/contracts"
+import { ChevronRight, Plus } from "lucide-react"
+import Link from "next/link"
+import { can } from "@/features/shell/role-views"
+import { api, currentRole } from "@/shared/lib/api"
+import { thDate } from "@/shared/lib/format"
+import { Banner } from "@/shared/ui/banner"
+import { LinkButton } from "@/shared/ui/button"
+import { Card, CardHeader, StatCard } from "@/shared/ui/card"
+import { PageHeader } from "@/shared/ui/page-header"
+import { Pill } from "@/shared/ui/pill"
+
+/** Channel (ก): the cases that walk the SA's flow. Reached from the hub's "คัดเลือกจากบัญชี" card. */
+export default async function CasesPage() {
+  const [cases, flow, role] = await Promise.all([api<CaseSummaryDto[]>("/recruitment/cases"), api<FlowInfoDto>("/recruitment/flow"), currentRole()])
+  const open = cases.filter((c) => c.status === "open")
+  const sa = flow.channels.find((c) => c.name.startsWith("(ก)"))
+  return (
+    <>
+      <PageHeader
+        crumbs={[{ label: "สรรหาและบรรจุ", href: "/recruitment" }, { label: "คัดเลือกจากบัญชี" }]}
+        back={{ href: "/recruitment", label: "ภาพรวมสรรหา" }}
+        // The channel's name is the SA's own, read from the flow file, never retyped.
+        title={sa ? sa.name.replace(/<[^>]+>/g, "").replace(/^\(.\)\s*/, "") : "คัดเลือกจากบัญชี"}
+        meta={sa ? <span className="flow-text" dangerouslySetInnerHTML={{ __html: `ช่องทาง ${sa.name} · ${sa.rule}` }} /> : null}
+        actions={
+          can(role, "org") ? (
+            <LinkButton href="/org" variant="primary" tip="เลือกตำแหน่งว่างในผังองค์กร แล้วกดเริ่มสรรหา">
+              <Plus className="size-4" aria-hidden />
+              เริ่มจากตำแหน่งว่าง
+            </LinkButton>
+          ) : null
+        }
+      />
+      <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+        <StatCard label="งานสรรหาทั้งหมด" value={cases.length} />
+        <StatCard label="กำลังดำเนินการ" value={open.length}>{open.length ? <Pill tone="warn">รอดำเนินการ</Pill> : null}</StatCard>
+        <StatCard label="ปิดแล้ว" value={cases.length - open.length} />
+        <StatCard label="ขั้นตอนใน flow" value={flow.boxes} caption="กล่อง ตามเอกสารของ SA" />
+      </div>
+      <Banner>
+        ช่องทางนี้เดินตาม flow ของ SA ทีละขั้น แยกงานตามผู้รับผิดชอบ ข้อความและเส้นทางของทุกขั้นตอนดึงจากไฟล์ {flow.source.join(" และ ")} ของ SA
+      </Banner>
+      <Card>
+        <CardHeader title="รายการงานสรรหา" subtitle="คลิกแถวเพื่อเปิดงานสรรหา" />
+        <div className="border-line overflow-x-auto rounded-control border">
+          <table className="w-full min-w-[760px] text-[13px]">
+            <thead className="bg-surface-muted text-muted text-left text-xs">
+              <tr>
+                <th className="px-3 py-2 font-semibold">เลขที่</th>
+                <th className="px-3 py-2 font-semibold">ตำแหน่ง</th>
+                <th className="px-3 py-2 font-semibold">หน่วยงาน</th>
+                <th className="px-3 py-2 font-semibold">อยู่ที่ช่วง</th>
+                <th className="px-3 py-2 font-semibold">สถานะ</th>
+                <th className="px-3 py-2 font-semibold">เปิดเมื่อ</th>
+                <th className="w-8 px-3 py-2" />
+              </tr>
+            </thead>
+            <tbody className="divide-line divide-y">
+              {cases.map((c) => (
+                <tr key={c.no} className="row-link group">
+                  <td className="px-3 py-3">
+                    <Link href={`/recruitment/${c.no}`} className="row-target text-primary font-semibold">{c.no}</Link>
+                  </td>
+                  <td className="px-3 py-3 font-medium">{c.position.fullTitle}</td>
+                  <td className="px-3 py-3">{c.position.unitName}</td>
+                  <td className="px-3 py-3">
+                    {c.stageName} <span className="text-muted font-mono text-xs">{c.tokens.join(" · ")}</span>
+                  </td>
+                  <td className="px-3 py-3">{c.status === "open" ? <Pill tone="warn">รอ {c.waitingFor.join(" · ")}</Pill> : <Pill tone="neutral">ปิดแล้ว</Pill>}</td>
+                  <td className="px-3 py-3 tabular-nums">{thDate(c.openedAt)}</td>
+                  <td className="px-3 py-3"><ChevronRight className="text-faint group-hover:text-primary size-4 transition-[color,translate] group-hover:translate-x-0.5" aria-hidden /></td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </Card>
+    </>
+  )
+}

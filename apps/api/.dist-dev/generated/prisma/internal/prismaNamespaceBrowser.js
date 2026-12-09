@@ -48,7 +48,7 @@ var __importStar = (this && this.__importStar) || (function () {
     };
 })();
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.JsonNullValueFilter = exports.NullsOrder = exports.QueryMode = exports.JsonNullValueInput = exports.SortOrder = exports.NumberSeriesScalarFieldEnum = exports.RecruitCaseLogScalarFieldEnum = exports.RecruitCandidateScalarFieldEnum = exports.RecruitCaseScalarFieldEnum = exports.ProfileLedgerEntryScalarFieldEnum = exports.ProfilePersonScalarFieldEnum = exports.OrgPositionScalarFieldEnum = exports.OrgUnitScalarFieldEnum = exports.TransactionIsolationLevel = exports.ModelName = exports.AnyNull = exports.JsonNull = exports.DbNull = exports.NullTypes = exports.Decimal = void 0;
+exports.JsonNullValueFilter = exports.NullsOrder = exports.QueryMode = exports.JsonNullValueInput = exports.SortOrder = exports.NumberSeriesScalarFieldEnum = exports.InsightNominationScalarFieldEnum = exports.RecruitOpeningScalarFieldEnum = exports.RecruitCaseLogScalarFieldEnum = exports.RecruitCandidateScalarFieldEnum = exports.RecruitCaseScalarFieldEnum = exports.ProfileLedgerEntryScalarFieldEnum = exports.ProfilePersonScalarFieldEnum = exports.OrgPositionScalarFieldEnum = exports.OrgUnitScalarFieldEnum = exports.TransactionIsolationLevel = exports.ModelName = exports.AnyNull = exports.JsonNull = exports.DbNull = exports.NullTypes = exports.Decimal = void 0;
 const runtime = __importStar(require("@prisma/client/runtime/index-browser"));
 exports.Decimal = runtime.Decimal;
 exports.NullTypes = {
@@ -82,6 +82,8 @@ exports.ModelName = {
     RecruitCase: 'RecruitCase',
     RecruitCandidate: 'RecruitCandidate',
     RecruitCaseLog: 'RecruitCaseLog',
+    RecruitOpening: 'RecruitOpening',
+    InsightNomination: 'InsightNomination',
     NumberSeries: 'NumberSeries'
 };
 /*
@@ -160,6 +162,33 @@ exports.RecruitCaseLogScalarFieldEnum = {
     at: 'at',
     choice: 'choice',
     side: 'side'
+};
+exports.RecruitOpeningScalarFieldEnum = {
+    no: 'no',
+    kind: 'kind',
+    positionNo: 'positionNo',
+    status: 'status',
+    stage: 'stage',
+    data: 'data',
+    personId: 'personId',
+    createdAt: 'createdAt',
+    sort: 'sort'
+};
+exports.InsightNominationScalarFieldEnum = {
+    id: 'id',
+    positionNo: 'positionNo',
+    personKey: 'personKey',
+    personName: 'personName',
+    deptKey: 'deptKey',
+    deptName: 'deptName',
+    score: 'score',
+    status: 'status',
+    byRole: 'byRole',
+    createdAt: 'createdAt',
+    decidedAt: 'decidedAt',
+    importedAt: 'importedAt',
+    personId: 'personId',
+    sort: 'sort'
 };
 exports.NumberSeriesScalarFieldEnum = {
     key: 'key',

@@ -1,5 +1,5 @@
 import type { RoleKey } from "@mofhr/contracts"
-import { BriefcaseBusiness, ChartPie, GitCompareArrows, House, IdCard, ListTodo, type LucideIcon, Network, UserSearch, Users } from "lucide-react"
+import { ArrowLeftRight, Award, BriefcaseBusiness, ChartPie, GitCompareArrows, House, IdCard, LayoutGrid, ListChecks, ListTodo, type LucideIcon, Network, Trophy, UserSearch, Users } from "lucide-react"
 import { type PageKey, can } from "./role-views"
 
 export interface NavLeaf {
@@ -10,8 +10,10 @@ export interface NavLeaf {
   /** One line saying what the page is for: shown in menus and as the link's title. */
   hint: string
   icon: LucideIcon
-  /** A concept page, not in the SA flow: tagged "แนวคิด". */
-  concept?: boolean
+  /** Lit only at this address, not at the ones under it (a hub whose sub-pages have their own entries). */
+  exact?: boolean
+  /** Other addresses that belong to this entry. */
+  also?: RegExp
 }
 export interface NavGroup {
   kind: "group"
@@ -23,7 +25,7 @@ export interface NavGroup {
 }
 export type NavEntry = NavLeaf | NavGroup
 
-const leaf = (page: PageKey, href: string, label: string, hint: string, icon: LucideIcon, concept?: boolean): NavLeaf => ({ kind: "leaf", page, href, label, hint, icon, concept })
+const leaf = (page: PageKey, href: string, label: string, hint: string, icon: LucideIcon): NavLeaf => ({ kind: "leaf", page, href, label, hint, icon })
 
 /**
  * The top menu, sorted by what people come to do: their work first, then people, structure, recruitment,
@@ -48,14 +50,19 @@ export const NAV: NavEntry[] = [
     kind: "group",
     id: "recruit",
     label: "สรรหาและบรรจุ",
-    hint: "งานสรรหาตาม flow ของ SA และการจับคู่ตำแหน่ง",
+    hint: "ตำแหน่งว่าง และช่องทางสรรหาแต่ละช่องทาง",
     icon: BriefcaseBusiness,
+    // The shape of this menu follows the SANHA guide: a hub, then one entry per channel (lead, 9 Dec 2026).
     children: [
-      leaf("recruitment", "/recruitment", "งานสรรหา", "ทุกงานสรรหา เดินทีละขั้นตาม flow ของ SA", BriefcaseBusiness),
-      leaf("matching", "/insight/matching", "จับคู่ตำแหน่งว่าง", "คนภายในที่เหมาะกับตำแหน่งว่าง", GitCompareArrows, true),
+      { ...leaf("recruitment", "/recruitment", "ภาพรวมสรรหา", "ตำแหน่งว่าง ช่องทางสรรหา และสิ่งที่เพิ่งเกิดขึ้น", LayoutGrid), exact: true },
+      leaf("matching", "/insight/matching", "คัดสรร · จับคู่ตำแหน่งว่าง", "หาคนที่เหมาะกับตำแหน่งว่าง เปรียบเทียบ แล้วนำเข้าตำแหน่ง", GitCompareArrows),
+      { ...leaf("recruitment", "/recruitment/cases", "คัดเลือกจากบัญชี", "ช่องทาง (ก) เดินทีละขั้นตาม flow ของ SA", ListChecks), also: /^\/recruitment\/R\d/ },
+      leaf("channels", "/recruitment/exams", "แข่งขัน", "ตำแหน่งสอบแข่งขัน ผู้สมัคร และผลสอบ", Trophy),
+      leaf("channels", "/recruitment/special", "คัดเลือกพิเศษ", "ผู้เชี่ยวชาญเฉพาะทาง และนักเรียนทุนรัฐบาล", Award),
+      leaf("transfer", "/recruitment/transfer", "รับโอน", "รับโอนข้าราชการจากกรมอื่นเข้าตำแหน่งว่าง", ArrowLeftRight),
     ],
   },
-  leaf("dashboard", "/insight/dashboard", "ภาพรวมผู้บริหาร", "อัตรากำลัง การเกษียณ และงานสรรหา", ChartPie, true),
+  leaf("dashboard", "/insight/dashboard", "ภาพรวมผู้บริหาร", "อัตรากำลัง การเกษียณ และงานสรรหา", ChartPie),
 ]
 
 /** The menu one role sees: pages it may not open are dropped; a menu left with one page becomes that page. */
@@ -77,8 +84,13 @@ export function isActive(href: string, path: string): boolean {
   return href === "/" ? path === "/" : path === href || path.startsWith(`${href}/`)
 }
 
+export function leafActive(l: NavLeaf, path: string): boolean {
+  if (l.also?.test(path)) return true
+  return l.exact ? path === l.href : isActive(l.href, path)
+}
+
 export function entryActive(e: NavEntry, path: string): boolean {
-  return e.kind === "leaf" ? isActive(e.href, path) : e.children.some((c) => isActive(c.href, path))
+  return e.kind === "leaf" ? leafActive(e, path) : e.children.some((c) => leafActive(c, path))
 }
 
 export function entryKey(e: NavEntry): string {

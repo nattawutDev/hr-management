@@ -1,64 +1,55 @@
-import type { CaseSummaryDto, FlowInfoDto } from "@mofhr/contracts"
-import { ChevronRight, Plus } from "lucide-react"
-import Link from "next/link"
-import { api } from "@/shared/lib/api"
-import { thDate } from "@/shared/lib/format"
-import { Banner } from "@/shared/ui/banner"
+import type { FlowInfoDto, RecruitOverviewDto } from "@mofhr/contracts"
+import { Plus } from "lucide-react"
+import { ActivityFeed, ChannelCards, HubHero, VacancyTable } from "@/features/recruitment/hub"
+import { HubReport } from "@/features/recruitment/hub-report"
+import { api, currentRole } from "@/shared/lib/api"
 import { LinkButton } from "@/shared/ui/button"
-import { Card, CardHeader, StatCard } from "@/shared/ui/card"
 import { PageHeader } from "@/shared/ui/page-header"
-import { Pill } from "@/shared/ui/pill"
 
-export default async function RecruitmentPage() {
-  const [cases, flow] = await Promise.all([api<CaseSummaryDto[]>("/recruitment/cases"), api<FlowInfoDto>("/recruitment/flow")])
-  const open = cases.filter((c) => c.status === "open")
+/**
+ * The hub of the recruitment menu. Its parts are the SANHA guide's screen 00 (figures, a way in per channel, the
+ * vacant posts everyone recruited ends up in, what happened last); its look is our own home page's: the figures sit
+ * on a navy hero, and each vacant post is one segment of a strip. Ours where the guide had data we do not: no
+ * approved-quota figures (the SA's flow decides the budget inside a case, at A03), so bars show how far each post's
+ * recruitment has come; posts are one seat each.
+ */
+export default async function RecruitmentHubPage() {
+  const [o, flow, role] = await Promise.all([api<RecruitOverviewDto>("/insight/recruiting"), api<FlowInfoDto>("/recruitment/flow"), currentRole()])
   return (
     <>
-      <PageHeader crumbs={[{ label: "สรรหาและบรรจุ" }]} title="งานสรรหา" actions={<LinkButton href="/org" variant="primary"><Plus className="size-4" aria-hidden />เริ่มจากตำแหน่งว่าง</LinkButton>} />
-      <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-        <StatCard label="งานสรรหาทั้งหมด" value={cases.length} />
-        <StatCard label="กำลังดำเนินการ" value={open.length}>{open.length ? <Pill tone="warn">รอดำเนินการ</Pill> : null}</StatCard>
-        <StatCard label="ปิดแล้ว" value={cases.length - open.length} />
-        <StatCard label="ขั้นตอนใน flow" value={flow.boxes} caption="กล่อง ตามเอกสารของ SA" />
-      </div>
-      <Banner>
-        ต้นแบบนี้เดินได้เฉพาะช่องทาง (ก) คัดเลือกจากบัญชีผู้สอบแข่งขันได้ ข้อความและเส้นทางของทุกขั้นตอนดึงจากไฟล์ {flow.source.join(" และ ")} ของ SA
-      </Banner>
-      <Card>
-        <CardHeader title="รายการงานสรรหา" subtitle="คลิกแถวเพื่อเปิดงานสรรหา" />
-        <div className="border-line overflow-x-auto rounded-control border">
-          <table className="w-full min-w-[760px] text-[13px]">
-            <thead className="bg-surface-muted text-muted text-left text-xs">
-              <tr>
-                <th className="px-3 py-2 font-semibold">เลขที่</th>
-                <th className="px-3 py-2 font-semibold">ตำแหน่ง</th>
-                <th className="px-3 py-2 font-semibold">หน่วยงาน</th>
-                <th className="px-3 py-2 font-semibold">อยู่ที่ช่วง</th>
-                <th className="px-3 py-2 font-semibold">สถานะ</th>
-                <th className="px-3 py-2 font-semibold">เปิดเมื่อ</th>
-                <th className="w-8 px-3 py-2" />
-              </tr>
-            </thead>
-            <tbody className="divide-line divide-y">
-              {cases.map((c) => (
-                <tr key={c.no} className="row-link group">
-                  <td className="px-3 py-3">
-                    <Link href={`/recruitment/${c.no}`} className="row-target text-primary font-semibold">{c.no}</Link>
-                  </td>
-                  <td className="px-3 py-3 font-medium">{c.position.fullTitle}</td>
-                  <td className="px-3 py-3">{c.position.unitName}</td>
-                  <td className="px-3 py-3">
-                    {c.stageName} <span className="text-muted font-mono text-xs">{c.tokens.join(" · ")}</span>
-                  </td>
-                  <td className="px-3 py-3">{c.status === "open" ? <Pill tone="warn">รอ {c.waitingFor.join(" · ")}</Pill> : <Pill tone="neutral">ปิดแล้ว</Pill>}</td>
-                  <td className="px-3 py-3 tabular-nums">{thDate(c.openedAt)}</td>
-                  <td className="px-3 py-3"><ChevronRight className="text-faint group-hover:text-primary size-4 transition-[color,translate] group-hover:translate-x-0.5" aria-hidden /></td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+      <PageHeader
+        crumbs={[{ label: "สรรหาและบรรจุ" }]}
+        title="ภาพรวมสรรหาและบรรจุ"
+        meta={<span className="text-[14.5px]">ภาพรวมการสรรหาและบรรจุข้าราชการ สำนักงานปลัดกระทรวงการคลัง</span>}
+        actions={
+          <>
+            <HubReport rows={o.vacancies} asOf={o.asOf} />
+            {o.canManage ? (
+              <LinkButton href="/recruitment/exams/new" variant="primary" tip="เปิดสอบแข่งขันสำหรับตำแหน่งว่าง">
+                <Plus className="size-4" aria-hidden />
+                สร้างตำแหน่งสอบ
+              </LinkButton>
+            ) : null}
+          </>
+        }
+      />
+      <HubHero o={o} />
+
+      <section className="flex flex-col gap-3.5">
+        <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-1">
+          <div>
+            <h2 className="text-[21px]">ช่องทางการสรรหา</h2>
+            <p className="text-muted mt-0.5 text-[14.5px]">เลือกช่องทางเพื่อหาคนเข้าบรรจุในตำแหน่งที่ว่าง</p>
+          </div>
+          <p className="text-muted text-xs">ป้ายมุมขวาของการ์ดบอกว่าช่องทางนั้นตรงกับข้อใดใน flow ของ SA</p>
         </div>
-      </Card>
+        <ChannelCards channels={o.channels} flow={flow.channels} role={role} />
+      </section>
+
+      <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_390px]">
+        <VacancyTable rows={o.vacancies} role={role} canStart={o.canStart} canManage={o.canManage} />
+        <ActivityFeed items={o.activity} role={role} asOf={o.asOf} />
+      </div>
     </>
   )
 }

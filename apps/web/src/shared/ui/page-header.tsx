@@ -1,6 +1,7 @@
 import { ArrowLeft, ChevronRight, House } from "lucide-react"
 import Link from "next/link"
 import type { ReactNode } from "react"
+import { BackLink } from "./back-link"
 import { LinkPending } from "./link-pending"
 
 export interface Crumb {
@@ -12,7 +13,7 @@ export interface Crumb {
  * Breadcrumb, title and the page's actions, as on every screen of the team's Figma. The breadcrumb always
  * starts at หน้าหลัก; a detail page also gets a plain "back" link above its title.
  */
-export function PageHeader({ crumbs, eyebrow, title, meta, actions, back }: { crumbs: Crumb[]; eyebrow?: string; title: ReactNode; meta?: ReactNode; actions?: ReactNode; back?: { href: string; label: string } }) {
+export function PageHeader({ crumbs, eyebrow, title, meta, actions, back }: { crumbs: Crumb[]; eyebrow?: string; title: ReactNode; meta?: ReactNode; actions?: ReactNode; back?: { href: string; label: string; history?: boolean } }) {
   const trail = crumbs[0]?.label === "หน้าหลัก" ? crumbs.slice(1) : crumbs
   return (
     <header className="flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
@@ -37,7 +38,9 @@ export function PageHeader({ crumbs, eyebrow, title, meta, actions, back }: { cr
             </span>
           ))}
         </nav>
-        {back ? (
+        {back?.history ? (
+          <BackLink href={back.href} label={back.label} />
+        ) : back ? (
           <Link href={back.href} className="text-primary hover:bg-selected group relative mt-2 -ml-2 inline-flex items-center gap-1.5 rounded-full px-2 py-1 text-[13px] font-semibold transition-colors">
             <ArrowLeft className="size-4 transition-transform group-hover:-translate-x-0.5" aria-hidden />
             {back.label}

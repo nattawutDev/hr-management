@@ -1,11 +1,30 @@
 import { Injectable } from "@nestjs/common"
-import { type DashboardDto, type MatchDto, type PersonDto, type PositionDto, type RoleKey, TALENT_ROLES, type TalentHitDto, type TalentScope, type TalentSearchDto } from "@mofhr/contracts"
-import { beYear, today } from "../../shared/dates"
+import {
+  type ChannelKey, type DashboardDto, EXAM_STEPS, type HoldRef, type MatchCandidateDto, type MatchDto, type MatchPersonDto, type NominateInput, type NominationDto, type NominationStatus, OTHER_DEPTS, type PersonDto,
+  type PositionDto, ROLES, type RecruitActivityDto, type RecruitOverviewDto, type RoleKey, TALENT_ROLES, type TalentHitDto, type TalentScope, type TalentSearchDto, type VacancyRowDto, holdKind, holdLabel,
+} from "@mofhr/contracts"
+import { beYear, iso, toDate, today } from "../../shared/dates"
+import { DomainError, notFound } from "../../shared/http/domain-error"
 import { OrgService } from "../org"
 import { ProfileService, STATUS } from "../profile"
-import { RecruitmentService } from "../recruitment"
-import { FIT, LADDERS, type Person, type Seat, WEIGHTS, channels, kindOf, needDto, rank, splitTitle } from "./matching/rules"
+import { ExamService, RecruitmentService, SpecialService } from "../recruitment"
+import { InsightRepository, type NominationRow } from "./insight.repository"
+import { FIT, LADDERS, type Person, type Ranking, type Seat, WEIGHTS, channels, kindOf, needDto, rank, splitTitle } from "./matching/rules"
 import { MOF_DEPTS, OTHER_DEPT_STAFF } from "./talent.mock"
+
+/** Only the office's personnel division puts people forward and imports them (the SANHA guide's คัดสรร). */
+const MAY_NOMINATE: RoleKey[] = ["hr"]
+/** A nomination still holding the post's one seat. */
+const LIVE: NominationStatus[] = ["consent", "approved"]
+
+interface MatchContext {
+  positions: PositionDto[]
+  nominations: NominationRow[]
+  crossDept: boolean
+  ranked: { v: PositionDto; r: Ranking }[]
+  /** The post in view: the one asked for, else the first that can still be filled from here, else the first. */
+  at: { v: PositionDto; r: Ranking } | undefined
+}
 
 /**
  * Concept pages from the ideation deck (executive dashboard, position matching).
@@ -17,7 +36,86 @@ export class InsightService {
     private readonly org: OrgService,
     private readonly profile: ProfileService,
     private readonly recruitment: RecruitmentService,
+    private readonly repo: InsightRepository,
+    private readonly exams: ExamService,
+    private readonly special: SpecialService,
   ) {}
+
+  /**
+   * The hub of the recruitment menu (the SANHA guide's screen 00): every vacant post with what is under way on it,
+   * a pair of figures per channel, and what happened last. Counted from what the other modules hold; nothing is kept.
+   */
+  async recruiting(role: RoleKey): Promise<RecruitOverviewDto> {
+    const [chart, people, nominations] = await Promise.all([this.org.chart(), this.profile.list(), this.repo.nominations()])
+    const positions = chart.units.flatMap((u) => u.positions)
+    const [cases, exams, special] = await Promise.all([this.recruitment.overview(positions), this.exams.summaries(positions), this.special.summary(chart)])
+    const { ranked, crossDept } = rankVacancies(positions, people, nominations, role)
+    const ops = MOF_DEPTS[0]!.key
+    const poolIn = new Set<string>()
+    const poolOut = new Set<string>()
+
+    const vacancies: VacancyRowDto[] = ranked.map(({ v, r }) => {
+      // a score under 50 is "not recommended yet": listed by the matching, but not counted as someone to bring in
+      const worth = r.candidates.filter((c) => c.tier !== "weak")
+      for (const c of worth) (c.inOrg ? poolIn : poolOut).add(c.key)
+      const counts = { poolIn: worth.filter((c) => c.inOrg).length, poolOut: worth.filter((c) => !c.inOrg).length }
+      const live = liveFor(nominations, v.no)
+      if (v.caseNo) {
+        const kind = holdKind(v.caseNo)
+        const k = cases.cases.find((c) => c.no === v.caseNo)
+        const e = exams.exams.find((x) => x.no === v.caseNo)
+        const s = special.holds.find((h) => h.no === v.caseNo)
+        const detail = kind === "case" ? (k ? `${k.stageName} · รอ ${k.waitingFor.join(" · ")}` : "") : kind === "exam" ? (e?.statusLabel ?? "") : (s?.detail ?? "")
+        const progress =
+          kind === "case" ? (k ? { at: k.stageAt, of: k.stageCount, label: k.stageName } : null)
+          : kind === "exam" ? (e ? { at: Math.min(e.step + 1, EXAM_STEPS.length), of: EXAM_STEPS.length, label: EXAM_STEPS[Math.min(e.step, EXAM_STEPS.length - 1)]! } : null)
+          : (s?.progress ?? null)
+        return { position: v, channel: kind === "case" ? "list" : kind, ref: { kind, no: v.caseNo }, detail, progress, ...counts }
+      }
+      if (live) {
+        const consent = live.status === "consent"
+        const where = consent ? `รอความยินยอมจาก${live.deptName}` : "ต้นสังกัดยินยอมแล้ว รอนำเข้า"
+        // the three steps of a nomination: consent asked, consent given, imported
+        return { position: v, channel: live.deptKey === ops ? "select" : "transfer", ref: { kind: "match", no: v.no }, detail: `${live.personName} · ${where}`, progress: { at: consent ? 1 : 2, of: 3, label: consent ? "ขอความยินยอมจากต้นสังกัด" : "ต้นสังกัดยินยอมแล้ว รอนำเข้า" }, ...counts }
+      }
+      return { position: v, channel: null, ref: null, detail: "ยังไม่เริ่มสรรหา", progress: null, ...counts }
+    })
+
+    const openCases = cases.cases.filter((c) => c.status === "open")
+    const openExams = exams.exams.filter((e) => e.status === "open")
+    const liveOut = nominations.filter((n) => LIVE.includes(n.status as NominationStatus) && n.deptKey !== ops)
+    const idle = vacancies.filter((x) => !x.channel)
+    const title = (no: string) => positions.find((p) => p.no === no)?.fullTitle ?? `เลขที่ ${no}`
+    const activity: RecruitActivityDto[] = [
+      ...cases.events.map((e) => ({ at: e.at, channel: "list" as const, title: `${e.no} · ${e.title}`, text: e.text, flow: true, ref: { kind: "case", no: e.no } as HoldRef })),
+      ...[...exams.events].reverse().map((e) => ({ at: e.at, channel: "exam" as const, title: `${e.no} · ${e.title}`, text: e.text, flow: false, ref: { kind: "exam", no: e.no } as HoldRef })),
+      ...[...special.events].reverse().map((e) => ({ at: e.at, channel: "special" as const, title: `${e.no} · ${e.title}`, text: e.text, flow: false, ref: { kind: "special", no: e.no } as HoldRef })),
+      ...nominations.flatMap((n) => {
+        const base = { channel: (n.deptKey === ops ? "select" : "transfer") as ChannelKey, title: `เลขที่ ${n.positionNo} · ${title(n.positionNo)}`, flow: false, ref: { kind: "match", no: n.positionNo } as HoldRef }
+        const out = [{ ...base, at: iso(n.createdAt), text: `เสนอ ${n.personName} เข้าตำแหน่ง ขอความยินยอมจาก${n.deptName}` }]
+        if (n.decidedAt) out.unshift({ ...base, at: iso(n.decidedAt), text: `${n.deptName}${n.status === "declined" ? "ไม่ยินยอม" : "ยินยอม"}ให้ ${n.personName} มาดำรงตำแหน่ง` })
+        if (n.importedAt) out.unshift({ ...base, at: iso(n.importedAt), text: `นำ ${n.personName} เข้าตำแหน่งแล้ว` })
+        return out
+      }),
+    ].sort((a, b) => b.at.localeCompare(a.at)).slice(0, 8)
+
+    return {
+      asOf: today(),
+      totals: {
+        vacant: vacancies.length, units: new Set(vacancies.map((x) => x.position.unitId)).size, recruiting: vacancies.length - idle.length,
+        channelsInUse: new Set(vacancies.flatMap((x) => (x.channel ? [x.channel] : []))).size, idle: idle.length,
+        appointed: people.filter((p) => p.viaCaseNo && p.status !== STATUS.left).length + nominations.filter((n) => n.status === "imported").length,
+      },
+      channels: [
+        { key: "select", a: { label: "รอเลือกช่องทาง", value: idle.length }, b: { label: "ผู้เหมาะสม", value: poolIn.size } },
+        { key: "list", a: { label: "งานที่เปิดอยู่", value: openCases.length }, b: { label: "รายชื่อในบัญชี", value: openCases.reduce((sum, c) => sum + c.candidateCount, 0) } },
+        { key: "exam", a: { label: "กำลังดำเนินการ", value: openExams.length }, b: { label: "ผู้สมัคร", value: openExams.reduce((sum, e) => sum + e.applicants, 0) } },
+        { key: "special", a: { label: "ตำแหน่งที่เปิด", value: special.openPosts }, b: { label: "รอคัดเลือก", value: special.people } },
+        { key: "transfer", a: { label: "คำขอเดินอยู่", value: liveOut.length }, b: { label: "ผู้เหมาะสม", value: crossDept ? poolOut.size : 0 } },
+      ],
+      vacancies, activity, canStart: ["div", "hr"].includes(role), canManage: MAY_NOMINATE.includes(role), mock: true,
+    }
+  }
 
   async dashboard(): Promise<DashboardDto> {
     const [chart, people, cases] = await Promise.all([this.org.chart(), this.profile.list(), this.recruitment.list()])
@@ -73,42 +171,218 @@ export class InsightService {
   }
 
   /**
-   * Who could fill a vacant post, ranked by open rules (matching/rules.ts), with the reasons, the gaps and the
-   * way to fill it. [mock] The post profiles and the other departments' staff are invented; the rules are not a model.
+   * Who could fill a vacant post, ranked by open rules (matching/rules.ts), with the reasons, the gaps, the ก.พ. checks
+   * this system can make, the way to fill it, and where each person stands if they were put forward.
+   * [mock] The post profiles and the other departments' staff are invented; the rules are not a model.
    */
   async match(positionNo: string | undefined, pickKey: string | undefined, role: RoleKey): Promise<MatchDto> {
-    const [positions, people] = await Promise.all([this.org.positions(), this.profile.list()])
-    const nowBe = beYear(today())
-    const vacancies = positions.filter((p) => !p.occupant)
-    const crossDept = TALENT_ROLES.includes(role)
-    const pool = matchPool(positions, people, crossDept, nowBe)
-    const ranked = vacancies.map((v) => ({ v, r: rank(seatOf(v), pool, nowBe) }))
-    const at = ranked.find((x) => x.v.no === positionNo) ?? ranked[0]
-    const vacancyDtos = ranked.map(({ v, r }) => ({ ...v, best: r.candidates[0]?.score ?? null, bestName: r.candidates[0]?.name ?? null, fits: r.candidates.filter((c) => c.score >= FIT).length }))
-    if (!at) return { position: null, vacancies: [], need: null, candidates: [], pick: null, excluded: [], channels: [], ladder: [], crossDept, weights: WEIGHTS, mock: true }
-    const { candidates, excluded, need } = at.r
+    const ctx = await this.context(positionNo, role)
+    const canNominate = MAY_NOMINATE.includes(role)
+    const vacancies = ctx.ranked.map(({ v, r }) => ({ ...v, best: r.candidates[0]?.score ?? null, bestName: r.candidates[0]?.name ?? null, fits: r.candidates.filter((c) => c.score >= FIT).length, others: r.candidates.filter((c) => !c.inOrg && c.tier !== "weak").length }))
+    if (!ctx.at) return { position: null, vacancies: [], need: null, candidates: [], pick: null, excluded: [], channels: [], ladder: [], crossDept: ctx.crossDept, weights: WEIGHTS, canNominate, blocked: null, active: null, transferred: [], mock: true }
+    const { v, r } = ctx.at
+    const candidates = withNominations(r.candidates, ctx.nominations, v.no)
+    const active = liveFor(ctx.nominations, v.no)
     return {
-      position: at.v,
-      vacancies: vacancyDtos,
-      need: needDto(seatOf(at.v), need),
+      position: v,
+      vacancies,
+      need: needDto(seatOf(v), r.need),
       candidates,
       pick: candidates.find((c) => c.key === pickKey) ?? candidates[0] ?? null,
-      excluded,
-      channels: channels(candidates, this.recruitment.flowInfo().channels, crossDept),
-      ladder: LADDERS[kindOf(at.v.level).kind],
-      crossDept,
+      excluded: r.excluded,
+      channels: channels(candidates, this.recruitment.flowInfo().channels, ctx.crossDept),
+      ladder: LADDERS[kindOf(v.level).kind],
+      crossDept: ctx.crossDept,
       weights: WEIGHTS,
+      canNominate,
+      blocked: blockedReason(v, active),
+      active: active ? toNomination(active) : null,
+      transferred: ctx.nominations.filter((n) => n.status === "imported" && n.deptKey !== MOF_DEPTS[0]!.key).map(toNomination),
       mock: true,
     }
   }
+
+  /** One person against one vacant post, in depth: the SANHA guide's screen 01c. */
+  async person(positionNo: string, key: string, role: RoleKey): Promise<MatchPersonDto> {
+    const ctx = await this.context(positionNo, role)
+    if (!ctx.at || ctx.at.v.no !== positionNo) throw notFound("ตำแหน่งว่างนี้")
+    const { v, r } = ctx.at
+    const candidates = withNominations(r.candidates, ctx.nominations, v.no)
+    const i = candidates.findIndex((c) => c.key === key)
+    if (i < 0) throw notFound("บุคคลนี้ในผู้เข้าเกณฑ์ของตำแหน่งนี้")
+    const c = candidates[i]!
+    const active = liveFor(ctx.nominations, v.no)
+    let profile: MatchPersonDto["profile"] = null
+    if (c.personId) {
+      const d = await this.profile.detail(c.personId)
+      // The ledger is newest first: the first promotion found is the latest. Entry levels count from the start.
+      const promoted = d.ledger.find((e) => e.type === "เลื่อนระดับ")
+      const entryLevel = kindOf(c.level).rank === 0
+      profile = {
+        positionNo: ctx.positions.find((p) => p.occupant?.id === c.personId)?.no ?? null,
+        bornBe: d.bornBe, startedAt: d.startedAt, education: d.education, status: d.status,
+        levelSince: promoted?.at ?? (entryLevel ? d.startedAt : null), ledger: d.ledger,
+      }
+    }
+    return {
+      position: v, need: needDto(seatOf(v), r.need), candidate: c, rank: i + 1, total: candidates.length,
+      ladder: LADDERS[kindOf(v.level).kind], weights: WEIGHTS, canNominate: MAY_NOMINATE.includes(role),
+      blocked: blockedReason(v, active), active: active ? toNomination(active) : null, profile, mock: true,
+    }
+  }
+
+  /**
+   * Put one person forward for a vacant post: the first step after choosing (the SANHA guide's "นำเข้าตำแหน่งว่าง").
+   * The post has one seat, so one live nomination at a time; a person is put forward for one post at a time.
+   */
+  async nominate(input: NominateInput, role: RoleKey): Promise<{ id: string }> {
+    this.mayNominate(role)
+    const ctx = await this.context(input.positionNo, role)
+    if (!ctx.at || ctx.at.v.no !== input.positionNo) throw notFound("ตำแหน่งว่างนี้")
+    const { v, r } = ctx.at
+    const blocked = blockedReason(v, liveFor(ctx.nominations, v.no))
+    if (blocked) throw new DomainError("post_blocked", 409, blocked)
+    const c = r.candidates.find((x) => x.key === input.key)
+    if (!c) throw new DomainError("not_a_candidate", 422, "บุคคลนี้ไม่อยู่ในผู้เข้าเกณฑ์ของตำแหน่งนี้")
+    const failed = c.checks.filter((x) => x.state === "fail")
+    if (failed.length) throw new DomainError("checks_failed", 422, `ยังไม่ผ่านคุณสมบัติตามหลักเกณฑ์ ก.พ.: ${failed.map((x) => x.label).join(", ")}`)
+    const busy = ctx.nominations.find((n) => n.personKey === c.key && LIVE.includes(n.status as NominationStatus))
+    if (busy) throw new DomainError("person_busy", 409, `${c.name} อยู่ระหว่างนำเข้าตำแหน่งเลขที่ ${busy.positionNo}`)
+    const row = await this.repo.create({
+      positionNo: v.no, personKey: c.key, personName: c.name, deptKey: c.deptKey, deptName: c.deptName, score: c.score,
+      status: "consent", byRole: role, createdAt: toDate(today()), sort: -Math.floor(Date.now() / 1000),
+    })
+    return { id: row.id }
+  }
+
+  /** [mock] The home agency's answer to the consent request. The real system would receive it through the Integration Hub. */
+  async reply(id: string, agree: boolean, role: RoleKey): Promise<void> {
+    this.mayNominate(role)
+    const ok = await this.repo.advance(id, ["consent"], { status: agree ? "approved" : "declined", decidedAt: toDate(today()) })
+    if (!ok) throw await this.stateError(id, "ตอบคำขอนี้ไปแล้ว")
+  }
+
+  /** Take back a nomination that is still live, so the seat can go to someone else. */
+  async withdraw(id: string, role: RoleKey): Promise<void> {
+    this.mayNominate(role)
+    const ok = await this.repo.advance(id, LIVE, { status: "withdrawn" })
+    if (!ok) throw await this.stateError(id, "รายการนี้ยกเลิกไม่ได้แล้ว")
+  }
+
+  /**
+   * After consent: put the person in the post. Staff of สป.กค. move (their old post falls vacant, the move goes on
+   * their ledger); [mock] staff of another department get a new profile by transfer. Not done while a case is open.
+   */
+  async importNomination(id: string, role: RoleKey): Promise<{ personId: string }> {
+    this.mayNominate(role)
+    const n = await this.repo.nomination(id)
+    if (!n) throw notFound("รายการนำเข้า")
+    if (n.status !== "approved") throw new DomainError("nomination_state", 409, n.status === "consent" ? "ยังรอความยินยอมจากต้นสังกัด" : "รายการนี้นำเข้าไม่ได้")
+    const ctx = await this.context(n.positionNo, role)
+    if (!ctx.at || ctx.at.v.no !== n.positionNo) throw new DomainError("post_filled", 409, "ตำแหน่งนี้ไม่ว่างแล้ว")
+    const v = ctx.at.v
+    if (v.caseNo) throw new DomainError("post_blocked", 409, blockedReason(v, undefined)!)
+    const c = ctx.at.r.candidates.find((x) => x.key === n.personKey)
+    if (!c) throw new DomainError("not_a_candidate", 409, `${n.personName} ไม่อยู่ในผู้เข้าเกณฑ์ของตำแหน่งนี้แล้ว`)
+    const day = today()
+    const note = "(คัดสรรผ่านระบบจับคู่ตำแหน่งว่าง)"
+    if (c.inOrg && c.personId) {
+      const personId = c.personId
+      const from = ctx.positions.find((p) => p.occupant?.id === personId)
+      if (!from) throw new DomainError("no_current_post", 409, `ไม่พบตำแหน่งปัจจุบันของ ${c.name}`)
+      await this.repo.transaction(async (tx) => {
+        if (!(await this.repo.advance(n.id, ["approved"], { status: "imported", importedAt: toDate(day), personId }, tx))) throw new DomainError("nomination_state", 409, "รายการนี้ถูกดำเนินการไปแล้ว")
+        await this.org.setOccupant(from.no, null, tx)
+        await this.org.setOccupant(v.no, personId, tx)
+        await this.profile.changeStatus(personId, STATUS.active, { at: day, type: "ย้าย", text: `ย้ายจาก${from.fullTitle} ${from.unitName} มาดำรงตำแหน่ง${v.fullTitle} ${v.unitName} ${note}` }, tx)
+      })
+      return { personId }
+    }
+    const m = OTHER_DEPT_STAFF.find((x) => x.id === n.personKey)
+    if (!m) throw new DomainError("not_a_candidate", 409, `ไม่พบข้อมูลของ ${n.personName}`)
+    const dept = MOF_DEPTS.find((d) => d.key === m.dept)?.name ?? m.dept
+    const personId = `t${v.no}${m.id}`
+    await this.repo.transaction(async (tx) => {
+      if (!(await this.repo.advance(n.id, ["approved"], { status: "imported", importedAt: toDate(day), personId }, tx))) throw new DomainError("nomination_state", 409, "รายการนี้ถูกดำเนินการไปแล้ว")
+      await this.profile.createFromTransfer(
+        {
+          id: personId, name: m.name, bornBe: m.bornBe, startedAt: `${Number(day.slice(0, 4)) - m.years}-10-01`, education: m.education, skills: m.skills,
+          avatarUrl: `/avatars/pool/${m.avatar}.jpg`, otherDept: OTHER_DEPTS[m.dept] ? m.dept : null, fromDept: dept, at: day,
+          text: `รับโอนจาก${dept} มาดำรงตำแหน่ง${v.fullTitle} ${v.unitName} สป.กค. ${note}`,
+        },
+        tx,
+      )
+      await this.org.setOccupant(v.no, personId, tx)
+    })
+    return { personId }
+  }
+
+  clear(tx: Parameters<InsightRepository["clear"]>[0]): Promise<unknown> {
+    return this.repo.clear(tx)
+  }
+
+  /** Every read the matching needs, side by side: one round trip to the database. */
+  private async context(positionNo: string | undefined, role: RoleKey): Promise<MatchContext> {
+    const [positions, people, nominations] = await Promise.all([this.org.positions(), this.profile.list(), this.repo.nominations()])
+    const { ranked, crossDept } = rankVacancies(positions, people, nominations, role)
+    const free = (v: PositionDto) => !v.caseNo && !liveFor(nominations, v.no)
+    const at = ranked.find((x) => x.v.no === positionNo) ?? ranked.find((x) => free(x.v)) ?? ranked[0]
+    return { positions, nominations, crossDept, ranked, at }
+  }
+
+  private mayNominate(role: RoleKey): void {
+    if (!MAY_NOMINATE.includes(role)) throw new DomainError("role_not_allowed", 403, "เสนอชื่อและนำเข้าตำแหน่งว่างได้เฉพาะ ส่วนบริหารงานบุคคล (สบค.)")
+  }
+
+  private async stateError(id: string, message: string): Promise<DomainError> {
+    return (await this.repo.nomination(id)) ? new DomainError("nomination_state", 409, message) : notFound("รายการนำเข้า")
+  }
+}
+
+/** Every vacant post with the people who could fill it, best first. */
+function rankVacancies(positions: PositionDto[], people: PersonDto[], nominations: NominationRow[], role: RoleKey): { ranked: { v: PositionDto; r: Ranking }[]; crossDept: boolean } {
+  const nowBe = beYear(today())
+  const crossDept = TALENT_ROLES.includes(role)
+  // [mock] Staff of other departments already brought in by transfer are staff of สป.กค. now.
+  const transferred = new Set(nominations.filter((n) => n.status === "imported" && n.deptKey !== MOF_DEPTS[0]!.key).map((n) => n.personKey))
+  const pool = matchPool(positions, people, crossDept, nowBe, transferred)
+  return { ranked: positions.filter((p) => !p.occupant).map((v) => ({ v, r: rank(seatOf(v), pool, nowBe) })), crossDept }
 }
 
 function seatOf(p: PositionDto): Seat {
   return { no: p.no, title: p.title, level: p.level, fullTitle: p.fullTitle, unitId: p.unitId }
 }
 
+/** Why no one can be put forward for this post now, or null. */
+function blockedReason(v: PositionDto, live: NominationRow | undefined): string | null {
+  if (v.caseNo) return `ตำแหน่งนี้มี${holdLabel(v.caseNo)} เปิดอยู่ หนึ่งตำแหน่งดำเนินการได้ทีละช่องทาง`
+  if (live) return `อยู่ระหว่างนำเข้า ${live.personName} (${live.status === "consent" ? "รอความยินยอมจากต้นสังกัด" : "ต้นสังกัดยินยอมแล้ว รอนำเข้า"})`
+  return null
+}
+
+function liveFor(nominations: NominationRow[], positionNo: string): NominationRow | undefined {
+  return nominations.find((n) => n.positionNo === positionNo && LIVE.includes(n.status as NominationStatus))
+}
+
+/** Each candidate with their latest nomination for this post (a withdrawn one no longer counts). */
+function withNominations(candidates: MatchCandidateDto[], nominations: NominationRow[], positionNo: string): MatchCandidateDto[] {
+  return candidates.map((c) => {
+    const n = nominations.find((x) => x.positionNo === positionNo && x.personKey === c.key && x.status !== "withdrawn")
+    return n ? { ...c, nomination: toNomination(n) } : c
+  })
+}
+
+function toNomination(n: NominationRow): NominationDto {
+  const by = ROLES.find((r) => r.key === n.byRole)
+  return {
+    id: n.id, positionNo: n.positionNo, key: n.personKey, name: n.personName, deptName: n.deptName, score: n.score, status: n.status as NominationStatus,
+    createdAt: iso(n.createdAt), byName: by ? `${by.persona} · ${by.name}` : n.byRole, decidedAt: n.decidedAt ? iso(n.decidedAt) : null,
+    importedAt: n.importedAt ? iso(n.importedAt) : null, personId: n.personId,
+  }
+}
+
 /** สป.กค. staff in post, and [mock] other departments' staff when the role may see them. */
-function matchPool(positions: PositionDto[], people: PersonDto[], crossDept: boolean, nowBe: number): Person[] {
+function matchPool(positions: PositionDto[], people: PersonDto[], crossDept: boolean, nowBe: number, transferred: Set<string>): Person[] {
   const byId = new Map(people.map((p) => [p.id, p]))
   const vacant = new Map<string, number>()
   for (const p of positions) if (!p.occupant) vacant.set(p.unitId, (vacant.get(p.unitId) ?? 0) + 1)
@@ -119,16 +393,16 @@ function matchPool(positions: PositionDto[], people: PersonDto[], crossDept: boo
     return [{
       key: person.id, personId: person.id, name: person.name, avatarUrl: person.avatarUrl, title: pos.title, level: pos.level, fullTitle: pos.fullTitle,
       unitId: pos.unitId, unitName: pos.unitName, deptKey: ops.key, deptName: ops.name, inOrg: true, skills: person.skills, education: person.education,
-      years: Math.max(0, nowBe - beYear(person.startedAt)), retireBe: person.bornBe + 60, onProbation: person.status === STATUS.probation, vacantInUnit: vacant.get(pos.unitId) ?? 0,
+      years: Math.max(0, nowBe - beYear(person.startedAt)), bornBe: person.bornBe, retireBe: person.bornBe + 60, onProbation: person.status === STATUS.probation, vacantInUnit: vacant.get(pos.unitId) ?? 0,
     }]
   })
   if (!crossDept) return own
-  const others: Person[] = OTHER_DEPT_STAFF.map((m) => {
+  const others: Person[] = OTHER_DEPT_STAFF.filter((m) => !transferred.has(m.id)).map((m) => {
     const t = splitTitle(m.title)
     return {
       key: m.id, personId: null, name: m.name, avatarUrl: `/avatars/pool/${m.avatar}.jpg`, title: t.title, level: t.level, fullTitle: m.title,
       unitId: null, unitName: m.unitName, deptKey: m.dept, deptName: MOF_DEPTS.find((d) => d.key === m.dept)?.name ?? m.dept, inOrg: false,
-      skills: m.skills, education: m.education, years: m.years, retireBe: null, onProbation: false, vacantInUnit: 0,
+      skills: m.skills, education: m.education, years: m.years, bornBe: m.bornBe, retireBe: m.bornBe + 60, onProbation: false, vacantInUnit: 0,
     }
   })
   return [...own, ...others]

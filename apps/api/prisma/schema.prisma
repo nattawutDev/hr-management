@@ -36,7 +36,7 @@ model OrgPosition {
   unitId     String  @map("unit_id")
   /// profile_person.id of the holder (owned by the profile module; no foreign key on purpose).
   occupantId String? @map("occupant_id")
-  /// recruit_case.no while a recruitment case is open for this post.
+  /// What holds this vacancy while recruitment is under way: recruit_case.no (R…) or recruit_opening.no (E…, S…).
   caseNo     String? @map("case_no")
   sort       Int
 
@@ -140,6 +140,60 @@ model RecruitCaseLog {
 
   @@unique([caseNo, seq])
   @@map("recruit_case_log")
+}
+
+/// A vacant post opened through a channel the SA's flow names but does not draw: (ข) a competitive exam, (ค) a
+/// special selection. Steps and screens follow the SANHA guide. One row holds its post while it is open.
+model RecruitOpening {
+  /// E001 an exam · S001 a selection of experts · G001 a batch of government scholars
+  no         String   @id
+  /// exam · expert · scholar
+  kind       String
+  /// org_position.no the opening fills; a scholars' batch has none (each scholar is matched to a post).
+  positionNo String?  @map("position_no")
+  /// draft · open · done · cancelled
+  status     String
+  /// Step under way (an exam: 0–4).
+  stage      Int      @default(0)
+  /// What the channel keeps: schedule, criteria, checks done, events (JSON).
+  data       Json
+  /// profile_person.id of the person appointed, once there is one.
+  personId   String?  @map("person_id")
+  createdAt  DateTime @map("created_at") @db.Date
+  /// Sort key: newest first without a count query.
+  sort       Int      @default(0)
+
+  @@index([positionNo])
+  @@map("recruit_opening")
+}
+
+// ── insight ─────────────────────────────────────────────────────────────────────────────────────
+
+/// A person put forward for a vacant post from the position matching (the SANHA guide's "นำเข้าตำแหน่งว่าง"):
+/// the home agency is asked for consent, then the person is imported into the post. Not part of the SA's flow.
+/// The post and the person are plain values: positionNo is org_position.no; personKey is a profile_person.id
+/// for สป.กค. staff or a mock id of another department's staff (talent.mock.ts).
+model InsightNomination {
+  id         String    @id @default(uuid(7))
+  positionNo String    @map("position_no")
+  personKey  String    @map("person_key")
+  personName String    @map("person_name")
+  deptKey    String    @map("dept_key")
+  deptName   String    @map("dept_name")
+  score      Int
+  /// consent · declined · approved · imported · withdrawn
+  status     String
+  byRole     String    @map("by_role")
+  createdAt  DateTime  @map("created_at") @db.Date
+  decidedAt  DateTime? @map("decided_at") @db.Date
+  importedAt DateTime? @map("imported_at") @db.Date
+  /// The profile_person.id the import moved or created.
+  personId   String?   @map("person_id")
+  /// Sort key: newest first without a count query.
+  sort       Int       @default(0)
+
+  @@index([positionNo])
+  @@map("insight_nomination")
 }
 
 // ── shared ──────────────────────────────────────────────────────────────────────────────────────

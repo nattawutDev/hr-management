@@ -7,7 +7,7 @@ import type { RoleKey } from "@mofhr/contracts"
  *
  * Kept in one place so the lead can move a page in or out of a role in one line.
  */
-export type PageKey = "home" | "tasks" | "people" | "profile" | "talent" | "org" | "recruitment" | "case" | "matching" | "dashboard"
+export type PageKey = "home" | "tasks" | "people" | "profile" | "talent" | "org" | "recruitment" | "channels" | "case" | "matching" | "transfer" | "dashboard"
 
 /** staff: the office's own side · exec: the head of the agency · partner: outside agencies · applicant: the person applying. */
 export type Space = "staff" | "exec" | "committee" | "partner" | "applicant"
@@ -25,12 +25,12 @@ export interface RoleView {
   seesOthersQueue: boolean
 }
 
-const ALL: PageKey[] = ["home", "tasks", "people", "profile", "talent", "org", "recruitment", "case", "matching", "dashboard"]
+const ALL: PageKey[] = ["home", "tasks", "people", "profile", "talent", "org", "recruitment", "channels", "case", "matching", "transfer", "dashboard"]
 const FULL_CASE = { candidates: true, lists: true, history: true }
 
 export const ROLE_VIEWS: Record<RoleKey, RoleView> = {
   hr: { space: "staff", short: "สบค.", scope: "เห็นทุกส่วนของระบบ ในฐานะเจ้าของงานสรรหา", pages: ALL, caseView: FULL_CASE, seesOthersQueue: true },
-  div: { space: "staff", short: "กอง / สำนัก", scope: "เห็นโครงสร้าง ตำแหน่ง บุคลากร และงานสรรหาของหน่วยงาน", pages: ["home", "tasks", "people", "profile", "talent", "org", "recruitment", "case"], caseView: FULL_CASE, seesOthersQueue: true },
+  div: { space: "staff", short: "กอง / สำนัก", scope: "เห็นโครงสร้าง ตำแหน่ง บุคลากร และงานสรรหาของหน่วยงาน", pages: ["home", "tasks", "people", "profile", "talent", "org", "recruitment", "channels", "case"], caseView: FULL_CASE, seesOthersQueue: true },
   head: { space: "exec", short: "ผู้บริหาร", scope: "เห็นภาพรวมผู้บริหาร งานที่รออนุมัติ และข้อมูลทั้งหมดเพื่อตัดสินใจ", pages: ALL, caseView: FULL_CASE, seesOthersQueue: true },
   board: { space: "committee", short: "คณะกรรมการ", scope: "เห็นเฉพาะงานสรรหาที่ต้องประเมิน", pages: ["home", "tasks", "recruitment", "case"], caseView: FULL_CASE, seesOthersQueue: false },
   owner: { space: "partner", short: "เจ้าของบัญชี", scope: "หน่วยงานภายนอก เห็นเฉพาะคำขอใช้บัญชีที่ส่งถึงหน่วยงานของคุณ", pages: ["home", "tasks", "case"], caseView: { candidates: true, lists: true, history: false }, seesOthersQueue: false },
@@ -46,9 +46,12 @@ export function pageOf(path: string): PageKey | null {
   if (path.startsWith("/people/")) return "profile"
   if (path === "/talent") return "talent"
   if (path === "/org") return "org"
-  if (path === "/recruitment") return "recruitment"
+  // The hub and the list of cases (ก); the channels' own screens (ข), (ค); รับโอน reads other departments' staff, so it is open to the roles the matching is.
+  if (path === "/recruitment" || path === "/recruitment/cases") return "recruitment"
+  if (path === "/recruitment/exams" || path.startsWith("/recruitment/exams/") || path === "/recruitment/special") return "channels"
+  if (path === "/recruitment/transfer") return "transfer"
   if (path.startsWith("/recruitment/")) return "case"
-  if (path === "/insight/matching") return "matching"
+  if (path === "/insight/matching" || path.startsWith("/insight/matching/")) return "matching"
   if (path === "/insight/dashboard") return "dashboard"
   return null
 }
@@ -64,8 +67,10 @@ export const PAGE_NAMES: Record<PageKey, string> = {
   profile: "โปรไฟล์บุคลากร",
   talent: "ค้นหาตามทักษะ",
   org: "โครงสร้างและอัตรากำลัง",
-  recruitment: "รายการงานสรรหา",
+  recruitment: "ภาพรวมสรรหา",
+  channels: "สอบแข่งขัน และคัดเลือกพิเศษ",
   case: "งานสรรหา",
   matching: "จับคู่ตำแหน่งว่าง",
+  transfer: "รับโอน",
   dashboard: "ภาพรวมผู้บริหาร",
 }

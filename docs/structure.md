@@ -17,8 +17,9 @@ poc/
 │           └── modules/
 │               ├── org/           units, positions, the chart            tables org_*
 │               ├── profile/       people, career ledger                  tables profile_*
-│               ├── recruitment/   cases along the SA flow                tables recruit_*, number_series
-│               │   └── flow/      sa-flow.json (generated) · flow.ts · machine.ts (+ spec)
+│               ├── recruitment/   cases along the SA flow (flow/) · exams and special selection (channels/)   tables recruit_*, number_series
+│               │   ├── flow/      sa-flow.json (generated) · flow.ts · machine.ts (+ spec)
+│               │   └── channels/  opening.repository.ts · exam.ts (+ spec) · exam.service.ts · special.service.ts · *.mock.ts
 │               ├── insight/       concept pages: dashboard, matching     no tables
 │               └── demo/          seed and reset                         no tables
 ├── packages/contracts/            roles, request schemas (zod), response types; no framework imports

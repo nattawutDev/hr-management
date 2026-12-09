@@ -1,10 +1,9 @@
 "use server"
 
-import { type CaseDetailDto, ROLE_COOKIE, RoleKey } from "@mofhr/contracts"
+import type { ExamAction, ExamInput, ExamStatus } from "@mofhr/contracts"
 import { revalidatePath } from "next/cache"
-import { cookies } from "next/headers"
 import { redirect } from "next/navigation"
-import { api } from "@/shared/lib/api"
+import { ApiError, api } from "@/shared/lib/api"
 
 /** Open a recruitment case from a vacant post, then go to it. */
 export async function startCase(positionNo: string): Promise<void> {
@@ -18,19 +17,63 @@ export async function completeStep(caseNo: string, box: string, choice: number |
   revalidatePath("/", "layout")
 }
 
-/** [mock] Switch to the lane that owns a waiting step, so the presenter can carry on. */
-export async function switchRoleTo(role: string): Promise<void> {
-  const parsed = RoleKey.safeParse(role)
-  if (!parsed.success) return
-  ;(await cookies()).set(ROLE_COOKIE, parsed.data, { httpOnly: true, sameSite: "lax", path: "/" })
+/**
+ * [mock] Presenter's shortcut: move the case along. The role stays as it is; the only place to change it is the
+ * account menu (lead, 8 Dec 2026).
+ */
+export async function autoRun(caseNo: string, until: "one" | "appoint" | "end"): Promise<void> {
+  await api(`/recruitment/cases/${caseNo}/auto`, { method: "POST", body: { until } })
   revalidatePath("/", "layout")
 }
 
-/** [mock] Presenter's shortcut: move the case along, then switch to the lane now waiting. */
-export async function autoRun(caseNo: string, until: "one" | "appoint" | "end"): Promise<void> {
-  await api(`/recruitment/cases/${caseNo}/auto`, { method: "POST", body: { until } })
-  const detail = await api<CaseDetailDto>(`/recruitment/cases/${caseNo}`)
-  const next = detail.active.find((s) => !s.system)
-  if (next) await switchRoleTo(next.lane)
+// ── (ข) competitive exam ────────────────────────────────────────────────────────────────────────
+
+/**
+ * Save the exam form. A refusal the person can fix (a rule of the form, a post taken meanwhile) comes back as a
+ * message for the form to show; a draft stays on the form; a published exam opens the list on its tab.
+ */
+export async function saveExam(input: ExamInput): Promise<{ error: string } | { draftNo: string }> {
+  let saved: { no: string; status: ExamStatus }
+  try {
+    saved = await api<{ no: string; status: ExamStatus }>("/recruitment/exams", { method: "POST", body: input })
+  } catch (e) {
+    if (e instanceof ApiError && [403, 409, 422].includes(e.problem.status)) return { error: e.problem.title }
+    throw e
+  }
+  revalidatePath("/", "layout")
+  if (saved.status === "draft") return { draftNo: saved.no }
+  redirect(`/recruitment/exams?tab=open&new=${saved.no}`)
+}
+
+export async function examAct(no: string, action: ExamAction): Promise<void> {
+  await api(`/recruitment/exams/${no}/act`, { method: "POST", body: { action } })
+  revalidatePath("/", "layout")
+}
+
+/** Cancel an exam under way, or throw a draft away; then back to the list. */
+export async function cancelExam(no: string): Promise<void> {
+  await api(`/recruitment/exams/${no}/cancel`, { method: "POST" })
+  revalidatePath("/", "layout")
+  redirect("/recruitment/exams")
+}
+
+// ── (ค) special selection ───────────────────────────────────────────────────────────────────────
+
+/** The committee's choice among the people interviewed: appointed, and their new profile opens. */
+export async function selectExpert(no: string, key: string): Promise<void> {
+  const done = await api<{ personId: string }>(`/recruitment/special/experts/${no}/select`, { method: "POST", body: { key } })
+  revalidatePath("/", "layout")
+  redirect(`/people/${done.personId}?from=special`)
+}
+
+export async function placeScholar(id: string): Promise<void> {
+  const done = await api<{ personId: string }>(`/recruitment/special/scholars/${id}/place`, { method: "POST" })
+  revalidatePath("/", "layout")
+  redirect(`/people/${done.personId}?from=special`)
+}
+
+/** [mock] Tell the unit named in the contract it has no post for this scholar; only recorded. */
+export async function askSeat(id: string): Promise<void> {
+  await api(`/recruitment/special/scholars/${id}/ask`, { method: "POST" })
   revalidatePath("/", "layout")
 }

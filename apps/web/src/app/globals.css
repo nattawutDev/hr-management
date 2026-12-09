@@ -385,13 +385,38 @@
   pointer-events: none;
 }
 
+/* Bars and rings draw themselves once, when the page first shows them (the recruitment hub). */
+@keyframes grow-x {
+  from {
+    scale: 0 1;
+  }
+}
+.grow-x {
+  transform-origin: left center;
+  animation: grow-x 700ms var(--motion-ease) 180ms backwards;
+}
+@keyframes ring-draw {
+  from {
+    stroke-dasharray: 0 999;
+  }
+}
+.ring-draw {
+  animation: ring-draw 900ms var(--motion-ease) 200ms backwards;
+}
+/* A table row reached from a link to it (#post-…) lights up, so the eye finds it. */
+tr:target {
+  background: var(--selected-bg);
+}
+
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto;
   }
   .page > *,
   .skeleton,
-  .bell-ring {
+  .bell-ring,
+  .grow-x,
+  .ring-draw {
     animation: none;
   }
   .pop,

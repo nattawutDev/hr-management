@@ -12,6 +12,7 @@ Object.defineProperty(exports, "__esModule", { value: true });
 exports.DemoService = void 0;
 const common_1 = require("@nestjs/common");
 const prisma_service_1 = require("../../shared/prisma/prisma.service");
+const insight_1 = require("../insight");
 const org_1 = require("../org");
 const profile_1 = require("../profile");
 const recruitment_1 = require("../recruitment");
@@ -21,12 +22,14 @@ let DemoService = class DemoService {
     org;
     profile;
     recruitment;
+    insight;
     log = new common_1.Logger("demo");
-    constructor(prisma, org, profile, recruitment) {
+    constructor(prisma, org, profile, recruitment, insight) {
         this.prisma = prisma;
         this.org = org;
         this.profile = profile;
         this.recruitment = recruitment;
+        this.insight = insight;
     }
     async onApplicationBootstrap() {
         if (await this.org.isEmpty()) {
@@ -37,6 +40,7 @@ let DemoService = class DemoService {
     /** Wipe every table and seed again, in one transaction. */
     async reset() {
         await this.prisma.$transaction(async (tx) => {
+            await this.insight.clear(tx);
             await this.recruitment.clear(tx);
             await this.org.clear(tx);
             await this.profile.clear(tx);
@@ -52,6 +56,7 @@ exports.DemoService = DemoService = __decorate([
     __metadata("design:paramtypes", [prisma_service_1.PrismaService,
         org_1.OrgService,
         profile_1.ProfileService,
-        recruitment_1.RecruitmentService])
+        recruitment_1.RecruitmentService,
+        insight_1.InsightService])
 ], DemoService);
 //# sourceMappingURL=demo.service.js.map

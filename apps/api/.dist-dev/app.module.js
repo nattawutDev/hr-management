@@ -9,7 +9,7 @@ Object.defineProperty(exports, "__esModule", { value: true });
 exports.AppModule = void 0;
 const common_1 = require("@nestjs/common");
 const demo_module_1 = require("./modules/demo/demo.module");
-const insight_module_1 = require("./modules/insight/insight.module");
+const insight_1 = require("./modules/insight");
 const org_1 = require("./modules/org");
 const profile_1 = require("./modules/profile");
 const recruitment_1 = require("./modules/recruitment");
@@ -22,7 +22,7 @@ let AppModule = class AppModule {
 exports.AppModule = AppModule;
 exports.AppModule = AppModule = __decorate([
     (0, common_1.Module)({
-        imports: [prisma_module_1.PrismaModule, profile_1.ProfileModule, org_1.OrgModule, recruitment_1.RecruitmentModule, insight_module_1.InsightModule, demo_module_1.DemoModule],
+        imports: [prisma_module_1.PrismaModule, profile_1.ProfileModule, org_1.OrgModule, recruitment_1.RecruitmentModule, insight_1.InsightModule, demo_module_1.DemoModule],
         controllers: [health_controller_1.HealthController],
     })
 ], AppModule);

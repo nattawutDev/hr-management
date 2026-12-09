@@ -41,8 +41,21 @@ let ProfileService = class ProfileService {
     async createFromAppointment(input, tx) {
         // newest first in the staff list, without a count query: the sort key is the negated time of creation
         const sort = Math.floor(Date.now() / 1000);
-        await this.repo.create({ id: input.id, name: input.name, bornBe: 2542, startedAt: (0, dates_1.toDate)(input.at), education: "ตามหลักฐานการสมัคร (สมมติ)", skills: ["ผ่านการประเมินความเหมาะสมกับตำแหน่ง"], otherDept: null, status: exports.STATUS.probation, viaCaseNo: input.caseNo, avatarUrl: newcomerAvatar(input.name, input.id), sort: -sort }, tx);
+        await this.repo.create({
+            id: input.id, name: input.name, bornBe: input.bornBe ?? 2542, startedAt: (0, dates_1.toDate)(input.at), education: input.education ?? "ตามหลักฐานการสมัคร (สมมติ)",
+            skills: input.skills ?? ["ผ่านการประเมินความเหมาะสมกับตำแหน่ง"], otherDept: null, status: exports.STATUS.probation, viaCaseNo: input.caseNo, avatarUrl: newcomerAvatar(input.name, input.id), sort: -sort,
+        }, tx);
         await this.repo.addLedger(input.id, { at: (0, dates_1.toDate)(input.at), type: "บรรจุ", text: input.orderText }, tx);
+    }
+    /**
+     * A civil servant brought in by transfer from another department: their record comes with them, and they hold the
+     * post at once (no probation). Two ledger lines: where they were first appointed, and the transfer.
+     */
+    async createFromTransfer(input, tx) {
+        const sort = Math.floor(Date.now() / 1000);
+        await this.repo.create({ id: input.id, name: input.name, bornBe: input.bornBe, startedAt: (0, dates_1.toDate)(input.startedAt), education: input.education, skills: input.skills, otherDept: input.otherDept, status: exports.STATUS.active, viaCaseNo: null, avatarUrl: input.avatarUrl, sort: -sort }, tx);
+        await this.repo.addLedger(input.id, { at: (0, dates_1.toDate)(input.startedAt), type: "บรรจุ", text: `บรรจุและแต่งตั้งเข้ารับราชการ ที่${input.fromDept}` }, tx);
+        await this.repo.addLedger(input.id, { at: (0, dates_1.toDate)(input.at), type: "รับโอน", text: input.text }, tx);
     }
     /** A change of status always leaves a line in the career ledger. */
     async changeStatus(id, status, entry, tx) {

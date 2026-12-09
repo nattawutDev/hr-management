@@ -188,6 +188,11 @@ export interface CaseSummaryDto {
   stageName: string
   waitingFor: string[]
   outcome: { box: string; text: string } | null
+  /** Names on the list the owning agency sent, once it has. */
+  candidateCount: number
+  /** The stage under way, counted from 1, of `stageCount` stages. */
+  stageAt: number
+  stageCount: number
 }
 export interface CaseDetailDto extends CaseSummaryDto {
   stages: StageDto[]
@@ -215,6 +220,277 @@ export interface FlowInfoDto {
   source: string[]
   boxes: number
   channels: ChannelDto[]
+}
+
+// ── recruitment channels (screens follow the SANHA guide, 9 Dec 2026) ──────────────────────────
+// The SA's flow names four channels at A06 and draws one, (ก). The SANHA guide gives the menu its shape: a hub of
+// vacant posts and one work screen per channel. "select" is the guide's คัดสรร (the position matching); "list" is
+// the SA's (ก); "exam", "special" and "transfer" are the SA's (ข), (ค) and (ง), whose steps here come from the guide.
+export type ChannelKey = "select" | "list" | "exam" | "special" | "transfer"
+
+/** What a vacant post is held by: a case (ก) R…, an exam (ข) E…, a special selection (ค) S…, a scholars' batch G…. */
+export type HoldKind = "case" | "exam" | "special"
+export function holdKind(no: string): HoldKind {
+  return no.startsWith("E") ? "exam" : no.startsWith("S") || no.startsWith("G") ? "special" : "case"
+}
+/** "งานสรรหา R001" · "การสอบแข่งขัน E001" · "การคัดเลือกพิเศษ S001" */
+export function holdLabel(no: string): string {
+  const kind = holdKind(no)
+  return `${kind === "exam" ? "การสอบแข่งขัน" : kind === "special" ? "การคัดเลือกพิเศษ" : "งานสรรหา"} ${no}`
+}
+
+// (ข) competitive exam: the guide's screens 02, 02b, 02c.
+export const EXAM_STEPS = ["เปิดรับสมัคร", "ตรวจคุณสมบัติ", "สอบข้อเขียน", "สอบสัมภาษณ์", "ประกาศผล / บรรจุ"] as const
+export type ExamStatus = "draft" | "open" | "done" | "cancelled"
+export type ExamTone = "ok" | "info" | "warn" | "neutral"
+/** Dates as YYYY-MM-DD; the two optional ones may be null. */
+export interface ExamScheduleDto {
+  applyFrom: string
+  applyTo: string
+  eligibleAt: string | null
+  writtenAt: string
+  interviewAt: string | null
+  resultAt: string
+}
+export interface ExamPartDto {
+  key: "a" | "b" | "c"
+  name: string
+  method: string
+  full: number | null
+  pass: number | null
+}
+export interface ExamSummaryDto {
+  no: string
+  position: PositionDto
+  status: ExamStatus
+  /** Step under way, 0–4 (EXAM_STEPS); 5 once the result is announced. */
+  step: number
+  statusLabel: string
+  tone: ExamTone
+  degree: string
+  quals: string
+  seats: number
+  schedule: ExamScheduleDto
+  applicants: number
+  /** The third figure changes with the step: checked, then eligible, then passed. */
+  third: { label: string; value: number }
+  appointee: PersonRef | null
+  createdAt: string
+}
+export type QualState = "wait" | "pass" | "fail"
+/** [mock] One applicant. There is no online application system yet: the list is generated for the demo. */
+export interface ExamApplicantDto {
+  no: string
+  name: string
+  degree: string
+  school: string
+  gpa: number
+  /** Passed the OCSC general exam (ภาค ก). */
+  partA: boolean
+  appliedAt: string
+  qual: QualState
+  qualNote: string | null
+  /** Fit out of 100 from open rules over the application; `fitWhy` lists the points. */
+  fit: number
+  fitWhy: string[]
+  written: number | null
+  interview: number | null
+  total: number | null
+  rank: number | null
+  result: "appointed" | "listed" | "failed" | null
+}
+export type ExamAction = "check" | "close" | "announce" | "written" | "interview" | "appoint"
+/** What the person in charge can do on this exam now. */
+export interface ExamNextDto {
+  action: ExamAction
+  label: string
+  hint: string
+  /** Why it cannot be done yet, or null. */
+  blocked: string | null
+  /** The step is simulated (scores are generated). */
+  mock: boolean
+}
+export interface ExamDetailDto extends ExamSummaryDto {
+  parts: ExamPartDto[]
+  list: ExamApplicantDto[]
+  counts: { all: number; wait: number; pass: number; fail: number }
+  next: ExamNextDto[]
+  canManage: boolean
+  events: { at: string; text: string }[]
+  mock: true
+}
+const DateOrEmpty = z.string().regex(/^(\d{4}-\d{2}-\d{2})?$/)
+export const ExamInput = z.object({
+  /** An existing draft to overwrite. */
+  draftNo: z.string().regex(/^E\d{3}$/).nullable().optional(),
+  /** true = publish the announcement; false = keep as a draft. */
+  publish: z.boolean(),
+  positionNo: z.string().regex(/^[0-9A-Za-z-]{0,12}$/),
+  degree: z.string().max(160),
+  quals: z.string().max(800),
+  applyFrom: DateOrEmpty,
+  applyTo: DateOrEmpty,
+  eligibleAt: DateOrEmpty,
+  writtenAt: DateOrEmpty,
+  interviewAt: DateOrEmpty,
+  resultAt: DateOrEmpty,
+  fullB: z.number().int().min(10).max(1000),
+  fullC: z.number().int().min(10).max(1000),
+})
+export type ExamInput = z.infer<typeof ExamInput>
+export type ExamFields = Omit<ExamInput, "draftNo" | "publish">
+export type ExamField = "positionNo" | "degree" | "applyFrom" | "applyTo" | "eligibleAt" | "writtenAt" | "interviewAt" | "resultAt"
+/** The six dates of an exam in the order they must fall (the guide's 02b, section 3); `required` ones carry a star. */
+export const EXAM_DATES: { key: Exclude<ExamField, "positionNo" | "degree">; label: string; required: boolean }[] = [
+  { key: "applyFrom", label: "เปิดรับสมัคร", required: true },
+  { key: "applyTo", label: "ปิดรับสมัคร", required: true },
+  { key: "eligibleAt", label: "ประกาศรายชื่อผู้มีสิทธิ์สอบ", required: false },
+  { key: "writtenAt", label: "สอบข้อเขียน", required: true },
+  { key: "interviewAt", label: "สอบสัมภาษณ์", required: false },
+  { key: "resultAt", label: "ประกาศผล", required: true },
+]
+/**
+ * What stops an exam from being published, by field. The form shows these as it is filled; the API checks the same
+ * rules again on publish. A draft may be saved with any of them open.
+ */
+export function examProblems(i: ExamFields, today: string): Partial<Record<ExamField, string>> {
+  const out: Partial<Record<ExamField, string>> = {}
+  if (!i.positionNo) out.positionNo = "เลือกตำแหน่งว่างที่จะเปิดสอบ"
+  if (!i.degree.trim()) out.degree = "ระบุคุณวุฒิ"
+  let before: { value: string; label: string } | null = null
+  for (const d of EXAM_DATES) {
+    const value = i[d.key]
+    if (!value) {
+      if (d.required) out[d.key] = `ระบุวัน${d.label}`
+      continue
+    }
+    if (before && value <= before.value) out[d.key] = `ต้องอยู่หลังวัน${before.label}`
+    before = { value, label: d.label }
+  }
+  if (i.applyTo && i.applyTo < today && !out.applyTo) out.applyTo = "วันปิดรับสมัครผ่านมาแล้ว"
+  return out
+}
+export const ExamActionInput = z.object({ action: z.enum(["check", "close", "announce", "written", "interview", "appoint"]) })
+/** A vacant post as a choice in the exam form: open only when nothing else holds it. */
+export interface ExamPostOptionDto {
+  position: PositionDto
+  blocked: string | null
+  /** Degrees the line of work accepts. [mock] The real ones come from the position standards. */
+  degrees: string[]
+  salary: string
+  quals: string
+}
+export interface ExamDraftDto {
+  no: string
+  title: string
+  savedAt: string
+  input: Omit<ExamInput, "draftNo" | "publish">
+}
+export interface ExamListDto {
+  exams: ExamSummaryDto[]
+  drafts: ExamDraftDto[]
+  canManage: boolean
+  mock: true
+}
+export interface ExamFormDto {
+  posts: ExamPostOptionDto[]
+  draft: ExamDraftDto | null
+  today: string
+  canManage: boolean
+}
+
+// (ค) special selection: the guide's screens 03 (experts) and 03b (government scholars).
+export interface ExpertApplicantDto {
+  key: string
+  rank: number
+  name: string
+  background: string
+  /** One entry per must-have criterion. */
+  musts: boolean[]
+  works: number
+  years: number
+  /** Score out of 100 per weighted criterion, in the criteria's order. */
+  scores: number[]
+  weighted: number
+  status: "interview" | "reserve" | "appointed"
+}
+export interface ExpertDto {
+  no: string
+  position: PositionDto
+  field: string
+  closesAt: string
+  status: "open" | "done"
+  musts: string[]
+  criteria: { label: string; weight: number }[]
+  funnel: { applicants: number; passed: number; interview: number; selected: number }
+  /** Those who met every must-have, by weighted score. */
+  passed: ExpertApplicantDto[]
+  appointee: PersonRef | null
+}
+export type ScholarState = "ready" | "busy" | "no-seat" | "asked" | "placed"
+export interface ScholarDto {
+  id: string
+  name: string
+  fund: string
+  unitName: string
+  degree: string
+  school: string
+  graduated: string
+  bondYears: number
+  /** Line of work the degree leads to. */
+  line: string
+  match: { position: PositionDto; fit: number; why: string[] } | null
+  state: ScholarState
+  note: string
+  person: PersonRef | null
+}
+export interface SpecialDto {
+  expert: ExpertDto | null
+  scholars: ScholarDto[]
+  scholarStats: { graduated: number; ready: number; waiting: number; placed: number }
+  canManage: boolean
+  mock: true
+}
+export const ExpertSelectInput = z.object({ key: z.string().regex(/^[a-z0-9]{1,8}$/) })
+
+// The hub: every vacant post, what is under way on it, and what just happened (the guide's screen 00).
+export interface HoldRef {
+  kind: HoldKind | "match"
+  /** Case / exam / selection number, or the position number for a nomination from the matching. */
+  no: string
+}
+export interface VacancyRowDto {
+  position: PositionDto
+  /** Channel under way on this post, or null when nothing has started. */
+  channel: ChannelKey | null
+  ref: HoldRef | null
+  detail: string
+  /** How far what is under way has come: step `at` of `of`, with the step's name. Null when nothing has started. */
+  progress: { at: number; of: number; label: string } | null
+  /** People whose match is at least "fair" (50 or more): สป.กค. staff, and other departments' staff when the role may see them. */
+  poolIn: number
+  poolOut: number
+}
+export interface RecruitActivityDto {
+  at: string
+  channel: ChannelKey
+  title: string
+  /** Plain text, or a box of the SA's flow (escaped, may hold <b>) when `flow` is true. */
+  text: string
+  flow: boolean
+  ref: HoldRef
+}
+export interface RecruitOverviewDto {
+  asOf: string
+  totals: { vacant: number; units: number; recruiting: number; channelsInUse: number; idle: number; appointed: number }
+  channels: { key: ChannelKey; a: { label: string; value: number }; b: { label: string; value: number } }[]
+  vacancies: VacancyRowDto[]
+  activity: RecruitActivityDto[]
+  /** The caller may open a case from a vacant post (กอง / สำนัก, สบค.). */
+  canStart: boolean
+  /** The caller may open exams and selections and put people forward (สบค.). */
+  canManage: boolean
+  mock: true
 }
 
 // ── concept pages (not in the SA flow; every number is demo data) ──────────────────────────────
@@ -274,7 +550,60 @@ export interface MatchCandidateDto {
   skills: SkillNeedDto[]
   /** Skills the person holds beyond what the post asks for. */
   extraSkills: string[]
+  /** Line of work: the title without its level. Used by the list's filters. */
+  line: string
+  /** Highest degree, as the record gives it. */
+  education: string
+  /** Age in years, when the year of birth is known. */
+  age: number | null
+  /** Read from the title in the name (นาย / นาง / นางสาว). */
+  gender: Gender | null
+  /** The checks of the ก.พ. criteria that this system can make; a "fail" blocks the import. */
+  checks: QualificationCheckDto[]
+  /** What to develop: the post's skills the person lacks, core first, with how many สป.กค. staff hold each. */
+  develop: DevelopDto[]
+  /** This person's nomination for this post, if they were put forward. */
+  nomination: NominationDto | null
 }
+export type Gender = "ชาย" | "หญิง"
+/** pass = meets it · fail = does not (blocks the import) · check = cannot be told from the data here: check by hand. */
+export type CheckState = "pass" | "fail" | "check"
+export interface QualificationCheckDto {
+  label: string
+  state: CheckState
+  note: string
+}
+export interface DevelopDto {
+  skill: string
+  core: boolean
+  /** สป.กค. staff who hold the skill: possible mentors, found through the talent search. */
+  mentors: number
+  how: string
+}
+
+// A person put forward for a vacant post (the SANHA guide's "นำเข้าตำแหน่งว่าง"): the home agency is asked for
+// consent, then the person is imported into the post. Not in the SA's flow; channel (ก) runs through cases instead.
+export type NominationStatus = "consent" | "declined" | "approved" | "imported" | "withdrawn"
+export interface NominationDto {
+  id: string
+  positionNo: string
+  key: string
+  name: string
+  deptName: string
+  score: number
+  status: NominationStatus
+  /** Dates as YYYY-MM-DD. */
+  createdAt: string
+  byName: string
+  decidedAt: string | null
+  importedAt: string | null
+  /** The profile the import moved or created. */
+  personId: string | null
+}
+export const NominateInput = z.object({ positionNo: z.string().min(1).max(12), key: z.string().regex(/^[a-zA-Z0-9]{1,16}$/) })
+export type NominateInput = z.infer<typeof NominateInput>
+export const NominationReplyInput = z.object({ agree: z.boolean() })
+export type NominationReplyInput = z.infer<typeof NominationReplyInput>
 /** What the post asks for. [mock] Written for the demo; the real ones would come from the position standards. */
 export interface MatchNeedDto {
   line: string
@@ -290,6 +619,8 @@ export interface MatchVacancyDto extends PositionDto {
   bestName: string | null
   /** People who score 65 or more. */
   fits: number
+  /** Staff of other departments whose match is at least "fair" (50 or more): what the transfer screen counts. */
+  others: number
 }
 export type MatchChannelKey = "move" | "transfer" | "list"
 export interface MatchChannelDto {
@@ -325,6 +656,40 @@ export interface MatchDto {
   /** Other departments were searched (only roles that may see them). */
   crossDept: boolean
   weights: { key: MatchFactorKey; label: string; max: number; how: string }[]
+  /** The caller may put people forward and import them (สบค. only). */
+  canNominate: boolean
+  /** Why no one can be put forward for this post now (it is filled, a case is open, a nomination is under way), or null. */
+  blocked: string | null
+  /** The nomination under way for this post: one seat, so at most one at a time. */
+  active: NominationDto | null
+  /** People of other departments already brought in by transfer, newest first, whatever the post (the transfer screen). */
+  transferred: NominationDto[]
+  mock: true
+}
+
+/** One person against one post, in depth (the SANHA guide's screen 01c). */
+export interface MatchPersonDto {
+  position: PositionDto
+  need: MatchNeedDto
+  candidate: MatchCandidateDto
+  rank: number
+  total: number
+  ladder: LadderStepDto[]
+  weights: { key: MatchFactorKey; label: string; max: number; how: string }[]
+  canNominate: boolean
+  blocked: string | null
+  active: NominationDto | null
+  /** สป.กค. staff only, from their profile; other departments' records are asked for under PDPA. */
+  profile: {
+    positionNo: string | null
+    bornBe: number
+    startedAt: string
+    education: string
+    status: string
+    /** When the person reached their present level, from the career ledger, if it says. */
+    levelSince: string | null
+    ledger: LedgerEntryDto[]
+  } | null
   mock: true
 }
 

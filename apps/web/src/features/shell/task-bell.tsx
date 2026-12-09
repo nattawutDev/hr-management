@@ -1,13 +1,11 @@
 "use client"
 
-import type { RoleKey, TaskDto } from "@mofhr/contracts"
-import { Bell, ChevronRight, Inbox, LoaderCircle } from "lucide-react"
+import type { TaskDto } from "@mofhr/contracts"
+import { Bell, ChevronRight, Inbox } from "lucide-react"
 import Link from "next/link"
-import { useState, useTransition } from "react"
 import { cn } from "@/shared/lib/cn"
 import { BoxChip } from "@/shared/ui/lane"
 import { useAnchoredPopover } from "@/shared/ui/use-anchored-popover"
-import { useSwitchRole } from "./use-switch-role"
 
 export interface LaneLoad {
   lane: string
@@ -15,19 +13,12 @@ export interface LaneLoad {
   count: number
 }
 
-/** The bell of the Figma, made real: it counts the steps waiting for the current role and lists them. */
+/**
+ * The bell of the Figma, made real: it counts the steps waiting for the current role and lists them. With none, it
+ * says which roles the work waits on. It does not change the role: that lives in the account menu only.
+ */
 export function TaskBell({ mine, elsewhere }: { mine: TaskDto[]; elsewhere: LaneLoad[] }) {
   const { id, anchor, pop, open, close } = useAnchoredPopover()
-  const switchRole = useSwitchRole()
-  const [pending, start] = useTransition()
-  const [target, setTarget] = useState<string | null>(null)
-  const go = (lane: string) => {
-    setTarget(lane)
-    start(async () => {
-      await switchRole(lane as RoleKey)
-      setTarget(null)
-    })
-  }
   return (
     <>
       <button
@@ -78,27 +69,19 @@ export function TaskBell({ mine, elsewhere }: { mine: TaskDto[]; elsewhere: Lane
               <p className="font-semibold">ไม่มีงานรอคุณ</p>
               {elsewhere.length ? (
                 <>
-                  <p className="text-muted text-[13px]">ขั้นตอนถัดไปรอบทบาทอื่นอยู่ สลับไปทำต่อได้เลย</p>
+                  <p className="text-muted text-[13px]">ขั้นตอนถัดไปรอบทบาทอื่นอยู่</p>
                   <ul className="mt-1 flex w-full flex-col gap-1.5">
                     {elsewhere.slice(0, 3).map((l) => (
-                      <li key={l.lane}>
-                        <button type="button" onClick={() => go(l.lane)} disabled={pending} className="bg-surface/70 border-line hover:border-line-strong hover:bg-surface flex w-full items-center gap-3 rounded-control border px-3 py-2 text-left transition-colors disabled:cursor-wait">
-                          <span className="size-2.5 shrink-0 rounded-full" style={{ background: `var(--lane-${l.lane})` }} aria-hidden />
-                          <span className="min-w-0 flex-1 text-[13px]">
-                            <span className="block font-medium">{l.laneName}</span>
-                            <span className="text-muted text-xs">รอ {l.count} งาน</span>
-                          </span>
-                          <span className="text-primary flex items-center gap-1 text-[13px] font-semibold">
-                            {pending && target === l.lane ? <LoaderCircle className="size-4 animate-spin" aria-hidden /> : null}
-                            สลับไป
-                          </span>
-                        </button>
+                      <li key={l.lane} className="bg-surface/70 border-line flex items-center gap-3 rounded-control border px-3 py-2 text-left">
+                        <span className="size-2.5 shrink-0 rounded-full" style={{ background: `var(--lane-${l.lane})` }} aria-hidden />
+                        <span className="min-w-0 flex-1 text-[13px] font-medium">{l.laneName}</span>
+                        <span className="text-muted text-xs">รอ {l.count} งาน</span>
                       </li>
                     ))}
                   </ul>
                 </>
               ) : (
-                <p className="text-muted text-[13px]">ไม่มีงานสรรหาที่ค้างอยู่ในระบบ</p>
+                <p className="text-muted text-[13px]">ระบบจะแจ้งที่นี่เมื่อถึงขั้นของคุณ</p>
               )}
             </div>
           )}

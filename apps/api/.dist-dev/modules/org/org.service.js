@@ -19,7 +19,7 @@ const org_repository_1 = require("./org.repository");
 const org_seed_1 = require("./org.seed");
 /** Operational grades are written joined to the title ("นิติกรปฏิบัติการ"); management titles stand alone. */
 function fullTitle(title, level) {
-    return /^(ปฏิบัติ|ชำนาญ)/.test(level) ? `${title}${level}` : title;
+    return /^(ปฏิบัติ|ชำนาญ|เชี่ยวชาญ|ทรงคุณวุฒิ|อาวุโส|ทักษะพิเศษ)/.test(level) ? `${title}${level}` : title;
 }
 let OrgService = class OrgService {
     repo;

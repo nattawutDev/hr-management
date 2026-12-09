@@ -9,7 +9,8 @@ export const metadata: Metadata = { title: "MOF-HR", description: "ระบบ�
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
-    <html lang="th" className={plex.variable}>
+    // data-scroll-behavior: Next turns the smooth scrolling off during route changes, so a new page opens at its top.
+    <html lang="th" className={plex.variable} data-scroll-behavior="smooth">
       <body>{children}</body>
     </html>
   )

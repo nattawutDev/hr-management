@@ -1,5 +1,6 @@
 import type { ChannelDto, RoleKey, StepFieldDto, StepViewDto } from "@mofhr/contracts"
 import { ArrowRight, CircleCheck, ListChecks, Paperclip, PencilLine } from "lucide-react"
+import { FileField } from "./file-field"
 import { can } from "@/features/shell/role-views"
 import { cn } from "@/shared/lib/cn"
 import { Banner } from "@/shared/ui/banner"
@@ -190,8 +191,8 @@ export function StepCard({ caseNo, step, channels, role }: { caseNo: string; ste
   )
 }
 
-/** One thing the task asks to be recorded. A file is only named: the prototype uploads nothing. */
-function Field({ f, disabled, wide }: { f: StepFieldDto; disabled: boolean; wide: boolean }) {
+/** One thing the task asks to be recorded. A file is chosen from the machine, but only its name is kept. */
+export function Field({ f, disabled, wide }: { f: StepFieldDto; disabled: boolean; wide: boolean }) {
   const name = `f.${f.key}`
   return (
     <label className={cn("flex min-w-0 flex-col gap-1 text-[13px]", (wide || f.kind === "file") && "sm:col-span-2")}>
@@ -203,12 +204,14 @@ function Field({ f, disabled, wide }: { f: StepFieldDto; disabled: boolean; wide
           ))}
         </select>
       ) : f.kind === "file" ? (
-        <span className="border-line-strong bg-surface-muted/60 flex h-10 items-center gap-2 rounded-control border border-dashed px-3 text-sm">
-          <Paperclip className="text-muted size-4 shrink-0" aria-hidden />
-          <span className="min-w-0 flex-1 truncate">{f.sample}</span>
-          <input type="hidden" name={name} value={f.sample} />
-          <MockTag tip="ในต้นแบบไม่มีการอัปโหลดจริง ระบบบันทึกเฉพาะชื่อไฟล์">จำลองการแนบ</MockTag>
-        </span>
+        disabled ? (
+          <span className="border-line-strong bg-surface-muted/60 flex h-10 items-center gap-2 rounded-control border border-dashed px-3 text-sm">
+            <Paperclip className="text-muted size-4 shrink-0" aria-hidden />
+            <span className="min-w-0 flex-1 truncate">{f.sample}</span>
+          </span>
+        ) : (
+          <FileField name={name} sample={f.sample} />
+        )
       ) : (
         <input type={f.kind === "date" ? "date" : "text"} name={name} defaultValue={f.sample} disabled={disabled} maxLength={240} className={INPUT} />
       )}

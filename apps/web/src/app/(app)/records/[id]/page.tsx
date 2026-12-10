@@ -1,15 +1,19 @@
 import { type PositionDto, RECORD_LANES, type RecordDto } from "@mofhr/contracts"
-import { CircleCheckBig, KeyRound, Undo2 } from "lucide-react"
+import { CircleCheckBig, FileText, MailCheck } from "lucide-react"
 import Link from "next/link"
+import { AccountFacts } from "@/features/profile/account-facts"
 import { PersonalForm } from "@/features/profile/personal-form"
 import { PersonalItems } from "@/features/profile/personal-items"
 import { RecordTask } from "@/features/profile/record-task"
+import { VerifyCard } from "@/features/profile/verify-card"
 import { StageStepper } from "@/features/recruitment/stage-stepper"
 import { can } from "@/features/shell/role-views"
 import { api, currentRole, notFoundOn404 } from "@/shared/lib/api"
 import { thDate } from "@/shared/lib/format"
+import { siteOrigin } from "@/shared/lib/origin"
 import { Avatar } from "@/shared/ui/avatar"
 import { Banner } from "@/shared/ui/banner"
+import { buttonClass } from "@/shared/ui/button"
 import { Card, CardHeader } from "@/shared/ui/card"
 import { PageHeader } from "@/shared/ui/page-header"
 import { MockTag, Pill } from "@/shared/ui/pill"
@@ -20,7 +24,7 @@ import { MockTag, Pill } from "@/shared/ui/pill"
  */
 export default async function RecordPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params
-  const [r, positions, role] = await Promise.all([api<RecordDto>(`/profile/records/${id}`).catch(notFoundOn404), api<PositionDto[]>("/org/positions"), currentRole()])
+  const [r, positions, role, origin] = await Promise.all([api<RecordDto>(`/profile/records/${id}`).catch(notFoundOn404), api<PositionDto[]>("/org/positions"), currentRole(), siteOrigin()])
   const pos = positions.find((x) => x.occupant?.id === id) ?? null
   const filled = Object.values(r.items).filter(Boolean).length
   const p = r.person
@@ -46,7 +50,11 @@ export default async function RecordPage({ params }: { params: Promise<{ id: str
           {r.done ? (
             <div className="bg-ok-bg text-ok flex flex-wrap items-center gap-3 rounded-card px-5 py-3.5 font-semibold">
               <CircleCheckBig className="size-5" aria-hidden />
-              ทะเบียนประวัติ ส่วนที่ 1 สมบูรณ์ เจ้าของประวัติ ผู้จัดทำ และผู้ควบคุมทะเบียนประวัติลงนามครบแล้ว
+              <span className="min-w-0 flex-1">ทะเบียนประวัติ ส่วนที่ 1 สมบูรณ์ เจ้าของประวัติ ผู้จัดทำ และผู้ควบคุมทะเบียนประวัติลงนามครบแล้ว ตรวจสอบเอกสารได้ด้วย QR Code</span>
+              <Link href={`/records/${p.id}/document`} className={buttonClass("primary", "sm")}>
+                <FileText className="size-4" aria-hidden />
+                เปิดแบบรับรองทะเบียนประวัติ
+              </Link>
               {can(role, "profile") ? (
                 <Link href={`/people/${p.id}`} className="text-primary underline-offset-2 hover:underline">
                   ดูโปรไฟล์ ›
@@ -54,15 +62,22 @@ export default async function RecordPage({ params }: { params: Promise<{ id: str
               ) : null}
             </div>
           ) : null}
-          {r.returned ? (
-            <Banner tone="warn">
-              <span className="flex items-start gap-2">
-                <Undo2 className="mt-0.5 size-4 shrink-0" aria-hidden />
-                <span>
-                  <span className="font-semibold">สบค. ส่งข้อมูลกลับให้แก้ไข: </span>
-                  {r.returned}
+          {r.account && r.task?.step === "03" ? (
+            <div className="bg-ok-bg text-ok flex items-start gap-3 rounded-card px-5 py-3.5 text-[14px]">
+              <MailCheck className="mt-0.5 size-5 shrink-0" aria-hidden />
+              <span className="min-w-0">
+                <span className="block font-semibold">สร้างผู้ใช้งานให้ {p.name} แล้ว</span>
+                <span className="block text-[13px]">
+                  {r.account.notifiedVia ? `ระบบแจ้งเจ้าของประวัติทาง${r.account.notifiedVia}${r.account.notifiedVia === "อีเมล" && r.account.email ? ` (${r.account.email})` : ""}แล้ว ` : ""}
+                  ขั้นถัดไป เจ้าของประวัติเข้าระบบด้วยเลขประจำตัวประชาชน และยืนยันตัวตนด้วย Digital ID
                 </span>
               </span>
+            </div>
+          ) : null}
+          {r.returned ? (
+            <Banner tone="warn">
+              <span className="font-semibold">สบค. ส่งข้อมูลกลับให้แก้ไข: </span>
+              {r.returned}
             </Banner>
           ) : null}
           {r.task ? (
@@ -88,25 +103,10 @@ export default async function RecordPage({ params }: { params: Promise<{ id: str
 
         <div className="flex min-w-0 flex-col gap-4 xl:sticky xl:top-[88px]">
           <Card>
-            <CardHeader title="ผู้ใช้งานของเจ้าของประวัติ" aside={<MockTag tip="ระบบจริงเข้าใช้งานด้วย Digital ID ชื่อผู้ใช้ในต้นแบบเป็นรหัสที่ระบบออกให้">จำลอง</MockTag>} />
-            <div className="flex items-center gap-3">
+            <CardHeader title="ผู้ใช้งานของเจ้าของประวัติ" aside={<MockTag tip="ต้นแบบยังไม่มีการเข้าสู่ระบบจริง ระบบจริงเข้าใช้งานด้วยเลขประจำตัวประชาชน และยืนยันตัวตนครั้งแรกด้วย Digital ID">จำลอง</MockTag>} />
+            <div className="flex items-start gap-3">
               <Avatar name={p.name} src={p.avatarUrl} className="size-11 text-sm" />
-              <div className="min-w-0 text-[13.5px]">
-                {r.account ? (
-                  <>
-                    <p className="flex flex-wrap items-center gap-2 font-semibold">
-                      <KeyRound className="text-primary size-4" aria-hidden />
-                      <span className="font-mono">{r.account.username}</span>
-                      <Pill tone={r.account.status === "active" ? "ok" : "warn"}>{r.account.statusLabel}</Pill>
-                    </p>
-                    <p className="text-muted text-xs">
-                      สร้างเมื่อ {thDate(r.account.createdAt)} โดย {r.account.createdByName}
-                    </p>
-                  </>
-                ) : (
-                  <p className="text-muted">ยังไม่มีผู้ใช้งาน ผู้จัดทำทะเบียนประวัติเป็นผู้สร้างให้ในขั้นแรก</p>
-                )}
-              </div>
+              {r.account ? <AccountFacts account={r.account} /> : <p className="text-muted min-w-0 text-[13.5px]">ยังไม่มีผู้ใช้งาน ผู้จัดทำทะเบียนประวัติเป็นผู้สร้างให้ในขั้นแรก</p>}
             </div>
             <dl className="border-line mt-4 grid grid-cols-2 gap-x-4 gap-y-3 border-t pt-4 text-[13px]">
               <div>
@@ -126,6 +126,8 @@ export default async function RecordPage({ params }: { params: Promise<{ id: str
             </dl>
           </Card>
 
+          {r.verify ? <VerifyCard verify={r.verify} url={`${origin}/verify/${r.verify.code}`} documentHref={`/records/${p.id}/document`} /> : null}
+
           <Card className="xl:flex xl:max-h-[calc(100dvh-420px)] xl:min-h-64 xl:flex-col">
             <CardHeader title="ประวัติการดำเนินการ" subtitle={`${r.log.length} ขั้น · ใหม่สุดอยู่บน`} />
             <ol className="relative -mr-3 flex flex-col overflow-y-auto overscroll-contain pr-3 [scrollbar-width:thin]">
@@ -137,8 +139,20 @@ export default async function RecordPage({ params }: { params: Promise<{ id: str
                     <span className="text-muted block text-xs">
                       {thDate(e.at)} · {e.byName}
                     </span>
-                    <span className="mt-0.5 block leading-[1.55]">{e.text}</span>
+                    <span className="mt-0.5 block leading-[1.55] font-medium" data-tip={`ขั้น ${e.step} ของขั้นตอนจัดทำทะเบียนประวัติ\n${e.text}`}>
+                      {e.title}
+                    </span>
                     {e.note ? <span className="text-ink-2 mt-0.5 block text-xs">{e.note}</span> : null}
+                    {e.data.length ? (
+                      <span className="bg-surface-muted mt-1 block rounded-control px-2.5 py-1.5 text-xs leading-[1.6]">
+                        {e.data.map((d) => (
+                          <span key={d.label} className="block">
+                            <span className="text-muted">{d.label}: </span>
+                            <span className="font-medium">{d.value}</span>
+                          </span>
+                        ))}
+                      </span>
+                    ) : null}
                   </span>
                 </li>
               ))}

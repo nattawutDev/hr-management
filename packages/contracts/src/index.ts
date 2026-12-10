@@ -41,7 +41,11 @@ export const ROLE_COOKIE = "mofhr-demo-role"
 export const DEFAULT_ROLE: RoleKey = "hr"
 
 // ── requests ────────────────────────────────────────────────────────────────────────────────────
-export const StartCaseInput = z.object({ positionNo: z.string().min(1).max(12) })
+export const StartCaseInput = z.object({
+  positionNo: z.string().min(1).max(12),
+  /** What the unit records when it reports the vacancy (box A01): the cause, its memo and the files it attaches. */
+  fields: z.record(z.string().max(40), z.string().trim().max(240)).optional(),
+})
 export type StartCaseInput = z.infer<typeof StartCaseInput>
 
 export const CompleteStepInput = z.object({
@@ -406,10 +410,25 @@ export const RECORD_STAGES = ["เปิดเคสและยืนยัน�
 export const RECORD_LANES: Record<"hr" | "cand" | "head", string> = { hr: "ผู้จัดทำทะเบียนประวัติ (สบค.)", cand: "เจ้าของประวัติ", head: "ผู้ควบคุมทะเบียนประวัติ" }
 export interface RecordLogDto {
   step: string
+  /** What happened, in this system's words: the task as it was asked, or what the system did. */
+  title: string
+  /** The box of the flow, as drawn. Shown beside the title, never in place of it. */
   text: string
   byName: string
   at: string
   note: string | null
+  /** What the person recorded at the box, labelled for the screen. A national id is masked for those who may not see it. */
+  data: { label: string; value: string }[]
+}
+/** A value a box of M1A asks for. `sample` is what the demo offers; `required` stops the box without it. */
+export interface RecordFieldDto {
+  key: string
+  label: string
+  kind: "text" | "date" | "select"
+  options: string[]
+  sample: string
+  hint: string | null
+  required: boolean
 }
 export interface RecordTaskDto {
   step: RecordStep
@@ -421,16 +440,56 @@ export interface RecordTaskDto {
   /** Working days left, counted from the day the step began; null when the step has no limit. */
   dueAt: string | null
   choices: { index: number; label: string; tone: "primary" | "outline" | "danger" }[]
+  fields: RecordFieldDto[]
 }
 export interface AccountDto {
   id: string
   personId: string
   personName: string
+  /** [mock] The staff code this prototype gives an account. */
   username: string
+  /** What the owner signs in with: the national id (ว 8/2567 คู่มือ ข้อ 1.1), masked. Null when it is not known. */
+  loginId: string | null
+  email: string | null
+  phone: string | null
+  /** How the owner was told to begin their record (box 02), when the account was made in this system. */
+  notifiedVia: string | null
   status: "invited" | "active" | "closed"
   statusLabel: string
   createdByName: string
   createdAt: string
+}
+/** One electronic signature on the certified record (boxes 08, 09 and 10). */
+export interface RecordSignatureDto {
+  box: string
+  /** The line under the signature on the form. */
+  role: string
+  name: string
+  at: string
+}
+/** The code a finished record can be checked with (box 11, "ตรวจสอบด้วย QR Code"). */
+export interface RecordVerifyRef {
+  code: string
+  issuedAt: string
+}
+/**
+ * What the verification page says about a code. [mock] The real check is the SEIS of the OCSC; this one only proves
+ * that the code belongs to a record certified in this prototype.
+ */
+export interface RecordVerifyDto {
+  valid: boolean
+  code: string
+  docName: string
+  /** For the page to look the owner's post up with; never shown. */
+  ownerId: string | null
+  ownerName: string
+  agency: string
+  ministry: string
+  appointedAt: string | null
+  issuedAt: string | null
+  orderNo: string | null
+  signatures: RecordSignatureDto[]
+  mock: true
 }
 export interface RecordDto {
   person: PersonDto
@@ -449,6 +508,11 @@ export interface RecordDto {
   /** The caller may change the nine items now. */
   canEdit: boolean
   appointedAt: string
+  /** The order recorded at box 09 (P0203): its number and date, as the form prints them. */
+  order: { no: string; date: string } | null
+  signatures: RecordSignatureDto[]
+  /** Set once the record is complete: the code behind its QR. */
+  verify: RecordVerifyRef | null
 }
 export interface RecordSummaryDto {
   person: PersonDto
@@ -463,8 +527,26 @@ export const RecordActInput = z.object({
   step: z.string().regex(/^\d{2}$/),
   choice: z.number().int().min(0).max(2).default(0),
   note: z.string().trim().max(300).default(""),
+  /** What the box asks to be recorded: the owner's sign-in data at 02, the order at 09. */
+  fields: z.record(z.string().max(40), z.string().trim().max(200)).default({}),
 })
 export type RecordActInput = z.infer<typeof RecordActInput>
+/** The three cases an e-record is made for (ว 8/2567 หลักเกณฑ์ ข้อ 6). */
+export const RECORD_CASES = ["บรรจุ", "บรรจุกลับ", "รับโอน"] as const
+/**
+ * A new e-record begun from the "create user" button: the owner as the order names them, and what they sign in
+ * with. For someone whose order was not made through this system's own recruitment work.
+ */
+export const NewRecordInput = z.object({
+  kind: z.enum(RECORD_CASES),
+  prefix: z.enum(["นาย", "นาง", "นางสาว"]),
+  firstName: z.string().trim().min(1).max(60),
+  lastName: z.string().trim().min(1).max(80),
+  /** The day the order takes effect. */
+  startedAt: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  fields: z.record(z.string().max(40), z.string().trim().max(200)).default({}),
+})
+export type NewRecordInput = z.infer<typeof NewRecordInput>
 export interface AccountListDto {
   accounts: AccountDto[]
   /** People appointed in this system who have no account yet. */
@@ -489,6 +571,8 @@ export interface PersonDetailDto extends PersonDto {
   account: AccountDto | null
   /** The national id is shown in full to this caller. */
   seesId: boolean
+  /** Set when this person's e-record was certified in this system: the code behind its QR. */
+  recordVerify: RecordVerifyRef | null
 }
 export const OTHER_DEPTS: Record<string, { name: string; short: string; data: string }> = {
   rd: { name: "กรมสรรพากร", short: "สร", data: "ข้อมูลภาษีเงินได้ / ค่าลดหย่อน" },
@@ -523,9 +607,24 @@ export interface DocSampleDto {
   to: string
   subject: string
   body: string[]
+  /** The signer's position, under the name. */
   signer: string
   /** The registry's stamp on a paper that came in. */
   stamp: string | null
+  /** The signer's name, in brackets under the signature. [mock] An invented name. */
+  signerName?: string
+  /** The lines under the office's name at the top right of an external letter: its address. */
+  address?: string[]
+  /** "อ้างถึง" of an external letter. */
+  refs?: string[]
+  /** "สิ่งที่ส่งมาด้วย" of an external letter. */
+  attach?: string[]
+  /** The foot of an external letter: the office that owns the matter, its telephone and e-mail. */
+  contact?: string[]
+  /** The telephone beside "ส่วนราชการ" on a memorandum. */
+  tel?: string
+  /** "ด่วนที่สุด", "ด่วนมาก" or "ด่วน", in red above the reference. */
+  urgency?: string
 }
 export interface StepFieldDto {
   key: string
@@ -535,6 +634,16 @@ export interface StepFieldDto {
   /** [mock] The value the demo fills in; the person may change it. */
   sample: string
   hint: string | null
+}
+/** The unit's first step of a case, before the case exists: the vacant post, and what reporting the vacancy asks for. */
+export interface StartFormDto {
+  position: PositionDto
+  title: string
+  todo: string[]
+  fields: StepFieldDto[]
+  /** Why a case cannot be opened on this post now; null when it can. */
+  blocked: string | null
+  canStart: boolean
 }
 /**
  * A box of the flow as a task: what to do, on which screen, with what. The wording is this system's own, written from
@@ -1172,3 +1281,5 @@ export interface ProblemDto {
   code: string
   detail?: string
 }
+
+export * from "./qr"

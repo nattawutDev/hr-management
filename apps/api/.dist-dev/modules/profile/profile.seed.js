@@ -1,27 +1,28 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.PEOPLE_SEED = void 0;
+exports.isLanguage = exports.PEOPLE_SEED = void 0;
+exports.portraitOf = portraitOf;
 exports.generatedStaff = generatedStaff;
 exports.mockPersonal = mockPersonal;
 exports.PEOPLE_SEED = [
-    { id: "p01", name: "นางกัลยา บุญเรืองรัตน์", bornAt: "1967-11-08", startedAt: "1995-06-01", education: "รัฐประศาสนศาสตรมหาบัณฑิต", skills: ["บริหารงานบุคคล", "กฎหมายข้าราชการพลเรือน", "วางแผนอัตรากำลัง"], otherDept: "cgd", promotedTo: "อำนวยการ", avatar: "exec-f-2" },
+    { id: "p01", name: "นางกัลยา บุญเรืองรัตน์", bornAt: "1967-11-08", startedAt: "1995-06-01", education: "รัฐประศาสนศาสตรมหาบัณฑิต", skills: ["บริหารงานบุคคล", "กฎหมายข้าราชการพลเรือน", "วางแผนอัตรากำลัง", "ภาษาอังกฤษ"], otherDept: "cgd", promotedTo: "อำนวยการ", avatar: "exec-f-2" },
     { id: "p02", name: "นายวรเมธ จันทร์ประเสริฐ", bornAt: "1975-03-21", startedAt: "2003-10-01", education: "รัฐศาสตรบัณฑิต", skills: ["สรรหาและบรรจุ", "ทะเบียนประวัติ"], otherDept: null, promotedTo: "ชำนาญการพิเศษ", avatar: "dir-m-1" },
     { id: "p03", name: "นางสาวพิมพ์ชนก ศรีวรากร", bornAt: "1988-07-14", startedAt: "2014-04-16", education: "บริหารธุรกิจบัณฑิต", skills: ["ทะเบียนประวัติ", "ประเมินผลการปฏิบัติราชการ"], otherDept: null, promotedTo: "ชำนาญการ", avatar: "prof-f-2" },
     { id: "p04", name: "นายปกรณ์ ศักดิ์สุนทร", bornAt: "1969-01-30", startedAt: "1996-02-01", education: "ศิลปศาสตรมหาบัณฑิต", skills: ["บริหารงานทั่วไป", "จัดประชุม", "งบประมาณ"], otherDept: null, promotedTo: "อำนวยการ", avatar: "exec-m-1" },
     { id: "p05", name: "นางสุภาวดี แก้วมณีโชติ", bornAt: "1968-05-17", startedAt: "1993-08-02", education: "ประกาศนียบัตรวิชาชีพชั้นสูง", skills: ["งานสารบรรณ", "จัดเก็บเอกสาร"], otherDept: null, promotedTo: "ชำนาญงาน", avatar: "exec-f-1" },
-    { id: "p06", name: "นายธีรภัทร อินทรสุวรรณ", bornAt: "1977-09-02", startedAt: "2004-11-01", education: "เศรษฐศาสตรมหาบัณฑิต", skills: ["วิเคราะห์นโยบาย", "งบประมาณ", "ติดตามประเมินผล"], otherDept: "rd", promotedTo: "ชำนาญการพิเศษ", avatar: "dir-m-2" },
-    { id: "p07", name: "นางสาวณิชาภา วงศ์ทองดี", bornAt: "1995-12-11", startedAt: "2021-07-01", education: "เศรษฐศาสตรบัณฑิต", skills: ["วิเคราะห์ข้อมูล", "จัดทำรายงาน"], otherDept: null, promotedTo: null, avatar: "prof-f-1" },
+    { id: "p06", name: "นายธีรภัทร อินทรสุวรรณ", bornAt: "1977-09-02", startedAt: "2004-11-01", education: "เศรษฐศาสตรมหาบัณฑิต", skills: ["วิเคราะห์นโยบาย", "งบประมาณ", "ติดตามประเมินผล", "ภาษาอังกฤษ"], otherDept: "rd", promotedTo: "ชำนาญการพิเศษ", avatar: "dir-m-2" },
+    { id: "p07", name: "นางสาวณิชาภา วงศ์ทองดี", bornAt: "1995-12-11", startedAt: "2021-07-01", education: "เศรษฐศาสตรบัณฑิต", skills: ["วิเคราะห์ข้อมูล", "จัดทำรายงาน", "ภาษาอังกฤษ", "ภาษาญี่ปุ่น"], otherDept: null, promotedTo: null, avatar: "prof-f-1" },
     { id: "p08", name: "นายอนุชา พรหมวิเศษ", bornAt: "1984-04-25", startedAt: "2011-03-01", education: "วิทยาศาสตรบัณฑิต (วิทยาการคอมพิวเตอร์)", skills: ["ดูแลระบบ", "ความมั่นคงปลอดภัยสารสนเทศ"], otherDept: "ex", promotedTo: "ชำนาญการ", avatar: "it-m-2" },
-    { id: "p09", name: "นางสาวชลธิชา เพชรรุ่งเรือง", bornAt: "1997-08-19", startedAt: "2023-01-16", education: "วิศวกรรมศาสตรบัณฑิต (คอมพิวเตอร์)", skills: ["พัฒนาโปรแกรม", "ฐานข้อมูล"], otherDept: null, promotedTo: null, avatar: "it-f-2" },
-    { id: "p10", name: "นายกิตติพัฒน์ มั่นคงสกุล", bornAt: "1976-02-06", startedAt: "2002-05-03", education: "นิติศาสตรมหาบัณฑิต", skills: ["ร่างคำสั่ง", "กฎหมายปกครอง"], otherDept: null, promotedTo: "ชำนาญการพิเศษ", avatar: "dir-m-4" },
+    { id: "p09", name: "นางสาวชลธิชา เพชรรุ่งเรือง", bornAt: "1997-08-19", startedAt: "2023-01-16", education: "วิศวกรรมศาสตรบัณฑิต (คอมพิวเตอร์)", skills: ["พัฒนาโปรแกรม", "ฐานข้อมูล", "ภาษาอังกฤษ"], otherDept: null, promotedTo: null, avatar: "it-f-2" },
+    { id: "p10", name: "นายกิตติพัฒน์ มั่นคงสกุล", bornAt: "1976-02-06", startedAt: "2002-05-03", education: "นิติศาสตรมหาบัณฑิต", skills: ["ร่างคำสั่ง", "กฎหมายปกครอง", "ภาษาอังกฤษ"], otherDept: null, promotedTo: "ชำนาญการพิเศษ", avatar: "dir-m-4" },
     { id: "p11", name: "นางรัตนาภรณ์ ทองสัมฤทธิ์", bornAt: "1993-06-27", startedAt: "2019-09-02", education: "นิติศาสตรบัณฑิต", skills: ["ตรวจร่างสัญญา", "วินัยข้าราชการ"], otherDept: null, promotedTo: null, avatar: "dir-f-1" },
     { id: "p12", name: "นายสุรเชษฐ์ วงศ์ไพบูลย์", bornAt: "1981-10-13", startedAt: "2008-06-02", education: "บริหารธุรกิจบัณฑิต", skills: ["จัดซื้อจัดจ้าง", "บริหารสัญญา"], otherDept: null, promotedTo: "ชำนาญการ", avatar: "prof-m-2" },
     { id: "p13", name: "นางสาวอรอุมา ศิริโชคชัย", bornAt: "1996-03-04", startedAt: "2022-03-01", education: "บัญชีบัณฑิต", skills: ["ทะเบียนพัสดุ", "ตรวจรับ"], otherDept: null, promotedTo: null, avatar: "it-f-1" },
-    { id: "p14", name: "นายประเสริฐ ธรรมรักษ์วงศ์", bornAt: "1968-08-22", startedAt: "1994-10-03", education: "เศรษฐศาสตรมหาบัณฑิต", skills: ["วางแผนยุทธศาสตร์", "งบประมาณ", "บริหารโครงการ"], otherDept: null, promotedTo: "อำนวยการ", avatar: "exec-m-2" },
-    { id: "p15", name: "นางดวงพร กิตติวัฒนากูล", bornAt: "1973-12-01", startedAt: "2000-04-03", education: "วิทยาศาสตรมหาบัณฑิต (เทคโนโลยีสารสนเทศ)", skills: ["บริหารโครงการไอที", "สถาปัตยกรรมระบบ"], otherDept: null, promotedTo: "อำนวยการ", avatar: "dir-f-3" },
+    { id: "p14", name: "นายประเสริฐ ธรรมรักษ์วงศ์", bornAt: "1968-08-22", startedAt: "1994-10-03", education: "เศรษฐศาสตรมหาบัณฑิต", skills: ["วางแผนยุทธศาสตร์", "งบประมาณ", "บริหารโครงการ", "ภาษาอังกฤษ", "ภาษาจีนกลาง"], otherDept: null, promotedTo: "อำนวยการ", avatar: "exec-m-2" },
+    { id: "p15", name: "นางดวงพร กิตติวัฒนากูล", bornAt: "1973-12-01", startedAt: "2000-04-03", education: "วิทยาศาสตรมหาบัณฑิต (เทคโนโลยีสารสนเทศ)", skills: ["บริหารโครงการไอที", "สถาปัตยกรรมระบบ", "ภาษาอังกฤษ"], otherDept: null, promotedTo: "อำนวยการ", avatar: "dir-f-3" },
     { id: "p16", name: "นายภาณุวัฒน์ สุวรรณเกษม", bornAt: "1985-05-09", startedAt: "2012-08-01", education: "วิศวกรรมศาสตรบัณฑิต (คอมพิวเตอร์)", skills: ["เครือข่าย", "ศูนย์ข้อมูล"], otherDept: null, promotedTo: "ชำนาญการ", avatar: "it-m-1" },
     // The head of the agency: the persona of the "หัวหน้าส่วนราชการ" role (contracts ROLES), so the chart's root shows who the demo's approver is.
-    { id: "p17", name: "นายสมชาย ใจดี", bornAt: "1967-10-02", startedAt: "1992-05-01", education: "เศรษฐศาสตรมหาบัณฑิต", skills: ["วางแผนยุทธศาสตร์", "บริหารงานทั่วไป", "งบประมาณ"], otherDept: null, promotedTo: "บริหาร", avatar: "exec-m-4" },
+    { id: "p17", name: "นายสมชาย ใจดี", bornAt: "1967-10-02", startedAt: "1992-05-01", education: "เศรษฐศาสตรมหาบัณฑิต", skills: ["วางแผนยุทธศาสตร์", "บริหารงานทั่วไป", "งบประมาณ", "ภาษาอังกฤษ"], otherDept: null, promotedTo: "บริหาร", avatar: "exec-m-4" },
 ];
 // ── generated staff ────────────────────────────────────────────────────────────────────────────
 /** A small seeded generator: the same slot always gives the same person. */
@@ -61,6 +62,11 @@ const LINE_SKILLS = {
     เจ้าพนักงานเผยแพร่ประชาสัมพันธ์: ["ประชาสัมพันธ์", "สื่อสังคมออนไลน์", "ถ่ายภาพและวีดิทัศน์"],
     นักวิชาการคลัง: ["วิเคราะห์นโยบาย", "งบประมาณ", "วิเคราะห์ข้อมูล"],
 };
+/** [mock] Language skills and how often a generated person has each: one in three English, fewer the others. */
+const LANGUAGES = [[3, "ภาษาอังกฤษ"], [11, "ภาษาจีนกลาง"], [13, "ภาษาญี่ปุ่น"], [17, "ภาษามลายู"]];
+/** A skill that is a language: shown in its own colour on a profile, and never read as a need of a line of work. */
+const isLanguage = (skill) => skill.startsWith("ภาษา");
+exports.isLanguage = isLanguage;
 const EXEC_SKILLS = ["บริหารงานทั่วไป", "วางแผนยุทธศาสตร์", "บริหารโครงการ", "งบประมาณ", "บริหารงานบุคคล", "ติดตามประเมินผล"];
 /** [bachelor's, master's] by line of work. General-category lines hold a vocational certificate. */
 const LINE_DEGREE = {
@@ -87,6 +93,26 @@ function bandOf(level) {
 }
 /** Years of birth (Buddhist era) by band. Nobody is born before 2510: they would have retired by the demo's year, 2569. */
 const BORN = { entry: [2534, 2544], mid: [2524, 2536], senior: [2514, 2526], top: [2510, 2515] };
+/**
+ * [mock] The portraits the prototype has: 25 pictures, so one face stands for several people. Young and senior
+ * faces are kept apart so that a picture does not contradict a year of birth.
+ */
+const PORTRAITS = {
+    f: { young: ["it-f-1", "prof-f-1", "it-f-2", "prof-f-2", "it-f-3"], senior: ["dir-f-1", "exec-f-1", "dir-f-2", "exec-f-2", "dir-f-3", "exec-f-3", "dir-f-4"] },
+    m: { young: ["it-m-1", "prof-m-1", "it-m-2", "prof-m-2", "it-m-3"], senior: ["dir-m-1", "exec-m-1", "dir-m-2", "exec-m-2", "dir-m-3", "exec-m-3", "dir-m-4", "exec-m-4"] },
+};
+/**
+ * The portrait of an invented person who was given none: by the title in the name and the year of birth, then by
+ * the number in the id, so that people listed side by side (ids run in the order of the chart) get different faces.
+ * A pure function of the person: the list, the profile and the chart all show the same picture. The lead asked that
+ * every mock person have a picture (11 Dec 2026).
+ */
+function portraitOf(id, name, bornBe) {
+    const list = PORTRAITS[/^(นางสาว|นาง)/.test(name) ? "f" : "m"][2569 - bornBe < 42 ? "young" : "senior"];
+    const digits = id.replace(/\D/g, "");
+    const n = digits ? Number(digits) : [...id].reduce((sum, ch) => sum + ch.charCodeAt(0), 0);
+    return list[n % list.length];
+}
 /** One invented person per post that is held. The slot's index seeds everything, so a reset gives the same staff. */
 function generatedStaff(slots) {
     const taken = new Set(exports.PEOPLE_SEED.map((p) => p.name.replace(/^(นางสาว|นาง|นาย)/, "")));
@@ -117,9 +143,15 @@ function generatedStaff(slots) {
             if (!skills.includes(k))
                 skills.push(k);
         }
+        // [mock] A language beside the skills of the line, so that a profile and the talent search have some to show.
+        // Taken from the slot's id, not from the random stream: the rest of a generated person stays as it was.
+        const tone = [...slot.id].reduce((sum, ch) => sum + ch.charCodeAt(0), 0);
+        for (const [every, language] of LANGUAGES)
+            if (tone % every === 0)
+                skills.push(language);
         const prefix = female ? (rnd() < 0.45 && band !== "entry" ? "นาง" : "นางสาว") : "นาย";
         const promotedTo = band === "entry" ? null : exec ? (slot.level.startsWith("บริหาร") ? "บริหาร" : "อำนวยการ") : slot.level;
-        return { id: slot.id, name: `${prefix}${rest}`, bornAt, startedAt, education, skills, otherDept: null, promotedTo, avatar: null };
+        return { id: slot.id, name: `${prefix}${rest}`, bornAt, startedAt, education, skills, otherDept: null, promotedTo, avatar: portraitOf(slot.id, `${prefix}${rest}`, bornBe) };
     });
 }
 // ── the nine items of personal data ────────────────────────────────────────────────────────────
@@ -188,7 +220,8 @@ function mockPersonal(p, index) {
         bornAt: p.bornAt,
         homeAddress: { line: `${between(rnd, 1, 220)} หมู่ที่ ${between(rnd, 1, 12)}`, subdistrict: home[0], district: home[1], province: home[2], postcode: home[3] },
         currentAddress: { line: `${between(rnd, 1, 99)}/${between(rnd, 1, 40)} ${pick(rnd, ROADS)}`, subdistrict: now[0], district: now[1], province: "กรุงเทพมหานคร", postcode: now[2] },
-        // the portraits of the demo are the hand-written staff's only: the others' photo is the one item their record lacks
+        // every invented person has a portrait (the hand-written staff their own, the others one from the pool), and it is
+        // the photo of their record too
         photo: p.avatar ? { url: `/avatars/pool/${p.avatar}.jpg`, dpi: 300 } : null,
         father: `นาย${pick(rnd, FIRST_M)} ${prefix === "นาง" ? maiden : lastName}`,
         mother: `นาง${pick(rnd, FIRST_F)} ${prefix === "นาง" ? maiden : lastName}`,

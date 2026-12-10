@@ -1,14 +1,14 @@
 "use client"
 
 import type { AddressDto, EducationRowDto, LicenceDto, PersonalDto, PersonalInput } from "@mofhr/contracts"
-import { Camera, Lock, Plus, Save, Trash2, Wand2 } from "lucide-react"
+import { Camera, Lock, Plus, Save, Send, Trash2, Wand2 } from "lucide-react"
 import { type ReactNode, useState, useTransition } from "react"
 import { cn } from "@/shared/lib/cn"
 import { thDate } from "@/shared/lib/format"
 import { Avatar } from "@/shared/ui/avatar"
 import { Button } from "@/shared/ui/button"
 import { MockTag } from "@/shared/ui/pill"
-import { savePersonal } from "./actions"
+import { saveAndSendPersonal, savePersonal } from "./actions"
 
 const INPUT = "border-line-strong bg-surface focus:border-accent focus:ring-selected h-10 w-full min-w-0 rounded-control border px-3 text-sm outline-none transition-shadow focus:ring-4"
 const LEVELS = ["ประถมศึกษา", "มัธยมศึกษาตอนต้น", "มัธยมศึกษาตอนปลาย", "ประกาศนียบัตรวิชาชีพ", "ประกาศนียบัตรวิชาชีพชั้นสูง", "ปริญญาตรี", "ปริญญาโท", "ปริญญาเอก"]
@@ -94,22 +94,32 @@ export function PersonalForm({ id, personal, name, portrait }: { id: string; per
     setNote(null)
   }
 
-  const save = (): void => {
+  const toInput = (): PersonalInput => {
     const input: PersonalInput = {
       prefix: p.prefix, firstName: p.firstName, middleName: p.middleName, lastName: p.lastName, homeAddress: p.homeAddress, currentAddress: p.currentAddress, photo: p.photo,
       father: p.father, mother: p.mother, spouse: p.spouse, children: p.children.map((c) => c.trim()).filter(Boolean), disability: none === null ? "" : none ? "ไม่มี" : p.disability === "ไม่มี" ? "" : p.disability,
       education: p.education, licences: p.licences.filter((l) => l.name.trim()),
     }
+    return input
+  }
+  const save = (): void => {
     start(async () => {
-      const done = await savePersonal(id, input)
-      setNote(done && "error" in done ? { error: done.error } : { ok: "บันทึกข้อมูลแล้ว ตรวจรายการที่ยังไม่ครบได้จากเครื่องหมายด้านบน แล้วกดส่งให้ สบค. ตรวจสอบ" })
+      const done = await savePersonal(id, toInput())
+      setNote(done && "error" in done ? { error: done.error } : { ok: "บันทึกข้อมูลแล้ว ยังไม่ได้ส่ง เมื่อครบทุกรายการกด บันทึกและส่งให้ สบค. ตรวจสอบ" })
+    })
+  }
+  // one press at the end of the form: what was typed is saved, then the record goes to the registrar
+  const send = (): void => {
+    start(async () => {
+      const done = await saveAndSendPersonal(id, toInput())
+      if (done && "error" in done) setNote({ error: done.error })
     })
   }
 
   return (
     <div className="flex flex-col gap-5">
       <div className="bg-info-bg flex flex-wrap items-center justify-between gap-3 rounded-control px-4 py-3 text-[13px]">
-        <span className="text-primary font-medium">กรอกให้ครบทั้ง 9 รายการ แล้วกดบันทึก รายการที่มีรูปกุญแจมาจากทะเบียนราษฎร แก้ไขไม่ได้</span>
+        <span className="text-primary font-medium">กรอกให้ครบทั้ง 9 รายการ แล้วกดส่งที่ท้ายแบบ รายการที่มีรูปกุญแจมาจากทะเบียนราษฎร แก้ไขไม่ได้</span>
         <span className="flex items-center gap-2">
           <Button variant="outline" size="sm" onClick={sample}>
             <Wand2 className="size-3.5" aria-hidden />
@@ -130,7 +140,7 @@ export function PersonalForm({ id, personal, name, portrait }: { id: string; per
       {/* two short items side by side: the rule above them is the row's, so both start on the same line */}
       <div className="border-line grid gap-5 border-t pt-4 sm:grid-cols-2">
         <Item bare no={2} title="เลขประจำตัวประชาชน 13 หลัก" hint="ดึงจากทะเบียนราษฎร กรมการปกครอง">
-          <Fixed label="เลขประจำตัวประชาชน" value={p.nationalId} />
+          <Fixed label="เลขประจำตัวประชาชน" value={/^\d{13}$/.test(p.nationalId) ? `${p.nationalId[0]}-${p.nationalId.slice(1, 5)}-${p.nationalId.slice(5, 10)}-${p.nationalId.slice(10, 12)}-${p.nationalId[12]}` : p.nationalId} />
         </Item>
         <Item bare no={3} title="วัน เดือน ปีเกิด" hint="ดึงจากทะเบียนราษฎร ใช้คำนวณวันครบเกษียณ">
           <Fixed label="วันเกิด" value={p.bornAt ? thDate(p.bornAt) : ""} />
@@ -264,10 +274,14 @@ export function PersonalForm({ id, personal, name, portrait }: { id: string; per
         </div>
       </Item>
 
-      <div className="border-line flex flex-wrap items-center gap-3 border-t pt-4">
-        <Button onClick={save} disabled={saving}>
+      <div id="personal-send" className="border-line flex scroll-mt-24 flex-wrap items-center gap-3 border-t pt-4">
+        <Button onClick={send} disabled={saving} data-tip="บันทึกสิ่งที่กรอก แล้วส่งให้ สบค. ตรวจสอบในครั้งเดียว ถ้ายังมีรายการที่ว่าง ระบบจะบอกว่าขาดรายการใด">
+          <Send className="size-4" aria-hidden />
+          {saving ? "กำลังบันทึก…" : "บันทึกและส่งให้ สบค. ตรวจสอบ"}
+        </Button>
+        <Button variant="outline" onClick={save} disabled={saving} data-tip="เก็บสิ่งที่กรอกไว้ก่อน ยังไม่ส่ง กลับมากรอกต่อได้">
           <Save className="size-4" aria-hidden />
-          {saving ? "กำลังบันทึก…" : "บันทึกข้อมูล"}
+          บันทึกไว้ก่อน
         </Button>
         {note?.error ? (
           <span role="alert" className="text-danger text-[13px] font-medium">
@@ -278,7 +292,7 @@ export function PersonalForm({ id, personal, name, portrait }: { id: string; per
             {note.ok}
           </span>
         ) : (
-          <span className="text-muted text-[13px]">บันทึกได้หลายครั้ง ก่อนกดส่งให้ สบค. ตรวจสอบ</span>
+          <span className="text-muted text-[13px]">บันทึกไว้ก่อนได้หลายครั้ง เมื่อครบทุกรายการจึงส่ง</span>
         )}
       </div>
     </div>

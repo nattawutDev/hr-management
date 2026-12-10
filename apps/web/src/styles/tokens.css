@@ -56,6 +56,14 @@
   --danger-dot: var(--red-500);
   --danger-bg: var(--red-100);
 
+  /* official paper (shared/ui/paper.tsx): a sheet is white with black ink whatever surrounds it; the registry's
+     stamp is red, and a signature or an e-signature mark is in blue ink */
+  --paper: #ffffff;
+  --paper-ink: #1c1c1c;
+  --paper-rule: #8a8a8a;
+  --stamp-ink: #b3262e;
+  --sign-ink: #1b3c8f;
+
   /* one colour per lane of the SA's swimlane */
   --lane-div: #0f766e;
   --lane-hr: var(--navy-800);

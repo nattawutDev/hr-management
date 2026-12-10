@@ -4,7 +4,8 @@
 // of each task is this system's own, written from the box. Box 12 is the system's ("ปรับข้อมูลตำแหน่งในระบบทันที"): it
 // runs with box 09. Box 13 is a half-yearly report, not a step of one request.
 //
-// Not read from the drawing, and to be confirmed with the SA: where box 08 leads (taken here as a yes/no by ก.พ.).
+// Not read from the drawing: where box 08 leads. The SA confirmed it on 10 Dec 2569: approved → box 09 (the unit is
+// told), refused → box 10. Still unanswered: when a post given up at box 05 leaves the chart.
 import type { OrgChangeStep, PostShape, RoleKey, StageDto } from "@mofhr/contracts"
 import raw from "./m2b-flow.json"
 
@@ -111,8 +112,9 @@ export const CHANGE_TASKS: Record<OrgChangeStep, TaskDef> = {
     todo: ["พิจารณาเหตุผลความจำเป็นที่ส่วนราชการเสนอ", "แจ้งผลการพิจารณากลับไปยัง สป.กค."],
     fields: [],
     choices: [
-      { label: "เห็นชอบ", tone: "primary", to: "09" },
-      { label: "ไม่เห็นชอบ", tone: "danger", to: "10" },
+      // the SA's words for the two ways out of this box (their answer of 10 Dec 2569; the lead, 11 Dec: "ตาม SA")
+      { label: "อนุมัติ", tone: "primary", to: "09" },
+      { label: "ไม่อนุมัติ", tone: "danger", to: "10" },
     ],
   },
   "09": {

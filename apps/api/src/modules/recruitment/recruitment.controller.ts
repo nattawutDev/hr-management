@@ -1,5 +1,5 @@
 import { Body, Controller, Get, HttpCode, Param, Post } from "@nestjs/common"
-import { AutoRunInput, type CaseDetailDto, type CaseSummaryDto, CompleteStepInput, type FlowInfoDto, type RoleKey, StartCaseInput, type TaskDto } from "@mofhr/contracts"
+import { AutoRunInput, type CaseDetailDto, type CaseSummaryDto, CompleteStepInput, type FlowInfoDto, type RoleKey, StartCaseInput, type StartFormDto, type TaskDto } from "@mofhr/contracts"
 import { Role } from "../../shared/http/role"
 import { RecruitmentService } from "./recruitment.service"
 
@@ -27,9 +27,16 @@ export class RecruitmentController {
     return this.recruitment.detail(no, role)
   }
 
+  /** The unit's first step, before a case exists: the post, and what reporting its vacancy asks for. */
+  @Get("start-form/:positionNo")
+  startForm(@Role() role: RoleKey, @Param("positionNo") positionNo: string): Promise<StartFormDto> {
+    return this.recruitment.startForm(positionNo, role)
+  }
+
   @Post("cases")
   start(@Role() role: RoleKey, @Body() body: unknown): Promise<{ no: string }> {
-    return this.recruitment.start(StartCaseInput.parse(body).positionNo, role)
+    const input = StartCaseInput.parse(body)
+    return this.recruitment.start(input.positionNo, role, undefined, input.fields)
   }
 
   @Post("cases/:no/steps/:box/complete")

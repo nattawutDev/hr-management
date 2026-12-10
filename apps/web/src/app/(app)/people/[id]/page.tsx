@@ -5,9 +5,11 @@ import type { ReactNode } from "react"
 import { KnowledgeGraph } from "@/features/profile/knowledge-graph"
 import { PersonalItems } from "@/features/profile/personal-items"
 import { PrintButton } from "@/features/profile/print-button"
+import { VerifyCard } from "@/features/profile/verify-card"
 import { can } from "@/features/shell/role-views"
 import { api, currentRole, notFoundOn404 } from "@/shared/lib/api"
 import { thDate } from "@/shared/lib/format"
+import { siteOrigin } from "@/shared/lib/origin"
 import { Avatar } from "@/shared/ui/avatar"
 import { Banner } from "@/shared/ui/banner"
 import { Button } from "@/shared/ui/button"
@@ -237,7 +239,7 @@ export default async function PersonPage({ params, searchParams }: { params: Pro
             <>
               {p.account ? (
                 <span className="text-muted text-[13px]" data-tip={`สร้างโดย ${p.account.createdByName}`}>
-                  ผู้ใช้งาน <span className="text-ink font-mono font-semibold">{p.account.username}</span> · {p.account.statusLabel}
+                  ผู้ใช้งาน <span className="text-ink font-mono font-semibold">{p.account.loginId ?? p.account.username}</span> · {p.account.statusLabel}
                 </span>
               ) : (
                 <Pill tone="warn">ยังไม่มีผู้ใช้งาน</Pill>
@@ -248,6 +250,8 @@ export default async function PersonPage({ params, searchParams }: { params: Pro
         />
         <PersonalItems personal={p.personal} items={p.items} name={p.name} seesId={p.seesId} />
       </Card>
+
+      {p.recordVerify ? <VerifyCard verify={p.recordVerify} url={`${await siteOrigin()}/verify/${p.recordVerify.code}`} documentHref={can(role, "record") ? `/records/${p.id}/document` : null} /> : null}
 
       <Card className="print:break-inside-avoid">
         <CardHeader title="ข้อมูลเชื่อมโยงระหว่างหน่วยงาน (Cross-Department Data)" subtitle="ดึงข้อมูลจากหน่วยงานในสังกัดกระทรวงการคลังตามสิทธิ์ที่ได้รับ (PDPA)" aside={<MockTag />} />

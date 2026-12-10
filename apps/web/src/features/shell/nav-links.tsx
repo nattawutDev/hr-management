@@ -7,7 +7,7 @@ import { usePathname } from "next/navigation"
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react"
 import { cn } from "@/shared/lib/cn"
 import { useAnchoredPopover } from "@/shared/ui/use-anchored-popover"
-import { type NavEntry, type NavGroup, type NavLeaf, entryActive, entryKey, leafActive, navFor } from "./nav-items"
+import { type NavEntry, type NavGroup, type NavLeaf, barFor, entryActive, entryKey, leafActive } from "./nav-items"
 
 type Badges = Record<string, number>
 
@@ -18,7 +18,7 @@ type Badges = Record<string, number>
  */
 export function NavLinks({ role, badges }: { role: RoleKey; badges: Badges }) {
   const path = usePathname()
-  const entries = useMemo(() => navFor(role), [role])
+  const entries = useMemo(() => barFor(role), [role])
   const [clicked, setClicked] = useState<string | null>(null)
   useEffect(() => setClicked(null), [path])
   const current = entries.find((e) => entryActive(e, path))

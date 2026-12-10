@@ -4,16 +4,17 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>รีวิว Design System MOF-HR</title>
-<meta name="claude:search" content="รายงานรีวิว Design System ของไฟล์ Figma MOF-HR เป็นภาษาไทย มีผลตรวจ 12 ข้อเรียงตามความสำคัญ แต่ละข้อบอกสิ่งที่พบ ภาพเทียบตอนนี้กับข้อเสนอ เหตุผล วิธีแก้ และเกณฑ์ว่าเสร็จ ท้ายหน้ามีเช็กลิสต์ให้ติ๊กติดตามงาน เป็นเอกสาร design review หรือ UX/UI audit สำหรับนักออกแบบ">
+<meta name="claude:search" content="รายงานรีวิว Design System และโครงสร้างไฟล์ Figma ของ MOF-HR เป็นภาษาไทย มีเมนูหัวข้อด้านข้าง เปิดดูทีละหัวข้อ รวม 14 หัวข้อใน 2 กลุ่ม คือโครงสร้างไฟล์ Figma และ Design System ทุกหัวข้อมี 3 ส่วน: รีวิวแล้วพบ ต้องแก้ และ best practice มีหน้าสรุปสำหรับผู้บริหาร SA dev และ designer และเช็กลิสต์ติดตามงาน">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans+Thai:wght@400;500;600;700&family=IBM+Plex+Sans+Thai+Looped:wght@400;500;600;700&display=swap">
+<script>document.documentElement.className += ' js';</script>
 <style>
 :root{
   /* layout: one reading column, 900px max. Specimen panels are fixed-light and drawn from the file's real values. */
   --bg:#F3F3F8; --surface:#FFFFFF; --sunken:#E9E9F2; --ink:#17182C; --ink-2:#51536B; --line:#D9DAE6;
   --accent:#151787; --accent-soft:#E6E6F5;
   --p0:#A93232; --p0-soft:#F7E1E1; --p1:#85560A; --p1-soft:#F5E8D0; --p2:#4A4E66; --p2-soft:#E6E7F0;
-  --good:#1B6B3A; --good-soft:#DBEFE2;
+  --good:#1B6B3A; --good-soft:#DBEFE2; --shade:rgba(23,24,44,.18);
   --font-display:"IBM Plex Sans Thai","IBM Plex Sans Thai Looped","Sarabun","Thonburi","Leelawadee UI",sans-serif;
   --font-body:"IBM Plex Sans Thai Looped","IBM Plex Sans Thai","Sarabun","Thonburi","Leelawadee UI",sans-serif;
   --font-mono:"IBM Plex Mono",ui-monospace,"SFMono-Regular",Menlo,monospace;
@@ -24,7 +25,7 @@
     --bg:#0F1020; --surface:#181A2E; --sunken:#22243C; --ink:#ECEDF8; --ink-2:#A8AAC6; --line:#30325A;
     --accent:#B4B6F5; --accent-soft:#25274B;
     --p0:#F29A9A; --p0-soft:#3B1E24; --p1:#E6BC72; --p1-soft:#3A2D16; --p2:#B0B3CE; --p2-soft:#272A40;
-    --good:#7AD19E; --good-soft:#17321F;
+    --good:#7AD19E; --good-soft:#17321F; --shade:rgba(0,0,0,.55);
   }
 }
 :root[data-theme="dark"]{
@@ -32,7 +33,7 @@
   --bg:#0F1020; --surface:#181A2E; --sunken:#22243C; --ink:#ECEDF8; --ink-2:#A8AAC6; --line:#30325A;
   --accent:#B4B6F5; --accent-soft:#25274B;
   --p0:#F29A9A; --p0-soft:#3B1E24; --p1:#E6BC72; --p1-soft:#3A2D16; --p2:#B0B3CE; --p2-soft:#272A40;
-  --good:#7AD19E; --good-soft:#17321F;
+  --good:#7AD19E; --good-soft:#17321F; --shade:rgba(0,0,0,.55);
 }
 *{box-sizing:border-box}
 html{-webkit-text-size-adjust:100%;scroll-behavior:smooth}
@@ -153,68 +154,242 @@ tr:last-child td{border-bottom:0}
 .todo label{flex:1;cursor:pointer}
 #todo-count{font:600 14px var(--font-mono);color:var(--ink-2)}
 footer{margin-top:56px;font-size:14px;color:var(--ink-2)}
+
+/* sectioned layout: nav on the left (a bar with a picker on narrow screens), one view at a time */
+html,body{height:100%}
+html{scroll-behavior:auto}
+h4{font-size:16px;font-weight:600;margin:20px 0 8px}
+h5{margin:0}
+button,select{font:inherit}
+button:focus-visible,select:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.app{display:grid;grid-template-columns:276px minmax(0,1fr);min-height:100%}
+.side{background:var(--surface);border-right:1px solid var(--line)}
+.side-in{position:sticky;top:0;max-height:100vh;overflow-y:auto;padding:22px 14px 26px}
+.brand{padding:0 8px}
+.brand .eyebrow{font-size:12.5px;margin-bottom:6px}
+.brand h1{font-size:19px;line-height:1.35}
+.brand p{font-size:13px;color:var(--ink-2);margin:4px 0 0}
+.nav{display:flex;flex-direction:column;margin-top:8px}
+.nav-g{font:600 12.5px/1.4 var(--font-display);color:var(--ink-2);margin:16px 8px 4px}
+.nav a{display:flex;align-items:center;gap:8px;padding:5px 8px;border-radius:8px;text-decoration:none;color:var(--ink);font-size:14.5px;line-height:1.4}
+.nav a:hover{background:var(--sunken)}
+.nav a.on{background:var(--accent-soft);color:var(--accent);font-weight:600}
+.nav .n{flex:none;width:20px;font:500 12.5px var(--font-mono);color:var(--ink-2);text-align:right}
+.nav a.on .n{color:var(--accent)}
+.nav .t{flex:1;min-width:0}
+.dot{flex:none;width:8px;height:8px;border-radius:50%;display:inline-block}
+.dot.p0{background:var(--p0)}.dot.p1{background:var(--p1)}.dot.p2{background:var(--p2)}
+.legend{margin:16px 8px 0;padding-top:12px;border-top:1px solid var(--line);font-size:12.5px;color:var(--ink-2);display:flex;flex-direction:column;gap:3px}
+.legend span{display:flex;align-items:center;gap:8px}
+.all-toggle{border:1px solid var(--line);background:var(--surface);color:var(--ink);border-radius:8px;padding:6px 10px;font-size:13.5px;cursor:pointer}
+.all-toggle:hover{background:var(--sunken)}
+.side .all-toggle.wide{margin:14px 8px 0;width:calc(100% - 16px)}
+.pick{display:none}
+.main{min-width:0;padding:30px 32px 80px}
+.main-in{max-width:880px;margin:0 auto}
+.js .view{display:none}
+.js .view.on{display:block}
+.js body.all .view{display:block}
+body.all .view+.view{margin-top:56px;padding-top:40px;border-top:2px solid var(--line)}
+body.all .pager{display:none}
+.vh{margin-bottom:6px}
+.kicker{font:500 13px/1.4 var(--font-mono);color:var(--ink-2);margin-bottom:6px}
+.vh-row{display:flex;gap:12px;align-items:flex-start;justify-content:space-between;flex-wrap:wrap}
+.vh h2{font-size:26px;margin:0;scroll-margin-top:120px}
+.vh h2:focus{outline:none}
+.vh .pill{margin-top:7px}
+.vh-sum{font-size:17px;color:var(--ink-2);margin:8px 0 0;max-width:68ch}
+.vh .f-where{margin:10px 0 0}
+.jump{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:14px;font-size:13.5px;color:var(--ink-2)}
+.jump button{border:1px solid var(--line);background:var(--surface);color:var(--ink);border-radius:999px;padding:4px 14px;font-size:14px;cursor:pointer}
+.jump button:hover{background:var(--sunken)}
+.blk{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:20px 22px 12px;margin-top:16px;scroll-margin-top:16px}
+.blk>h3{font-size:18px;display:flex;align-items:center;gap:10px;margin-bottom:12px}
+.blk>h3::before{content:"";flex:none;width:6px;height:20px;border-radius:3px;background:var(--ink-2)}
+.blk.fix>h3::before{background:var(--p1)}
+.blk.bp{background:var(--accent-soft);border-color:transparent}
+.blk.bp>h3::before{background:var(--accent)}
+.blk.bp table{background:transparent}
+.blk ul,.blk ol,.blk p{max-width:74ch}
+.done{margin-top:16px}
+.sub{font-size:18px;margin:28px 0 10px}
+.pager{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:28px}
+.pager a{display:block;border:1px solid var(--line);border-radius:10px;padding:10px 14px;text-decoration:none;background:var(--surface);color:var(--ink);font:600 15px/1.4 var(--font-display);min-width:0}
+.pager a:hover{border-color:var(--accent)}
+.pager small{display:block;font:500 12.5px/1.4 var(--font-body);color:var(--ink-2)}
+.pager .next{text-align:right;grid-column:2}
+.three a{display:block;background:var(--p0-soft);border-radius:10px;padding:14px 16px;text-decoration:none;color:var(--ink)}
+.three a:hover{outline:2px solid var(--p0)}
+.who{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:0;padding:0;list-style:none;max-width:none}
+.who li{margin:0;background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:12px 14px;font-size:14.5px;line-height:1.6}
+.who b{display:block;font:600 15px/1.4 var(--font-display);margin-bottom:4px}
+.who a,.who span{display:block}
+.who a{padding:1px 0}
+.verdict{max-width:46ch;text-wrap:balance}
+.tbl-wrap{--tb:var(--surface);background:linear-gradient(to right,var(--tb) 40%,transparent) left center/36px 100% no-repeat local,linear-gradient(to left,var(--tb) 40%,transparent) right center/36px 100% no-repeat local,linear-gradient(to right,var(--shade),transparent) left center/12px 100% no-repeat scroll,linear-gradient(to left,var(--shade),transparent) right center/12px 100% no-repeat scroll}
+.blk.bp .tbl-wrap{--tb:var(--accent-soft)}
+tr.grp th{background:var(--sunken);color:var(--ink);font-size:14px;padding:7px 10px;border-bottom:0}
+td.nn{font:500 13px var(--font-mono);color:var(--ink-2);white-space:nowrap;width:1%}
+.map{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:10px 0 6px}
+.map>div{border:1px solid var(--line);border-radius:10px;padding:12px 14px;min-width:0}
+.map h5{font:600 15.5px/1.4 var(--font-display);margin:0 0 10px;display:flex;justify-content:space-between;gap:8px;align-items:baseline}
+.map h5 small{font:500 12.5px var(--font-mono);color:var(--ink-2);white-space:nowrap}
+.map ul,.checks{list-style:none;padding:0;margin:0;max-width:none;font-size:14.5px;line-height:1.55}
+.map li,.checks li{display:flex;gap:10px;align-items:flex-start;margin:0 0 8px}
+.map li .st,.checks li .st{flex:none;margin-top:1px;min-width:58px;text-align:center}
+.map li .t,.checks li .t{flex:1;min-width:0}
+.checks{font-size:15.5px;line-height:1.65;margin-bottom:6px}
+td.c,th.c{text-align:center;white-space:nowrap}
+td.c.y{font-weight:600;color:var(--good)}
+td.c.n{color:var(--ink-2)}
+table.fit{min-width:0}
+.anat{border:1.5px dashed var(--ink-2);border-radius:10px;padding:38px 14px 14px;position:relative;margin:10px 0 4px;overflow-x:auto;background:var(--surface)}
+.anat .sec-name{position:absolute;left:14px;top:10px;font:500 13px var(--font-mono);color:var(--ink)}
+.anat .row{display:flex;gap:8px;align-items:stretch;margin-top:8px;min-width:600px}
+.anat .rl{flex:none;width:96px;font-size:13.5px;color:var(--ink-2);line-height:1.4;padding-top:6px}
+.anat .bx{flex:none;border:1px solid var(--line);background:var(--sunken);border-radius:6px;padding:6px 10px;font:500 13px/1.4 var(--font-mono);white-space:nowrap}
+.anat .bx.wide{flex:1;font-family:var(--font-body);font-size:13.5px}
+.anat .bx.sub{background:transparent;border-style:dashed}
+.todo-group{font:600 14.5px/1.4 var(--font-display);color:var(--accent);margin:18px 0 2px}
+footer{margin-top:40px}
+@media (max-width:979px){
+  .app{display:block}
+  .side{position:sticky;top:0;z-index:5;border-right:0;border-bottom:1px solid var(--line)}
+  .side-in{position:static;max-height:none;overflow:visible;padding:10px 16px 12px}
+  .brand{padding:0}
+  .brand .eyebrow,.brand p,.nav,.legend,.side .all-toggle.wide{display:none}
+  .brand h1{font-size:16px}
+  .pick{display:flex;gap:8px;align-items:center;margin-top:8px}
+  .pick label{font-size:13.5px;color:var(--ink-2);flex:none}
+  .pick select{flex:1;min-width:0;font-size:16px;padding:7px 10px;border-radius:8px;border:1px solid var(--line);background:var(--surface);color:var(--ink)}
+  .main{padding:20px 16px 64px}
+  .vh h2{font-size:22px}
+  .blk{padding:16px 16px 8px;scroll-margin-top:112px}
+  body.all .view{scroll-margin-top:64px}
+  .who{grid-template-columns:1fr 1fr}
+}
+@media (max-width:700px){.map{grid-template-columns:1fr}}
+@media (max-width:520px){.who,.pager{grid-template-columns:1fr}.pager .next{grid-column:1;text-align:left}}
 </style>
 </head>
 <body>
-<div class="wrap">
-
-<header>
-  <div class="eyebrow">รีวิวรอบ 2 · 10 ธ.ค. 2569 · ไฟล์ Figma v3.3.0</div>
-  <h1>รีวิว Design System MOF-HR</h1>
-  <p class="lede">ตรวจไฟล์ Figma ตามหลัก UX/UI แล้วสรุปเป็น 12 ข้อ เรียงตามความสำคัญ แต่ละข้อบอกว่าพบอะไร ทำไมเป็นปัญหา แก้อย่างไร และเช็กอย่างไรว่าเสร็จ</p>
-  <ul class="facts">
-    <li>ตัวแปร <b>238</b></li>
-    <li>Text style <b>14</b></li>
-    <li>Component <b>33</b> ชุด + <b>10</b> ตัว</li>
-    <li>Icon <b>74</b></li>
-    <li>หน้าจอ <b>51</b> จอ ใน 6 ชุด</li>
-    <li>ดูภาพจริง <b>35</b> ภาพ</li>
-  </ul>
-  <ul class="toc">
-    <li><a href="#overview">สรุป</a></li>
-    <li><a href="#good">สิ่งที่ทำได้ดี</a></li>
-    <li><a href="#quick">แก้ได้ทันที</a></li>
-    <li><a href="#must">ต้องแก้ก่อน (ข้อ 1–3)</a></li>
-    <li><a href="#should">ควรแก้รอบนี้ (ข้อ 4–8)</a></li>
-    <li><a href="#tidy">เก็บงาน (ข้อ 9–12)</a></li>
-    <li><a href="#order">ลำดับการแก้</a></li>
-    <li><a href="#checklist">เช็กลิสต์</a></li>
-    <li><a href="#limits">ข้อจำกัดและอ้างอิง</a></li>
-  </ul>
-</header>
-
-<h2 id="overview">สรุป</h2>
-<div class="card">
-  <p class="verdict">โครงสร้างของ Design System ทำถูกหลักแล้ว ที่ต้องแก้คือค่าที่ใส่ไว้ข้างใน 3 เรื่อง และการนำไปใช้บนหน้าจอ</p>
-  <p>Token แบ่ง 2 ชั้น component ผูก token ครบ มี state ครบ และมีเอกสารกับกติกาดูแล ปัญหาส่วนใหญ่จึงแก้ได้ที่ต้นทางจุดเดียว แต่ตอนนี้ยังไม่ควรใช้เป็น baseline ให้ dev เพราะ 3 เรื่องนี้กระทบทุกจอ</p>
-  <div class="three">
-    <div><b>1. ตัวอักษรเล็กเกินไป</b><span>76% ของข้อความบนจอมีขนาด 11px หรือเล็กกว่า ขนาดที่ใช้มากที่สุดคือ 10px</span></div>
-    <div><b>2. ปุ่มและช่องกรอกเตี้ยเกินไป</b><span>บนมือถือมีแค่ Button/xl กับ Bottom Nav ที่สูงถึง 44px ตามเกณฑ์ที่ไฟล์ตั้งเอง</span></div>
-    <div><b>3. ช่องกรอกแยกไม่ออกว่ากรอกแล้วหรือยัง</b><span>ค่าที่กรอกแล้วใช้สีเทาเดียวกับ placeholder</span></div>
+<div class="app">
+<aside class="side"><div class="side-in">
+  <div class="brand">
+    <div class="eyebrow">รีวิวรอบ 2 · 10 ธ.ค. 2569</div>
+    <h1>รีวิว Design System MOF-HR</h1>
+    <p>ไฟล์ Figma v3.3.0</p>
   </div>
-  <div class="lbl">ผลตามหลัก</div>
+  <div class="pick">
+    <label for="jump-select">หัวข้อ</label>
+    <select id="jump-select"><optgroup label="ภาพรวม"><option value="summary">สรุป</option><option value="good">สิ่งที่ทำได้ดี</option></optgroup><optgroup label="โครงสร้างไฟล์ Figma"><option value="file">1 ภาพรวมและโครง page</option><option value="screens-page">2 หน้า Screens</option><option value="components-page">3 หน้า Components</option><option value="docs-sandbox">4 หน้า Docs และ Sandbox</option><option value="variables">5 Variables และ Styles</option></optgroup><optgroup label="Design System"><option value="type">6 ขนาดตัวอักษร</option><option value="target">7 ปุ่มและพื้นที่กด</option><option value="form">8 ช่องกรอก</option><option value="binding">9 หน้าจอใช้ของจากระบบ</option><option value="button">10 ปุ่ม</option><option value="token">11 สีและ token</option><option value="missing">12 Component ที่ยังขาด</option><option value="docs-accuracy">13 เอกสารในไฟล์</option><option value="copy">14 ข้อความบนหน้าจอ</option></optgroup><optgroup label="ลงมือทำ"><option value="checklist">ลำดับและเช็กลิสต์</option><option value="sources">ข้อจำกัดและอ้างอิง</option></optgroup></select>
+    <button type="button" class="all-toggle" id="all-toggle-top">ดูทั้งหมด</button>
+  </div>
+  <nav class="nav" aria-label="หัวข้อของรายงาน">
+<div class="nav-g">ภาพรวม</div>
+<a href="#summary"><span class="n"></span><span class="t">สรุป</span></a>
+<a href="#good"><span class="n"></span><span class="t">สิ่งที่ทำได้ดี</span></a>
+<div class="nav-g">โครงสร้างไฟล์ Figma</div>
+<a href="#file"><span class="n">1</span><span class="t">ภาพรวมและโครง page</span><span class="dot p1" title="แก้รอบนี้"></span></a>
+<a href="#screens-page"><span class="n">2</span><span class="t">หน้า Screens</span><span class="dot p1" title="แก้รอบนี้"></span></a>
+<a href="#components-page"><span class="n">3</span><span class="t">หน้า Components</span><span class="dot p1" title="แก้รอบนี้"></span></a>
+<a href="#docs-sandbox"><span class="n">4</span><span class="t">หน้า Docs และ Sandbox</span><span class="dot p1" title="แก้รอบนี้"></span></a>
+<a href="#variables"><span class="n">5</span><span class="t">Variables และ Styles</span><span class="dot p2" title="เก็บงาน"></span></a>
+<div class="nav-g">Design System</div>
+<a href="#type"><span class="n">6</span><span class="t">ขนาดตัวอักษร</span><span class="dot p0" title="ต้องแก้ก่อน"></span></a>
+<a href="#target"><span class="n">7</span><span class="t">ปุ่มและพื้นที่กด</span><span class="dot p0" title="ต้องแก้ก่อน"></span></a>
+<a href="#form"><span class="n">8</span><span class="t">ช่องกรอก</span><span class="dot p0" title="ต้องแก้ก่อน"></span></a>
+<a href="#binding"><span class="n">9</span><span class="t">หน้าจอใช้ของจากระบบ</span><span class="dot p1" title="แก้รอบนี้"></span></a>
+<a href="#button"><span class="n">10</span><span class="t">ปุ่ม</span><span class="dot p1" title="แก้รอบนี้"></span></a>
+<a href="#token"><span class="n">11</span><span class="t">สีและ token</span><span class="dot p1" title="แก้รอบนี้"></span></a>
+<a href="#missing"><span class="n">12</span><span class="t">Component ที่ยังขาด</span><span class="dot p1" title="แก้รอบนี้"></span></a>
+<a href="#docs-accuracy"><span class="n">13</span><span class="t">เอกสารในไฟล์</span><span class="dot p2" title="เก็บงาน"></span></a>
+<a href="#copy"><span class="n">14</span><span class="t">ข้อความบนหน้าจอ</span><span class="dot p2" title="เก็บงาน"></span></a>
+<div class="nav-g">ลงมือทำ</div>
+<a href="#checklist"><span class="n"></span><span class="t">ลำดับและเช็กลิสต์</span></a>
+<a href="#sources"><span class="n"></span><span class="t">ข้อจำกัดและอ้างอิง</span></a>
+  </nav>
+  <div class="legend">
+    <span><span class="dot p0"></span>ต้องแก้ก่อน กระทบทุกจอ</span>
+    <span><span class="dot p1"></span>แก้รอบนี้</span>
+    <span><span class="dot p2"></span>เก็บงาน</span>
+  </div>
+  <button type="button" class="all-toggle wide" id="all-toggle-side">แสดงทุกหัวข้อต่อกัน</button>
+</div></aside>
+<main class="main"><div class="main-in">
+<section class="view on" id="view-summary" data-view="summary">
+<header class="vh"><div class="kicker">ภาพรวม</div>
+<div class="vh-row"><h2 tabindex="-1">สรุปผลรีวิว</h2></div>
+<p class="vh-sum">รีวิวไฟล์ Figma MOF-HR เวอร์ชัน v3.3.0 แยกเป็น 14 หัวข้อ ใน 2 กลุ่ม: โครงสร้างไฟล์ และ Design System</p>
+</header>
+<div class="card">
+  <p class="verdict">โครงของไฟล์และของ Design System ทำถูกหลักแล้ว แต่ยังไม่ควรใช้เป็น baseline ให้ dev</p>
+  <p>ไฟล์แบ่ง page ตามหน้าที่ token แบ่ง 2 ชั้น component ผูก token ครบและมี state ครบ ปัญหาส่วนใหญ่จึงแก้ได้ที่ต้นทางจุดเดียว ที่ต้องแก้ก่อนมี 2 กลุ่ม</p>
+  <ul>
+    <li><b>ค่าพื้นฐาน 3 เรื่องที่กระทบทุกจอ</b> อยู่ในกรอบแดงด้านล่าง กดเพื่อดูรายละเอียด</li>
+    <li><b>ความเป็นระเบียบของหน้าที่คนอื่นต้องเปิดดู</b> หน้า Screens ยังมีจอปัจจุบันปนกับงานเก่า คนที่ไม่ใช่ designer จึงหาจอล่าสุดได้ยาก</li>
+  </ul>
+  <div class="three">
+    <a href="#type"><b>ตัวอักษรเล็กเกินไป</b><span>76% ของข้อความบนจอมีขนาด 11px หรือเล็กกว่า ขนาดที่ใช้มากที่สุดคือ 10px</span></a>
+    <a href="#target"><b>ปุ่มและช่องกรอกเตี้ยเกินไป</b><span>บนมือถือมีแค่ Button/xl กับ Bottom Nav ที่สูงถึง 44px ตามเกณฑ์ที่ไฟล์ตั้งเอง</span></a>
+    <a href="#form"><b>ช่องกรอกแยกไม่ออกว่ากรอกแล้วหรือยัง</b><span>ค่าที่กรอกแล้วใช้สีเทาเดียวกับ placeholder</span></a>
+  </div>
+</div>
+
+<h3 class="sub">ใครควรอ่านส่วนไหน</h3>
+<ul class="who">
+  <li><b>ผู้บริหาร</b><span>หน้านี้หน้าเดียว ใช้เวลา 2 นาที</span></li>
+  <li><b>SA</b><a href="#screens-page">2 หน้า Screens</a><a href="#copy">14 ข้อความบนหน้าจอ</a></li>
+  <li><b>Dev</b><a href="#components-page">3 หน้า Components</a><a href="#variables">5 Variables และ Styles</a><a href="#type">6 ขนาดตัวอักษร</a><a href="#target">7 ปุ่มและพื้นที่กด</a><a href="#token">11 สีและ token</a></li>
+  <li><b>Designer</b><span>ทุกหัวข้อ เริ่มจากที่มีป้าย "ต้องแก้ก่อน"</span><a href="#checklist">ลำดับและเช็กลิสต์</a></li>
+</ul>
+
+<h3 class="sub">ผลรีวิว 14 หัวข้อ</h3>
+<div class="card">
   <div class="tbl-wrap">
   <table>
-    <thead><tr><th>หลักที่ตรวจ</th><th>ผล</th><th>หลักฐาน</th></tr></thead>
+    <thead><tr><th></th><th>หัวข้อ</th><th>ผล</th><th>สรุปสั้น</th></tr></thead>
     <tbody>
-      <tr><td>โครงสร้าง token (Primitives → Semantic)</td><td><span class="st ok">ผ่าน</span></td><td>119 + 119 ตัว semantic ชี้ไป primitive ทุกตัว</td></tr>
-      <tr><td>การสร้าง component (auto layout, variant, state)</td><td><span class="st ok">ผ่าน</span></td><td>สีผูก token 842 จาก 842 จุด ของที่กดได้มี state focus ทุกตัว</td></tr>
-      <tr><td>Contrast ของข้อความ</td><td><span class="st ok">ผ่าน</span></td><td>ทุก state ที่ใช้งานได้ได้ 4.69:1 ขึ้นไป ต่ำกว่านั้นมีเฉพาะ state disabled</td></tr>
-      <tr><td>เอกสารและกติกาดูแล</td><td><span class="st ok">ผ่าน</span></td><td>มีครบ แต่ตัวเลขบางจุดไม่ตรงของจริง (ข้อ 9)</td></tr>
-      <tr><td>ขนาดตัวอักษร</td><td><span class="st bad">ไม่ผ่าน</span></td><td>1,537 จาก 2,021 ข้อความบนจอ ≤ 11px (ข้อ 1)</td></tr>
-      <tr><td>ขนาดพื้นที่กด</td><td><span class="st bad">ไม่ผ่านบนมือถือ</span></td><td>Input 34px, Checkbox 26px, Tabs 30px (ข้อ 2)</td></tr>
-      <tr><td>ความชัดของ state ในฟอร์ม</td><td><span class="st bad">ไม่ผ่าน</span></td><td>Input และ Select ไม่แยกค่าที่กรอกแล้วกับ placeholder (ข้อ 3)</td></tr>
-      <tr><td>หน้าจอใช้ของจากระบบ</td><td><span class="st fix">ผ่านบางชุด</span></td><td>M1A ผูกครบ อีก 5 ชุดยังไม่ผูก text style และระยะห่าง (ข้อ 4)</td></tr>
-      <tr><td>ลำดับความสำคัญของปุ่ม</td><td><span class="st fix">ต้องแก้</span></td><td>ปุ่มยกเลิกเด่นกว่าปุ่มบันทึกร่าง (ข้อ 5)</td></tr>
-      <tr><td>ความครบของ component</td><td><span class="st fix">ดีขึ้นใน v3.3.0</span></td><td>มี Select แล้ว ยังขาด Date Picker และอีก 7 ตัว (ข้อ 6)</td></tr>
+<tr class="grp"><th colspan="4">โครงสร้างไฟล์ Figma</th></tr>
+<tr><td class="nn">1</td><td><a href="#file">ภาพรวมและโครง page</a></td><td><span class="st fix">ต้องเพิ่มหน้า</span></td><td>4 page แบ่งตามหน้าที่ถูกแล้ว ยังไม่มีหน้าแรกและที่เก็บงานเก่า</td></tr>
+<tr><td class="nn">2</td><td><a href="#screens-page">หน้า Screens</a></td><td><span class="st fix">ต้องจัดระเบียบ</span></td><td>จอปัจจุบัน 51 จอปนกับงานสำรวจเก่า รหัสหน้าจอมี 4 แบบ</td></tr>
+<tr><td class="nn">3</td><td><a href="#components-page">หน้า Components</a></td><td><span class="st fix">ต้องปรับชื่อ</span></td><td>จัดกลุ่มและประกอบถูก แต่ 2 section ตั้งชื่อตามรอบ และค่าของ property ไม่ตรงกัน</td></tr>
+<tr><td class="nn">4</td><td><a href="#docs-sandbox">หน้า Docs และ Sandbox</a></td><td><span class="st fix">ต้องเก็บ</span></td><td>คู่มือครบ แต่มีจอ SANHA ต้นฉบับซ้ำ 4 ชุด และของอื่นปน</td></tr>
+<tr><td class="nn">5</td><td><a href="#variables">Variables และ Styles</a></td><td><span class="st ok">ถูก</span></td><td>ตัวแปร 2 ชั้นถูกหลัก ขาดคำอธิบาย และ style ยังไม่เรียงตามขนาด</td></tr>
+<tr class="grp"><th colspan="4">Design System</th></tr>
+<tr><td class="nn">6</td><td><a href="#type">ขนาดตัวอักษร</a></td><td><span class="st bad">ไม่ผ่าน</span></td><td>1,537 จาก 2,021 ข้อความบนจอมีขนาด 11px หรือเล็กกว่า</td></tr>
+<tr><td class="nn">7</td><td><a href="#target">ปุ่มและพื้นที่กด</a></td><td><span class="st bad">ไม่ผ่านบนมือถือ</span></td><td>Input 34px, Checkbox 26px, Tabs 30px เกณฑ์ของไฟล์คือ 44px</td></tr>
+<tr><td class="nn">8</td><td><a href="#form">ช่องกรอก</a></td><td><span class="st bad">ไม่ผ่าน</span></td><td>ค่าที่กรอกแล้วใช้สีเทาเดียวกับ placeholder</td></tr>
+<tr><td class="nn">9</td><td><a href="#binding">หน้าจอใช้ของจากระบบ</a></td><td><span class="st fix">ผ่านบางชุด</span></td><td>M1A ผูกครบ อีก 5 ชุดยังไม่ผูก text style และระยะห่าง</td></tr>
+<tr><td class="nn">10</td><td><a href="#button">ปุ่ม</a></td><td><span class="st fix">ต้องแก้</span></td><td>ปุ่มยกเลิกเด่นกว่าปุ่มบันทึกร่าง และ icon มองไม่เห็นใน 3 ปุ่ม</td></tr>
+<tr><td class="nn">11</td><td><a href="#token">สีและ token</a></td><td><span class="st fix">ต้องแก้บางตัว</span></td><td>6 token ที่ชื่อหรือค่าชวนให้ใช้ผิด</td></tr>
+<tr><td class="nn">12</td><td><a href="#missing">Component ที่ยังขาด</a></td><td><span class="st fix">ดีขึ้นใน v3.3.0</span></td><td>มี Select แล้ว ยังขาด Date Picker และอีก 7 ตัว</td></tr>
+<tr><td class="nn">13</td><td><a href="#docs-accuracy">เอกสารในไฟล์</a></td><td><span class="st fix">ต้องอัปเดต</span></td><td>เลขเวอร์ชันมี 3 ค่า และจำนวน icon ไม่ตรง</td></tr>
+<tr><td class="nn">14</td><td><a href="#copy">ข้อความบนหน้าจอ</a></td><td><span class="st fix">ต้องแก้</span></td><td>รหัสภายในอยู่บนปุ่ม และหัวข้อเป็นภาษาอังกฤษ</td></tr>
     </tbody>
   </table>
   </div>
-  <p class="note">ตัวเลขทั้งหมดอ่านจากค่าในไฟล์ Figma โดยตรง ข้อที่มีป้าย <span class="src">จากภาพ</span> คือสิ่งที่เห็นจากภาพหน้าจอ ยังไม่ได้วัดจากค่า ส่วนภาพเทียบในหน้านี้วาดขึ้นใหม่จากค่าจริงในไฟล์ (สี ขนาด ความสูง) ไม่ใช่ภาพถ่ายหน้าจอ เปิดดูที่ zoom 100% จะได้ขนาดเท่าของจริง</p>
+  <p class="note">ทุกหัวข้อเขียนแบบเดียวกัน 3 ส่วน: รีวิวแล้วพบ · ต้องแก้ · Best practice ตัวเลขทั้งหมดอ่านจากค่าในไฟล์ Figma โดยตรง จุดที่มีป้าย <span class="src">จากภาพ</span> คือสิ่งที่เห็นจากภาพหน้าจอ ยังไม่ได้วัดจากค่า ภาพเทียบในแต่ละหัวข้อวาดขึ้นใหม่จากค่าจริงในไฟล์ ไม่ใช่ภาพถ่ายหน้าจอ</p>
 </div>
+<ul class="facts">
+  <li>Page <b>4</b></li>
+  <li>ตัวแปร <b>238</b></li>
+  <li>Style <b>21</b></li>
+  <li>Component <b>33</b> ชุด + <b>10</b> ตัว</li>
+  <li>Icon <b>74</b></li>
+  <li>หน้าจอ <b>51</b> จอ ใน 6 ชุด</li>
+</ul>
+<nav class="pager" aria-label="หัวข้อก่อนหน้าและถัดไป"><a class="next" href="#good"><small>ถัดไป</small>สิ่งที่ทำได้ดี</a></nav>
+</section>
 
-<h2 id="good">สิ่งที่ทำได้ดี ให้คงไว้</h2>
+<section class="view" id="view-good" data-view="good">
+<header class="vh"><div class="kicker">ภาพรวม</div>
+<div class="vh-row"><h2 tabindex="-1">สิ่งที่ทำได้ดี ให้คงไว้</h2></div>
+<p class="vh-sum">12 เรื่องที่ทำถูกแล้ว ไม่ต้องแก้ และควรใช้เป็นแบบให้ส่วนอื่น</p>
+</header>
 <ul class="good-list">
+  <li><b>Page แบ่งตามหน้าที่</b>Docs, Components, Screens, Sandbox component ของระบบ 117 ตัวอยู่ในหน้า Components และหน้า Screens ไม่มี component ที่สร้างเอง</li>
+  <li><b>Primitives ผูกตรงไม่ได้ และมีชื่อสำหรับโค้ด</b>ตัวแปรชั้น Primitives ไม่แสดงในตัวเลือกของแผง Design และ 237 จาก 238 ตัวมี code syntax ให้ dev</li>
   <li><b>Token 2 ชั้น ตั้งชื่อตาม shadcn</b>Semantic 119 ตัวชี้ไป Primitives ทุกตัว ชื่ออย่าง <code>background</code> <code>card</code> <code>primary</code> <code>ring</code> ทำให้ dev จับคู่กับโค้ดได้ตรง</li>
   <li><b>สีใน component ไม่มี hex ดิบ</b>ผูก token 842 จาก 842 จุด ทั้ง 33 ชุดและ 10 ตัว</li>
   <li><b>Line height เหมาะกับภาษาไทย</b>Text style 14 ตัวผูกตัวแปรขนาดและระยะบรรทัด อัตราส่วนอยู่ที่ 1.5–1.65 สระบนล่างไม่ชนกัน</li>
@@ -226,39 +401,325 @@ footer{margin-top:56px;font-size:14px;color:var(--ink-2)}
   <li><b>กันพลาดในขั้นที่ย้อนไม่ได้</b>ปุ่มรับรองกดไม่ได้จนตรวจครบ และมี dialog ยืนยันก่อนลงลายมือชื่อ (M1A-04c)</li>
   <li><b>v3.3.0 เดินมาถูกทาง</b>เพิ่ม Select, Timeline Entry, Empty State, Progress และจอชุดใหม่ (HRD, HRM) ใช้ Stat Card, Alert, Input จาก Library แล้ว</li>
 </ul>
+<nav class="pager" aria-label="หัวข้อก่อนหน้าและถัดไป"><a class="prev" href="#summary"><small>ก่อนหน้า</small>สรุป</a><a class="next" href="#file"><small>ถัดไป</small>ภาพรวมและโครง page</a></nav>
+</section>
 
-<h2 id="quick">แก้ได้ทันที ไม่ต้องรอตัดสินใจ</h2>
-<div class="card">
-  <p>6 เรื่องนี้ใช้เวลาเรื่องละไม่กี่นาที และไม่กระทบโครงสร้าง ทำก่อนได้เลย</p>
-  <ol>
-    <li>Reset สี icon ของ 3 ปุ่มที่ icon เป็นสีเข้มบนพื้นกรมท่า (รายละเอียดใน <a href="#finding-8">ข้อ 8</a>)</li>
-    <li>Input และ Select ใน <code>state=hover</code>: ผูกสีของ layer <code>Value</code> ใหม่ ตอนนี้ออกเป็น #000000 (ข้อ 3)</li>
-    <li>แก้เลขเวอร์ชันให้เป็น 3.3.0 ทั้ง 3 ที่ และจำนวน icon จาก 69 เป็น 74 (ข้อ 9)</li>
-    <li>เปลี่ยน Button/lg 5 ปุ่มบนจอมือถือเป็น Button/xl ตามกติกาใน Usage Guidelines (ข้อ 2)</li>
-    <li>ลบ <code>Rectangle 1</code> และ <code>Rectangle 2</code> ที่หลงอยู่ในหน้า Screens และตั้งชื่อ frame <code>Main</code> ใน Journey 01 ใหม่ (ข้อ 11)</li>
-    <li>ย้ายโน้ตสรุปประชุมออกจากหน้า Docs (ข้อ 11)</li>
-  </ol>
+<section class="view" id="view-file" data-view="file">
+<header class="vh"><div class="kicker">โครงสร้างไฟล์ Figma · หัวข้อ 1 จาก 14</div>
+<div class="vh-row"><h2 tabindex="-1">ภาพรวมของไฟล์และโครง page</h2><span class="pill p1">แก้รอบนี้</span></div>
+<p class="vh-sum">โครง 4 page ถูกหลัก ยังไม่มีหน้าแรกสำหรับคนที่ไม่ใช่ designer และไม่มีที่เก็บงานเก่า</p>
+<div class="f-where">ดูในไฟล์: <a href="https://www.figma.com/design/ot7blhADJw5X00gciy0N4a/MOF-HR?node-id=0-1">หน้า Screens</a> <a href="https://www.figma.com/design/ot7blhADJw5X00gciy0N4a/MOF-HR?node-id=237-18">หน้า Components</a> <a href="https://www.figma.com/design/ot7blhADJw5X00gciy0N4a/MOF-HR?node-id=289-1149">หน้า Docs</a> <a href="https://www.figma.com/design/ot7blhADJw5X00gciy0N4a/MOF-HR?node-id=286-19">หน้า Sandbox</a></div>
+<div class="jump"><span>ในหัวข้อนี้</span><button type="button" data-j="found">รีวิวแล้วพบ</button><button type="button" data-j="fix">ต้องแก้</button><button type="button" data-j="bp">Best practice</button></div>
+</header>
+<section class="blk found" data-part="found"><h3>รีวิวแล้วพบ</h3>
+<p><strong>โครงใหญ่ถูกหลัก</strong> ไฟล์มี 4 page แบ่งตามหน้าที่ ตัวแปรแบ่ง 2 ชั้น และ component ของระบบ 117 ตัวอยู่รวมในหน้า Components ส่วนที่ยังไม่ถูกคือของที่วางอยู่ในแต่ละ page: 3 จาก 4 page มีของที่ไม่ใช่หน้าที่ของ page นั้นปนอยู่</p>
+<div class="tbl-wrap">
+<table>
+  <thead><tr><th>ส่วน</th><th>มีอะไร</th><th>ผล</th><th>รายละเอียด</th></tr></thead>
+  <tbody>
+    <tr><td>Page 1 · Docs</td><td>คู่มือ 14 section กับของอื่นอีก 23 ชิ้น</td><td><span class="st fix">ต้องเก็บ</span></td><td><a href="#docs-sandbox">หัวข้อ 4</a></td></tr>
+    <tr><td>Page 2 · Components</td><td>9 section รวม 117 component</td><td><span class="st fix">ต้องปรับชื่อ</span></td><td><a href="#components-page">หัวข้อ 3</a></td></tr>
+    <tr><td>Page 3 · Screens</td><td>13 section มีจอปัจจุบัน 51 จอ</td><td><span class="st fix">ต้องจัด</span></td><td><a href="#screens-page">หัวข้อ 2</a></td></tr>
+    <tr><td>Page 4 · Sandbox</td><td>งานทดลอง 3 ชุด กับจอ SANHA ต้นฉบับ 20 frame</td><td><span class="st fix">ต้องเก็บ</span></td><td><a href="#docs-sandbox">หัวข้อ 4</a></td></tr>
+    <tr><td>Variables</td><td>238 ตัว ใน 2 ชั้น</td><td><span class="st ok">ถูก</span></td><td><a href="#variables">หัวข้อ 5</a></td></tr>
+    <tr><td>Styles</td><td>Text 14 · Effect 4 · Grid 3</td><td><span class="st ok">ถูก</span></td><td><a href="#variables">หัวข้อ 5</a></td></tr>
+  </tbody>
+</table>
 </div>
+<p>สิ่งที่ขาดในระดับไฟล์มี 2 อย่าง</p>
+<ul>
+  <li><b>ไม่มีหน้าแรก</b> ลำดับ page คือ Docs, Components, Screens, Sandbox คนที่เปิดไฟล์ครั้งแรกจึงเจอคู่มือก่อนหน้าจอ และไม่มีจุดไหนบอกว่าไฟล์นี้คืออะไร เวอร์ชันไหน งานแต่ละชุดถึงขั้นไหน</li>
+  <li><b>ไม่มีที่เก็บงานเก่า</b> งานสำรวจเก่าและต้นฉบับอ้างอิงจึงค้างอยู่ในหน้า Screens, Docs และ Sandbox</li>
+</ul>
+</section>
+<section class="blk fix" data-part="fix"><h3>ต้องแก้</h3>
+<ol>
+  <li><b>สร้าง page แรกชื่อ "เริ่มที่นี่"</b> ใส่ 4 อย่าง: ไฟล์นี้คืออะไร · เวอร์ชันล่าสุด · ตารางสถานะของแต่ละ flow · ลิงก์ไปเดโมของแต่ละ flow</li>
+  <li><b>สร้าง page ชื่อ Archive</b> ไว้เก็บงานสำรวจเก่าและต้นฉบับอ้างอิง</li>
+  <li><b>เรียง page ใหม่</b> เริ่มที่นี่ → Screens → Components → Docs → Sandbox → Archive</li>
+  <li><b>จัดของในแต่ละ page</b> ตาม<a href="#screens-page">หัวข้อ 2</a> ถึง <a href="#variables">หัวข้อ 5</a></li>
+</ol>
+</section>
+<section class="blk bp" data-part="bp"><h3>Best practice</h3>
+<p>คนที่เปิดไฟล์มี 4 กลุ่มและมองหาของต่างกัน หลักคือให้หนึ่ง page ทำหน้าที่เดียว และลึกไม่เกิน 3 ชั้น: page → section → frame</p>
+<h4>โครง page ที่แนะนำ และใครเปิดหน้าไหน</h4>
+<div class="tbl-wrap">
+    <table>
+      <thead><tr><th>Page</th><th>มีอะไร</th><th class="c">ผู้บริหาร</th><th class="c">SA</th><th class="c">Dev</th><th class="c">Designer</th></tr></thead>
+      <tbody>
+        <tr><td>1 · เริ่มที่นี่ <span class="src">ใหม่</span></td><td>ไฟล์นี้คืออะไร เวอร์ชัน ตารางสถานะของแต่ละ flow และลิงก์ไปเดโม</td><td class="c y">เปิดดู</td><td class="c y">เปิดดู</td><td class="c y">เปิดดู</td><td class="c y">เปิดดู</td></tr>
+        <tr><td>2 · Screens</td><td>จอปัจจุบันเท่านั้น หนึ่ง section ต่อหนึ่ง flow</td><td class="c y">ผ่านเดโม</td><td class="c y">เปิดดู</td><td class="c y">เปิดดู</td><td class="c y">เปิดดู</td></tr>
+        <tr><td>3 · Components</td><td>ของกลางทั้งหมด จัดกลุ่มตามหน้าที่</td><td class="c n">ไม่ต้อง</td><td class="c n">ไม่ต้อง</td><td class="c y">เปิดดู</td><td class="c y">เปิดดู</td></tr>
+        <tr><td>4 · Docs</td><td>คู่มือและ Changelog</td><td class="c n">ไม่ต้อง</td><td class="c n">ไม่ต้อง</td><td class="c y">เปิดดู</td><td class="c y">เปิดดู</td></tr>
+        <tr><td>5 · Sandbox</td><td>งานทดลองที่ยังไม่เข้าระบบ</td><td class="c n">ไม่ต้อง</td><td class="c n">ไม่ต้อง</td><td class="c n">ไม่ต้อง</td><td class="c y">เปิดดู</td></tr>
+        <tr><td>6 · Archive <span class="src">ใหม่</span></td><td>งานสำรวจเก่าและต้นฉบับอ้างอิง</td><td class="c n">ไม่ต้อง</td><td class="c n">ไม่ต้อง</td><td class="c n">ไม่ต้อง</td><td class="c y">เมื่อย้อนดู</td></tr>
+      </tbody>
+    </table>
+    </div>
+<h4>แต่ละกลุ่มได้อะไร</h4>
+<ul>
+      <li><b>ผู้บริหาร</b> เปิดไฟล์แล้วเจอหน้า "เริ่มที่นี่" เห็นสถานะของแต่ละ flow และกดดูเดโมได้ทันที ไม่ต้องเลื่อนหาใน canvas</li>
+      <li><b>SA</b> หนึ่ง section คือหนึ่ง flow เรียงซ้ายไปขวาตามขั้น รหัสตรงกับ flow ของ SA จึงตรวจทีละขั้นและ comment บนจอนั้นได้</li>
+      <li><b>Dev</b> ชื่อ section บอกว่าชุดไหนพร้อม ไม่มีจอเก่าปน และชื่อ component, property, token ตรงกับโค้ด</li>
+    </ul>
+<h4>กติกาของทั้งไฟล์</h4>
+<ol>
+  <li>หนึ่ง page ทำหน้าที่เดียว ของที่ไม่ใช่หน้าที่ของ page นั้นให้ย้ายออก</li>
+  <li>ลึกไม่เกิน 3 ชั้น: page → section → frame ไม่มี section ซ้อน section และไม่มีของลอยอยู่นอก section</li>
+  <li>ของหนึ่งชิ้นมีที่เดียว ไม่ copy จอไว้หลาย page</li>
+</ol>
+<p class="note">ขั้นถัดไปเมื่อระบบโตขึ้น: แยก Components, Docs และ Variables เป็นไฟล์ library แล้วให้ไฟล์หน้าจอของแต่ละ module ดึงไปใช้ ตอนนี้ยังไม่จำเป็น ไฟล์เดียวจัดการง่ายกว่าสำหรับทีมขนาดนี้ จำนวน page ที่เพิ่มได้และปุ่ม Mark as ready for dev ขึ้นกับแผน Figma ที่ทีมใช้ ถ้าเพิ่ม page ไม่ได้ ให้วาง "เริ่มที่นี่" เป็น section แรกของหน้า Screens และย้ายงานเก่าไปอีกไฟล์ <span class="src">ยังไม่ได้ตรวจแผน</span></p>
+</section>
+<div class="done"><b>เสร็จเมื่อ</b> คนที่ไม่เคยเปิดไฟล์หาจอล่าสุดของ flow ที่ต้องการได้ภายใน 1 นาที</div>
+<nav class="pager" aria-label="หัวข้อก่อนหน้าและถัดไป"><a class="prev" href="#good"><small>ก่อนหน้า</small>สิ่งที่ทำได้ดี</a><a class="next" href="#screens-page"><small>ถัดไป</small>หน้า Screens</a></nav>
+</section>
 
-<!-- ===================== P0 ===================== -->
-<div class="group-h"><h2 id="must">ต้องแก้ก่อนใช้เป็น baseline</h2><span class="pill p0">ข้อ 1–3</span></div>
-<p class="note">สามข้อนี้กระทบทุกจอ ถ้า dev เริ่มทำจากค่าปัจจุบัน จะต้องแก้ซ้ำทั้งระบบภายหลัง</p>
+<section class="view" id="view-screens-page" data-view="screens-page">
+<header class="vh"><div class="kicker">โครงสร้างไฟล์ Figma · หัวข้อ 2 จาก 14</div>
+<div class="vh-row"><h2 tabindex="-1">หน้า Screens</h2><span class="pill p1">แก้รอบนี้</span></div>
+<p class="vh-sum">จอปัจจุบัน 51 จอปนกับงานสำรวจเก่า รหัสหน้าจอมี 4 แบบ และไม่มีสถานะบอกว่าชุดไหนพร้อมส่ง dev</p>
+<div class="f-where">ดูในไฟล์: <a href="https://www.figma.com/design/ot7blhADJw5X00gciy0N4a/MOF-HR?node-id=0-1">หน้า Screens</a> <a href="https://www.figma.com/design/ot7blhADJw5X00gciy0N4a/MOF-HR?node-id=438-2547">Journey 02</a> <a href="https://www.figma.com/design/ot7blhADJw5X00gciy0N4a/MOF-HR?node-id=648-5497">HRD</a> <a href="https://www.figma.com/design/ot7blhADJw5X00gciy0N4a/MOF-HR?node-id=437-2708">frame Main</a></div>
+<div class="jump"><span>ในหัวข้อนี้</span><button type="button" data-j="found">รีวิวแล้วพบ</button><button type="button" data-j="fix">ต้องแก้</button><button type="button" data-j="bp">Best practice</button></div>
+</header>
+<section class="blk found" data-part="found"><h3>รีวิวแล้วพบ</h3>
+<p>หน้านี้มี 13 section กับของนอก section 2 ชิ้น</p>
+<ul class="checks">
+  <li><span class="st ok">ถูก</span><span class="t"><b>จอปัจจุบัน 6 section รวม 51 จอ</b> M1A (9) · Journey 01 (8) · Journey 02 (9) · Journey 03 (8) · HRD (12) · HRM (5) เป็นจอกว้าง 1440px 42 จอ และ 390px 9 จอ</span></li>
+  <li><span class="st fix">ปรับ</span><span class="t"><b>งานสำรวจเก่า 6 section กับโน้ต 1 section</b> Phase 1, Phase 2, ผังองค์กร Version 2, Wireframes, Design Directions, Typography Directions</span></li>
+  <li><span class="st bad">เอาออก</span><span class="t"><b>ของนอก section</b> <code>Rectangle 1</code> และ <code>Rectangle 2</code></span></li>
+</ul>
+<h4>จุดที่ทำให้หาจอยาก</h4>
+<div class="tbl-wrap">
+  <table>
+    <thead><tr><th>จุด</th><th>ตอนนี้</th><th>ผลกับคนที่เปิดดู</th></tr></thead>
+    <tbody>
+      <tr><td>จอปัจจุบันปนกับงานเก่า</td><td>6 จาก 13 section เป็นงานสำรวจเก่า ส่วนใหญ่วางอยู่ด้านบนของ canvas ก่อนถึงจอปัจจุบัน</td><td>เปิดหน้าแล้วเจองานเก่าก่อน แยกไม่ออกว่าชุดไหนล่าสุด</td></tr>
+      <tr><td>กรอบ section ซ้อนกัน</td><td>จอของ Journey 03 คั่นอยู่ระหว่างแถวบนของ Journey 02 กับ J02-2b และ J02-2c</td><td>อ่าน flow ต่อเนื่องไม่ได้</td></tr>
+      <tr><td>รหัสหน้าจอ</td><td>4 แบบ: <code>M1A-01</code> · <code>J01-1</code> · <code>W17 · J04-1</code> · <code>W28 · HRM-01</code> และคำว่า "Journey 01–03" ใช้ซ้ำ 2 ชุด</td><td>SA กับ dev อ้างถึงจอเดียวกันด้วยรหัสคนละแบบ</td></tr>
+      <tr><td>การบอกอุปกรณ์</td><td>3 แบบ: (Desktop) กับ (Mobile) · (มือถือ) · ต่อท้ายรหัสด้วย m ส่วน HRD และ HRM ไม่ระบุ</td><td>หาจอมือถือของ flow หนึ่งต้องไล่อ่านทีละชื่อ</td></tr>
+      <tr><td>ของหลายชนิดใน section เดียว</td><td>HRD มี 21 frame เป็นหน้าจอ 12 ที่เหลือคือหัวเอกสาร ผัง journey ป้ายแถว และบันทึกข้อสังเกต · HRM มีข้อความลอย 2 ชิ้น</td><td>แยกไม่ออกว่าอันไหนคือหน้าจอที่ต้องทำ</td></tr>
+      <tr><td>ข้อมูลภายในอยู่ในชื่อ</td><td>"หน้าจอจาก instance" · "(Canva หน้า 19)" · "(แก้ A3)" · "(Modal · แก้ B6)" · frame ชื่อ <code>Main</code></td><td>คนนอกทีมออกแบบอ่านชื่อแล้วไม่เข้าใจ</td></tr>
+      <tr><td>สถานะของงาน</td><td>ไม่มีเครื่องหมายบอกว่าชุดไหนพร้อมส่ง dev</td><td>dev ต้องถามทุกครั้ง</td></tr>
+      <tr><td>เดโม</td><td>มี prototype flow 6 เส้น (M1A แยก 3 บทบาท และ Journey 01–03) HRD กับ HRM ยังไม่มี</td><td>ส่วนที่มีแล้วใช้นำเสนอได้ทันที</td></tr>
+    </tbody>
+  </table>
+  </div>
+<p class="note">จอมือถือออกแบบที่ 390px ขนาดเดียว ยังไม่ได้ลองที่ 360px</p>
+</section>
+<section class="blk fix" data-part="fix"><h3>ต้องแก้</h3>
+<ol>
+  <li><b>ให้หน้านี้เหลือเฉพาะจอปัจจุบัน</b> ย้ายงานสำรวจเก่า 6 section กับ section หมายเหตุไป Archive แล้วลบ <code>Rectangle 1</code> และ <code>Rectangle 2</code></li>
+  <li><b>แยก Journey 03 ออกจาก Journey 02</b> ย้าย section ของ Journey 03 ลงไปต่อท้าย หรือย้าย J02-2b กับ J02-2c ขึ้นไปต่อท้ายแถวบนแล้วย่อกรอบของ Journey 02 จากนั้นเรียง section ลงมาทีละชุด</li>
+  <li><b>เลือกรหัสหน้าจอแบบเดียว</b> แล้วเปลี่ยนชื่อ section 6 ชุดและ frame 51 จอ รวมทั้ง frame ชื่อ <code>Main</code> ใน Journey 01</li>
+  <li><b>จัดของใน section ของ HRD และ HRM</b> วางผัง journey ไว้แถวบนสุด หน้าจอไว้แถวถัดไป ย้ายบันทึกข้อสังเกตไปเป็น comment ของ Figma หรือไปไว้หน้า Sandbox</li>
+  <li><b>เติมสถานะต่อท้ายชื่อ section</b> ทุกชุด</li>
+  <li><b>เพิ่ม prototype flow</b> ให้ HRD กับ HRM</li>
+  <li><b>ย่อจอมือถือเป็น 360px</b> ดูว่ามีอะไรล้นหรือถูกตัด</li>
+</ol>
+</section>
+<section class="blk bp" data-part="bp"><h3>Best practice</h3>
+<h4>ข้างในหนึ่ง section</h4>
+<div class="anat">
+      <span class="sec-name">M1A · ทะเบียนประวัติ · พร้อมส่ง dev</span>
+      <div class="row"><span class="rl">ผัง flow</span><span class="bx wide">ผังขั้นตอนของ flow นี้ วางไว้แถวบนสุด</span></div>
+      <div class="row"><span class="rl">Desktop</span><span class="bx">M1A-01</span><span class="bx">M1A-02</span><span class="bx">M1A-03</span><span class="bx">M1A-04</span></div>
+      <div class="row"><span class="rl">สถานะย่อย</span><span class="bx sub">M1A-01b หลังส่งรับรอง มี Toast</span><span class="bx sub">M1A-04c ยืนยันก่อนลงลายมือชื่อ</span></div>
+      <div class="row"><span class="rl">Mobile</span><span class="bx">M1A-02m</span><span class="bx">M1A-03m</span><span class="bx">M1A-04m</span></div>
+    </div>
+    <p class="spec-cap">ตัวอย่างใช้จอ M1A ที่มีอยู่จริง อ่านจากซ้ายไปขวาตามขั้นของงาน เส้นประคือกรอบของ section</p>
+<h4>กติกาของหน้า Screens</h4>
+<ol>
+  <li>หนึ่ง section คือหนึ่ง flow กรอบไม่ซ้อนกัน และเรียงจากบนลงล่างตามลำดับ module</li>
+  <li>รหัสหน้าจอแบบเดียว: รหัส flow ตามด้วยลำดับ ตัวท้าย (<code>m</code> คือมือถือ <code>b</code> <code>c</code> คือสถานะย่อย) และชื่อจอ เช่น <code>M1A-02m · บันทึกข้อมูลทะเบียนประวัติ</code></li>
+  <li>แนะนำให้ใช้รหัส module ของ SA เป็นรหัส flow เพราะ SA และ dev ใช้รหัสชุดนี้อยู่แล้ว ส่วนรหัส W และเลข Journey ถ้ายังต้องใช้อ้างอิง ให้ทำตารางเทียบไว้ในหน้า "เริ่มที่นี่"</li>
+  <li>ชื่อ section ลงท้ายด้วยสถานะ: กำลังออกแบบ · รอ SA ตรวจ · พร้อมส่ง dev</li>
+  <li>ชื่อ frame บอกว่าเป็นจออะไร ข้อมูลภายใน เช่น เลขหน้า Canva หรือเลขข้อที่แก้ อยู่ใน Changelog หรือ comment</li>
+  <li>ทุก flow มี prototype flow เริ่มจากจอแรกของแต่ละบทบาท แบบที่ M1A ทำไว้ 3 บทบาท</li>
+</ol>
+</section>
+<div class="done"><b>เสร็จเมื่อ</b> หน้า Screens ไม่มีกรอบ section ซ้อนกัน ไม่มีของนอก section ทุก section มีสถานะ และทุกจอใช้รหัสแบบเดียว</div>
+<nav class="pager" aria-label="หัวข้อก่อนหน้าและถัดไป"><a class="prev" href="#file"><small>ก่อนหน้า</small>ภาพรวมและโครง page</a><a class="next" href="#components-page"><small>ถัดไป</small>หน้า Components</a></nav>
+</section>
 
-<section class="finding p0" id="finding-1">
-  <div class="f-head"><div class="f-num">1</div><h3>ตัวอักษรเล็กเกินไปทั้งระบบ</h3></div>
-  <div class="f-where">ดูในไฟล์:
+<section class="view" id="view-components-page" data-view="components-page">
+<header class="vh"><div class="kicker">โครงสร้างไฟล์ Figma · หัวข้อ 3 จาก 14</div>
+<div class="vh-row"><h2 tabindex="-1">หน้า Components</h2><span class="pill p1">แก้รอบนี้</span></div>
+<p class="vh-sum">จัดกลุ่มและประกอบถูกหลัก แต่ 2 section ตั้งชื่อตามรอบที่เพิ่ม และชื่อกับค่าของ property ไม่ตรงกัน</p>
+<div class="f-where">ดูในไฟล์: <a href="https://www.figma.com/design/ot7blhADJw5X00gciy0N4a/MOF-HR?node-id=237-18">หน้า Components</a> <a href="https://www.figma.com/design/ot7blhADJw5X00gciy0N4a/MOF-HR?node-id=639-2455">section v3.2.0</a> <a href="https://www.figma.com/design/ot7blhADJw5X00gciy0N4a/MOF-HR?node-id=670-2585">section v3.3.0</a> <a href="https://www.figma.com/design/ot7blhADJw5X00gciy0N4a/MOF-HR?node-id=250-140">Button/xl</a> <a href="https://www.figma.com/design/ot7blhADJw5X00gciy0N4a/MOF-HR?node-id=279-217">Table/Cell</a> <a href="https://www.figma.com/design/ot7blhADJw5X00gciy0N4a/MOF-HR?node-id=251-51">Alert</a></div>
+<div class="jump"><span>ในหัวข้อนี้</span><button type="button" data-j="found">รีวิวแล้วพบ</button><button type="button" data-j="fix">ต้องแก้</button><button type="button" data-j="bp">Best practice</button></div>
+</header>
+<section class="blk found" data-part="found"><h3>รีวิวแล้วพบ</h3>
+<ul class="checks">
+  <li><span class="st ok">ถูก</span><span class="t"><b>ทุกตัวอยู่ใน section</b> Atoms 5 section (Icons 74 · Button 5 ชุด · ตัวเลือก 3 · แสดงผล 4 · การนำทาง 3) Molecules 10 และ Organisms 5 ทุกตัวมีป้ายชื่อกับคำอธิบายวางข้าง</span></li>
+  <li><span class="st ok">ถูก</span><span class="t"><b>ชิ้นใหญ่ประกอบจาก instance ของชิ้นเล็ก</b> เช่น Data Table ใช้ Table/Cell, Pagination, Tabs/Trigger, Input และ Button</span></li>
+  <li><span class="st fix">ปรับ</span><span class="t"><b>2 section ใหม่ตั้งชื่อตามรอบที่เพิ่ม</b> "Molecules · เพิ่มจากการ Merge SANHA (v3.2.0)" มี 6 ตัว และ "Molecules · v3.3.0 (แก้ตามข้อสังเกต HRD 04–06)" มี 7 ตัว ไม่มีป้ายอธิบาย และ Select อยู่คนละที่กับ Input</span></li>
+</ul>
+<h4>ชื่อและ property ที่ยังไม่ตรงกัน</h4>
+<div class="tbl-wrap">
+  <table>
+    <thead><tr><th>เรื่อง</th><th>ตอนนี้</th><th>ควรเป็น</th></tr></thead>
+    <tbody>
+      <tr><td>ขนาดของปุ่ม</td><td>Button แยกเป็น 5 ชุด (xl, lg, default, sm, xs) ชุดละ 29 variant รวม 145</td><td>ชุดเดียว มี property <code>size</code></td></tr>
+      <tr><td>ค่าของขนาด</td><td>Button และ Avatar ใช้ <code>default</code> · Progress ใช้ <code>md</code></td><td><code>md</code> ทุกตัว คำว่า default เก็บไว้ใช้กับ <code>variant</code></td></tr>
+      <tr><td>สีตามความหมาย</td><td>ใช้ <code>variant</code> ใน Button, Badge, Alert, Toast แต่ใช้ <code>tone</code> ใน Progress Bar และ Chart · Alert ใช้ค่า <code>destructive</code> Toast ใช้ <code>error</code></td><td>ชื่อเดียว ค่าชุดเดียว</td></tr>
+      <tr><td>สถานะ "ถูกเลือกอยู่"</td><td><code>active=true</code> (Tabs, Navigation, Bottom Nav, Segmented) · <code>state=selected</code> (Filter Chip, Queue Item) · <code>state=current</code> (Pagination)</td><td>แบบเดียวทั้งระบบ</td></tr>
+      <tr><td>ชิ้นย่อยที่ไม่มีตัวประกอบ</td><td>มี Tabs/Trigger, Radio Group/Item, Stepper/Step แต่ไม่มี Tabs, Radio Group, Stepper จอที่มีแท็บจึงต้องเรียง Tabs/Trigger เองทีละชิ้น เช่น M1A-03m เรียงไว้ 4 ชิ้น</td><td>เพิ่มตัวประกอบสำเร็จ เหมือน Pagination และ Segmented Control ที่ทำไว้แล้ว</td></tr>
+      <tr><td>งานซ้ำกัน</td><td>Empty State (v3.3.0) ทำหน้าที่เดียวกับ State Panel <code>type=empty</code> <span class="src">จากภาพ</span></td><td>เหลือตัวเดียว</td></tr>
+      <tr><td>ค่าเริ่มต้น</td><td>ค่าแรกของ property ไม่ใช่ค่าเริ่มต้นเสมอ: Badge เริ่มที่ success · Progress Bar เริ่มที่ 60</td><td>ค่าแรกคือค่าที่ใช้บ่อยที่สุด</td></tr>
+      <tr><td>คำอธิบายและชื่อ layer</td><td>ไม่มีคำอธิบาย 9 ตัว · layer ใน component ใหม่ชื่อ <code>h</code>, <code>t</code>, <code>b</code>, <code>Ellipse</code></td><td>มีคำอธิบายทุกตัว ชื่อ layer ตามหน้าที่</td></tr>
+      <tr><td>ค่าที่พิมพ์เองใน component</td><td>padding 365 จาก 1,075 จุด (34%) · gap 104 จาก 355 จุด (29%) · Table/Cell สูง 40–48px ไม่เท่ากัน · icon ของ Alert เป็นตัวอักษร "ⓘ"</td><td>ผูก <code>spacing/*</code> · แถวตารางสูงค่าเดียว · ใช้ Icon จาก Library</td></tr>
+    </tbody>
+  </table>
+  </div>
+<p class="note">Text style ของปุ่มมี 4 ตัว (Giant, Large, Medium, Small) แต่ปุ่มมี 5 ขนาด และชื่อไม่ตรงกับขนาดของปุ่ม ค่า padding ที่พิมพ์เองบางค่าอยู่นอก scale (1, 3, 5, 6, 7, 10)</p>
+</section>
+<section class="blk fix" data-part="fix"><h3>ต้องแก้</h3>
+<ol>
+  <li><b>ย้าย component 13 ตัวใน 2 section ใหม่</b> เข้ากลุ่มตามหน้าที่ แล้วใส่ป้ายอธิบายเหมือน section อื่น</li>
+  <li><b>รวม Button เป็นชุดเดียว</b> มี property <code>size</code> (xs, sm, md, lg, xl) ใช้ md แทนคำว่า default และตั้งชื่อ text style ของปุ่มตามขนาดปุ่ม</li>
+  <li><b>ใช้คำเดียวต่อความหมายเดียว</b> ขนาดใช้ <code>md</code> · สีตามความหมายใช้ <code>variant</code> · ค่าของความผิดพลาดใช้ <code>destructive</code> · สถานะถูกเลือกใช้แบบเดียวทุกตัว แนะนำ property <code>selected</code> แยกจาก <code>state</code> ที่ใช้กับ hover และ focus</li>
+  <li><b>เพิ่มตัวประกอบสำเร็จ</b> Tabs, Radio Group, Stepper และ Chart</li>
+  <li><b>รวม Empty State เข้ากับ State Panel</b> ให้เหลือตัวเดียว</li>
+  <li><b>เรียงค่าของ property</b> ให้ค่าแรกเป็นค่าเริ่มต้น</li>
+  <li><b>ผูก padding และ gap ที่เหลือกับ <code>spacing/*</code></b> ค่านอก scale ให้ปัดเข้าค่าที่มี และกำหนดความสูงแถวของ Table/Cell ค่าเดียวทุกชนิด</li>
+  <li><b>เก็บรายละเอียด</b> เปลี่ยน icon ของ Alert เป็น instance จาก Icon เปลี่ยนชื่อ layer ตามหน้าที่ และเติมคำอธิบายให้ครบ 9 ตัว</li>
+</ol>
+</section>
+<section class="blk bp" data-part="bp"><h3>Best practice</h3>
+<h4>จัดกลุ่มตามหน้าที่</h4>
+<div class="tbl-wrap">
+    <table class="fit">
+      <thead><tr><th>กลุ่ม</th><th>ชุด component ที่มีตอนนี้</th></tr></thead>
+      <tbody>
+        <tr><td>Icons</td><td>74 ตัว</td></tr>
+        <tr><td>Actions</td><td>Button</td></tr>
+        <tr><td>Forms</td><td>Input, Select, Checkbox, Radio Group, Switch, Segmented Control, Filter Chip</td></tr>
+        <tr><td>Navigation</td><td>Navigation Menu, Tabs, Pagination, Stepper, Bottom Nav</td></tr>
+        <tr><td>Data display</td><td>Badge, Avatar, Stat Card, Table/Cell, Data Table, Timeline Entry, Queue Item, Candidate Card, Next Step, Progress Bar, Progress Ring, Chart</td></tr>
+        <tr><td>Feedback</td><td>Alert, Toast, Alert Dialog, State Panel (รวม Empty State), Skeleton, Spinner</td></tr>
+        <tr><td>App shell</td><td>Top Navigation, App Bar, Action Bar</td></tr>
+      </tbody>
+    </table>
+    </div>
+    <p class="note">ชื่อในตารางคือชื่อชุด เช่น Tabs หมายถึง Tabs/Trigger ที่มีอยู่ กับตัว Tabs ที่ต้องเพิ่ม การจัดตาม Atoms, Molecules, Organisms ที่ใช้อยู่ไม่ผิด และตรงกับคู่มือของไฟล์ จุดที่ต้องแก้แน่คือ 2 section ที่ตั้งชื่อตามรอบ เหตุที่แนะนำให้จัดตามหน้าที่คือคนหาของจากสิ่งที่มันทำ เช่น "ช่องเลือกอยู่ไหน" และไม่ต้องตัดสินว่าชิ้นไหนเป็นระดับไหน ตอนนี้ Navigation Menu/Link อยู่ใน Atoms แต่ Bottom Nav/Item อยู่ใน Molecules</p>
+<h4>กติกาของหน้า Components</h4>
+<ol>
+  <li>ชื่อและค่าของ property ใช้คำเดียวต่อความหมายเดียว และตรงกับ prop ในโค้ด ในโค้ดปุ่มคือ component เดียวที่มี prop <code>size</code> ถ้าใน Figma เป็น 5 ชุด การแก้ปุ่มหนึ่งครั้งต้องทำ 5 รอบ</li>
+  <li>ชิ้นย่อยตั้งชื่อแบบ <code>ชื่อชุด/ชื่อชิ้น</code> และมีตัวประกอบสำเร็จเสมอ</li>
+  <li>ค่าแรกของ property คือค่าที่ใช้บ่อยที่สุด</li>
+  <li>ประวัติว่าเพิ่มรอบไหนอยู่ใน Changelog ไม่อยู่ในชื่อ section</li>
+  <li>component ใหม่มีคำอธิบายก่อนย้ายเข้าหน้านี้</li>
+  <li>แถวของตารางสูงค่าเดียว ตารางจะไม่กระโดดเมื่อชนิดของ cell เปลี่ยน</li>
+</ol>
+</section>
+<div class="done"><b>เสร็จเมื่อ</b> Button เหลือชุดเดียว ไม่มี section ที่ตั้งชื่อตามเวอร์ชัน ความหมายเดียวกันใช้คำเดียวกันทุก component และ padding กับ gap ใน component ผูก token เกิน 90%</div>
+<nav class="pager" aria-label="หัวข้อก่อนหน้าและถัดไป"><a class="prev" href="#screens-page"><small>ก่อนหน้า</small>หน้า Screens</a><a class="next" href="#docs-sandbox"><small>ถัดไป</small>หน้า Docs และ Sandbox</a></nav>
+</section>
+
+<section class="view" id="view-docs-sandbox" data-view="docs-sandbox">
+<header class="vh"><div class="kicker">โครงสร้างไฟล์ Figma · หัวข้อ 4 จาก 14</div>
+<div class="vh-row"><h2 tabindex="-1">หน้า Docs และ Sandbox</h2><span class="pill p1">แก้รอบนี้</span></div>
+<p class="vh-sum">คู่มือครบ 14 section แต่สองหน้านี้มีจอ SANHA ต้นฉบับซ้ำกัน 4 ชุด และมีของที่ไม่ใช่คู่มือปนอยู่</p>
+<div class="f-where">ดูในไฟล์: <a href="https://www.figma.com/design/ot7blhADJw5X00gciy0N4a/MOF-HR?node-id=289-1149">หน้า Docs</a> <a href="https://www.figma.com/design/ot7blhADJw5X00gciy0N4a/MOF-HR?node-id=611-457">จอ SANHA ในหน้า Docs</a> <a href="https://www.figma.com/design/ot7blhADJw5X00gciy0N4a/MOF-HR?node-id=286-19">หน้า Sandbox</a></div>
+<div class="jump"><span>ในหัวข้อนี้</span><button type="button" data-j="found">รีวิวแล้วพบ</button><button type="button" data-j="fix">ต้องแก้</button><button type="button" data-j="bp">Best practice</button></div>
+</header>
+<section class="blk found" data-part="found"><h3>รีวิวแล้วพบ</h3>
+<div class="map">
+  <div><h5>หน้า Docs <small>37 ชิ้น</small></h5><ul>
+    <li><span class="st ok">ถูก</span><span class="t">คู่มือ 14 section เรียงเป็นแถวเดียว เช่น Foundations, Usage Guidelines, Anatomy, Accessibility, Governance, Changelog</span></li>
+    <li><span class="st bad">เอาออก</span><span class="t">จอ SANHA ต้นฉบับ 20 frame คือ 10 จอ 2 ชุดวางซ้อนกันสนิท มองเห็นเหมือนมีชุดเดียว</span></li>
+    <li><span class="st bad">เอาออก</span><span class="t">frame "Components · Sanha" มี component 2 ตัว (Sanha/TopBar, Sanha/Sidebar) ที่สร้างไว้นอกหน้า Components</span></li>
+    <li><span class="st bad">เอาออก</span><span class="t"><code>Group 1</code> กว้าง 28,920px และข้อความโน้ตสรุปประชุม 1 ชิ้นที่วางลอยอยู่</span></li>
+    <li><span class="st fix">ปรับ</span><span class="t">ใน Foundations มีรูป 2 ชิ้นและ frame "2.2 ป้ายสถานะและแท็ก" อยู่นอกกรอบคู่มือหลัก</span></li>
+  </ul></div>
+  <div><h5>หน้า Sandbox <small>25 ชิ้น</small></h5><ul>
+    <li><span class="st ok">ถูก</span><span class="t">มีคำอธิบายการใช้หน้า และงานทดลอง 3 ชุด: Gradient · Top Navigation 4 ทางเลือก · SANHA ปรับตาม Design System 10 หน้า</span></li>
+    <li><span class="st bad">เอาออก</span><span class="t">จอ SANHA ต้นฉบับชุดเดียวกับหน้า Docs อีก 20 frame (10 จอ 2 ชุดซ้อนกัน) และ <code>Group 1</code> อีกชุด</span></li>
+    <li><span class="st fix">ปรับ</span><span class="t">ชื่อ frame ไม่ขึ้นต้นด้วยเลขคำขอ ตามกติกาที่หน้านี้เขียนไว้เอง</span></li>
+  </ul></div>
+</div>
+<p>รวมสองหน้า จอ SANHA ต้นฉบับ 10 จอมีอยู่ 4 ชุดในไฟล์</p>
+</section>
+<section class="blk fix" data-part="fix"><h3>ต้องแก้</h3>
+<ol>
+  <li><b>ให้จอ SANHA ต้นฉบับเหลือ 1 ชุดทั้งไฟล์</b> แล้วย้ายไป Archive ก่อนลบให้เทียบว่าชุดที่ซ้อนกันเหมือนกันจริง การตรวจครั้งนี้ยืนยันแค่ว่าตำแหน่งตรงกัน</li>
+  <li><b>Sanha/TopBar และ Sanha/Sidebar</b> ถ้าจะใช้ต่อ ย้ายเข้าหน้า Components ถ้าไม่ใช้ ย้ายไป Archive พร้อมจอ</li>
+  <li><b><code>Group 1</code> ทั้ง 2 ที่</b> เปิดดูว่าข้างในคืออะไร ถ้าเป็นสำเนาของจอ SANHA ให้ลบ</li>
+  <li><b>ย้ายโน้ตสรุปประชุม</b> ออกจากไฟล์ออกแบบ ไปไว้ในที่เก็บบันทึกประชุมของทีม</li>
+  <li><b>เก็บรูปและ frame ใน Foundations</b> ที่อยู่นอกกรอบคู่มือให้เข้ากรอบ</li>
+  <li><b>ตั้งชื่อ frame ในหน้า Sandbox</b> ตามกติกาของหน้า: เลขคำขอ · ชื่องาน · ชื่อผู้ทำ</li>
+</ol>
+</section>
+<section class="blk bp" data-part="bp"><h3>Best practice</h3>
+<ul>
+  <li><b>ของหนึ่งชิ้นมีที่เดียว</b> ของที่ซ้ำกันหลายชุดจะถูกแก้ไม่ครบทุกชุด และคนที่เปิดไฟล์จะไม่รู้ว่าชุดไหนคือชุดที่ใช้</li>
+  <li><b>หน้า Docs มีแต่คู่มือ</b> ต้นฉบับอ้างอิงอยู่ใน Archive</li>
+  <li><b>component สร้างที่หน้า Components ที่เดียว</b> ของที่สร้างไว้หน้าอื่นจะไม่มีใครหาเจอ</li>
+  <li><b>งานทดลองมีเลขคำขอและเจ้าของ</b> เมื่อรับเข้าระบบแล้วย้ายเข้าหน้า Components และลบออกจาก Sandbox ตามขั้นตอนใน Governance ของไฟล์</li>
+  <li><b>บันทึกประชุมและข้อสังเกตอยู่ใน comment หรือเอกสารของทีม</b> ไม่วางเป็นข้อความบน canvas</li>
+</ul>
+</section>
+<div class="done"><b>เสร็จเมื่อ</b> ไม่มีจอชุดเดียวกันอยู่สอง page หน้า Docs มีเฉพาะคู่มือ และไม่มี component อยู่นอกหน้า Components</div>
+<nav class="pager" aria-label="หัวข้อก่อนหน้าและถัดไป"><a class="prev" href="#components-page"><small>ก่อนหน้า</small>หน้า Components</a><a class="next" href="#variables"><small>ถัดไป</small>Variables และ Styles</a></nav>
+</section>
+
+<section class="view" id="view-variables" data-view="variables">
+<header class="vh"><div class="kicker">โครงสร้างไฟล์ Figma · หัวข้อ 5 จาก 14</div>
+<div class="vh-row"><h2 tabindex="-1">Variables และ Styles</h2><span class="pill p2">เก็บงาน</span></div>
+<p class="vh-sum">ตัวแปร 2 ชั้นถูกหลัก ยังขาดคำอธิบาย และ style ยังไม่เรียงตามขนาด</p>
+<div class="f-where">ดูในไฟล์: แผง Local variables และ Local styles <a href="https://www.figma.com/design/ot7blhADJw5X00gciy0N4a/MOF-HR?node-id=289-1150">คู่มือ Foundations</a></div>
+<div class="jump"><span>ในหัวข้อนี้</span><button type="button" data-j="found">รีวิวแล้วพบ</button><button type="button" data-j="fix">ต้องแก้</button><button type="button" data-j="bp">Best practice</button></div>
+</header>
+<section class="blk found" data-part="found"><h3>รีวิวแล้วพบ</h3>
+<ul class="checks">
+  <li><span class="st ok">ถูก</span><span class="t"><b>ตัวแปร 2 ชั้น</b> Primitives 119 ตัว และ Semantic 119 ตัว ตัวแปร Semantic ทุกตัวชี้ไป Primitives</span></li>
+  <li><span class="st ok">ถูก</span><span class="t"><b>Primitives ไม่แสดงในตัวเลือกของแผง Design</b> จึงเลือกมาผูกตรงไม่ได้ ส่วน Semantic จำกัดว่าใช้กับ property ไหนได้ เช่น สีข้อความ ระยะห่าง มุม</span></li>
+  <li><span class="st ok">ถูก</span><span class="t"><b>มีชื่อสำหรับโค้ด</b> (code syntax) 237 จาก 238 ตัว</span></li>
+  <li><span class="st ok">ถูก</span><span class="t"><b>ไม่มี Paint style</b> ที่ซ้ำกับตัวแปรสี</span></li>
+  <li><span class="st fix">ปรับ</span><span class="t"><b>ไม่มีคำอธิบายการใช้</b> 0 จาก 238 ตัว</span></li>
+  <li><span class="st fix">ปรับ</span><span class="t"><b>Text style 14 ตัวไม่เรียงตามขนาด</b> ลำดับตอนนี้: Display, H1, H2, H3, Body, Body Strong, Body Small, Caption, Button/Large, Button/Medium, Button/Small, Body Large, Label, Button/Giant</span></li>
+  <li><span class="st fix">ปรับ</span><span class="t"><b>ชื่อเงาไม่ตรงกัน</b> Effect style ชื่อ Shadow/sm, md, lg แต่ตัวแปรเงาชื่อ subtle, default, strong</span></li>
+  <li><span class="st fix">ปรับ</span><span class="t"><b>Grid style ใช้กับ 21 จาก 51 จอ</b> มี 3 ตัว (1440, 768, 390) ส่วน breakpoint 1024 ไม่มี Grid style</span></li>
+</ul>
+</section>
+<section class="blk fix" data-part="fix"><h3>ต้องแก้</h3>
+<ol>
+  <li><b>เขียนคำอธิบายให้ตัวแปร Semantic</b> เริ่มจากกลุ่มสี 61 ตัว บอกว่าใช้กับอะไร เช่น "พื้นของการ์ด"</li>
+  <li><b>เรียง text style จากใหญ่ไปเล็ก</b> และจัดกลุ่มด้วยเครื่องหมาย / เช่น Heading/H1, Body/Default, Button/lg</li>
+  <li><b>ตั้งชื่อเงาให้ตรงกัน</b> ระหว่าง Effect style กับตัวแปร</li>
+  <li><b>ใส่ Grid style ให้ครบทุกจอ</b> และตัดสินใจเรื่อง breakpoint 1024: เพิ่ม Grid style หรือเอา breakpoint นี้ออก</li>
+</ol>
+</section>
+<section class="blk bp" data-part="bp"><h3>Best practice</h3>
+<ul>
+  <li><b>นักออกแบบเลือกได้เฉพาะตัวแปร Semantic</b> ไฟล์นี้ทำอยู่แล้ว ให้คงไว้</li>
+  <li><b>ตัวแปรทุกตัวมีคำอธิบายว่าใช้เมื่อไร</b> คนที่ไม่ได้ออกแบบระบบเองจะเลือกจากคำอธิบาย</li>
+  <li><b>ชื่อใน Figma ตรงกับชื่อในโค้ด</b> ไฟล์นี้ทำอยู่แล้วผ่าน code syntax</li>
+  <li><b>ลำดับของ style คือลำดับของ scale</b> เปิดรายการแล้วเห็นขั้นของขนาดทันที</li>
+  <li><b>ของอย่างเดียวกันใช้ชื่อเดียวกัน</b> ทั้งใน style และในตัวแปร</li>
+</ul>
+</section>
+<div class="done"><b>เสร็จเมื่อ</b> ตัวแปรสีชั้น Semantic 61 ตัวมีคำอธิบาย text style เรียงจากใหญ่ไปเล็ก และทุกจอมี Grid style</div>
+<nav class="pager" aria-label="หัวข้อก่อนหน้าและถัดไป"><a class="prev" href="#docs-sandbox"><small>ก่อนหน้า</small>หน้า Docs และ Sandbox</a><a class="next" href="#type"><small>ถัดไป</small>ขนาดตัวอักษร</a></nav>
+</section>
+
+<section class="view" id="view-type" data-view="type">
+<header class="vh"><div class="kicker">Design System · หัวข้อ 6 จาก 14</div>
+<div class="vh-row"><h2 tabindex="-1">ตัวอักษรเล็กเกินไปทั้งระบบ</h2><span class="pill p0">ต้องแก้ก่อน</span></div>
+<p class="vh-sum">1,537 จาก 2,021 ข้อความบนจอมีขนาด 11px หรือเล็กกว่า</p>
+<div class="f-where">ดูในไฟล์:
     <a href="https://www.figma.com/design/ot7blhADJw5X00gciy0N4a/MOF-HR?node-id=93-191">คู่มือ 1.2 ตัวอักษร</a>
     <a href="https://www.figma.com/design/ot7blhADJw5X00gciy0N4a/MOF-HR?node-id=273-142">M1A-02 ฟอร์ม</a>
-    <a href="https://www.figma.com/design/ot7blhADJw5X00gciy0N4a/MOF-HR?node-id=289-1155">Changelog</a>
-  </div>
-
-  <div class="lbl">พบอะไร</div>
-  <ul>
+    <a href="https://www.figma.com/design/ot7blhADJw5X00gciy0N4a/MOF-HR?node-id=289-1155">Changelog</a></div>
+<div class="jump"><span>ในหัวข้อนี้</span><button type="button" data-j="found">รีวิวแล้วพบ</button><button type="button" data-j="fix">ต้องแก้</button><button type="button" data-j="bp">Best practice</button></div>
+</header>
+<section class="blk found" data-part="found"><h3>รีวิวแล้วพบ</h3>
+<ul>
     <li>Text style ที่ใช้กับเนื้อหา: Body 11px, Body Small 10px, Label 10px, Caption 9px ส่วนปุ่มขนาด default ใช้ตัวอักษร 10px และปุ่ม sm กับ xs ใช้ 9px</li>
     <li>บนหน้าจอ 34 จอ (M1A และ Journey 01–03) มีข้อความที่มองเห็น 2,021 ชิ้น ในนั้น 1,537 ชิ้น (76%) มีขนาด 11px หรือเล็กกว่า ทั้งเดสก์ท็อป (1,385 จาก 1,820) และมือถือ (152 จาก 201) ได้ 76% เท่ากัน</li>
     <li>ตัวอย่างบน M1A-02: ป้ายชื่อช่องกรอก 10px ค่าในช่อง 11px ข้อความ error 9px</li>
     <li>หน้า Usage Guidelines เขียนกติกาไว้ว่า "ขนาดเล็กสุด Caption 9px"</li>
-    <li>Changelog v3.3.0 มีรายการ "รออนุมัติ: ขนาดตัวอักษรเนื้อหา 11 → 13px" แปลว่าเห็นปัญหานี้อยู่แล้ว ข้อนี้เสนอให้ไปต่ออีกขั้น</li>
+    <li>Changelog v3.3.0 มีรายการ "รออนุมัติ: ขนาดตัวอักษรเนื้อหา 11 → 13px" แปลว่าเห็นปัญหานี้อยู่แล้ว เรื่องนี้เสนอให้ไปต่ออีกขั้น</li>
   </ul>
   <div class="bars" role="img" aria-label="จำนวนข้อความบนหน้าจอแยกตามขนาดตัวอักษร: 9px 234 ชิ้น, 10px 720, 11px 583, 12px 280, 13px 131, 14 ถึง 16px 24, 18px ขึ้นไป 49">
     <span class="k">9px</span><span class="track"><span class="fill small" style="width:32.5%"></span></span><span class="v">234</span>
@@ -270,9 +731,8 @@ footer{margin-top:56px;font-size:14px;color:var(--ink-2)}
     <span class="k">18px ขึ้นไป</span><span class="track"><span class="fill" style="width:6.8%"></span></span><span class="v">49</span>
   </div>
   <p class="spec-cap">จำนวนข้อความบนหน้าจอ 34 จอ แยกตามขนาด แถบสีแดงคือขนาดที่เสนอให้เลิกใช้</p>
-
-  <div class="lbl">ดูให้เห็นภาพ</div>
-  <div class="spec">
+<h4>ดูให้เห็นภาพ</h4>
+<div class="spec">
     <div class="ladder">
       <span class="k">Text style</span><span><span class="tag now" style="margin:0">ตอนนี้</span></span><span><span class="tag next" style="margin:0">เสนอ</span></span>
       <span class="k">Caption<small>9/14 → 12/18</small></span><span style="font-size:9px;line-height:14px">ทะเบียนประวัติผู้ที่ได้รับการบรรจุ ปี 2569</span><span style="font-size:12px;line-height:18px">ทะเบียนประวัติผู้ที่ได้รับการบรรจุ ปี 2569</span>
@@ -286,18 +746,9 @@ footer{margin-top:56px;font-size:14px;color:var(--ink-2)}
     </div>
   </div>
   <p class="spec-cap">ข้อความเดียวกันในขนาดจริงของแต่ละ text style ลองอ่านคำว่า "ผู้" "ที่" "ได้" ในแถว Caption และ Label ฝั่งซ้าย</p>
-
-  <div class="lbl">ทำไมเป็นปัญหา</div>
-  <ul>
-    <li><b>ภาษาไทยซ้อนกันหลายชั้น</b> คำอย่าง "ผู้" "ที่" "น้ำ" มีสระล่าง ตัวอักษร สระบน และวรรณยุกต์อยู่ในบรรทัดเดียว ฟอนต์ Looped แยก ด ค ต และ ผ ฝ พ ฟ ด้วยหัวกลมกับหาง ซึ่งเป็นส่วนแรกที่หายเมื่อย่อเหลือ 9–10px</li>
-    <li><b>ต่ำกว่าขั้นต่ำของแพลตฟอร์ม</b> Apple กำหนดขนาดข้อความ iOS ค่าเริ่มต้น 17pt ต่ำสุด 11pt และ macOS ค่าเริ่มต้น 13pt ต่ำสุด 10pt ดังนั้น Caption 9px ต่ำกว่าขั้นต่ำของทุกแพลตฟอร์ม Label 10px ต่ำกว่าขั้นต่ำของมือถือ และ Body 11px เท่ากับค่า "ต่ำสุด" ไม่ใช่ค่าปกติ</li>
-    <li><b>ขั้นห่างกันทีละ 1px</b> ชุด 9, 10, 11, 12, 13, 14 ตาแยกไม่ออก ลำดับชั้นของข้อความจึงพึ่งความหนาอย่างเดียว</li>
-    <li><b>ช่องกรอกบนมือถือ</b> ถ้าตัวอักษรในช่องเล็กกว่า 16px เบราว์เซอร์บน iOS จะซูมหน้าจอเองทุกครั้งที่แตะช่อง ผู้ใช้ต้องซูมออกเองหลังกรอก</li>
-    <li><b>จอแน่นได้โดยไม่ต้องย่อตัวอักษร</b> ถ้าเหตุผลของ 11px คือต้องการให้เห็นข้อมูลมากในจอเดียว ซึ่งเป็นเป้าหมายที่ถูกสำหรับระบบงานหลังบ้าน ให้ลดที่ระยะห่างและความสูงแถวแทน</li>
-  </ul>
-
-  <div class="lbl">แก้อย่างไร</div>
-  <div class="tbl-wrap">
+</section>
+<section class="blk fix" data-part="fix"><h3>ต้องแก้</h3>
+<div class="tbl-wrap">
   <table>
     <thead><tr><th>Text style</th><th class="num">ตอนนี้</th><th class="num">เสนอ</th><th>ใช้กับ</th></tr></thead>
     <tbody>
@@ -316,36 +767,48 @@ footer{margin-top:56px;font-size:14px;color:var(--ink-2)}
   </div>
   <p>ผลคือเหลือขนาดที่ใช้จริง 6 ค่า: 12, 14, 16, 20, 24, 30 เทียบกับข้อเสนอ 13px ใน Changelog: 14px ให้ขั้น 12 · 14 · 16 ที่ห่างกันพอให้ตาแยกออก และเรื่องนี้ต้องขยับ Label กับ Caption ด้วย ไม่ใช่เฉพาะ Body ตัวเลขชุดนี้เป็นข้อเสนอเริ่มต้น ให้คุยสรุปกันก่อนเปลี่ยนค่าจริง</p>
   <ol>
-    <li><b>ยังไม่เปลี่ยนค่าจนกว่าจะทำข้อ 4 เสร็จ</b> ไม่เช่นนั้นจอที่ยังไม่ผูก text style จะไม่เปลี่ยนตาม</li>
+    <li><b>ยังไม่เปลี่ยนค่าจนกว่าจะทำ<a href="#binding">หัวข้อ 9</a> เสร็จ</b> ไม่เช่นนั้นจอที่ยังไม่ผูก text style จะไม่เปลี่ยนตาม</li>
     <li>เพิ่ม primitive ที่ยังไม่มี: <code>font-size/24</code>, <code>font-size/30</code> และ <code>line-height/22</code>, <code>/26</code>, <code>/36</code>, <code>/44</code></li>
     <li>เปิด Local variables ชุด Semantic แล้วเปลี่ยนค่าของ <code>text/*</code> และ <code>leading/*</code> ตามตาราง Text style ทั้ง 14 ตัวจะเปลี่ยนตามเอง เพราะผูกตัวแปรไว้แล้ว</li>
-    <li>ไล่ดู component ที่ความสูงตายตัว เช่น Button, Input, Badge, Tabs, Table/Cell (ทำพร้อมข้อ 2)</li>
+    <li>ไล่ดู component ที่ความสูงตายตัว เช่น Button, Input, Badge, Tabs, Table/Cell (ทำพร้อม<a href="#target">หัวข้อ 7</a>)</li>
     <li>เปิดดูทุกจอ หาข้อความที่ล้นหรือถูกตัด โดยเฉพาะตารางและแถบเมนูบนที่มี 7 เมนู</li>
     <li>แก้กติกาในหน้า Usage Guidelines เป็น "ขนาดเล็กสุด 12px"</li>
   </ol>
-  <div class="done"><b>เสร็จเมื่อ</b> ไม่มีข้อความเล็กกว่า 12px ในหน้า Components และ Screens และค่าในช่องกรอกบนจอ 390px มีขนาด 16px</div>
+</section>
+<section class="blk bp" data-part="bp"><h3>Best practice</h3>
+<ul>
+      <li><b>เนื้อหาหลัก 14–16px ข้อความรองไม่ต่ำกว่า 12px</b> Apple กำหนดขนาดข้อความของ iOS ค่าเริ่มต้น 17pt ต่ำสุด 11pt และ macOS ค่าเริ่มต้น 13pt ต่ำสุด 10pt ตอนนี้ Caption 9px ต่ำกว่าขั้นต่ำของทุกแพลตฟอร์ม และ Body 11px เท่ากับค่า "ต่ำสุด" ไม่ใช่ค่าปกติ</li>
+      <li><b>ภาษาไทยต้องการขนาดมากกว่าภาษาอังกฤษ</b> คำอย่าง "ผู้" "ที่" "น้ำ" มีสระล่าง ตัวอักษร สระบน และวรรณยุกต์ซ้อนในบรรทัดเดียว ฟอนต์ Looped แยก ด ค ต ด้วยหัวกลม ซึ่งเป็นส่วนแรกที่หายเมื่อย่อเหลือ 9–10px</li>
+      <li><b>ขั้นของขนาดต้องห่างพอให้ตาแยกออก</b> ชุด 12 · 14 · 16 · 20 · 24 · 30 แยกกันชัด ชุด 9 · 10 · 11 · 12 · 13 · 14 ต้องพึ่งความหนาอย่างเดียว</li>
+      <li><b>ช่องกรอกบนมือถือใช้ 16px ขึ้นไป</b> ถ้าเล็กกว่านี้ เบราว์เซอร์บน iOS จะซูมหน้าจอเองทุกครั้งที่แตะช่อง</li>
+      <li><b>อยากให้จอแน่น ให้ลดระยะห่างและความสูงแถว</b> ไม่ลดขนาดตัวอักษร</li>
+    </ul>
+</section>
+<div class="done"><b>เสร็จเมื่อ</b> ไม่มีข้อความเล็กกว่า 12px ในหน้า Components และ Screens และค่าในช่องกรอกบนจอ 390px มีขนาด 16px</div>
+<nav class="pager" aria-label="หัวข้อก่อนหน้าและถัดไป"><a class="prev" href="#variables"><small>ก่อนหน้า</small>Variables และ Styles</a><a class="next" href="#target"><small>ถัดไป</small>ปุ่มและพื้นที่กด</a></nav>
 </section>
 
-<section class="finding p0" id="finding-2">
-  <div class="f-head"><div class="f-num">2</div><h3>ปุ่มและช่องกรอกเตี้ยเกินไป โดยเฉพาะบนมือถือ</h3></div>
-  <div class="f-where">ดูในไฟล์:
+<section class="view" id="view-target" data-view="target">
+<header class="vh"><div class="kicker">Design System · หัวข้อ 7 จาก 14</div>
+<div class="vh-row"><h2 tabindex="-1">ปุ่มและช่องกรอกเตี้ยเกินไป โดยเฉพาะบนมือถือ</h2><span class="pill p0">ต้องแก้ก่อน</span></div>
+<p class="vh-sum">Input 34px, Checkbox 26px, Tabs 30px เกณฑ์ของไฟล์คือ 44px</p>
+<div class="f-where">ดูในไฟล์:
     <a href="https://www.figma.com/design/ot7blhADJw5X00gciy0N4a/MOF-HR?node-id=275-298">M1A-02m</a>
     <a href="https://www.figma.com/design/ot7blhADJw5X00gciy0N4a/MOF-HR?node-id=275-390">M1A-03m</a>
     <a href="https://www.figma.com/design/ot7blhADJw5X00gciy0N4a/MOF-HR?node-id=438-3205">J02-4</a>
-    <a href="https://www.figma.com/design/ot7blhADJw5X00gciy0N4a/MOF-HR?node-id=289-1153">Accessibility</a>
-  </div>
-
-  <div class="lbl">พบอะไร</div>
-  <ul>
+    <a href="https://www.figma.com/design/ot7blhADJw5X00gciy0N4a/MOF-HR?node-id=289-1153">Accessibility</a></div>
+<div class="jump"><span>ในหัวข้อนี้</span><button type="button" data-j="found">รีวิวแล้วพบ</button><button type="button" data-j="fix">ต้องแก้</button><button type="button" data-j="bp">Best practice</button></div>
+</header>
+<section class="blk found" data-part="found"><h3>รีวิวแล้วพบ</h3>
+<ul>
     <li>ไฟล์ตั้งเกณฑ์ไว้เอง 3 ที่: หน้า Accessibility ข้อ 6 "พื้นที่กดบนมือถือ ≥ 44×44 px" หน้า Usage Guidelines "บนมือถือใช้ Button/xl (48px)" และ checklist ใน Governance "บนมือถือพื้นที่กด ≥ 44px"</li>
     <li>บนจอมือถือ ของที่ถึงเกณฑ์มี 2 อย่าง: Button/xl 48px และ Bottom Nav/Item 56px</li>
     <li>ที่ไม่ถึง: Input 34px 6 ช่อง, Checkbox 26px 5 จุด, Radio 26px 3 จุด (M1A-02m) · Tabs 30px 4 จุด (M1A-03m) · Button/lg 40px 5 ปุ่ม (J02-4 และจอสมัครงานใน Journey 03)</li>
     <li>บนเดสก์ท็อปมี Checkbox ที่ถูกย่อเหลือกล่อง 16px 9 จุด (J01-5 5 จุด, J03-1 4 จุด)</li>
     <li>Button/xs สูง 22px และยังไม่มีจอไหนใช้</li>
   </ul>
-
-  <div class="lbl">ดูให้เห็นภาพ</div>
-  <div class="spec">
+<h4>ดูให้เห็นภาพ</h4>
+<div class="spec">
     <div class="ruler">
       <div class="ruler-line" style="top:18px"><span>44</span></div>
       <div class="ruler-line" style="top:38px"><span>24</span></div>
@@ -390,16 +853,9 @@ footer{margin-top:56px;font-size:14px;color:var(--ink-2)}
     </div>
   </div>
   <p class="spec-cap">เส้นประคือพื้นที่ที่นิ้วกดได้ของแต่ละแถว กล่อง Checkbox ไม่จำเป็นต้องใหญ่ 44px แต่ frame ที่ครอบต้องสูงถึง</p>
-
-  <div class="lbl">ทำไมเป็นปัญหา</div>
-  <ul>
-    <li><b>นิ้วไม่แม่นเท่าเมาส์</b> เป้ายิ่งเล็ก ผู้ใช้ยิ่งใช้เวลาเล็งและกดพลาดง่าย (Fitts's Law ที่หน้า Laws of UX ของไฟล์อ้างไว้) Apple จึงกำหนดพื้นที่กดขั้นต่ำ 44×44pt</li>
-    <li><b>ขัดกับเกณฑ์ที่ไฟล์เขียนเอง</b> dev ที่อ่านหน้า Accessibility จะคาดว่าของบนมือถือสูง 44px แต่ component ที่ได้รับสูง 26–34px</li>
-    <li><b>WCAG 2.2 ระดับ AA ข้อ 2.5.8</b> กำหนดเป้ากดขั้นต่ำ 24×24px (ยกเว้นเป้าที่มีระยะห่างรอบตัวพอ) Button/xs 22px และ Checkbox ที่ย่อเหลือ 16px จึงเสี่ยงตก หน้า Accessibility ตั้งเป้า WCAG 2.1 ซึ่งยังไม่มีข้อนี้ แนะนำให้ขยับเป้าเป็น 2.2</li>
-  </ul>
-
-  <div class="lbl">แก้อย่างไร</div>
-  <div class="tbl-wrap">
+</section>
+<section class="blk fix" data-part="fix"><h3>ต้องแก้</h3>
+<div class="tbl-wrap">
   <table>
     <thead><tr><th>Component</th><th class="num">ตอนนี้</th><th class="num">เดสก์ท็อป</th><th class="num">มือถือ</th></tr></thead>
     <tbody>
@@ -422,19 +878,32 @@ footer{margin-top:56px;font-size:14px;color:var(--ink-2)}
     <li>Checkbox ที่ย่อเหลือ 16px: ใช้ทั้งแถว (กล่องกับ label) หรือใช้ Table/Cell <code>type=checkbox</code> ที่มีพื้นที่ 24×48 อยู่แล้ว</li>
     <li>ตัดสินใจเรื่อง Button/xs: ยังไม่มีจอใช้ ตัดออกได้ ถ้าจะเก็บให้สูง 24px และใช้เฉพาะในแถวตาราง</li>
   </ol>
-  <div class="done"><b>เสร็จเมื่อ</b> ทุกจอ 390px ไม่มีของที่กดได้เตี้ยกว่า 44px และบนเดสก์ท็อปไม่มีของที่กดได้เล็กกว่า 24px</div>
+</section>
+<section class="blk bp" data-part="bp"><h3>Best practice</h3>
+<ul>
+      <li><b>บนมือถือ ของที่กดได้ทุกชิ้นสูงอย่างน้อย 44px</b> ตรงกับที่ Apple กำหนด (44×44pt) และตรงกับเกณฑ์ที่ไฟล์เขียนไว้เอง นิ้วไม่แม่นเท่าเมาส์ เป้ายิ่งเล็กยิ่งกดพลาด</li>
+      <li><b>บนเดสก์ท็อป ไม่เล็กกว่า 24×24px</b> ตาม WCAG 2.2 ระดับ AA ข้อ 2.5.8 (ยกเว้นเป้าที่มีระยะห่างรอบตัวพอ) หน้า Accessibility ตั้งเป้า WCAG 2.1 ซึ่งยังไม่มีข้อนี้ แนะนำให้ขยับเป้าเป็น 2.2</li>
+      <li><b>นับพื้นที่ทั้งแถว ไม่ใช่เฉพาะกล่อง</b> กล่อง Checkbox ขนาด 16–20px ใช้ได้ ถ้า frame ที่กดได้สูงถึงเกณฑ์</li>
+      <li><b>ให้ component มี <code>size</code> สำหรับมือถือ</b> แทนการย่อหรือขยาย instance เองบนหน้าจอ</li>
+      <li><b>เกณฑ์ในคู่มือต้องตรงกับ component ที่ส่งให้ dev</b> dev ที่อ่านหน้า Accessibility จะคาดว่าของบนมือถือสูง 44px</li>
+    </ul>
+</section>
+<div class="done"><b>เสร็จเมื่อ</b> ทุกจอ 390px ไม่มีของที่กดได้เตี้ยกว่า 44px และบนเดสก์ท็อปไม่มีของที่กดได้เล็กกว่า 24px</div>
+<nav class="pager" aria-label="หัวข้อก่อนหน้าและถัดไป"><a class="prev" href="#type"><small>ก่อนหน้า</small>ขนาดตัวอักษร</a><a class="next" href="#form"><small>ถัดไป</small>ช่องกรอก</a></nav>
 </section>
 
-<section class="finding p0" id="finding-3">
-  <div class="f-head"><div class="f-num">3</div><h3>Input และ Select: ช่องที่กรอกแล้วหน้าตาเหมือนช่องว่าง</h3></div>
-  <div class="f-where">ดูในไฟล์:
+<section class="view" id="view-form" data-view="form">
+<header class="vh"><div class="kicker">Design System · หัวข้อ 8 จาก 14</div>
+<div class="vh-row"><h2 tabindex="-1">ช่องกรอก: ช่องที่กรอกแล้วหน้าตาเหมือนช่องว่าง</h2><span class="pill p0">ต้องแก้ก่อน</span></div>
+<p class="vh-sum">ค่าที่กรอกแล้วใช้สีเทาเดียวกับ placeholder</p>
+<div class="f-where">ดูในไฟล์:
     <a href="https://www.figma.com/design/ot7blhADJw5X00gciy0N4a/MOF-HR?node-id=239-46">Input</a>
     <a href="https://www.figma.com/design/ot7blhADJw5X00gciy0N4a/MOF-HR?node-id=639-2507">Select</a>
-    <a href="https://www.figma.com/design/ot7blhADJw5X00gciy0N4a/MOF-HR?node-id=273-142">M1A-02</a>
-  </div>
-
-  <div class="lbl">พบอะไร</div>
-  <p>Input และ Select ใช้ค่าชุดเดียวกัน และมี text layer เดียวชื่อ <code>Value</code> (ค่าเริ่มต้น "กรอกข้อมูล") ทำหน้าที่เป็นทั้ง placeholder และค่าที่กรอกแล้ว</p>
+    <a href="https://www.figma.com/design/ot7blhADJw5X00gciy0N4a/MOF-HR?node-id=273-142">M1A-02</a></div>
+<div class="jump"><span>ในหัวข้อนี้</span><button type="button" data-j="found">รีวิวแล้วพบ</button><button type="button" data-j="fix">ต้องแก้</button><button type="button" data-j="bp">Best practice</button></div>
+</header>
+<section class="blk found" data-part="found"><h3>รีวิวแล้วพบ</h3>
+<p>Input และ Select ใช้ค่าชุดเดียวกัน และมี text layer เดียวชื่อ <code>Value</code> (ค่าเริ่มต้น "กรอกข้อมูล") ทำหน้าที่เป็นทั้ง placeholder และค่าที่กรอกแล้ว</p>
   <div class="tbl-wrap">
   <table>
     <thead><tr><th>state</th><th>สีตัวอักษรในช่อง</th><th>ขอบ</th><th>ข้อสังเกต</th></tr></thead>
@@ -454,9 +923,8 @@ footer{margin-top:56px;font-size:14px;color:var(--ink-2)}
     <li>Checkbox, Radio, Switch ไม่มี state invalid และ label ใน state disabled ได้ contrast 2.08:1</li>
     <li>Usability Test Plan งาน T2 ตั้งจุดสังเกตว่า "รู้ไหมว่าช่องสีเทาแก้ไม่ได้" แต่ตอนนี้ช่องที่แก้ได้และกรอกแล้วก็เป็นตัวอักษรสีเทา ผลทดสอบข้อนี้จะตีความไม่ได้</li>
   </ul>
-
-  <div class="lbl">ดูให้เห็นภาพ</div>
-  <div class="spec">
+<h4>ดูให้เห็นภาพ</h4>
+<div class="spec">
     <div class="cmp">
       <div class="pane">
         <span class="tag now">ตอนนี้</span>
@@ -477,47 +945,49 @@ footer{margin-top:56px;font-size:14px;color:var(--ink-2)}
       </div>
     </div>
   </div>
-  <p class="spec-cap">ฝั่งซ้ายใช้สีและขนาดจริงของ component ตอนนี้ สามช่องแรกสีเดียวกันทั้งที่สองช่องกรอกแล้ว ฝั่งขวาใช้ขนาดตามข้อ 1 และ 2 ด้วย</p>
-
-  <div class="lbl">ทำไมเป็นปัญหา</div>
-  <ul>
-    <li><b>ผู้ใช้กวาดตาหาช่องที่ยังไม่ได้กรอก</b> ก่อนกดส่งฟอร์ม คนจะมองหาช่องที่ยังว่าง ตัวอักษรสีเทาอ่อนเป็นภาษาภาพที่คนคุ้นว่า "ยังไม่มีค่า" หรือ "แก้ไม่ได้" ถ้าค่าที่กรอกแล้วเป็นสีเทาด้วย ผู้ใช้ต้องอ่านทีละช่อง</li>
-    <li><b>ค่าที่กรอกคือสิ่งสำคัญที่สุดในฟอร์ม</b> ตอนนี้ค่าที่กรอก (#62626A) จางกว่าป้ายชื่อช่อง (#434348) ลำดับความสำคัญกลับด้าน</li>
-    <li><b>disabled 1.37:1 อ่านไม่ออก</b> WCAG ยกเว้นเกณฑ์ contrast ให้ของที่ใช้งานไม่ได้ จึงไม่ถือว่าผิดเกณฑ์ แต่ถ้าค่าในช่องยังต้องอ่านได้ เช่น ข้อมูลที่ดึงมาและแก้ไม่ได้ ต้องใช้ read-only ไม่ใช่ disabled</li>
-    <li><b>ไม่มีเครื่องหมายบังคับกรอก</b> ผู้ใช้รู้ว่าช่องไหนต้องกรอกเมื่อกดส่งแล้วเจอ error ซึ่งช้าไปหนึ่งขั้น</li>
-  </ul>
-
-  <div class="lbl">แก้อย่างไร</div>
-  <ol>
+  <p class="spec-cap">ฝั่งซ้ายใช้สีและขนาดจริงของ component ตอนนี้ สามช่องแรกสีเดียวกันทั้งที่สองช่องกรอกแล้ว ฝั่งขวาใช้ขนาดตาม<a href="#type">หัวข้อ 6</a> และ <a href="#target">หัวข้อ 7</a> ด้วย</p>
+</section>
+<section class="blk fix" data-part="fix"><h3>ต้องแก้</h3>
+<ol>
     <li>ใน Input และ Select เพิ่ม property <code>filled</code> (false, true) ถ้า false ตัวอักษรใช้ <code>muted-foreground</code> ถ้า true ใช้ <code>foreground</code> อีกวิธีคือแยกเป็น text layer สองตัว Placeholder กับ Value แล้วสลับด้วย boolean</li>
     <li>ใน <code>state=hover</code> คลิก layer <code>Value</code> ลบ fill เดิมแล้วผูกตัวแปรใหม่ ทั้งใน Input และ Select</li>
     <li>เพิ่ม state <code>read-only</code>: ตัวอักษร <code>foreground</code> บนพื้น <code>secondary</code> (#F6F6F6) ได้ contrast 15.70:1</li>
     <li>ปรับ disabled ให้อ่านออก: ตัวอักษร gray/600 บนพื้น gray/100 ได้ 4.85:1</li>
     <li>เพิ่ม boolean <code>Required</code> แสดงดอกจันสี <code>destructive</code> หลังป้ายชื่อ และเพิ่มที่วาง icon หน้ากับหลังค่า</li>
-    <li>ให้ข้อความ error ใช้ Body Small (12px หลังแก้ข้อ 1) และเว้นระยะก่อนป้ายชื่อช่องถัดไปให้มากกว่าระยะจากป้ายชื่อถึงช่อง ข้อความ error จะได้ดูเป็นของช่องบน <span class="src">จากภาพ</span></li>
+    <li>ให้ข้อความ error ใช้ Body Small (12px หลังแก้<a href="#type">หัวข้อ 6</a>) และเว้นระยะก่อนป้ายชื่อช่องถัดไปให้มากกว่าระยะจากป้ายชื่อถึงช่อง ข้อความ error จะได้ดูเป็นของช่องบน <span class="src">จากภาพ</span></li>
     <li>เพิ่ม state invalid ให้ Checkbox, Radio Group/Item และ Switch</li>
     <li>บน M1A-02: ตั้ง 6 ช่องที่กรอกแล้วเป็น <code>filled=true</code> และเปลี่ยนสถานภาพสมรส วุฒิการศึกษา ตำแหน่ง เป็น Select</li>
   </ol>
-  <div class="done"><b>เสร็จเมื่อ</b> เปิด M1A-02 ที่ zoom 100% แล้วบอกได้ภายใน 3 วินาทีว่าช่องไหนว่าง กรอกแล้ว แก้ไม่ได้ หรือผิด</div>
+</section>
+<section class="blk bp" data-part="bp"><h3>Best practice</h3>
+<ul>
+      <li><b>ค่าที่กรอกแล้วเข้มที่สุดในช่อง</b> ใช้ <code>foreground</code> ส่วน placeholder จางกว่า และเป็นตัวอย่างของค่า ไม่ใช่คำว่า "กรอกข้อมูล"</li>
+      <li><b>แยก 5 สถานะให้ต่างกันด้วยตา</b> ว่าง · กรอกแล้ว · ผิด · อ่านได้แต่แก้ไม่ได้ (read-only) · ยังใช้ไม่ได้ (disabled) ผู้ใช้กวาดตาหาช่องที่ยังว่างก่อนกดส่ง</li>
+      <li><b>read-only กับ disabled ไม่ใช่อย่างเดียวกัน</b> ค่าที่ต้องอ่านได้ เช่น ข้อมูลที่ดึงมาและแก้ไม่ได้ ใช้ read-only WCAG ยกเว้นเกณฑ์ contrast ให้ของที่ disabled จึงไม่ผิดเกณฑ์ แต่ 1.37:1 อ่านไม่ออก</li>
+      <li><b>บอกช่องบังคับตั้งแต่ก่อนกรอก</b> ด้วยดอกจันหลังป้ายชื่อ ไม่รอให้ผู้ใช้เจอ error หลังกดส่ง</li>
+      <li><b>ข้อความ error อยู่ติดช่องของมัน</b> บอกวิธีแก้ และไม่เล็กกว่า 12px</li>
+      <li><b>ช่องเลือกและช่องวันที่ต้องหน้าตาต่างจากช่องพิมพ์</b> มี chevron หรือ icon ปฏิทินกำกับ</li>
+    </ul>
+</section>
+<div class="done"><b>เสร็จเมื่อ</b> เปิด M1A-02 ที่ zoom 100% แล้วบอกได้ภายใน 3 วินาทีว่าช่องไหนว่าง กรอกแล้ว แก้ไม่ได้ หรือผิด</div>
+<nav class="pager" aria-label="หัวข้อก่อนหน้าและถัดไป"><a class="prev" href="#target"><small>ก่อนหน้า</small>ปุ่มและพื้นที่กด</a><a class="next" href="#binding"><small>ถัดไป</small>หน้าจอใช้ของจากระบบ</a></nav>
 </section>
 
-<!-- ===================== P1 ===================== -->
-<div class="group-h"><h2 id="should">ควรแก้ในรอบเดียวกัน</h2><span class="pill p1">ข้อ 4–8</span></div>
-<p class="note">ข้อ 4 ต้องทำก่อนเปลี่ยนค่าในข้อ 1 ส่วนข้อ 8 ใช้เวลาไม่กี่นาที</p>
-
-<section class="finding p1" id="finding-4">
-  <div class="f-head"><div class="f-num">4</div><h3>หน้าจอ 5 ชุดยังไม่ผูก text style และระยะห่างกับระบบ</h3></div>
-  <div class="f-where">ดูในไฟล์:
+<section class="view" id="view-binding" data-view="binding">
+<header class="vh"><div class="kicker">Design System · หัวข้อ 9 จาก 14</div>
+<div class="vh-row"><h2 tabindex="-1">หน้าจอ 5 ชุดยังไม่ผูก text style และระยะห่างกับระบบ</h2><span class="pill p1">แก้รอบนี้</span></div>
+<p class="vh-sum">ชุด M1A ผูกครบและใช้เป็นแบบได้ อีก 5 ชุด (Journey 01–03, HRD, HRM) ผูกสีครบแล้ว แต่ข้อความและระยะห่างยังเป็นค่าที่พิมพ์เอง</p>
+<div class="f-where">ดูในไฟล์:
     <a href="https://www.figma.com/design/ot7blhADJw5X00gciy0N4a/MOF-HR?node-id=289-1162">M1A (ตัวอย่างที่ถูก)</a>
     <a href="https://www.figma.com/design/ot7blhADJw5X00gciy0N4a/MOF-HR?node-id=437-2186">Journey 01</a>
     <a href="https://www.figma.com/design/ot7blhADJw5X00gciy0N4a/MOF-HR?node-id=438-2547">Journey 02</a>
     <a href="https://www.figma.com/design/ot7blhADJw5X00gciy0N4a/MOF-HR?node-id=439-2940">Journey 03</a>
     <a href="https://www.figma.com/design/ot7blhADJw5X00gciy0N4a/MOF-HR?node-id=648-5497">HRD</a>
-    <a href="https://www.figma.com/design/ot7blhADJw5X00gciy0N4a/MOF-HR?node-id=685-7540">HRM</a>
-  </div>
-
-  <div class="lbl">พบอะไร</div>
-  <p>ตารางนี้นับเฉพาะ layer ที่วางเองบนหน้าจอ ไม่นับของที่อยู่ข้างใน component</p>
+    <a href="https://www.figma.com/design/ot7blhADJw5X00gciy0N4a/MOF-HR?node-id=685-7540">HRM</a></div>
+<div class="jump"><span>ในหัวข้อนี้</span><button type="button" data-j="found">รีวิวแล้วพบ</button><button type="button" data-j="fix">ต้องแก้</button><button type="button" data-j="bp">Best practice</button></div>
+</header>
+<section class="blk found" data-part="found"><h3>รีวิวแล้วพบ</h3>
+<p>ตารางนี้นับเฉพาะ layer ที่วางเองบนหน้าจอ ไม่นับของที่อยู่ข้างใน component</p>
   <div class="tbl-wrap">
   <table>
     <thead><tr><th>ชุดหน้าจอ</th><th class="num">ข้อความใช้ text style</th><th class="num">gap ผูก token</th><th class="num">padding ผูก token</th><th class="num">radius ผูก token</th><th class="num">สีผูก token</th></tr></thead>
@@ -547,16 +1017,9 @@ footer{margin-top:56px;font-size:14px;color:var(--ink-2)}
     </tbody>
   </table>
   </div>
-
-  <div class="lbl">ทำไมเป็นปัญหา</div>
-  <ul>
-    <li><b>แก้ที่ต้นทางแล้วจอไม่เปลี่ยนตาม</b> เมื่อเปลี่ยนขนาดตัวอักษรตามข้อ 1 จอ M1A จะเปลี่ยนทั้งหมด แต่ข้อความ 2,298 ชิ้นในอีก 5 ชุดจะค้างที่ขนาดเดิม ขณะที่ข้อความในปุ่ม badge และเมนู (ซึ่งเป็น component) ขยาย จอเดียวกันจะมีสองสเกลปนกัน</li>
-    <li><b>Design System มีค่าเมื่อจอใช้มันจริง</b> ค่าที่พิมพ์เองคือจุดที่ dev ต้องเดาว่าตั้งใจหรือพลาด เช่น gap 6px ควรเป็น 4 หรือ 8</li>
-    <li><b>ขัดกับกติกาของไฟล์</b> checklist ใน Governance เขียนว่า "สี ระยะ มุม ผูก Semantic token ครบ"</li>
-  </ul>
-
-  <div class="lbl">แก้อย่างไร</div>
-  <ol>
+</section>
+<section class="blk fix" data-part="fix"><h3>ต้องแก้</h3>
+<ol>
     <li><b>ทำทีละชุด เริ่มจาก text style</b> เลือกข้อความ 1 ชิ้น แล้วใช้เมนู Edit → Select all with same font เพื่อเลือกข้อความที่ขนาดและน้ำหนักเดียวกันทั้งชุด จากนั้นใส่ text style ตามตารางด้านล่าง</li>
     <li>ขนาดนอก scale (18, 22, 24, 26, 30) ให้ปัดเข้า text style ที่ใกล้ที่สุด</li>
     <li><b>ระยะห่าง</b> เลือก frame แล้วผูก gap และ padding กับ <code>spacing/*</code> ค่านอก scale ให้ตัดสินใจทีละกลุ่ม: 6 เป็น 4 หรือ 8, 10 เป็น 8 หรือ 12</li>
@@ -576,20 +1039,32 @@ footer{margin-top:56px;font-size:14px;color:var(--ink-2)}
     </tbody>
   </table>
   </div>
-  <div class="done"><b>เสร็จเมื่อ</b> ตัวเลขของทุกชุดใกล้เคียงกับ M1A: ข้อความใช้ text style ครบ และ gap กับ padding ผูก token เกิน 90%</div>
+</section>
+<section class="blk bp" data-part="bp"><h3>Best practice</h3>
+<ul>
+      <li><b>ข้อความทุกชิ้นบนจอใช้ text style ระยะและมุมใช้ token</b> เมื่อแก้ค่าที่ต้นทาง ทุกจอจะเปลี่ยนตาม ค่าที่พิมพ์เองคือจุดที่ dev ต้องเดาว่าตั้งใจหรือพลาด เช่น gap 6px ควรเป็น 4 หรือ 8</li>
+      <li><b>ของที่มีใน Library ใช้ instance เสมอ</b> ไม่ประกอบใหม่บนหน้าจอ</li>
+      <li><b>ของที่ใช้ซ้ำตั้งแต่ 2 จอ เสนอเข้า Library</b> ตามขั้นตอนใน Governance ของไฟล์</li>
+      <li><b>ใช้ checklist ใน Governance ก่อนถือว่าจอเสร็จ</b> ข้อ "สี ระยะ มุม ผูก Semantic token ครบ" จอชุด M1A ทำครบแล้ว ใช้เป็นแบบได้</li>
+    </ul>
+</section>
+<div class="done"><b>เสร็จเมื่อ</b> ตัวเลขของทุกชุดใกล้เคียงกับ M1A: ข้อความใช้ text style ครบ และ gap กับ padding ผูก token เกิน 90%</div>
+<nav class="pager" aria-label="หัวข้อก่อนหน้าและถัดไป"><a class="prev" href="#form"><small>ก่อนหน้า</small>ช่องกรอก</a><a class="next" href="#button"><small>ถัดไป</small>ปุ่ม</a></nav>
 </section>
 
-<section class="finding p1" id="finding-5">
-  <div class="f-head"><div class="f-num">5</div><h3>ปุ่ม: ลำดับความสำคัญยังไม่ชัด</h3></div>
-  <div class="f-where">ดูในไฟล์:
+<section class="view" id="view-button" data-view="button">
+<header class="vh"><div class="kicker">Design System · หัวข้อ 10 จาก 14</div>
+<div class="vh-row"><h2 tabindex="-1">ปุ่ม: ลำดับความสำคัญยังไม่ชัด และ icon หลุดสี 3 ปุ่ม</h2><span class="pill p1">แก้รอบนี้</span></div>
+<p class="vh-sum">ปุ่มยกเลิกเด่นกว่าปุ่มบันทึกร่าง และ icon มองไม่เห็นใน 3 ปุ่ม</p>
+<div class="f-where">ดูในไฟล์:
     <a href="https://www.figma.com/design/ot7blhADJw5X00gciy0N4a/MOF-HR?node-id=250-376">Button/default</a>
     <a href="https://www.figma.com/design/ot7blhADJw5X00gciy0N4a/MOF-HR?node-id=273-142">M1A-02 แถบล่าง</a>
     <a href="https://www.figma.com/design/ot7blhADJw5X00gciy0N4a/MOF-HR?node-id=274-386">M1A-04</a>
-    <a href="https://www.figma.com/design/ot7blhADJw5X00gciy0N4a/MOF-HR?node-id=329-1892">M1A-04c</a>
-  </div>
-
-  <div class="lbl">พบอะไร</div>
-  <ul>
+    <a href="https://www.figma.com/design/ot7blhADJw5X00gciy0N4a/MOF-HR?node-id=329-1892">M1A-04c</a></div>
+<div class="jump"><span>ในหัวข้อนี้</span><button type="button" data-j="found">รีวิวแล้วพบ</button><button type="button" data-j="fix">ต้องแก้</button><button type="button" data-j="bp">Best practice</button></div>
+</header>
+<section class="blk found" data-part="found"><h3>รีวิวแล้วพบ</h3>
+<ul>
     <li>Button มี 7 <code>variant</code>: หกแบบเป็นสีทึบ (default, neutral, success, warning, destructive, info) และ secondary ที่เป็นพื้นเทาอ่อนมีขอบ ยังไม่มีแบบไม่มีพื้น (ghost) แบบลิงก์ แบบ icon อย่างเดียว และ state loading</li>
     <li>การใช้จริงบน 34 จอ จากปุ่ม 84 ปุ่ม:</li>
   </ul>
@@ -609,9 +1084,15 @@ footer{margin-top:56px;font-size:14px;color:var(--ink-2)}
     <li><b>ทิศทางของ state ไม่ตรงกัน</b> primary สว่างขึ้นตอน hover แล้วเข้มลงตอน active · warning สว่างขึ้นทั้งสองขั้น · สีที่เหลือเข้มลงทั้งสองขั้น</li>
     <li>state disabled มีคู่กับ <code>variant=default</code> เท่านั้น (ชุดละ 29 variant = 7 × 4 + 1)</li>
   </ul>
-
-  <div class="lbl">ดูให้เห็นภาพ</div>
-  <div class="spec">
+  <ul>
+    <li><b>Icon มองไม่เห็นใน 3 ปุ่ม</b> ตัว component ถูกต้อง แต่ 3 ปุ่มบนหน้าจอมี override ที่เส้นของ icon เป็น <code>foreground</code> #1C1C21 บนพื้น <code>primary</code> #151787 ได้ contrast 1.22:1:
+      <a href="https://www.figma.com/design/ot7blhADJw5X00gciy0N4a/MOF-HR?node-id=272-61">เปิดเคสใหม่ (M1A-01)</a> ·
+      <a href="https://www.figma.com/design/ot7blhADJw5X00gciy0N4a/MOF-HR?node-id=329-2070">เปิดเคสใหม่ (M1A-01b)</a> ·
+      <a href="https://www.figma.com/design/ot7blhADJw5X00gciy0N4a/MOF-HR?node-id=438-2805">บันทึกและสร้าง Profile กลาง (J02-1)</a>
+      ปุ่มหลักที่มี icon อีก 27 ปุ่มถูกต้อง</li>
+  </ul>
+<h4>ดูให้เห็นภาพ</h4>
+<div class="spec">
     <div class="cmp one">
       <div class="pane">
         <span class="tag now">ตอนนี้ · แถบล่างของ M1A-02</span>
@@ -644,36 +1125,117 @@ footer{margin-top:56px;font-size:14px;color:var(--ink-2)}
     </div>
   </div>
   <p class="spec-cap">สองช่องกลางของแถบสีแทบแยกกันไม่ออก ช่องขวาสุดเป็นตัวอย่างแนวทาง ไม่ใช่ค่าที่กำหนดตายตัว</p>
-
-  <div class="lbl">ทำไมเป็นปัญหา</div>
-  <ul>
-    <li><b>ปุ่มทึบทุกปุ่มแย่งกันเด่น</b> หนึ่งจอควรมีปุ่มหลักหนึ่งปุ่ม ผู้ใช้จะได้รู้ทันทีว่าขั้นต่อไปคืออะไร เมื่อปุ่มรองเป็นสีทึบด้วย ปุ่มหลักจะเด่นน้อยลง</li>
-    <li><b>เทาทึบอ่านเป็นปุ่มที่กดไม่ได้</b> ปุ่ม neutral (#73737D) ใกล้เคียงกับภาพจำของปุ่ม disabled</li>
-    <li><b>การกระทำเดียวกันควรหน้าตาเดียวกัน</b> ถ้าปุ่มรับรองเป็นสีกรมท่าในจอหนึ่งและสีเขียวในอีกจอ ผู้ใช้ต้องอ่านข้อความใหม่ทุกครั้ง</li>
-    <li><b>hover ควรบอกว่า "ยังเป็นปุ่มเดิม"</b> ถ้าสีเปลี่ยนไปเหมือนปุ่มอีกประเภท ผู้ใช้จะสับสนว่าปุ่มเปลี่ยนความหมาย</li>
-  </ul>
-
-  <div class="lbl">แก้อย่างไร</div>
-  <ol>
+<div class="spec">
+    <div class="cmp">
+      <div class="pane">
+        <span class="tag now">ตอนนี้</span><br>
+        <span class="fx-btn" style="height:34px;font-size:10px;background:#151787;color:#FFFFFF"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#1C1C21" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M5 12h14M12 5v14"/></svg>เปิดเคสใหม่</span>
+      </div>
+      <div class="pane">
+        <span class="tag next">หลัง reset</span><br>
+        <span class="fx-btn" style="height:34px;font-size:10px;background:#151787;color:#FFFFFF"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M5 12h14M12 5v14"/></svg>เปิดเคสใหม่</span>
+      </div>
+    </div>
+  </div>
+  <p class="spec-cap">ปุ่มซ้ายคือสีของ icon ตอนนี้ใน 3 ปุ่มนั้น ปุ่มขวาคือหลัง reset</p>
+</section>
+<section class="blk fix" data-part="fix"><h3>ต้องแก้</h3>
+<ol>
     <li>กำหนดระดับของปุ่มให้เหลือ 4 แบบ: หลัก (default) รอง (secondary มีขอบ) ไม่มีพื้น (ghost ตัวใหม่) และ destructive</li>
     <li>ตัด warning และ info แบบทึบที่ยังไม่มีจอไหนใช้ และเลิกใช้ neutral ส่วน success ถ้าจะเก็บ ให้เขียนกติกาใน Usage Guidelines ว่าใช้กับปุ่มยืนยันขั้นสุดท้ายที่ย้อนไม่ได้เท่านั้น</li>
     <li>เปลี่ยนปุ่ม "ยกเลิก" เป็น ghost</li>
-    <li>ใช้กติกาเดียว: hover เข้มขึ้น 1 ขั้น active เข้มขึ้น 2 ขั้น และแก้ warning ให้ตาม ข้อยกเว้นเดียวคือ primary ซึ่งเข้มจนขั้นที่เข้มกว่าแทบมองไม่ออก ให้ hover สว่างขึ้นเพียงเล็กน้อย (ประมาณ <code>primary</code> ที่ 90%) แล้วเขียนข้อยกเว้นนี้ไว้ใน Usage Guidelines (ดูข้อ 7)</li>
+    <li>ใช้กติกาเดียว: hover เข้มขึ้น 1 ขั้น active เข้มขึ้น 2 ขั้น และแก้ warning ให้ตาม ข้อยกเว้นเดียวคือ primary ซึ่งเข้มจนขั้นที่เข้มกว่าแทบมองไม่ออก ให้ hover สว่างขึ้นเพียงเล็กน้อย (ประมาณ <code>primary</code> ที่ 90%) แล้วเขียนข้อยกเว้นนี้ไว้ใน Usage Guidelines (ดู<a href="#token">หัวข้อ 11</a>)</li>
     <li>เพิ่ม state loading สำหรับปุ่มส่งและบันทึก และ property สำหรับปุ่ม icon อย่างเดียว</li>
     <li>แก้ 2 จุดที่ปุ่มเดียวกันใช้คนละสี ให้ตรงกันทั้งเดสก์ท็อปและมือถือ</li>
+  <li>Reset สี icon ของ 3 ปุ่ม: คลิกเข้าไปที่ layer icon ในปุ่ม แล้วคลิกขวาเลือก Reset all changes วิธีเช็กคือเลือกปุ่มแล้วดูแผง Selection colors ปุ่มหลักต้องมีแค่ <code>primary</code> กับ <code>primary-foreground</code> ใน Journey 02 มีปุ่ม secondary อีก 1 ปุ่มที่ icon เป็น <code>foreground</code> ควร reset ด้วย</li>
   </ol>
-  <div class="done"><b>เสร็จเมื่อ</b> ทุกจอมีปุ่มสีทึบไม่เกิน 1 ปุ่ม ปุ่มยกเลิกไม่ใช่ปุ่มทึบ และสี hover ของปุ่มหลักไม่ซ้ำกับสี info</div>
+</section>
+<section class="blk bp" data-part="bp"><h3>Best practice</h3>
+<ul>
+      <li><b>หนึ่งจอมีปุ่มหลักสีทึบปุ่มเดียว</b> ปุ่มรองมีขอบ ปุ่มที่ทิ้งงานหรือถอยกลับไม่มีพื้น ผู้ใช้จะรู้ทันทีว่าขั้นต่อไปคืออะไร</li>
+      <li><b>การกระทำเดียวกันใช้ปุ่มแบบเดียวกันทุกจอ</b> ทั้งเดสก์ท็อปและมือถือ</li>
+      <li><b>สีเขียวและสีแดงสงวนไว้ให้ความหมาย</b> เช่น ยืนยันขั้นสุดท้ายที่ย้อนไม่ได้ หรือการลบ ส่วนสีเทาทึบอ่านเป็นปุ่มที่กดไม่ได้</li>
+      <li><b>hover และ active เปลี่ยนไปทางเดียวกันทุกสี</b> และยังดูเป็นปุ่มเดิม ไม่กลายเป็นสีของปุ่มอีกประเภท</li>
+      <li><b>icon ในปุ่มใช้สีเดียวกับข้อความ และไม่แก้สีใน instance</b> ถ้าต้องแก้ แปลว่า component ยังขาด variant</li>
+      <li><b>ปุ่มที่ต้องรอผล มี state loading</b></li>
+    </ul>
+</section>
+<div class="done"><b>เสร็จเมื่อ</b> ทุกจอมีปุ่มสีทึบไม่เกิน 1 ปุ่ม ปุ่มยกเลิกไม่ใช่ปุ่มทึบ สี hover ของปุ่มหลักไม่ซ้ำกับสี info และ Selection colors ของปุ่มหลักไม่มี <code>foreground</code></div>
+<nav class="pager" aria-label="หัวข้อก่อนหน้าและถัดไป"><a class="prev" href="#binding"><small>ก่อนหน้า</small>หน้าจอใช้ของจากระบบ</a><a class="next" href="#token"><small>ถัดไป</small>สีและ token</a></nav>
 </section>
 
-<section class="finding p1" id="finding-6">
-  <div class="f-head"><div class="f-num">6</div><h3>Component ที่งานฟอร์มต้องใช้แต่ยังไม่มี</h3></div>
-  <div class="f-where">ดูในไฟล์:
-    <a href="https://www.figma.com/design/ot7blhADJw5X00gciy0N4a/MOF-HR?node-id=273-142">M1A-02</a>
-    <a href="https://www.figma.com/design/ot7blhADJw5X00gciy0N4a/MOF-HR?node-id=330-367">Heuristic Evaluation</a>
+<section class="view" id="view-token" data-view="token">
+<header class="vh"><div class="kicker">Design System · หัวข้อ 11 จาก 14</div>
+<div class="vh-row"><h2 tabindex="-1">สีและ token: บางตัวชื่อหรือค่าชวนให้ใช้ผิด</h2><span class="pill p1">แก้รอบนี้</span></div>
+<p class="vh-sum">มี 6 token เช่น สี hover ของปุ่มหลักที่แทบเป็นสีเดียวกับ info และคู่ muted กับ muted-foreground ที่ได้ contrast 3.99:1</p>
+<div class="f-where">ดูในไฟล์: Local variables ชุด Semantic
+    <a href="https://www.figma.com/design/ot7blhADJw5X00gciy0N4a/MOF-HR?node-id=93-42">คู่มือ 1.1 สี</a></div>
+<div class="jump"><span>ในหัวข้อนี้</span><button type="button" data-j="found">รีวิวแล้วพบ</button><button type="button" data-j="fix">ต้องแก้</button><button type="button" data-j="bp">Best practice</button></div>
+</header>
+<section class="blk found" data-part="found"><h3>รีวิวแล้วพบ</h3>
+<div class="tbl-wrap">
+  <table>
+    <thead><tr><th>Token</th><th>ค่าตอนนี้</th><th>ปัญหา</th><th>แนะนำ</th></tr></thead>
+    <tbody>
+      <tr><td><code>muted</code> คู่กับ <code>muted-foreground</code></td><td>#D1D1DB กับ #62626A</td><td>contrast 3.99:1 ต่ำกว่า 4.5 ชื่อบอกว่าเป็นคู่กัน dev จะวางข้อความทับ</td><td>เปลี่ยน <code>muted</code> เป็น gray/100 (4.85:1) หรือ gray/75 (5.59:1) และตั้ง token แยกสำหรับพื้น disabled</td></tr>
+      <tr><td><code>border-muted</code></td><td>gray/400 #B3B3BD</td><td>เข้มกว่า <code>border</code> (gray/100 #E6E6E8) ชื่อกลับด้านกับค่า</td><td>เปลี่ยนชื่อ หรือสลับค่าให้ muted อ่อนกว่า</td></tr>
+      <tr><td><code>primary-hover</code></td><td>navy/400 #6768B1</td><td>แทบเป็นสีเดียวกับ <code>info</code> #6B6CA1</td><td>ใช้สีที่ใกล้ primary กว่านี้ เช่น primary ที่ 90% (#2C2E93)</td></tr>
+      <tr><td><code>info</code></td><td>indigo/600 #6B6CA1</td><td>อยู่โทนเดียวกับ primary และ accent แถบ info จึงดูคล้ายของที่ถูกเลือก</td><td>ขยับเฉดของ info ให้ห่างจากสีแบรนด์ หรือยุบรวมกับ accent</td></tr>
+      <tr><td><code>warning-hover</code> · <code>warning-active</code></td><td>amber/400 · amber/300</td><td>สว่างขึ้น สวนทางกับสีอื่นที่เข้มลง</td><td>ให้เข้มขึ้นทางเดียวกัน</td></tr>
+      <tr><td><code>background</code> กับ <code>secondary</code></td><td>#F7F7F7 กับ #F6F6F6</td><td>ต่างกัน 1 ระดับ ตามองไม่เห็น ปุ่ม secondary บนพื้นหน้าจอเหลือแค่ขอบ</td><td>ให้ห่างกันอย่างน้อยเท่า gray/100</td></tr>
+    </tbody>
+  </table>
   </div>
-
-  <div class="lbl">พบอะไร</div>
   <ul>
+    <li>Primitive ซ้ำค่า: navy/100 เท่ากับ indigo/200 (#C5C5E1) และ navy/200 เท่ากับ indigo/300 (#B2B2D7)</li>
+    <li>ชุด navy กระโดดจาก 400 (#6768B1) ไป 500 (#151787) และตั้งแต่ 500 ขึ้นไปเข้มจนแยกกันยาก จึงหาสี hover กับ active ที่พอดีไม่ได้ เป็นต้นเหตุของ<a href="#button">หัวข้อ 10</a></li>
+  </ul>
+<h4>ดูให้เห็นภาพ</h4>
+<div class="spec">
+    <div class="sw">
+      <div style="background:#D1D1DB;color:#62626A">ข้อความรองบนพื้น muted<br><code>muted</code> ตอนนี้ · 3.99:1</div>
+      <div style="background:#E6E6E8;color:#62626A">ข้อความรองบนพื้น muted<br>gray/100 · 4.85:1</div>
+      <div style="background:#F6F6F6;color:#62626A">ข้อความรองบนพื้น muted<br>gray/75 · 5.59:1</div>
+    </div>
+    <div class="sw" style="margin-top:10px">
+      <div style="background:#FFFFFF;border:2px solid #E6E6E8"><code>border</code><br>#E6E6E8</div>
+      <div style="background:#FFFFFF;border:2px solid #B3B3BD"><code>border-muted</code><br>#B3B3BD เข้มกว่าตัวปกติ</div>
+      <div style="background:#FFFFFF;border:2px solid #73737D"><code>border-strong</code><br>#73737D</div>
+    </div>
+  </div>
+</section>
+<section class="blk fix" data-part="fix"><h3>ต้องแก้</h3>
+<ol>
+    <li>แก้ตามคอลัมน์ "แนะนำ" ในตาราง เริ่มจาก <code>muted</code> เพราะกระทบ state disabled ของ Input, Select และ Button</li>
+    <li>เพิ่มขั้นสีในชุด navy ระหว่าง 400 กับ 500 โดยให้ใกล้ 500 แล้วชี้ <code>primary-hover</code> ไปที่ขั้นนั้น</li>
+    <li>ลบ primitive ที่ซ้ำค่า หรือทำให้สองชุดต่างกันจริง</li>
+    <li>หลังแก้ ให้ตรวจ contrast ของทุกคู่ foreground กับพื้นอีกครั้ง</li>
+  </ol>
+</section>
+<section class="blk bp" data-part="bp"><h3>Best practice</h3>
+<ul>
+      <li><b>ชื่อ token คือคำสั่งถึง dev</b> คนที่ไม่ได้เปิด Figma จะเลือก token จากชื่อ ค่าจึงต้องตรงกับชื่อ: muted อ่อนกว่าปกติ strong เข้มกว่าปกติ</li>
+      <li><b>token ที่ชื่อเป็นคู่กันต้องผ่าน 4.5:1</b> เช่น <code>muted</code> กับ <code>muted-foreground</code></li>
+      <li><b>สองสีที่ความหมายต่างกันต้องแยกออกด้วยตา</b> เช่น สี hover ของปุ่มหลักกับสี info</li>
+      <li><b>ขั้นสีของ primitive ไล่สม่ำเสมอ และไม่มีค่าซ้ำ</b></li>
+      <li><b>ชื่อที่ยืมจาก shadcn มีความหมายติดมาด้วย</b> component สำเร็จรูปของ shadcn ใช้ <code>muted</code> เป็นพื้นอ่อน ถ้าค่าในระบบนี้เป็นเทาเข้ม ของพวกนั้นจะเข้มตาม</li>
+    </ul>
+</section>
+<div class="done"><b>เสร็จเมื่อ</b> ทุกคู่ที่ชื่อเป็น foreground กับพื้นได้ 4.5:1 ขึ้นไป และชื่อ token เรียงตรงกับความเข้มของค่า</div>
+<nav class="pager" aria-label="หัวข้อก่อนหน้าและถัดไป"><a class="prev" href="#button"><small>ก่อนหน้า</small>ปุ่ม</a><a class="next" href="#missing"><small>ถัดไป</small>Component ที่ยังขาด</a></nav>
+</section>
+
+<section class="view" id="view-missing" data-view="missing">
+<header class="vh"><div class="kicker">Design System · หัวข้อ 12 จาก 14</div>
+<div class="vh-row"><h2 tabindex="-1">Component ที่งานฟอร์มต้องใช้แต่ยังไม่มี</h2><span class="pill p1">แก้รอบนี้</span></div>
+<p class="vh-sum">มี Select แล้ว ยังขาด Date Picker และอีก 7 ตัว</p>
+<div class="f-where">ดูในไฟล์:
+    <a href="https://www.figma.com/design/ot7blhADJw5X00gciy0N4a/MOF-HR?node-id=273-142">M1A-02</a>
+    <a href="https://www.figma.com/design/ot7blhADJw5X00gciy0N4a/MOF-HR?node-id=330-367">Heuristic Evaluation</a></div>
+<div class="jump"><span>ในหัวข้อนี้</span><button type="button" data-j="found">รีวิวแล้วพบ</button><button type="button" data-j="fix">ต้องแก้</button><button type="button" data-j="bp">Best practice</button></div>
+</header>
+<section class="blk found" data-part="found"><h3>รีวิวแล้วพบ</h3>
+<ul>
     <li>v3.2.0 และ v3.3.0 (9 ธ.ค.) เพิ่ม Select, Filter Chip, Segmented Control, Progress Bar, Progress Ring, Timeline Entry, Queue Item, Candidate Card, Empty State และ Next Step แล้ว</li>
     <li>ที่ยังไม่มี เรียงตามความจำเป็น:</li>
   </ul>
@@ -695,130 +1257,39 @@ footer{margin-top:56px;font-size:14px;color:var(--ink-2)}
     <li>M1A-02 ยังไม่ได้เปลี่ยนมาใช้ Select ที่เพิ่งเพิ่ม: สถานภาพสมรส วุฒิการศึกษา และตำแหน่ง ยังเป็น Input</li>
     <li>Component ใหม่ใน v3.2.0–3.3.0 มีข้อความ 42 ชิ้นที่ไม่ได้ใช้ text style (Timeline Entry 15, Chart/Legend Item 7, Queue Item 4, Next Step 4 และอื่น ๆ) ซึ่งไม่ผ่าน checklist ของ Governance</li>
   </ul>
-
-  <div class="lbl">ทำไมเป็นปัญหา</div>
-  <ul>
-    <li><b>ผู้ใช้ไม่รู้ว่าช่องไหนพิมพ์ ช่องไหนเลือก</b> เมื่อช่องเลือกและช่องวันที่หน้าตาเหมือนช่องพิมพ์ ผู้ใช้จะพิมพ์ค่าที่ระบบไม่รับ เช่น วันที่ผิดรูปแบบ หรือสับสน พ.ศ. กับ ค.ศ.</li>
-    <li><b>ของที่ไม่มีใน Library จะถูกประกอบมือซ้ำทุกจอ</b> และแต่ละจอจะออกมาไม่เหมือนกัน</li>
-  </ul>
-
-  <div class="lbl">แก้อย่างไร</div>
-  <ol>
+</section>
+<section class="blk fix" data-part="fix"><h3>ต้องแก้</h3>
+<ol>
     <li>ทำ Date Picker ก่อน เพราะเป็นข้อที่ Heuristic Evaluation เปิดค้างไว้ และฟอร์ม HR มีวันที่เกือบทุกจอ</li>
     <li>เพิ่มรายการตัวเลือกให้ Select แล้วเปลี่ยน 3 ช่องใน M1A-02</li>
     <li>ทำ Textarea, File Upload, Breadcrumb, Tooltip ตามลำดับ</li>
     <li>ใส่ text style ให้ข้อความ 42 ชิ้นใน component ใหม่ และใช้ checklist ใน Governance ทุกครั้งก่อนย้ายของเข้าหน้า Components</li>
   </ol>
-  <div class="done"><b>เสร็จเมื่อ</b> M1A-02 ไม่มี Input ที่ทำหน้าที่แทน Select หรือ Date Picker</div>
+</section>
+<section class="blk bp" data-part="bp"><h3>Best practice</h3>
+<ul>
+      <li><b>ชนิดของข้อมูลกำหนดชนิดของช่อง</b> เลือกจากรายการใช้ Select วันที่ใช้ Date Picker ข้อความยาวใช้ Textarea ถ้าทุกช่องหน้าตาเหมือนช่องพิมพ์ ผู้ใช้จะพิมพ์ค่าที่ระบบไม่รับ</li>
+      <li><b>ของที่ฟอร์มต้องใช้ อยู่ใน Library ก่อนเริ่มวาดจอ</b> ของที่ไม่มีจะถูกประกอบมือซ้ำทุกจอ และออกมาไม่เหมือนกัน</li>
+      <li><b>component ใหม่ผ่าน checklist ก่อนย้ายเข้าหน้า Components</b> ครบ text style ครบ token ครบ state และมีคำอธิบาย</li>
+    </ul>
+</section>
+<div class="done"><b>เสร็จเมื่อ</b> M1A-02 ไม่มี Input ที่ทำหน้าที่แทน Select หรือ Date Picker</div>
+<nav class="pager" aria-label="หัวข้อก่อนหน้าและถัดไป"><a class="prev" href="#token"><small>ก่อนหน้า</small>สีและ token</a><a class="next" href="#docs-accuracy"><small>ถัดไป</small>เอกสารในไฟล์</a></nav>
 </section>
 
-<section class="finding p1" id="finding-7">
-  <div class="f-head"><div class="f-num">7</div><h3>Semantic token บางตัวชื่อหรือค่าชวนให้ใช้ผิด</h3></div>
-  <div class="f-where">ดูในไฟล์: Local variables ชุด Semantic
-    <a href="https://www.figma.com/design/ot7blhADJw5X00gciy0N4a/MOF-HR?node-id=93-42">คู่มือ 1.1 สี</a>
-  </div>
-
-  <div class="lbl">พบอะไร</div>
-  <div class="tbl-wrap">
-  <table>
-    <thead><tr><th>Token</th><th>ค่าตอนนี้</th><th>ปัญหา</th><th>แนะนำ</th></tr></thead>
-    <tbody>
-      <tr><td><code>muted</code> คู่กับ <code>muted-foreground</code></td><td>#D1D1DB กับ #62626A</td><td>contrast 3.99:1 ต่ำกว่า 4.5 ชื่อบอกว่าเป็นคู่กัน dev จะวางข้อความทับ</td><td>เปลี่ยน <code>muted</code> เป็น gray/100 (4.85:1) หรือ gray/75 (5.59:1) และตั้ง token แยกสำหรับพื้น disabled</td></tr>
-      <tr><td><code>border-muted</code></td><td>gray/400 #B3B3BD</td><td>เข้มกว่า <code>border</code> (gray/100 #E6E6E8) ชื่อกลับด้านกับค่า</td><td>เปลี่ยนชื่อ หรือสลับค่าให้ muted อ่อนกว่า</td></tr>
-      <tr><td><code>primary-hover</code></td><td>navy/400 #6768B1</td><td>แทบเป็นสีเดียวกับ <code>info</code> #6B6CA1</td><td>ใช้สีที่ใกล้ primary กว่านี้ เช่น primary ที่ 90% (#2C2E93)</td></tr>
-      <tr><td><code>info</code></td><td>indigo/600 #6B6CA1</td><td>อยู่โทนเดียวกับ primary และ accent แถบ info จึงดูคล้ายของที่ถูกเลือก</td><td>ขยับเฉดของ info ให้ห่างจากสีแบรนด์ หรือยุบรวมกับ accent</td></tr>
-      <tr><td><code>warning-hover</code> · <code>warning-active</code></td><td>amber/400 · amber/300</td><td>สว่างขึ้น สวนทางกับสีอื่นที่เข้มลง</td><td>ให้เข้มขึ้นทางเดียวกัน</td></tr>
-      <tr><td><code>background</code> กับ <code>secondary</code></td><td>#F7F7F7 กับ #F6F6F6</td><td>ต่างกัน 1 ระดับ ตามองไม่เห็น ปุ่ม secondary บนพื้นหน้าจอเหลือแค่ขอบ</td><td>ให้ห่างกันอย่างน้อยเท่า gray/100</td></tr>
-    </tbody>
-  </table>
-  </div>
-  <ul>
-    <li>Primitive ซ้ำค่า: navy/100 เท่ากับ indigo/200 (#C5C5E1) และ navy/200 เท่ากับ indigo/300 (#B2B2D7)</li>
-    <li>ชุด navy กระโดดจาก 400 (#6768B1) ไป 500 (#151787) และตั้งแต่ 500 ขึ้นไปเข้มจนแยกกันยาก จึงหาสี hover กับ active ที่พอดีไม่ได้ เป็นต้นเหตุของข้อ 5</li>
-  </ul>
-
-  <div class="lbl">ดูให้เห็นภาพ</div>
-  <div class="spec">
-    <div class="sw">
-      <div style="background:#D1D1DB;color:#62626A">ข้อความรองบนพื้น muted<br><code>muted</code> ตอนนี้ · 3.99:1</div>
-      <div style="background:#E6E6E8;color:#62626A">ข้อความรองบนพื้น muted<br>gray/100 · 4.85:1</div>
-      <div style="background:#F6F6F6;color:#62626A">ข้อความรองบนพื้น muted<br>gray/75 · 5.59:1</div>
-    </div>
-    <div class="sw" style="margin-top:10px">
-      <div style="background:#FFFFFF;border:2px solid #E6E6E8"><code>border</code><br>#E6E6E8</div>
-      <div style="background:#FFFFFF;border:2px solid #B3B3BD"><code>border-muted</code><br>#B3B3BD เข้มกว่าตัวปกติ</div>
-      <div style="background:#FFFFFF;border:2px solid #73737D"><code>border-strong</code><br>#73737D</div>
-    </div>
-  </div>
-
-  <div class="lbl">ทำไมเป็นปัญหา</div>
-  <ul>
-    <li><b>ชื่อ token คือคำสั่งถึง dev</b> คนที่ไม่ได้เปิด Figma จะเลือก token จากชื่อ ถ้า <code>muted</code> ไม่ได้อ่อน หรือคู่ foreground กับพื้นไม่ผ่าน contrast ของที่สร้างตามชื่อจะออกมาผิดโดยไม่มีใครตั้งใจ</li>
-    <li><b>ชื่อตาม shadcn มีความหมายติดมาด้วย</b> component สำเร็จรูปของ shadcn ใช้ <code>muted</code> เป็นพื้นอ่อนของหลายตัว ถ้าค่าในระบบนี้เป็นเทาเข้ม ของพวกนั้นจะเข้มตามทันที</li>
-  </ul>
-
-  <div class="lbl">แก้อย่างไร</div>
-  <ol>
-    <li>แก้ตามคอลัมน์ "แนะนำ" ในตาราง เริ่มจาก <code>muted</code> เพราะกระทบ state disabled ของ Input, Select และ Button</li>
-    <li>เพิ่มขั้นสีในชุด navy ระหว่าง 400 กับ 500 โดยให้ใกล้ 500 แล้วชี้ <code>primary-hover</code> ไปที่ขั้นนั้น</li>
-    <li>ลบ primitive ที่ซ้ำค่า หรือทำให้สองชุดต่างกันจริง</li>
-    <li>หลังแก้ ให้ตรวจ contrast ของทุกคู่ foreground กับพื้นอีกครั้ง</li>
-  </ol>
-  <div class="done"><b>เสร็จเมื่อ</b> ทุกคู่ที่ชื่อเป็น foreground กับพื้นได้ 4.5:1 ขึ้นไป และชื่อ token เรียงตรงกับความเข้มของค่า</div>
-</section>
-
-<section class="finding p1" id="finding-8">
-  <div class="f-head"><div class="f-num">8</div><h3>Icon มองไม่เห็นในปุ่มสีกรมท่า 3 ปุ่ม</h3></div>
-  <div class="f-where">ดูในไฟล์:
-    <a href="https://www.figma.com/design/ot7blhADJw5X00gciy0N4a/MOF-HR?node-id=272-61">เปิดเคสใหม่ (M1A-01)</a>
-    <a href="https://www.figma.com/design/ot7blhADJw5X00gciy0N4a/MOF-HR?node-id=329-2070">เปิดเคสใหม่ (M1A-01b)</a>
-    <a href="https://www.figma.com/design/ot7blhADJw5X00gciy0N4a/MOF-HR?node-id=438-2805">บันทึกและสร้าง Profile กลาง (J02-1)</a>
-  </div>
-
-  <div class="lbl">พบอะไร</div>
-  <ul>
-    <li>ตัว component ถูกต้อง: ทุก variant ของ Button ทั้ง 5 ขนาด icon ใช้ token เดียวกับข้อความ</li>
-    <li>แต่ 3 ปุ่มบนหน้าจอมี override ที่เส้นของ icon เป็น <code>foreground</code> #1C1C21 บนพื้น <code>primary</code> #151787 ได้ contrast 1.22:1 ทั้งสามปุ่มใช้ Icon/Plus</li>
-    <li>ปุ่มหลักที่มี icon อีก 27 ปุ่มบน 34 จอ icon เป็น <code>primary-foreground</code> ถูกต้อง</li>
-  </ul>
-
-  <div class="lbl">ดูให้เห็นภาพ</div>
-  <div class="spec">
-    <div class="cmp">
-      <div class="pane">
-        <span class="tag now">ตอนนี้</span><br>
-        <span class="fx-btn" style="height:34px;font-size:10px;background:#151787;color:#FFFFFF"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#1C1C21" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M5 12h14M12 5v14"/></svg>เปิดเคสใหม่</span>
-      </div>
-      <div class="pane">
-        <span class="tag next">หลัง reset</span><br>
-        <span class="fx-btn" style="height:34px;font-size:10px;background:#151787;color:#FFFFFF"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M5 12h14M12 5v14"/></svg>เปิดเคสใหม่</span>
-      </div>
-    </div>
-  </div>
-
-  <div class="lbl">แก้อย่างไร</div>
-  <ol>
-    <li>เปิดลิงก์ทั้ง 3 จุดด้านบน คลิกเข้าไปที่ layer icon ในปุ่ม แล้วคลิกขวาเลือก Reset all changes</li>
-    <li>วิธีเช็กเร็ว: เลือกปุ่มแล้วดูแผง Selection colors ปุ่มหลักต้องมีแค่ <code>primary</code> กับ <code>primary-foreground</code></li>
-    <li>ใน Journey 02 มีปุ่ม secondary อีก 1 ปุ่มที่ icon เป็น <code>foreground</code> แทน <code>secondary-foreground</code> ยังมองเห็นได้ แต่ควร reset ให้ตรงกัน</li>
-  </ol>
-  <div class="done"><b>เสร็จเมื่อ</b> Selection colors ของทั้ง 3 ปุ่มไม่มี <code>foreground</code></div>
-</section>
-
-<!-- ===================== P2 ===================== -->
-<div class="group-h"><h2 id="tidy">เก็บงาน</h2><span class="pill p2">ข้อ 9–12</span></div>
-<p class="note">ไม่กระทบการใช้งานทันที แต่ทำให้ไฟล์ใช้ต่อได้ง่ายและคนอื่นเชื่อเอกสารได้</p>
-
-<section class="finding p2" id="finding-9">
-  <div class="f-head"><div class="f-num">9</div><h3>เอกสารไม่ตรงกับของจริง</h3></div>
-  <div class="f-where">ดูในไฟล์:
+<section class="view" id="view-docs-accuracy" data-view="docs-accuracy">
+<header class="vh"><div class="kicker">Design System · หัวข้อ 13 จาก 14</div>
+<div class="vh-row"><h2 tabindex="-1">เอกสารในไฟล์ไม่ตรงกับของจริง</h2><span class="pill p2">เก็บงาน</span></div>
+<p class="vh-sum">เลขเวอร์ชันมี 3 ค่า และจำนวน icon ไม่ตรง</p>
+<div class="f-where">ดูในไฟล์:
     <a href="https://www.figma.com/design/ot7blhADJw5X00gciy0N4a/MOF-HR?node-id=289-1150">Foundations</a>
     <a href="https://www.figma.com/design/ot7blhADJw5X00gciy0N4a/MOF-HR?node-id=289-1155">Changelog</a>
     <a href="https://www.figma.com/design/ot7blhADJw5X00gciy0N4a/MOF-HR?node-id=289-1151">Usage Guidelines</a>
-    <a href="https://www.figma.com/design/ot7blhADJw5X00gciy0N4a/MOF-HR?node-id=291-528">Icons</a>
-  </div>
-  <div class="lbl">พบอะไร</div>
-  <ul>
+    <a href="https://www.figma.com/design/ot7blhADJw5X00gciy0N4a/MOF-HR?node-id=291-528">Icons</a></div>
+<div class="jump"><span>ในหัวข้อนี้</span><button type="button" data-j="found">รีวิวแล้วพบ</button><button type="button" data-j="fix">ต้องแก้</button><button type="button" data-j="bp">Best practice</button></div>
+</header>
+<section class="blk found" data-part="found"><h3>รีวิวแล้วพบ</h3>
+<ul>
     <li><b>เลขเวอร์ชัน 3 ค่าในไฟล์เดียว</b> ปกของ Foundations เขียน 3.0.0 หัวของ Changelog เขียน "เวอร์ชันปัจจุบัน 3.0.0 · 25 พ.ย. 2569" และ Usage Guidelines เขียน "ตามกติกาใน Design System v1.5.0" ส่วนรายการล่าสุดใน Changelog คือ v3.3.0 (9 ธ.ค. 2569)</li>
     <li><b>จำนวน icon</b> Changelog และหน้า Icons เขียน 69 นับจริงได้ 74</li>
     <li><b>สีในคู่มือ 1.1</b> แสดง Success #2A9958, Destructive #D64545, Status #7E7FBD ซึ่งเป็นขั้น 500 แต่ token ที่ component ใช้ชี้ไปขั้น 600: #24824B, #B63B3B, #6B6CA1</li>
@@ -826,152 +1297,127 @@ footer{margin-top:56px;font-size:14px;color:var(--ink-2)}
     <li><b>Accessibility</b> ตาราง ARIA เขียน "Dialog (อนาคต)" ทั้งที่มี Alert Dialog แล้ว</li>
     <li><b>Governance</b> ชื่อผู้รับผิดชอบยังเป็น "[ชื่อ]" 4 ตำแหน่ง</li>
   </ul>
-  <div class="lbl">ทำไมเป็นปัญหา</div>
-  <p>คนที่เจอตัวเลขผิดหนึ่งจุดจะเลิกเชื่อเอกสารทั้งหน้า แล้วกลับไปเปิดดู component เอง เอกสารที่ทำมาดีจึงไม่ถูกใช้</p>
-  <div class="lbl">แก้อย่างไร</div>
-  <ol>
+</section>
+<section class="blk fix" data-part="fix"><h3>ต้องแก้</h3>
+<ol>
     <li>ให้เลขเวอร์ชันอยู่ที่เดียวคือหัวของ Changelog ที่อื่นเขียนว่า "ดูเวอร์ชันที่ Changelog"</li>
     <li>ให้ตัวอย่างสีในคู่มือผูกตัวแปรจริงแทนการพิมพ์ hex ค่าจะเปลี่ยนตามเอง</li>
     <li>เพิ่มบทของ component ใหม่ใน Usage Guidelines และ Anatomy ตามขั้น Publish ที่ Governance กำหนดไว้</li>
     <li>ออกรอบแก้นี้เป็น v4.0.0 เพราะมีการเปลี่ยนชื่อและรวม property ซึ่งตรงกับกติกา MAJOR ของไฟล์</li>
   </ol>
-  <div class="done"><b>เสร็จเมื่อ</b> เลขเวอร์ชัน จำนวน icon และค่าสีในหน้า Docs ตรงกับหน้า Components ทุกจุด</div>
+</section>
+<section class="blk bp" data-part="bp"><h3>Best practice</h3>
+<ul>
+      <li><b>ข้อมูลหนึ่งอย่างเขียนที่เดียว</b> เลขเวอร์ชันอยู่ที่หัวของ Changelog ที่อื่นอ้างไปหา</li>
+      <li><b>ตัวอย่างในคู่มือผูกกับของจริง</b> ใช้ตัวแปรและ instance ไม่พิมพ์ค่าเอง ค่าจะเปลี่ยนตามเมื่อระบบเปลี่ยน</li>
+      <li><b>อัปเดตคู่มือในรอบเดียวกับที่เพิ่ม component</b> ตามขั้น Publish ที่ Governance กำหนด</li>
+      <li><b>คนที่เจอตัวเลขผิดหนึ่งจุดจะเลิกเชื่อเอกสารทั้งหน้า</b> แล้วกลับไปเปิดดู component เอง</li>
+    </ul>
+</section>
+<div class="done"><b>เสร็จเมื่อ</b> เลขเวอร์ชัน จำนวน icon และค่าสีในหน้า Docs ตรงกับหน้า Components ทุกจุด</div>
+<nav class="pager" aria-label="หัวข้อก่อนหน้าและถัดไป"><a class="prev" href="#missing"><small>ก่อนหน้า</small>Component ที่ยังขาด</a><a class="next" href="#copy"><small>ถัดไป</small>ข้อความบนหน้าจอ</a></nav>
 </section>
 
-<section class="finding p2" id="finding-10">
-  <div class="f-head"><div class="f-num">10</div><h3>โครงสร้างและชื่อของ component</h3></div>
-  <div class="f-where">ดูในไฟล์:
-    <a href="https://www.figma.com/design/ot7blhADJw5X00gciy0N4a/MOF-HR?node-id=250-140">Button/xl</a>
-    <a href="https://www.figma.com/design/ot7blhADJw5X00gciy0N4a/MOF-HR?node-id=279-217">Table/Cell</a>
-    <a href="https://www.figma.com/design/ot7blhADJw5X00gciy0N4a/MOF-HR?node-id=251-51">Alert</a>
-    <a href="https://www.figma.com/design/ot7blhADJw5X00gciy0N4a/MOF-HR?node-id=670-2637">Timeline Entry</a>
-  </div>
-  <div class="lbl">พบอะไร</div>
-  <ul>
-    <li><b>Button แยกเป็น 5 ชุดตามขนาด</b> (xl, lg, default, sm, xs ชุดละ 29 variant) ขัดกับกติกาในหน้า Naming convention ที่ให้ property ตรงกับ prop ในโค้ด และ Avatar กับ Progress ใช้ <code>size</code> เป็น property อยู่แล้ว</li>
-    <li><b>คำว่า default มีสองความหมาย</b> <code>Button/default</code> คือขนาด ส่วน <code>variant=default</code> คือสี</li>
-    <li><b>Text style ของปุ่มมี 4 ตัว</b> (Giant, Large, Medium, Small) แต่ปุ่มมี 5 ขนาด และชื่อไม่ตรงกัน</li>
-    <li><b>ระยะห่างใน component ยังเป็นค่าที่พิมพ์เอง</b> padding 365 จาก 1,075 จุด (34%) และ gap 104 จาก 355 จุด (29%) เช่น Checkbox, Radio, Switch, Tabs/Trigger, Navigation Menu/Link, Data Table, Filter Chip, Segmented Control บางค่าอยู่นอก scale (1, 3, 5, 6, 7, 10)</li>
-    <li><b>Table/Cell สูงไม่เท่ากัน</b> header 40 · text 42 · badge 44 · avatar และ checkbox 48</li>
-    <li><b>Alert ใช้ตัวอักษรเป็น icon</b> (text layer ชื่อ <code>glyph</code> มีค่า "ⓘ") ไม่ได้ใช้ Icon จาก Library</li>
-    <li><b>ชื่อ layer ใน component ใหม่</b> สั้นเกินไปหรือเป็นชื่อเริ่มต้น เช่น <code>h</code>, <code>t</code>, <code>b</code>, <code>Ellipse</code>, <code>Rectangle</code></li>
-    <li><b>ไม่มีคำอธิบาย</b> 9 ตัว: Checkbox, Radio Group/Item, Switch, Pagination/Item, Pagination, Stat Card, Bottom Nav, Bottom Nav/Item, Segmented Control/Item</li>
-  </ul>
-  <div class="lbl">ทำไมเป็นปัญหา</div>
-  <p>ในโค้ดปุ่มคือ component เดียวที่มี prop <code>size</code> ถ้าใน Figma เป็น 5 ชุด การเปลี่ยนขนาดปุ่มบนจอต้อง swap ทั้ง instance และการแก้ปุ่มหนึ่งครั้งต้องทำ 5 รอบ ส่วนแถวตารางที่สูงไม่เท่ากันทำให้ตารางกระโดดเมื่อชนิดของ cell เปลี่ยน</p>
-  <div class="lbl">แก้อย่างไร</div>
-  <ol>
-    <li>รวม Button เป็นชุดเดียว มี property <code>size</code> (xs, sm, md, lg, xl) และใช้ md แทนคำว่า default เพื่อไม่ให้ซ้ำกับ <code>variant=default</code></li>
-    <li>ตั้งชื่อ text style ของปุ่มตามขนาดปุ่ม เช่น Button/xl, Button/lg, Button/md, Button/sm</li>
-    <li>ผูก padding และ gap ที่เหลือกับ <code>spacing/*</code> ค่านอก scale ให้ปัดเข้าค่าที่มี</li>
-    <li>กำหนดความสูงแถวของ Table/Cell ค่าเดียวทุกชนิด</li>
-    <li>เปลี่ยน icon ของ Alert เป็น instance จาก Icon เปลี่ยนชื่อ layer ตามหน้าที่ และเติมคำอธิบายให้ครบ</li>
-  </ol>
-  <div class="done"><b>เสร็จเมื่อ</b> Button เหลือชุดเดียว และ padding กับ gap ใน component ผูก token เกิน 90%</div>
-</section>
-
-<section class="finding p2" id="finding-11">
-  <div class="f-head"><div class="f-num">11</div><h3>ความเรียบร้อยของไฟล์</h3></div>
-  <div class="f-where">ดูในไฟล์:
-    <a href="https://www.figma.com/design/ot7blhADJw5X00gciy0N4a/MOF-HR?node-id=611-457">หน้า Docs ส่วนที่เป็นจอ SANHA</a>
-    <a href="https://www.figma.com/design/ot7blhADJw5X00gciy0N4a/MOF-HR?node-id=437-2708">frame Main</a>
-  </div>
-  <div class="lbl">พบอะไร</div>
-  <ul>
-    <li><b>หน้า Docs</b> นอกจากคู่มือ 14 ส่วน ยังมีจอ SANHA 20 frame (10 จอ 2 ชุด) frame "Components · Sanha" กลุ่ม <code>Group 1</code> กว้าง 28,920px และข้อความโน้ตสรุปประชุม</li>
-    <li><b>หน้า Sandbox</b> มีจอ SANHA ชุดเดียวกันอีก 20 frame กับ <code>Group 1</code> อีกชุด ชื่อ frame ไม่ได้ขึ้นต้นด้วยเลขคำขอตามกติกาที่หน้า Sandbox เขียนไว้</li>
-    <li><b>หน้า Screens</b> งานสำรวจเก่ายังปนกับจอปัจจุบัน: Phase 1, Phase 2, ผังองค์กร Version 2, Wireframes, Design Directions, Typography Directions</li>
-    <li><b>ของหลง</b> <code>Rectangle 1</code> กับ <code>Rectangle 2</code> อยู่นอก section และ frame ชื่อ <code>Main</code> ใน Journey 01 ไม่ตามรูปแบบ <code>J01-n · ชื่อ</code></li>
-    <li><b>รหัสหน้าจอมี 4 แบบ</b> M1A-01, J01-1, W17 และ HRM-01 และคำว่า "Journey 01–03" ใช้ซ้ำสองชุด (Flow กับ HRM)</li>
-    <li><b>มือถือออกแบบที่ 390px ขนาดเดียว</b> ยังไม่ได้ลองที่ 360px</li>
-  </ul>
-  <div class="lbl">ทำไมเป็นปัญหา</div>
-  <p>คนที่เปิดไฟล์ครั้งแรกแยกไม่ออกว่าจอไหนคือของล่าสุด และของที่ซ้ำกันหลายชุดจะถูกแก้ไม่ครบทุกชุด</p>
-  <div class="lbl">แก้อย่างไร</div>
-  <ol>
-    <li>ให้หน้า Docs เหลือเฉพาะคู่มือ ย้ายจอ SANHA ไปรวมไว้ที่เดียว และลบชุดที่ซ้ำ</li>
-    <li>สร้างหน้า Archive แล้วย้ายงานสำรวจเก่าออกจากหน้า Screens</li>
-    <li>เลือกรหัสหน้าจอแบบเดียว แล้วเขียนไว้ในหน้า Naming convention</li>
-    <li>ย่อจอมือถือเป็น 360px ดูว่ามีอะไรล้นหรือถูกตัด</li>
-  </ol>
-  <div class="done"><b>เสร็จเมื่อ</b> หน้า Screens มีเฉพาะจอปัจจุบัน หน้า Docs มีเฉพาะคู่มือ และไม่มีจอชุดเดียวกันซ้ำสองที่</div>
-</section>
-
-<section class="finding p2" id="finding-12">
-  <div class="f-head"><div class="f-num">12</div><h3>ข้อความบนหน้าจอ</h3></div>
-  <div class="f-where">ดูในไฟล์:
+<section class="view" id="view-copy" data-view="copy">
+<header class="vh"><div class="kicker">Design System · หัวข้อ 14 จาก 14</div>
+<div class="vh-row"><h2 tabindex="-1">ข้อความบนหน้าจอ</h2><span class="pill p2">เก็บงาน</span></div>
+<p class="vh-sum">รหัสภายในอยู่บนปุ่ม และหัวข้อเป็นภาษาอังกฤษ</p>
+<div class="f-where">ดูในไฟล์:
     <a href="https://www.figma.com/design/ot7blhADJw5X00gciy0N4a/MOF-HR?node-id=438-2844">J02-2</a>
     <a href="https://www.figma.com/design/ot7blhADJw5X00gciy0N4a/MOF-HR?node-id=437-2279">J01-3</a>
-    <a href="https://www.figma.com/design/ot7blhADJw5X00gciy0N4a/MOF-HR?node-id=274-216">M1A-03</a>
-  </div>
-  <div class="lbl">พบอะไร <span class="src">จากภาพ</span></div>
-  <ul>
+    <a href="https://www.figma.com/design/ot7blhADJw5X00gciy0N4a/MOF-HR?node-id=274-216">M1A-03</a></div>
+<div class="jump"><span>ในหัวข้อนี้</span><button type="button" data-j="found">รีวิวแล้วพบ</button><button type="button" data-j="fix">ต้องแก้</button><button type="button" data-j="bp">Best practice</button></div>
+</header>
+<section class="blk found" data-part="found"><h3>รีวิวแล้วพบ <span class="src">จากภาพ</span></h3>
+<ul>
     <li><b>หัวข้อภาษาอังกฤษบนจอภาษาไทย</b> "Personnel Knowledge Graph", "Career History Ledger", "(Cross-Department Data)" ใน J02-2 และ "Export PDF / Excel" ใน J01-3</li>
     <li><b>รหัสภายในอยู่บนปุ่ม</b> "ส่ง 3 ตำแหน่งไปสรรหา → Journey 03", "ดูผลการปฏิบัติงานประกอบ (W2)", "บันทึกและสร้าง Profile กลาง (W7)"</li>
     <li><b>ศัพท์ระบบ</b> M1A-03 ยังมีคำว่า "HR Platform" และ "SEIS" ซึ่ง Heuristic Evaluation ข้อ 2 ของไฟล์บันทึกไว้แล้วว่าเจ้าของประวัติอาจไม่รู้จัก สถานะยังเปิด</li>
   </ul>
-  <div class="lbl">ทำไมเป็นปัญหา</div>
-  <p>หน้า Information Architecture ของไฟล์เขียนหลักไว้ว่าให้ตั้งชื่อตามคำที่ผู้ใช้ใช้ รหัสอย่าง W2 หรือ Journey 03 มีความหมายกับทีมออกแบบเท่านั้น ผู้ใช้จริงจะไม่รู้ว่าหมายถึงอะไร</p>
-  <div class="lbl">แก้อย่างไร</div>
-  <ol>
+</section>
+<section class="blk fix" data-part="fix"><h3>ต้องแก้</h3>
+<ol>
     <li>เปลี่ยนหัวข้อเป็นภาษาไทยที่ผู้ใช้ใช้ เช่น "ประวัติการรับราชการ" แทน "Career History Ledger"</li>
     <li>ย้ายรหัส W และ Journey ไปไว้ในชื่อ frame หรือ annotation ไม่ให้อยู่ในข้อความบนปุ่ม</li>
     <li>ปิด Heuristic Evaluation ข้อ 2 ตามที่เสนอไว้เอง</li>
   </ol>
-  <div class="done"><b>เสร็จเมื่อ</b> ไม่มีรหัส W หรือ Journey ในข้อความที่ผู้ใช้เห็น และหัวข้อบนจอเป็นภาษาไทยทั้งหมด</div>
+</section>
+<section class="blk bp" data-part="bp"><h3>Best practice</h3>
+<ul>
+      <li><b>ใช้คำที่ผู้ใช้ใช้</b> ตามหลักที่หน้า Information Architecture ของไฟล์เขียนไว้</li>
+      <li><b>หนึ่งจอใช้ภาษาเดียว</b> หัวข้อและปุ่มเป็นภาษาไทย</li>
+      <li><b>รหัสภายในอยู่ในชื่อ frame หรือ annotation</b> ไม่อยู่ในข้อความที่ผู้ใช้เห็น รหัสอย่าง W2 หรือ Journey 03 มีความหมายกับทีมออกแบบเท่านั้น</li>
+      <li><b>ปุ่มบอกสิ่งที่จะเกิดเมื่อกด</b></li>
+    </ul>
+</section>
+<div class="done"><b>เสร็จเมื่อ</b> ไม่มีรหัส W หรือ Journey ในข้อความที่ผู้ใช้เห็น และหัวข้อบนจอเป็นภาษาไทยทั้งหมด</div>
+<nav class="pager" aria-label="หัวข้อก่อนหน้าและถัดไป"><a class="prev" href="#docs-accuracy"><small>ก่อนหน้า</small>เอกสารในไฟล์</a><a class="next" href="#checklist"><small>ถัดไป</small>ลำดับและเช็กลิสต์</a></nav>
 </section>
 
-<h2 id="order">ลำดับการแก้ที่แนะนำ</h2>
+<section class="view" id="view-checklist" data-view="checklist">
+<header class="vh"><div class="kicker">ลงมือทำ</div>
+<div class="vh-row"><h2 tabindex="-1">ลำดับการทำและเช็กลิสต์</h2></div>
+</header>
 <div class="card">
-  <ol class="steps">
-    <li><b>เก็บ 6 เรื่องที่แก้ได้ทันที</b><br>ไม่ต้องรอใคร ดูรายการที่หัวข้อ "แก้ได้ทันที"</li>
-    <li><b>สรุปตัวเลขขนาดตัวอักษรและความสูง</b><br>ตารางในข้อ 1 และ 2 เป็นข้อเสนอ คุยให้ได้ข้อสรุปก่อนลงมือ เพราะทุกขั้นหลังจากนี้อิงตัวเลขชุดนี้</li>
-    <li><b>ผูก text style และ spacing token ให้จอ 5 ชุด (ข้อ 4)</b><br>ต้องทำก่อนขั้นถัดไป ไม่เช่นนั้นจอเหล่านี้จะไม่เปลี่ยนตาม</li>
-    <li><b>เปลี่ยนค่าตัวแปรและความสูงของ component (ข้อ 1, 2)</b><br>แล้วเปิดดูทุกจอ หาข้อความที่ล้นหรือถูกตัด</li>
-    <li><b>แก้ Input, Select และ Button (ข้อ 3, 5)</b></li>
-    <li><b>ปรับ semantic token (ข้อ 7)</b></li>
-    <li><b>เพิ่ม component ที่ขาด เริ่มจาก Date Picker (ข้อ 6)</b></li>
-    <li><b>อัปเดตเอกสาร ออก v4.0.0 แล้วเก็บไฟล์ (ข้อ 9–12)</b></li>
-  </ol>
-</div>
-
-<h2 id="checklist">เช็กลิสต์ติดตามงาน</h2>
-<div class="card">
-  <p class="note">ติ๊กเพื่อจดว่าทำถึงไหนแล้ว ข้อมูลเก็บในเบราว์เซอร์ของเครื่องนี้เท่านั้น คนอื่นที่เปิดหน้านี้จะไม่เห็น <span id="todo-count">ทำแล้ว 0 จาก 16 ข้อ</span></p>
+  <p class="note">เรียงตามลำดับที่ควรทำ ติ๊กเพื่อจดว่าทำถึงไหนแล้ว ข้อมูลเก็บในเบราว์เซอร์ของเครื่องนี้เท่านั้น คนอื่นที่เปิดหน้านี้จะไม่เห็น <span id="todo-count">ทำแล้ว 0 ข้อ</span></p>
+  <div class="todo-group">ทำได้ทันที ไม่ต้องรอใคร</div>
   <ul class="todo">
-    <li><input type="checkbox" id="q-icon"><label for="q-icon">Reset สี icon ของ 3 ปุ่ม (ข้อ 8)</label></li>
-    <li><input type="checkbox" id="q-hover"><label for="q-hover">ผูกสี <code>Value</code> ใหม่ใน <code>state=hover</code> ของ Input และ Select</label></li>
-    <li><input type="checkbox" id="q-version"><label for="q-version">แก้เลขเวอร์ชัน 3 ที่ และจำนวน icon เป็น 74</label></li>
-    <li><input type="checkbox" id="q-xl"><label for="q-xl">เปลี่ยน Button/lg 5 ปุ่มบนจอมือถือเป็น Button/xl</label></li>
-    <li><input type="checkbox" id="q-stray"><label for="q-stray">ลบ Rectangle 1, 2 และตั้งชื่อ frame Main ใหม่</label></li>
-    <li><input type="checkbox" id="q-note"><label for="q-note">ย้ายโน้ตสรุปประชุมออกจากหน้า Docs</label></li>
-    <li><input type="checkbox" id="m-decide"><label for="m-decide">ได้ข้อสรุปตัวเลขขนาดตัวอักษรและความสูง</label></li>
-    <li><input type="checkbox" id="m-bind"><label for="m-bind">ผูก text style และ spacing token ให้ Journey 01–03, HRD, HRM (ข้อ 4)</label></li>
-    <li><input type="checkbox" id="m-type"><label for="m-type">เปลี่ยนค่า <code>text/*</code> และ <code>leading/*</code> แล้วไล่ดูจอที่ล้น (ข้อ 1)</label></li>
-    <li><input type="checkbox" id="m-size"><label for="m-size">เพิ่ม <code>size</code> ให้ control และปรับความสูง (ข้อ 2)</label></li>
-    <li><input type="checkbox" id="m-input"><label for="m-input">Input และ Select: filled, read-only, required, disabled (ข้อ 3)</label></li>
-    <li><input type="checkbox" id="m-button"><label for="m-button">Button: ลด variant เพิ่ม ghost และ loading แก้สี hover (ข้อ 5)</label></li>
-    <li><input type="checkbox" id="m-token"><label for="m-token">ปรับ semantic token (ข้อ 7)</label></li>
-    <li><input type="checkbox" id="m-new"><label for="m-new">Date Picker และ component ที่ขาด (ข้อ 6)</label></li>
-    <li><input type="checkbox" id="m-docs"><label for="m-docs">อัปเดต Docs และ Changelog รวม Button เป็นชุดเดียว (ข้อ 9, 10)</label></li>
-    <li><input type="checkbox" id="m-tidy"><label for="m-tidy">จัดหน้า Screens, Docs, Sandbox และแก้ข้อความบนจอ (ข้อ 11, 12)</label></li>
+    <li><input type="checkbox" id="a-icon"><label for="a-icon">Reset สี icon ของ 3 ปุ่ม (หัวข้อ 10)</label></li>
+    <li><input type="checkbox" id="a-hover"><label for="a-hover">ผูกสีของ layer <code>Value</code> ใหม่ใน <code>state=hover</code> ของ Input และ Select (หัวข้อ 8)</label></li>
+    <li><input type="checkbox" id="a-version"><label for="a-version">แก้เลขเวอร์ชัน 3 ที่ให้เป็น 3.3.0 และจำนวน icon เป็น 74 (หัวข้อ 13)</label></li>
+    <li><input type="checkbox" id="a-xl"><label for="a-xl">เปลี่ยน Button/lg 5 ปุ่มบนจอมือถือเป็น Button/xl (หัวข้อ 7)</label></li>
+    <li><input type="checkbox" id="a-stray"><label for="a-stray">ลบ Rectangle 1, 2 ลบจอ SANHA ชุดที่ซ้อน และย้ายโน้ตสรุปประชุมออกจากหน้า Docs (หัวข้อ 2 และ 4)</label></li>
+  </ul>
+  <div class="todo-group">คุยให้ได้ข้อสรุปก่อนลงมือ</div>
+  <ul class="todo">
+    <li><input type="checkbox" id="b-size"><label for="b-size">ตัวเลขขนาดตัวอักษรและความสูงของ control ตารางในหัวข้อ 6 และ 7 เป็นข้อเสนอ</label></li>
+    <li><input type="checkbox" id="b-code"><label for="b-code">รหัสหน้าจอแบบเดียว และโครง page ใหม่ (หัวข้อ 1 และ 2)</label></li>
+  </ul>
+  <div class="todo-group">แก้ตามลำดับนี้</div>
+  <ul class="todo">
+    <li><input type="checkbox" id="c-file"><label for="c-file">เพิ่มหน้า "เริ่มที่นี่" กับ Archive แล้วจัดหน้า Screens, Docs, Sandbox ตามโครงใหม่ (หัวข้อ 1, 2, 4)</label></li>
+    <li><input type="checkbox" id="c-bind"><label for="c-bind">ผูก text style และ spacing token ให้จอ 5 ชุด (หัวข้อ 9) ต้องเสร็จก่อนข้อถัดไป ไม่เช่นนั้นจอเหล่านี้จะไม่เปลี่ยนตาม</label></li>
+    <li><input type="checkbox" id="c-type"><label for="c-type">เปลี่ยนค่า <code>text/*</code> และ <code>leading/*</code> แล้วไล่ดูจอที่ข้อความล้น (หัวข้อ 6)</label></li>
+    <li><input type="checkbox" id="c-size"><label for="c-size">เพิ่ม <code>size</code> ให้ control และปรับความสูง (หัวข้อ 7)</label></li>
+    <li><input type="checkbox" id="c-input"><label for="c-input">Input และ Select: filled, read-only, required, disabled (หัวข้อ 8)</label></li>
+    <li><input type="checkbox" id="c-button"><label for="c-button">Button: รวมเป็นชุดเดียว ลด variant เพิ่ม ghost และ loading แก้สี hover (หัวข้อ 3 และ 10)</label></li>
+    <li><input type="checkbox" id="c-comp"><label for="c-comp">หน้า Components: จัดกลุ่มตามหน้าที่ และแก้ชื่อกับค่าของ property ให้ตรงกัน (หัวข้อ 3)</label></li>
+    <li><input type="checkbox" id="c-token"><label for="c-token">ปรับ semantic token (หัวข้อ 11)</label></li>
+    <li><input type="checkbox" id="c-new"><label for="c-new">Date Picker และ component ที่ขาด (หัวข้อ 12)</label></li>
+  </ul>
+  <div class="todo-group">เก็บงาน</div>
+  <ul class="todo">
+    <li><input type="checkbox" id="d-vars"><label for="d-vars">คำอธิบายของตัวแปร เรียง text style และใส่ Grid style ให้ครบ (หัวข้อ 5)</label></li>
+    <li><input type="checkbox" id="d-docs"><label for="d-docs">อัปเดต Docs และ Changelog แล้วออกเป็น v4.0.0 (หัวข้อ 13)</label></li>
+    <li><input type="checkbox" id="d-copy"><label for="d-copy">แก้ข้อความบนหน้าจอ (หัวข้อ 14)</label></li>
   </ul>
 </div>
+<nav class="pager" aria-label="หัวข้อก่อนหน้าและถัดไป"><a class="prev" href="#copy"><small>ก่อนหน้า</small>ข้อความบนหน้าจอ</a><a class="next" href="#sources"><small>ถัดไป</small>ข้อจำกัดและอ้างอิง</a></nav>
+</section>
 
-<h2 id="limits">ข้อจำกัดของการตรวจและแหล่งอ้างอิง</h2>
+<section class="view" id="view-sources" data-view="sources">
+<header class="vh"><div class="kicker">ลงมือทำ</div>
+<div class="vh-row"><h2 tabindex="-1">ข้อจำกัดของการตรวจและแหล่งอ้างอิง</h2></div>
+</header>
 <div class="card">
   <div class="lbl" style="margin-top:0">สิ่งที่ยังไม่ได้ตรวจ หรือยังไม่แน่ใจ</div>
   <ul>
-    <li>ดูภาพจริง 35 ภาพ เป็นหน้าจอ 15 จาก 51 จอ (M1A 8 จอ, Journey 01–03 7 จอ) จอชุด HRD และ HRM ดูแค่ส่วนหัวกับผัง journey ตัวเลขของสองชุดนี้มาจากค่าในไฟล์</li>
+    <li>ดูภาพจริงเป็นหน้าจอ 15 จาก 51 จอ (M1A 8 จอ, Journey 01–03 7 จอ) จอชุด HRD และ HRM ดูแค่ส่วนหัวกับผัง journey ตัวเลขของสองชุดนี้มาจากค่าในไฟล์</li>
+    <li>โครงสร้างไฟล์ตรวจจากชื่อ ตำแหน่ง และจำนวนของ page, section, frame, component, ตัวแปร และ style ไม่ได้ตรวจว่าไฟล์อยู่ในแผน Figma แบบไหน จึงยังไม่ทราบว่าเพิ่ม page ได้กี่หน้า และมีปุ่ม Mark as ready for dev หรือไม่</li>
+    <li>Empty State กับ State Panel เห็นจากภาพและคำอธิบายว่าทำหน้าที่เดียวกัน ยังไม่ได้ไล่ดูว่าจอไหนใช้ตัวไหน</li>
     <li>จอมือถือของ Journey 02–03 ประกอบมือ จึงวัดความสูงของช่องกรอกบนจอเหล่านั้นไม่ได้</li>
-    <li>ไม่ได้ตรวจ prototype (การเชื่อมหน้าและ animation) และไม่ได้ตรวจงานสำรวจเก่าในหน้า Screens</li>
+    <li>ไม่ได้ตรวจการเชื่อมหน้าและ animation ของ prototype และไม่ได้ตรวจเนื้อหาของงานสำรวจเก่า</li>
     <li>Contrast คำนวณจากสีตัวอักษรเทียบกับพื้นทึบที่อยู่ข้างหลัง ข้อความบนรูปภาพหรือ gradient ไม่ได้ตรวจ</li>
     <li>ยังไม่ทราบสาเหตุที่ <code>state=hover</code> ของ Input ออกเป็นสีดำ ทราบแค่ค่าที่อ่านได้</li>
     <li>ค่าของ shadcn อ้างจากสำเนาซอร์สที่ค้นเจอ เวอร์ชันล่าสุดอาจต่างเล็กน้อย และพฤติกรรมซูมของ iOS อ้างจากบทความของนักพัฒนา ไม่ใช่เอกสารของ Apple</li>
-    <li>ตัวเลขที่เสนอในข้อ 1 และ 2 ควรยืนยันอีกครั้งในรอบ usability test ที่วางแผนไว้ในหน้า Docs</li>
+    <li>ตัวเลขที่เสนอใน<a href="#type">หัวข้อ 6</a> และ <a href="#target">หัวข้อ 7</a> ควรยืนยันอีกครั้งในรอบ usability test ที่วางแผนไว้ในหน้า Docs</li>
   </ul>
   <div class="lbl">แหล่งอ้างอิง</div>
   <ul>
+    <li><a href="https://www.figma.com/best-practices/team-file-organization/">Figma Best Practices: Team, folder, and file organization</a> หน้าปก การแบ่ง page และการเก็บงานเก่า</li>
+    <li><a href="https://help.figma.com/hc/en-us/articles/9771500257687-Organize-your-canvas-with-sections">Figma Help: Organize your canvas with sections</a> การใช้ section และการทำเครื่องหมายพร้อมส่ง dev</li>
+    <li><a href="https://help.figma.com/hc/en-us/articles/360038663994-Name-and-organize-components">Figma Help: Name and organize components</a> การตั้งชื่อ component ด้วยเครื่องหมาย /</li>
+    <li><a href="https://help.figma.com/hc/en-us/articles/18490793776023-Update-1-Tokens-variables-and-styles">Figma Help: Tokens, variables, and styles</a> การซ่อน Primitives และการจำกัด scope</li>
     <li><a href="https://www.w3.org/WAI/WCAG22/Understanding/target-size-minimum.html">WCAG 2.2 ข้อ 2.5.8 Target Size (Minimum)</a> เป้ากดขั้นต่ำ 24×24px ระดับ AA</li>
     <li><a href="https://www.w3.org/WAI/WCAG22/Understanding/contrast-minimum.html">WCAG 2.2 ข้อ 1.4.3 Contrast (Minimum)</a> ข้อความ 4.5:1 และข้อยกเว้นของ component ที่ใช้งานไม่ได้</li>
     <li><a href="https://www.w3.org/WAI/WCAG22/Understanding/non-text-contrast.html">WCAG 2.2 ข้อ 1.4.11 Non-text Contrast</a> ขอบและ icon 3:1</li>
@@ -981,13 +1427,80 @@ footer{margin-top:56px;font-size:14px;color:var(--ink-2)}
     <li><a href="https://ui.shadcn.com/docs/components/button">shadcn/ui: Button</a> ระบบที่ไฟล์นี้ตั้งชื่อตาม</li>
   </ul>
 </div>
-
 <footer>ตรวจเมื่อ 10 ธ.ค. 2569 จากไฟล์ Figma MOF-HR เวอร์ชัน v3.3.0 · ไม่ได้แก้ไขอะไรในไฟล์ Figma</footer>
+<nav class="pager" aria-label="หัวข้อก่อนหน้าและถัดไป"><a class="prev" href="#checklist"><small>ก่อนหน้า</small>ลำดับและเช็กลิสต์</a></nav>
+</section>
+</div></main>
 </div>
 
 <script>
 (function(){
-  var KEY='ds-review-2026-12-10-todo';
+  var views=[].slice.call(document.querySelectorAll('.view'));
+  var ids=views.map(function(v){return v.getAttribute('data-view');});
+  function node(id){return document.getElementById('view-'+id);}
+  var links=[].slice.call(document.querySelectorAll('.nav a'));
+  var sel=document.getElementById('jump-select');
+  var toggles=[].slice.call(document.querySelectorAll('.all-toggle'));
+  var calm=window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var shown='';
+  function wanted(){
+    var h=(location.hash||'').replace('#','');
+    return ids.indexOf(h)>=0?h:ids[0];
+  }
+  function isAll(){return document.body.classList.contains('all');}
+  function show(id,move){
+    views.forEach(function(v){v.classList.toggle('on',v.getAttribute('data-view')===id);});
+    links.forEach(function(a){
+      var on=a.getAttribute('href')==='#'+id;
+      a.classList.toggle('on',on);
+      if(on){a.setAttribute('aria-current','page');}else{a.removeAttribute('aria-current');}
+    });
+    sel.value=id;
+    if(move&&shown!==id){
+      var el=node(id);
+      if(isAll()){el.scrollIntoView();}
+      else{
+        window.scrollTo(0,0);
+        var h=el.querySelector('h2');
+        if(h){try{h.focus({preventScroll:true});}catch(e){}}
+      }
+    }
+    shown=id;
+  }
+  function go(id){
+    try{ if(location.hash!=='#'+id){location.hash=id;} }catch(e){}
+    show(id,true);
+  }
+  window.addEventListener('hashchange',function(){show(wanted(),true);});
+  sel.addEventListener('change',function(){go(sel.value);});
+  document.addEventListener('click',function(e){
+    var t=e.target;
+    var j=t.closest?t.closest('[data-j]'):null;
+    if(j){
+      var v=j.closest('.view');
+      var part=v&&v.querySelector('[data-part="'+j.getAttribute('data-j')+'"]');
+      if(part){part.scrollIntoView({behavior:calm?'auto':'smooth',block:'start'});}
+      return;
+    }
+    var a=t.closest?t.closest('a[href^="#"]'):null;
+    if(!a){return;}
+    var id=a.getAttribute('href').slice(1);
+    if(ids.indexOf(id)<0){return;}
+    e.preventDefault();
+    go(id);
+  });
+  toggles.forEach(function(b){
+    b.addEventListener('click',function(){
+      var on=!isAll();
+      document.body.classList.toggle('all',on);
+      document.getElementById('all-toggle-side').textContent=on?'กลับไปดูทีละหัวข้อ':'แสดงทุกหัวข้อต่อกัน';
+      document.getElementById('all-toggle-top').textContent=on?'ดูทีละหัวข้อ':'ดูทั้งหมด';
+      if(on){node(shown).scrollIntoView();}else{window.scrollTo(0,0);}
+    });
+  });
+  show(wanted(),false);
+
+  var KEY='ds-review-2026-12-10-topics';
   var boxes=[].slice.call(document.querySelectorAll('.todo input[type=checkbox]'));
   var out=document.getElementById('todo-count');
   var state={};
@@ -997,7 +1510,7 @@ footer{margin-top:56px;font-size:14px;color:var(--ink-2)}
     out.textContent='ทำแล้ว '+n+' จาก '+boxes.length+' ข้อ';
   }
   boxes.forEach(function(b){
-    if(state[b.id]) b.checked=true;
+    if(state[b.id]){b.checked=true;}
     b.addEventListener('change',function(){
       state[b.id]=b.checked;
       try{ localStorage.setItem(KEY,JSON.stringify(state)); }catch(e){}

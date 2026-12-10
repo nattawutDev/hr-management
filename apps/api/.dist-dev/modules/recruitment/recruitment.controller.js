@@ -34,8 +34,13 @@ let RecruitmentController = class RecruitmentController {
     detail(role, no) {
         return this.recruitment.detail(no, role);
     }
+    /** The unit's first step, before a case exists: the post, and what reporting its vacancy asks for. */
+    startForm(role, positionNo) {
+        return this.recruitment.startForm(positionNo, role);
+    }
     start(role, body) {
-        return this.recruitment.start(contracts_1.StartCaseInput.parse(body).positionNo, role);
+        const input = contracts_1.StartCaseInput.parse(body);
+        return this.recruitment.start(input.positionNo, role, undefined, input.fields);
     }
     async complete(role, no, box, body) {
         const input = contracts_1.CompleteStepInput.parse(body ?? {});
@@ -76,6 +81,14 @@ __decorate([
     __metadata("design:paramtypes", [String, String]),
     __metadata("design:returntype", Promise)
 ], RecruitmentController.prototype, "detail", null);
+__decorate([
+    (0, common_1.Get)("start-form/:positionNo"),
+    __param(0, (0, role_1.Role)()),
+    __param(1, (0, common_1.Param)("positionNo")),
+    __metadata("design:type", Function),
+    __metadata("design:paramtypes", [String, String]),
+    __metadata("design:returntype", Promise)
+], RecruitmentController.prototype, "startForm", null);
 __decorate([
     (0, common_1.Post)("cases"),
     __param(0, (0, role_1.Role)()),

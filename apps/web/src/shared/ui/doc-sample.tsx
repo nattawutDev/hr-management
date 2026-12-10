@@ -2,15 +2,21 @@
 
 import type { DocSampleDto } from "@mofhr/contracts"
 import { FileInput, FileOutput } from "lucide-react"
-import { useState } from "react"
+import { type CSSProperties, type ReactNode, useState } from "react"
 import { cn } from "@/shared/lib/cn"
+import { docText } from "@/shared/lib/thai-doc"
+import { Garuda, Paper, PaperPage, ReceiptStamp, SignatureMark } from "./paper"
 import { MockTag } from "./pill"
 
-const FORM_NAME: Record<DocSampleDto["form"], string> = { memo: "บันทึกข้อความ", letter: "หนังสือราชการ", order: "คำสั่ง", notice: "ประกาศ", form: "แบบฟอร์ม" }
+/** A length on the sheet, in centimetres of the page. */
+const cm = (n: number): string => `calc(var(--cm) * ${n})`
+const gap = (n: number): CSSProperties => ({ marginTop: cm(n) })
 
 /**
- * The paper a step receives, or the document it sends out, drawn as a sheet so the person sees what to expect on
- * their desk. [mock] A sample made from the case's own data: no file is read, and nothing is sent.
+ * The paper a step receives, or the document it sends out, drawn as the official document it would be: an A4 sheet
+ * laid out by the Regulation on Correspondence (the Garuda, the reference, the address block, the signature at the
+ * centre). [mock] A picture made from the case's own data: no file is read, nothing is sent, and every sheet says
+ * "ตัวอย่าง".
  */
 export function DocSamples({ docs }: { docs: DocSampleDto[] }) {
   const [at, setAt] = useState(0)
@@ -25,7 +31,7 @@ export function DocSamples({ docs }: { docs: DocSampleDto[] }) {
           <Icon className="text-primary size-4" aria-hidden />
           {incoming ? "ตัวอย่างเอกสารที่รับเข้า (กระดาษ)" : "ร่างเอกสารที่ระบบเตรียมให้"}
         </span>
-        <MockTag tip="ภาพตัวอย่างที่ระบบสร้างจากข้อมูลของงานนี้ เพื่อให้เห็นหน้าตาเอกสารของขั้นนี้ ยังไม่ใช่ไฟล์จริง">ภาพตัวอย่าง</MockTag>
+        <MockTag tip="ภาพตัวอย่างที่ระบบสร้างจากข้อมูลของงานนี้ จัดหน้าตามระเบียบงานสารบรรณ เพื่อให้เห็นหน้าตาเอกสารของขั้นนี้ ยังไม่ใช่ไฟล์จริง ชื่อผู้ลงนามและเลขโทรศัพท์เป็นข้อมูลสมมติ">ภาพตัวอย่าง</MockTag>
         {docs.length > 1 ? (
           <span role="tablist" aria-label="เลือกตัวอย่างเอกสาร" className="bg-surface border-line ml-auto inline-flex rounded-full border p-0.5">
             {docs.map((d, i) => (
@@ -45,93 +51,171 @@ export function DocSamples({ docs }: { docs: DocSampleDto[] }) {
           <span className="text-muted ml-auto text-xs">{doc.label}</span>
         )}
       </div>
-      <Sheet doc={doc} />
+      <Paper>
+        <Sheet doc={doc} />
+      </Paper>
     </section>
   )
 }
 
-/** One sheet of paper: the form of a Thai official document, small enough to read beside the task. */
-function Sheet({ doc }: { doc: DocSampleDto }) {
-  const memo = doc.form === "memo"
-  const headed = doc.form === "order" || doc.form === "notice"
+/** "สบค. รับที่ 1482/2569 วันที่ 10 ธ.ค. 2569" → the three lines of the receiving stamp. */
+function stampOf(text: string): { office: string; no: string; date: string } {
+  const m = /^(.*?)\s*รับที่\s*(.*?)\s*วันที่\s*(.*)$/.exec(text)
+  return m ? { office: m[1]!, no: m[2]!, date: m[3]! } : { office: text, no: "........", date: "........" }
+}
+
+function Field({ label, children }: { label: string; children: ReactNode }) {
   return (
-    <div className="doc-sheet relative mx-auto max-w-[620px] overflow-hidden px-6 py-6 text-[13px] leading-[1.75] sm:px-9 sm:py-8">
-      <span className="doc-watermark" aria-hidden>
-        ตัวอย่าง
-      </span>
-      {doc.stamp ? (
-        <span className="doc-stamp" aria-label="ตราประทับลงรับ">
-          {doc.stamp}
-        </span>
-      ) : null}
-      {memo ? (
-        <>
-          <p className="text-center text-[19px] font-bold">บันทึกข้อความ</p>
-          <dl className="mt-3 grid gap-x-3 gap-y-0.5 sm:grid-cols-[auto_1fr]">
-            <dt className="font-bold">ส่วนราชการ</dt>
-            <dd className="doc-line">{doc.from}</dd>
-            <dt className="font-bold">ที่</dt>
-            <dd className="doc-line flex flex-wrap justify-between gap-x-6">
-              <span>{doc.no}</span>
-              <span>
-                <b className="font-bold">วันที่</b> {doc.date}
-              </span>
-            </dd>
-            <dt className="font-bold">เรื่อง</dt>
-            <dd className="doc-line">{doc.subject}</dd>
-          </dl>
-          <p className="mt-3">เรียน {doc.to}</p>
-        </>
-      ) : headed ? (
-        <>
-          <span className="doc-emblem mx-auto" aria-hidden />
-          <p className="mt-2 text-center text-[16px] font-bold">
-            {FORM_NAME[doc.form]}
-            {doc.from}
-          </p>
-          {doc.no ? <p className="text-center">{doc.no}</p> : null}
-          <p className="text-center font-bold">เรื่อง {doc.subject}</p>
-          <p className="text-muted my-1 text-center" aria-hidden>
-            ─────────────
-          </p>
-        </>
-      ) : doc.form === "form" ? (
-        <>
-          <p className="text-muted text-right text-xs">{doc.no}</p>
-          <p className="mt-1 text-center text-[15px] font-bold">{doc.subject}</p>
-          <p className="mt-2 text-right">วันที่ {doc.date}</p>
-          <p className="mt-1">เรียน {doc.to}</p>
-        </>
-      ) : (
-        <>
-          <div className="flex items-start justify-between gap-4">
-            <span>ที่ {doc.no}</span>
-            <span className="doc-emblem" aria-hidden />
-            <span className="text-right">{doc.from}</span>
-          </div>
-          <p className="mt-3 text-center sm:pl-[40%] sm:text-left">{doc.date}</p>
-          <p className="mt-2">
-            <b className="font-bold">เรื่อง</b> {doc.subject}
-          </p>
-          <p>
-            <b className="font-bold">เรียน</b> {doc.to}
-          </p>
-        </>
-      )}
-      <div className="mt-2 flex flex-col gap-1.5">
-        {doc.body.map((p) => (
-          <p key={p} className="indent-10 text-pretty">
-            {p}
-          </p>
-        ))}
-      </div>
-      {headed ? <p className="mt-3 text-center">{doc.form === "order" ? "สั่ง" : "ประกาศ"} ณ วันที่ {doc.date}</p> : null}
-      <div className="mt-6 ml-auto w-fit min-w-[46%] text-center">
-        <p className="text-faint" aria-hidden>
-          (ลงชื่อ) ..............................................
-        </p>
-        <p>{doc.signer}</p>
-      </div>
+    <div className="paper-field">
+      <span>{label}</span>
+      <span>{children}</span>
     </div>
+  )
+}
+
+/** The signature at the centre of the page: the ink (on a paper that came in signed), the name in brackets, the post. */
+function Sign({ doc, close }: { doc: DocSampleDto; close?: string }) {
+  const signed = doc.dir === "in"
+  return (
+    <div className="paper-sign" style={gap(0.6)}>
+      {close ? <p>{close}</p> : null}
+      {signed ? <SignatureMark seed={doc.signer.length} /> : <div style={{ height: cm(1.5) }} aria-hidden />}
+      <p>({doc.signerName ?? "........................................"})</p>
+      <p>{docText(doc.signer)}</p>
+    </div>
+  )
+}
+
+function Body({ doc }: { doc: DocSampleDto }) {
+  return (
+    <div className="paper-body" style={gap(0.35)}>
+      {doc.body.map((p) => (
+        <p key={p}>{docText(p)}</p>
+      ))}
+    </div>
+  )
+}
+
+/** One A4 sheet in the form of its kind: memorandum, external letter, order, announcement or a plain form. */
+function Sheet({ doc }: { doc: DocSampleDto }) {
+  const stamp = doc.stamp ? stampOf(doc.stamp) : null
+  const head = (
+    <>
+      {stamp ? <ReceiptStamp office={docText(stamp.office)} no={docText(stamp.no)} date={docText(stamp.date)} time="........ น." /> : null}
+      {doc.urgency ? <p className="paper-urgent">{doc.urgency}</p> : null}
+    </>
+  )
+
+  if (doc.form === "memo") {
+    return (
+      <PaperPage>
+        {head}
+        <div className="relative" style={{ minHeight: cm(1.5) }}>
+          <Garuda size="memo" className="absolute top-0 left-0" />
+          <p className="text-center font-bold" style={{ fontSize: "1.9em", lineHeight: cm(1.5) }}>
+            บันทึกข้อความ
+          </p>
+        </div>
+        <div className="flex items-baseline" style={{ ...gap(0.2), columnGap: cm(0.25) }}>
+          <b style={{ fontSize: "1.25em" }}>ส่วนราชการ</b>
+          <span className="paper-dots flex-1">
+            {docText(doc.from)}
+            {doc.tel ? `  โทร. ${docText(doc.tel)}` : ""}
+          </span>
+        </div>
+        <div className="flex items-baseline" style={{ columnGap: cm(0.25) }}>
+          <b style={{ fontSize: "1.25em" }}>ที่</b>
+          <span className="paper-dots flex-1">{docText(doc.no)}</span>
+          <b style={{ fontSize: "1.25em" }}>วันที่</b>
+          <span className="paper-dots flex-1">{docText(doc.date)}</span>
+        </div>
+        <div className="flex items-baseline" style={{ columnGap: cm(0.25) }}>
+          <b style={{ fontSize: "1.25em" }}>เรื่อง</b>
+          <span className="paper-dots flex-1">{docText(doc.subject)}</span>
+        </div>
+        <p style={gap(0.35)}>เรียน&nbsp;&nbsp;{docText(doc.to)}</p>
+        <Body doc={doc} />
+        <Sign doc={doc} />
+      </PaperPage>
+    )
+  }
+
+  if (doc.form === "order" || doc.form === "notice") {
+    const order = doc.form === "order"
+    return (
+      <PaperPage>
+        {head}
+        <Garuda className="mx-auto" />
+        <div className="text-center" style={gap(0.2)}>
+          <p>
+            {order ? "คำสั่ง" : "ประกาศ"}
+            {docText(doc.from)}
+          </p>
+          {doc.no ? <p>{docText(doc.no)}</p> : null}
+          <p>เรื่อง&nbsp;&nbsp;{docText(doc.subject)}</p>
+          <span className="mx-auto block" style={{ width: cm(3.5), marginTop: cm(0.3), borderBottom: "1px solid var(--paper-ink)" }} aria-hidden />
+        </div>
+        <Body doc={doc} />
+        <p style={{ ...gap(0.5), marginLeft: "38%" }}>
+          {order ? "สั่ง" : "ประกาศ"}&nbsp;&nbsp;ณ&nbsp;&nbsp;วันที่&nbsp;&nbsp;{docText(doc.date).replace(/\s(\S+)$/, " พ.ศ. $1")}
+        </p>
+        <Sign doc={doc} />
+      </PaperPage>
+    )
+  }
+
+  if (doc.form === "form") {
+    return (
+      <PaperPage>
+        {head}
+        <p className="text-right" style={{ fontSize: "0.85em" }}>
+          {docText(doc.no)}
+        </p>
+        <p className="text-center font-bold" style={{ ...gap(0.2), fontSize: "1.15em" }}>
+          {docText(doc.subject)}
+        </p>
+        <p className="text-right" style={gap(0.4)}>
+          วันที่&nbsp;&nbsp;{docText(doc.date)}
+        </p>
+        <p style={gap(0.2)}>เรียน&nbsp;&nbsp;{docText(doc.to)}</p>
+        <Body doc={doc} />
+        <Sign doc={doc} />
+      </PaperPage>
+    )
+  }
+
+  // an external letter: the reference on the Garuda's foot at the left, the office and its address at the right
+  return (
+    <PaperPage>
+      {head}
+      <div className="grid items-end" style={{ gridTemplateColumns: "1fr auto 1fr", columnGap: cm(0.4) }}>
+        <span>ที่&nbsp;&nbsp;{docText(doc.no)}</span>
+        <Garuda />
+        <span>
+          {docText(doc.from)}
+          {(doc.address ?? []).map((line) => (
+            <span key={line} className="block">
+              {docText(line)}
+            </span>
+          ))}
+        </span>
+      </div>
+      <p style={{ ...gap(0.35), marginLeft: "50%" }}>{docText(doc.date)}</p>
+      <div style={gap(0.35)}>
+        <Field label="เรื่อง">{docText(doc.subject)}</Field>
+        <Field label="เรียน">{docText(doc.to)}</Field>
+        {doc.refs?.length ? <Field label="อ้างถึง">{doc.refs.map((r) => docText(r)).join(" และ ")}</Field> : null}
+        {doc.attach?.length ? <Field label="สิ่งที่ส่งมาด้วย">{doc.attach.map((a) => docText(a)).join(" และ ")}</Field> : null}
+      </div>
+      <Body doc={doc} />
+      <Sign doc={doc} close="ขอแสดงความนับถือ" />
+      {doc.contact?.length ? (
+        <div style={gap(1.2)}>
+          {doc.contact.map((line) => (
+            <p key={line}>{docText(line)}</p>
+          ))}
+        </div>
+      ) : null}
+    </PaperPage>
   )
 }

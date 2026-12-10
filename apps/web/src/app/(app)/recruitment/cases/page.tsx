@@ -1,5 +1,5 @@
 import type { CaseSummaryDto, FlowInfoDto } from "@mofhr/contracts"
-import { ChevronRight, Plus } from "lucide-react"
+import { ArrowRight, ChevronRight, ListTodo, Plus } from "lucide-react"
 import Link from "next/link"
 import { can } from "@/features/shell/role-views"
 import { api, currentRole } from "@/shared/lib/api"
@@ -11,7 +11,8 @@ import { PageHeader } from "@/shared/ui/page-header"
 import { Pill } from "@/shared/ui/pill"
 
 /** Channel (ก): the cases that walk the SA's flow. Reached from the hub's "คัดเลือกจากบัญชี" card. */
-export default async function CasesPage() {
+export default async function CasesPage({ searchParams }: { searchParams: Promise<{ show?: string }> }) {
+  const pending = (await searchParams).show === "pending"
   const [cases, flow, role] = await Promise.all([api<CaseSummaryDto[]>("/recruitment/cases"), api<FlowInfoDto>("/recruitment/flow"), currentRole()])
   const open = cases.filter((c) => c.status === "open")
   const sa = flow.channels.find((c) => c.name.startsWith("(ก)"))
@@ -24,8 +25,8 @@ export default async function CasesPage() {
         title={sa ? sa.name.replace(/<[^>]+>/g, "").replace(/^\(.\)\s*/, "") : "คัดเลือกจากบัญชี"}
         meta={sa ? <span className="flow-text" dangerouslySetInnerHTML={{ __html: `ช่องทาง ${sa.name} · ${sa.rule}` }} /> : null}
         actions={
-          can(role, "org") ? (
-            <LinkButton href="/org" variant="primary" tip="เลือกตำแหน่งว่างในผังองค์กร แล้วกดเริ่มสรรหา">
+          role === "div" || role === "hr" ? (
+            <LinkButton href="/recruitment/cases/new" variant="primary" tip="เลือกตำแหน่งว่างจากรายการ แจ้งตำแหน่งว่างและแนบหนังสือ เพื่อเปิดงานสรรหา">
               <Plus className="size-4" aria-hidden />
               เริ่มจากตำแหน่งว่าง
             </LinkButton>
@@ -36,8 +37,52 @@ export default async function CasesPage() {
         <StatCard label="งานสรรหาทั้งหมด" value={cases.length} />
         <StatCard label="กำลังดำเนินการ" value={open.length}>{open.length ? <Pill tone="warn">รอดำเนินการ</Pill> : null}</StatCard>
         <StatCard label="ปิดแล้ว" value={cases.length - open.length} />
-        <StatCard label="งานที่รอดำเนินการ" value={open.reduce((sum, c) => sum + c.tokens.length, 0)} caption="รวมทุกงานสรรหาที่เปิดอยู่" />
+        <StatCard label="งานที่รอดำเนินการ" value={open.reduce((sum, c) => sum + c.tokens.length, 0)} caption="รวมทุกงานสรรหาที่เปิดอยู่ · กดเพื่อดูรายการ" href="/recruitment/cases?show=pending#pending" tip="แสดงรายการงานที่รอดำเนินการของทุกงานสรรหาที่เปิดอยู่ ว่ารอใคร และเปิดไปทำได้ทันที" />
       </div>
+      {pending ? (
+        <Card className="border-lavender-300 scroll-mt-24">
+          <div id="pending" className="scroll-mt-24" />
+          <CardHeader
+            title={
+              <span className="flex items-center gap-2">
+                <ListTodo className="text-primary size-5" aria-hidden />
+                งานที่รอดำเนินการ {open.reduce((sum, c) => sum + c.tokens.length, 0)} งาน
+              </span>
+            }
+            subtitle="งานที่รออยู่ของทุกงานสรรหาที่เปิดอยู่ กดเพื่อเปิดไปทำ"
+            aside={
+              <Link href="/recruitment/cases" scroll={false} className="text-primary text-[13px] font-semibold underline-offset-2 hover:underline">
+                ซ่อนรายการ
+              </Link>
+            }
+          />
+          {open.length ? (
+            <ul className="divide-line flex flex-col divide-y">
+              {open.map((c) => (
+                <li key={c.no}>
+                  <Link href={`/recruitment/${c.no}`} className="group hover:bg-selected -mx-3 flex flex-wrap items-center gap-x-4 gap-y-1 rounded-control px-3 py-2.5 transition-colors">
+                    <span className="text-primary w-12 font-semibold">{c.no}</span>
+                    <span className="min-w-[200px] flex-1">
+                      <span className="block font-semibold">{c.nextTask ?? "—"}</span>
+                      <span className="text-muted block text-xs">
+                        {c.position.fullTitle} · {c.position.unitName}
+                        {c.tokens.length > 1 ? ` · และอีก ${c.tokens.length - 1} งานที่ทำพร้อมกัน` : ""}
+                      </span>
+                    </span>
+                    <Pill tone="warn">รอ {c.waitingFor.join(" · ")}</Pill>
+                    <span className="text-primary inline-flex items-center gap-1 text-[13px] font-semibold whitespace-nowrap">
+                      เปิดไปทำ
+                      <ArrowRight className="size-4 transition-transform group-hover:translate-x-0.5" aria-hidden />
+                    </span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="text-muted text-[13.5px]">ไม่มีงานที่รอดำเนินการ</p>
+          )}
+        </Card>
+      ) : null}
       <Banner>
         ช่องทางนี้ทำทีละงาน แยกตามผู้รับผิดชอบ แต่ละงานบอกว่าต้องทำอะไร ต้องบันทึกอะไร และเสร็จแล้วงานไปที่ใคร เปิดงานสรรหาเพื่อดูงานที่รออยู่
       </Banner>

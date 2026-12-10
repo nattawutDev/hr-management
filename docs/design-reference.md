@@ -278,3 +278,13 @@ is still to be confirmed: `review-2026-12-09-sa.md`. What it changed in how scre
 
 Not from a design file: none of these pages has a frame in the team's Figma or in SANHA. They are built from the
 components and tokens already in use, in the shape of the recruitment case page (W15).
+
+### Org chart: easier to read (11 Dec 2026)
+
+The lead found the chart hard to read. Four changes, all in `apps/web/src/features/org/`:
+
+- **A card carries three things**: the unit's name, its head, and "ครอง n/n" with the vacancy chips. The portraits, the three other kinds of staff and the count of sub-units moved to the panel under the chart ("หน่วยงานที่เลือก"), which opens with the unit's figures by kind of staff. The SA asked for the four kinds on the chart's cards (9 Dec 2569): they are now in that panel, the table view, the strip of four figures and the table by unit. Tell the SA.
+- **Below 58% zoom a card is compact**: the name in large type and "ว่าง n" with one dot per state (`COMPACT_BELOW` in `org-canvas.tsx`); the branch toggle grows too.
+- **A table view** (`org-table.tsx`) beside the chart: the same tree as indented rows with every figure, a search by unit name, and "ว่างมากก่อน".
+- **"เฉพาะหน่วยงานที่มีตำแหน่งว่าง"**: dims the full units on the chart, hides them in the table.
+- **Top-down is an indented list drawn as a chart** (`org-layout.ts`): the office spreads its units over columns of four (`STACK_ROWS`); under every other unit the sub-units stand in one column on a spine, and an open sub-unit carries its own column. Opening a unit pushes down what is below it and nothing moves sideways, so the chart stays about as wide as the frame. "พอดีจอ" shows the whole chart when that can be read, and otherwise its full width from the top at no less than 50% (`READABLE`), the rest a scroll away. Left to right keeps the plain tree.

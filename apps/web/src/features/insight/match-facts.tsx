@@ -92,7 +92,7 @@ export function Checks({ c }: { c: MatchCandidateDto }) {
 }
 
 /**
- * What to develop (SANHA 01b "แนะนำการพัฒนา"): the post's skills the person lacks, core first, and who in สป.กค. holds
+ * What to develop (SANHA 01b "แนะนำการพัฒนา", worded "ทักษะที่ควรพัฒนา" at the reviewers' request of 10 Dec 2569): the post's skills the person lacks, core first, and who in สป.กค. holds
  * each one: possible mentors, found through the talent search.
  */
 export function Develop({ c, canTalent, id }: { c: MatchCandidateDto; canTalent: boolean; id?: string }) {
@@ -101,7 +101,7 @@ export function Develop({ c, canTalent, id }: { c: MatchCandidateDto; canTalent:
       <div id={id} className="scroll-mt-24" />
       <h2 className="mb-3 flex items-center gap-2 text-[16px]">
         <BookOpen className="text-primary size-4" aria-hidden />
-        แนะนำการพัฒนา
+        ทักษะที่ควรพัฒนา
       </h2>
       {c.develop.length ? (
         <ul className="flex flex-col gap-2.5">
@@ -115,10 +115,10 @@ export function Develop({ c, canTalent, id }: { c: MatchCandidateDto; canTalent:
               {canTalent && d.mentors ? (
                 <Link href={`/talent?scope=org&skills=${encodeURIComponent(d.skill)}`} className="text-primary mt-1.5 inline-flex items-center gap-1 text-xs font-semibold underline-offset-2 hover:underline">
                   <Search className="size-3.5" aria-hidden />
-                  หาพี่เลี้ยง: {d.mentors} คนใน สป.กค. มีทักษะนี้
+                  มีผู้เชี่ยวชาญทักษะนี้ใน สป.กค. {d.mentors} คน · ดูรายชื่อ
                 </Link>
               ) : (
-                <span className="text-muted mt-1.5 block text-xs">{d.mentors ? `${d.mentors} คนใน สป.กค. มีทักษะนี้` : "ยังไม่มีบุคลากรใน สป.กค. ที่มีทักษะนี้ ต้องใช้หลักสูตรภายนอก"}</span>
+                <span className="text-muted mt-1.5 block text-xs">{d.mentors ? `มีผู้เชี่ยวชาญทักษะนี้ใน สป.กค. ${d.mentors} คน` : "ยังไม่มีบุคลากรใน สป.กค. ที่มีทักษะนี้ ต้องใช้หลักสูตรภายนอก"}</span>
               )}
             </li>
           ))}

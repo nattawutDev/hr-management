@@ -39,6 +39,20 @@ const vacancyMemo = (label: string, cause: string, detail: string): Doc => ({
 })
 
 export const GUIDES: Record<string, Guide> = {
+  // The start of a case: the unit reports the vacancy and attaches its papers (the reviewers asked on 10 Dec 2569 for
+  // an upload step in the unit's own work). The box itself is the flow's start, passed as the case opens.
+  A01: {
+    title: "แจ้งตำแหน่งว่าง และแนบหนังสือแจ้งตำแหน่งว่างถึง สบค.",
+    todo: ["เลือกเหตุที่ตำแหน่งเลขที่ {no} {position} ว่างลง", "ระบุเลขที่และวันที่ของหนังสือแจ้งตำแหน่งว่างของ{unit}", "แนบไฟล์หนังสือแจ้งตำแหน่งว่าง และรายงานตำแหน่งว่าง แล้วกดส่งให้ สบค."],
+    fields: [
+      pick("cause", "เหตุที่ตำแหน่งว่าง", ["ลาออก", "ขอโอน", "เกษียณอายุราชการ", "อื่น ๆ"]),
+      text("memoNo", "เลขที่หนังสือแจ้งตำแหน่งว่าง", "กค 0205/{no}"),
+      date("memoDate", "ลงวันที่"),
+      file("memo", "หนังสือแจ้งตำแหน่งว่าง", "หนังสือแจ้งตำแหน่งว่าง-{no}.pdf"),
+      file("report", "รายงานตำแหน่งว่าง", "รายงานตำแหน่งว่าง-{no}.pdf"),
+    ],
+    done: "แจ้งตำแหน่งว่างและเริ่มสรรหา",
+  },
   A02: {
     title: "ลงรับหนังสือแจ้งตำแหน่งว่างจากกอง / สำนัก แล้วตรวจว่าตำแหน่งว่างจริง",
     todo: ["ลงรับหนังสือกระดาษที่กอง / สำนักส่งมา แล้วสแกนแนบไว้กับงานนี้", "เลือกเหตุที่ตำแหน่งว่าง ตามที่หนังสือระบุ", "เทียบกับบัญชีตำแหน่ง: ตำแหน่งเลขที่ {no} {position} ต้องไม่มีผู้ครอง"],

@@ -6,7 +6,7 @@ import Link from "next/link"
 import { useState } from "react"
 import { cn } from "@/shared/lib/cn"
 
-type Kind = "post" | "skill" | "unit" | "doc"
+type Kind = "post" | "skill" | "lang" | "unit" | "doc"
 interface GraphNode {
   kind: Kind
   label: string
@@ -16,13 +16,16 @@ interface GraphNode {
 const KIND: Record<Kind, { pill: string; dot: string; legend: string }> = {
   post: { pill: "bg-lavender-300 text-primary", dot: "bg-primary", legend: "บุคคล / ตำแหน่ง" },
   skill: { pill: "bg-ok-bg text-ok", dot: "bg-ok-dot", legend: "ทักษะ" },
+  // a language is a skill of its own kind (asked for by the reviewers on 10 Dec 2569)
+  lang: { pill: "bg-info-bg text-primary", dot: "bg-accent", legend: "ทักษะด้านภาษา" },
   unit: { pill: "bg-sand text-warn", dot: "bg-warn-dot", legend: "หน่วยงาน / คุณวุฒิ" },
   doc: { pill: "bg-surface text-ink-2 border border-line-strong", dot: "bg-faint", legend: "เอกสาร" },
 }
 
 const TABS: { key: string; label: string; kinds: Kind[] | null }[] = [
   { key: "all", label: "ภาพรวม", kinds: null },
-  { key: "skill", label: "ทักษะ", kinds: ["skill"] },
+  { key: "skill", label: "ทักษะ", kinds: ["skill", "lang"] },
+  { key: "lang", label: "ภาษา", kinds: ["lang"] },
   { key: "unit", label: "หน่วยงาน", kinds: ["unit"] },
 ]
 
@@ -35,7 +38,7 @@ const REACH = [1, 0.84, 0.97, 0.88, 1, 0.82, 0.94, 0.86]
 function buildNodes(person: PersonDetailDto, position: PositionDto | null): GraphNode[] {
   const nodes: GraphNode[] = []
   if (position) nodes.push({ kind: "post", label: position.title }, { kind: "post", label: `ระดับ${position.level}` })
-  for (const s of person.skills) nodes.push({ kind: "skill", label: s })
+  for (const s of person.skills) nodes.push({ kind: s.startsWith("ภาษา") ? "lang" : "skill", label: s })
   if (position) nodes.push({ kind: "unit", label: position.unitName })
   nodes.push({ kind: "unit", label: person.education })
   const other = person.otherDept ? OTHER_DEPTS[person.otherDept] : undefined
@@ -93,7 +96,7 @@ export function KnowledgeGraph({ person, position, canSearch }: { person: Person
           const cls = cn("absolute h-8 -translate-x-1/2 -translate-y-1/2 truncate rounded-full px-3.5 text-[13px] leading-8 font-semibold whitespace-nowrap shadow-[0_1px_0_var(--line)]", KIND[n.kind].pill)
           const style = { left: `${n.x}%`, top: `${n.y}%`, maxWidth: `${n.maxW}%` }
           // A skill opens the skill search: who else, here or in another department, has it.
-          return n.kind === "skill" && canSearch ? (
+          return (n.kind === "skill" || n.kind === "lang") && canSearch ? (
             <Link
               key={`${tab}-${n.kind}-${i}`}
               href={`/talent?skills=${encodeURIComponent(n.label)}`}

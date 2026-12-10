@@ -99,13 +99,25 @@ let RecruitmentService = class RecruitmentService {
             }),
         };
     }
-    /** Open a case for a vacant post. A01 ("the unit has a vacancy") is recorded as done. */
-    async start(positionNo, role, at = (0, dates_1.today)()) {
+    /**
+     * What the unit sees before a case exists: the vacant post, and what reporting its vacancy asks for (box A01). The
+     * same refusals as opening a case are told here, so the screen can say why a post cannot be started on.
+     */
+    async startForm(positionNo, role) {
+        const pos = await this.org.position(positionNo);
+        const blocked = pos.occupant ? "ตำแหน่งนี้มีผู้ครองแล้ว" : pos.caseNo ? `ตำแหน่งนี้มี${(0, contracts_1.holdLabel)(pos.caseNo)} เปิดอยู่แล้ว` : (0, contracts_1.postBlock)(pos) ? `ตำแหน่งนี้ยังสรรหาไม่ได้: ${(0, contracts_1.postBlock)(pos)}` : null;
+        const s = flow_1.FLOW.byId.get("A01");
+        const c = contextOf((0, machine_1.newCase)("", positionNo, (0, dates_1.today)(), []), pos);
+        const g = (0, task_view_1.guideOf)(s);
+        return { position: pos, title: (0, task_view_1.fill)(g.title, c), todo: g.todo.map((t) => (0, task_view_1.fill)(t, c)), fields: (0, task_view_1.fieldsOf)(s, c), blocked, canStart: MAY_START.includes(role) };
+    }
+    /** Open a case for a vacant post. A01 ("the unit has a vacancy") is recorded as done, with what the unit reported. */
+    async start(positionNo, role, at = (0, dates_1.today)(), fields) {
         if (!MAY_START.includes(role))
             throw new domain_error_1.DomainError("role_mismatch", 403, "เริ่มงานสรรหาได้เฉพาะ กอง / สำนัก และ สบค.");
-        return this.repo.transaction((tx) => this.open(positionNo, at, tx));
+        return this.repo.transaction((tx) => this.open(positionNo, at, tx, fields, role));
     }
-    async open(positionNo, at, tx) {
+    async open(positionNo, at, tx, fields, by) {
         const pos = await this.org.position(positionNo, tx);
         if (pos.occupant)
             throw new domain_error_1.DomainError("position_filled", 409, "ตำแหน่งนี้มีผู้ครองแล้ว");
@@ -121,6 +133,14 @@ let RecruitmentService = class RecruitmentService {
             { agency: "กรม ข (สมมติ)", title: pos.fullTitle, remain: 18, expires: (0, dates_1.addDays)((0, dates_1.today)(), 140) },
         ]);
         (0, machine_1.settle)(flow_1.FLOW, k, at);
+        // the vacancy as the unit reported it stays with the first line of the case's history
+        const first = k.log.find((e) => e.box === "A01");
+        if (first && fields) {
+            first.data = (0, task_view_1.cleanFields)(flow_1.FLOW.byId.get("A01"), contextOf(k, pos), fields);
+            // reported by a person, so it reads as their work in the history, not as a box the system passed
+            if (first.data && by)
+                first.by = by;
+        }
         await this.repo.create(k, tx);
         await this.org.attachCase(positionNo, no, tx);
         return { no };

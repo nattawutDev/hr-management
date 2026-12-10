@@ -28,8 +28,9 @@ export type NavEntry = NavLeaf | NavGroup
 const leaf = (page: PageKey, href: string, label: string, hint: string, icon: LucideIcon): NavLeaf => ({ kind: "leaf", page, href, label, hint, icon })
 
 /**
- * The top menu, sorted by what people come to do: their work first, then people, structure, recruitment,
- * and the executives' view last. Related pages share one menu so the bar holds at most six items.
+ * Every page a role can go to, sorted by what people come to do: their work first, then people, structure,
+ * recruitment, and the executives' view last. The phone's drawer and the search list all of it; the bar across
+ * the top shows only its menus (`barFor`).
  */
 export const NAV: NavEntry[] = [
   leaf("home", "/", "หน้าหลัก", "งานถัดไปของคุณ และภาพรวม", House),
@@ -92,6 +93,20 @@ export function navFor(role: RoleKey): NavEntry[] {
     else if (kids.length > 1) out.push({ ...e, children: kids })
   }
   return out
+}
+
+/** Pages that stand outside the bar's menus: home is the seal, the work list is the bell, the overview an icon. */
+const OFF_BAR: PageKey[] = ["home", "tasks", "dashboard"]
+
+/**
+ * What the bar across the top shows: the menus of the modules and nothing else (the lead, 11 Dec 2026: "เมนูมัน
+ * เยอะไป", the three module menus "ดีแล้ว"). A role with fewer than two entries of its own (an outside agency, a
+ * committee, an applicant) keeps "งานของฉัน" in the bar, because that page is where their work is.
+ */
+export function barFor(role: RoleKey): NavEntry[] {
+  const all = navFor(role)
+  const menus = all.filter((e) => e.kind === "group" || !OFF_BAR.includes(e.page))
+  return menus.length >= 2 ? menus : all.filter((e) => e.kind === "group" || (e.page !== "home" && e.page !== "dashboard"))
 }
 
 export function isActive(href: string, path: string): boolean {

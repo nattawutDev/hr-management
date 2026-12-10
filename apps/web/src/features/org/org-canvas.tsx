@@ -27,7 +27,12 @@ const TOP_MARGIN = 24
 /** The dotted sheet's spacing on screen: 20 chart px, doubled until it is at least 12 screen px apart. */
 const dotGrid = (k: number) => 20 * k * 2 ** Math.max(0, Math.ceil(Math.log2(12 / (20 * k))))
 
-export function OrgCanvas({ index, selectedId, onSelect, onOpenUnit }: { index: OrgIndex; selectedId: string | null; onSelect: (id: string | null) => void; onOpenUnit: (id: string) => void }) {
+/** Below this zoom a card's small print cannot be read, so the card shows its name and vacancy only, in large type. */
+const COMPACT_BELOW = 0.58
+/** The smallest zoom "พอดีจอ" goes to top-down: under it even the compact card's name is too small. */
+const READABLE = 0.5
+
+export function OrgCanvas({ index, selectedId, vacantOnly = false, onSelect, onOpenUnit }: { index: OrgIndex; selectedId: string | null; vacantOnly?: boolean; onSelect: (id: string | null) => void; onOpenUnit: (id: string) => void }) {
   const frameRef = useRef<HTMLDivElement>(null)
   const [orientation, setOrientation] = useState<Orientation>("v")
   // Set when the reader turns the chart: once the new layout is drawn, the camera takes it in.
@@ -78,10 +83,17 @@ export function OrgCanvas({ index, selectedId, onSelect, onOpenUnit }: { index: 
     },
     [orientation],
   )
+  /** "พอดีจอ": the whole open chart when it can still be read; when it is too tall for that, its full width at a
+   *  zoom the cards can be read at, from the top, the rest a scroll away. */
   const fit = useCallback(() => {
-    const target = viewOf(bounds(layout.boxes.values()), 1)
-    if (target) flyTo(target)
-  }, [layout, viewOf, flyTo])
+    const all = bounds(layout.boxes.values())
+    const target = viewOf(all, 1)
+    const node = frameRef.current
+    if (!target || !node) return
+    if (target.k >= READABLE || orientation === "h") return flyTo(target)
+    const k = clamp((node.clientWidth - 48) / Math.max(all.w, 1), READABLE, 1)
+    flyTo({ k, x: Math.max(24, (node.clientWidth - all.w * k) / 2) - all.x * k, y: TOP_MARGIN - all.y * k })
+  }, [layout, viewOf, flyTo, orientation])
   useEffect(() => {
     fitCamera.current = fit
   }, [fit])
@@ -239,7 +251,7 @@ export function OrgCanvas({ index, selectedId, onSelect, onOpenUnit }: { index: 
         role="application"
         aria-label="ผังองค์กร ลากเพื่อเลื่อน ใช้ลูกศรเลื่อน + / − ย่อขยาย"
         tabIndex={0}
-        className="canvas-dots bg-surface-muted border-line focus-visible:ring-primary relative h-[520px] touch-none overflow-hidden rounded-card border outline-none select-none focus-visible:ring-2"
+        className="canvas-dots bg-surface-muted border-line focus-visible:ring-primary relative h-[min(640px,72vh)] min-h-[420px] touch-none overflow-hidden rounded-card border outline-none select-none focus-visible:ring-2"
         style={{
           cursor: camera.dragging ? "grabbing" : "grab",
           // The dots move and scale with the chart, so a drag reads as one; never denser than 12px on the screen.
@@ -297,6 +309,8 @@ export function OrgCanvas({ index, selectedId, onSelect, onOpenUnit }: { index: 
                   open={openIds.has(id)}
                   lit={lit.has(id)}
                   current={id === selectedId}
+                  compact={view.k < COMPACT_BELOW}
+                  dim={vacantOnly && unit.vacant === 0}
                   orientation={orientation}
                   onToggle={toggle}
                   onOpenUnit={onOpenUnit}

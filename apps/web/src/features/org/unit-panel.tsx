@@ -7,9 +7,9 @@
 import { type PositionDto, type RoleKey, type UnitDto, holdLabel } from "@mofhr/contracts"
 import { ChevronRight, GitCompareArrows, Lock, Replace } from "lucide-react"
 import Link from "next/link"
-import { startCase } from "@/features/recruitment/actions"
 import { cn } from "@/shared/lib/cn"
 import { Avatar } from "@/shared/ui/avatar"
+import { buttonClass } from "@/shared/ui/button"
 import { Pill, statusTone } from "@/shared/ui/pill"
 import { SubmitButton } from "@/shared/ui/submit-button"
 import { fundPost } from "./actions"
@@ -21,29 +21,48 @@ const MAY_REQUEST: RoleKey[] = ["div"]
 const MAY_FUND: RoleKey[] = ["hr"]
 const LINK = "text-primary font-medium underline-offset-2 hover:underline"
 
-export function UnitPanel({ unit, role, canMatch = false, past = false }: { unit: UnitDto; role: RoleKey; canMatch?: boolean; past?: boolean }) {
+/** One figure of the unit's summary: what it counts, the number, and a line under it. */
+function Figure({ label, value, note, tip }: { label: string; value: string | number; note?: string; tip: string }) {
+  return (
+    <div className="bg-surface-muted/70 rounded-control flex max-w-[220px] min-w-[104px] flex-1 flex-col px-3 py-2" data-tip={tip}>
+      <span className="text-muted text-xs">{label}</span>
+      <span className="text-[19px] leading-tight font-semibold tabular-nums">{value}</span>
+      {note ? <span className="text-muted text-[11px]">{note}</span> : null}
+    </div>
+  )
+}
+
+export function UnitPanel({ unit, kids = 0, role, canMatch = false, past = false }: { unit: UnitDto; kids?: number; role: RoleKey; canMatch?: boolean; past?: boolean }) {
   const s = unit.staff
   return (
-    <section aria-label={`ตำแหน่งใน ${unit.name}`} id="org-unit-panel" className="scroll-mt-4">
-      <h3 className="text-[15px]">
-        ตำแหน่งข้าราชการใน {unit.name} <span className="text-muted font-normal">· {unit.positions.length} ตำแหน่ง{unit.total > unit.positions.length ? ` (รวมหน่วยงานใต้สังกัด ${unit.total})` : ""}</span>
-      </h3>
-      {s ? (
-        <p className="text-muted mt-1 flex flex-wrap gap-x-4 gap-y-0.5 text-[13px]" data-tip="ตัวเลขของหน่วยงานนี้ทั้งหน่วย ตามแผนภูมิโครงสร้างและอัตรากำลังของ สป.กค. ระบบยังไม่มีข้อมูลรายคนของ 3 ประเภทนี้">
-          บุคลากรประเภทอื่นของหน่วยงานนี้:
-          <span>
-            พนักงานราชการ <b className="text-ink font-semibold tabular-nums">{s.emp}</b>
-          </span>
-          <span>
-            ลูกจ้างประจำ <b className="text-ink font-semibold tabular-nums">{s.perm}</b>
-          </span>
-          <span>
-            ลูกจ้างชั่วคราว <b className="text-ink font-semibold tabular-nums">{s.temp}</b>
-          </span>
-        </p>
+    <section aria-label={`ตำแหน่งใน ${unit.name}`} id="org-unit-panel" className="scroll-mt-20">
+      <p className="text-muted text-xs font-semibold">หน่วยงานที่เลือก</p>
+      <h3 className="text-[17px]">{unit.name}</h3>
+      {/* what the card on the chart no longer carries: the establishment of the unit, by kind of staff */}
+      <div className="mt-2 flex flex-wrap gap-2">
+        <Figure label="ข้าราชการ" value={`${unit.filled}/${unit.total}`} note={unit.vacant ? `ว่าง ${unit.vacant} ตำแหน่ง` : "ครบทุกตำแหน่ง"} tip={`ข้าราชการ: ครองอยู่ ${unit.filled} จากกรอบ ${unit.total} ตำแหน่ง รวมหน่วยงานใต้สังกัด`} />
+        {s ? (
+          <>
+            <Figure label="พนักงานราชการ" value={s.emp} tip="จำนวนตามแผนภูมิโครงสร้างและอัตรากำลังของ สป.กค. ระบบยังไม่มีข้อมูลรายคน" />
+            <Figure label="ลูกจ้างประจำ" value={s.perm} tip="จำนวนตามแผนภูมิโครงสร้างและอัตรากำลังของ สป.กค. ระบบยังไม่มีข้อมูลรายคน" />
+            <Figure label="ลูกจ้างชั่วคราว" value={s.temp} tip="จำนวนตามแผนภูมิโครงสร้างและอัตรากำลังของ สป.กค. ระบบยังไม่มีข้อมูลรายคน" />
+          </>
+        ) : null}
+        {kids ? <Figure label="หน่วยงานย่อย" value={kids} tip="จำนวนหน่วยงานที่อยู่ใต้หน่วยงานนี้โดยตรง" /> : null}
+      </div>
+      <h4 className="mt-4 text-[15px] font-semibold">
+        ตำแหน่งข้าราชการของหน่วยงานนี้ <span className="text-muted font-normal">· {unit.positions.length} ตำแหน่ง</span>
+      </h4>
+      {unit.positions.length ? (
+        <div className={cn(ROW, "text-muted mt-3 hidden border-b border-line pb-1.5 text-xs font-semibold lg:grid")} aria-hidden>
+          <span>เลขที่</span>
+          <span>ตำแหน่ง</span>
+          <span>ผู้ครองตำแหน่ง / สถานะตำแหน่งว่าง</span>
+          <span />
+        </div>
       ) : null}
       {unit.positions.length ? (
-        <ul className="divide-line mt-2 divide-y">
+        <ul className="divide-line divide-y max-lg:mt-2">
           {unit.positions.map((p) => (
             <PositionRow key={p.no} p={p} role={role} canMatch={canMatch} past={past} />
           ))}
@@ -55,6 +74,13 @@ export function UnitPanel({ unit, role, canMatch = false, past = false }: { unit
   )
 }
 
+/**
+ * The columns every row of the list shares: number, post, holder or state, what can be asked for. The holder's name
+ * starts on one line down the whole list (the reviewers found the names, pushed to the right edge, hard to read:
+ * 10 Dec 2569). Below a laptop's width the row folds: the number beside the post, the rest under the post.
+ */
+const ROW = "grid grid-cols-[2.25rem_minmax(0,1fr)] items-center gap-x-4 gap-y-1.5 px-2 lg:grid-cols-[2.25rem_minmax(0,1fr)_minmax(0,1.15fr)_9.5rem]"
+
 /** One position: the holder when filled; when vacant, its state and what can be done about it now. */
 function PositionRow({ p, role, canMatch, past }: { p: PositionDto; role: RoleKey; canMatch: boolean; past: boolean }) {
   const tone = p.vacancy ? VACANCY_TONE[p.vacancy] : null
@@ -62,23 +88,23 @@ function PositionRow({ p, role, canMatch, past }: { p: PositionDto; role: RoleKe
   const canStart = !past && MAY_START.includes(role)
   const canRequest = !past && MAY_REQUEST.includes(role) && !p.caseNo && !p.changeNo && /^(ปฏิบัติ|ชำนาญ|เชี่ยวชาญ|ทรงคุณวุฒิ|อาวุโส|ทักษะพิเศษ)/.test(p.level)
   return (
-    <li className={cn("flex flex-wrap items-center gap-x-4 gap-y-1.5 px-2 py-2.5", p.vacancy === "ready" && "bg-warn-bg/40 rounded-control", p.vacancy === "recruiting" && "bg-info-bg/50 rounded-control", p.vacancy === "blocked" && "bg-surface-muted/70 rounded-control")}>
+    <li className={cn(ROW, "py-2.5", p.vacancy === "ready" && "bg-warn-bg/40 rounded-control", p.vacancy === "recruiting" && "bg-info-bg/50 rounded-control", p.vacancy === "blocked" && "bg-surface-muted/70 rounded-control")}>
       <span className="text-muted w-9 font-mono text-xs" data-tip="เลขที่ตำแหน่ง">
         {p.no}
       </span>
-      <span className="min-w-[200px] flex-1">
+      <span className="min-w-0">
         {p.roleTitle ? <span className="block text-[13px] font-semibold">{p.roleTitle}</span> : null}
         <span className={cn(p.roleTitle ? "text-muted text-[13px]" : "font-medium")}>{p.fullTitle}</span>
       </span>
       {p.occupant ? (
-        <Link href={`/people/${p.occupant.id}`} className="group hover:bg-selected -my-1 flex items-center gap-2.5 rounded-control px-2 py-1 transition-colors">
-          <Avatar name={p.occupant.name} src={p.occupant.avatarUrl} className="size-8 text-xs" />
-          <span className="font-medium group-hover:text-primary">{p.occupant.name}</span>
+        <Link href={`/people/${p.occupant.id}`} className="group hover:bg-selected -my-1 -ml-2 flex min-w-0 items-center gap-2.5 justify-self-start rounded-control px-2 py-1 transition-colors max-lg:col-start-2">
+          <Avatar name={p.occupant.name} src={p.occupant.avatarUrl} className="size-8 shrink-0 text-xs" />
+          <span className="min-w-0 truncate font-medium group-hover:text-primary">{p.occupant.name}</span>
           {p.occupant.status !== "รับราชการ" ? <Pill tone={statusTone(p.occupant.status)}>{p.occupant.status}</Pill> : null}
-          <ChevronRight className="text-primary size-4 opacity-60 transition-transform group-hover:translate-x-0.5 group-hover:opacity-100" aria-hidden />
+          <ChevronRight className="text-primary size-4 shrink-0 opacity-60 transition-transform group-hover:translate-x-0.5 group-hover:opacity-100" aria-hidden />
         </Link>
       ) : tone ? (
-        <span className="flex flex-wrap items-center gap-x-2.5 gap-y-1.5">
+        <span className="flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-1.5 max-lg:col-start-2">
           <span className={cn("inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-semibold whitespace-nowrap", tone.chip)} data-tip={tone.hint}>
             {p.vacancy === "blocked" ? <Lock className="size-3" aria-hidden /> : <span className={cn("size-1.5 rounded-full", tone.dot)} aria-hidden />}
             ว่าง · {tone.label}
@@ -108,11 +134,9 @@ function PositionRow({ p, role, canMatch, past }: { p: PositionDto; role: RoleKe
           ) : null}
           {p.vacancy === "ready" ? (
             canStart ? (
-              <form action={startCase.bind(null, p.no)} data-tip={`เปิดงานสรรหาสำหรับตำแหน่ง ${p.no}\nเริ่มจากลงรับหนังสือแจ้งตำแหน่งว่าง และตรวจงบประมาณ`}>
-                <SubmitButton size="sm" pendingLabel="กำลังเปิดงาน…">
-                  เริ่มสรรหา
-                </SubmitButton>
-              </form>
+              <Link href={`/recruitment/cases/new?position=${p.no}`} className={buttonClass("primary", "sm")} data-tip={`แจ้งตำแหน่งว่างและแนบหนังสือ เพื่อเปิดงานสรรหาสำหรับตำแหน่ง ${p.no}`}>
+                เริ่มสรรหา
+              </Link>
             ) : past ? null : (
               <span className="text-muted cursor-help text-xs" data-tip="เริ่มสรรหาได้เฉพาะบทบาท กอง / สำนัก หรือ สบค.">
                 เริ่มสรรหาได้โดย กอง / สำนัก หรือ สบค.
@@ -123,7 +147,7 @@ function PositionRow({ p, role, canMatch, past }: { p: PositionDto; role: RoleKe
         </span>
       ) : null}
       {canRequest ? (
-        <Link href={`/org/changes/new?position=${p.no}`} className="text-ink-2 hover:bg-selected hover:text-primary inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-semibold transition-colors" data-tip="ขอปรับปรุง เกลี่ย หรือเปลี่ยนชื่อตำแหน่งนี้ เสนอ อ.ก.พ. กระทรวง">
+        <Link href={`/org/changes/new?position=${p.no}`} className="justify-self-end max-lg:col-start-2 max-lg:justify-self-start text-ink-2 hover:bg-selected hover:text-primary inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-semibold transition-colors" data-tip="ขอปรับปรุง เกลี่ย หรือเปลี่ยนชื่อตำแหน่งนี้ เสนอ อ.ก.พ. กระทรวง">
           <Replace className="size-3.5" aria-hidden />
           ขอเปลี่ยนตำแหน่ง
         </Link>

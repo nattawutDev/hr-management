@@ -9,6 +9,7 @@ import { ActionForm } from "@/shared/ui/action-form"
 import { Avatar } from "@/shared/ui/avatar"
 import { Card, CardHeader, StatCard } from "@/shared/ui/card"
 import { PageHeader } from "@/shared/ui/page-header"
+import { buttonClass } from "@/shared/ui/button"
 import { MockTag, Pill } from "@/shared/ui/pill"
 import { SubmitButton } from "@/shared/ui/submit-button"
 
@@ -28,8 +29,16 @@ export default async function UsersPage() {
         meta={
           <>
             <span>หนึ่งคน หนึ่งบัญชี บัญชีเกิดขึ้นเมื่อผู้จัดทำทะเบียนประวัติสร้างให้เจ้าของประวัติ</span>
-            <MockTag tip="ต้นแบบยังไม่มีการเข้าสู่ระบบจริง บัญชีในหน้านี้แสดงว่าใครมีบัญชี ใครสร้าง และอยู่ในสถานะใด ระบบจริงเข้าใช้งานด้วย Digital ID">ยังไม่มีการเข้าสู่ระบบจริง</MockTag>
+            <MockTag tip="ต้นแบบยังไม่มีการเข้าสู่ระบบจริง บัญชีในหน้านี้แสดงว่าใครมีบัญชี ใครสร้าง และอยู่ในสถานะใด ระบบจริงเข้าใช้งานด้วยเลขประจำตัวประชาชน และยืนยันตัวตนครั้งแรกด้วย Digital ID">ยังไม่มีการเข้าสู่ระบบจริง</MockTag>
           </>
+        }
+        actions={
+          d.canCreate ? (
+            <Link href="/users/new" className={buttonClass("primary")}>
+              <UserPlus className="size-4" aria-hidden />
+              สร้างผู้ใช้งานให้เจ้าของประวัติ
+            </Link>
+          ) : null
         }
       />
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
@@ -45,11 +54,11 @@ export default async function UsersPage() {
         <div className="flex min-w-0 flex-col gap-4">
           {d.waiting.length ? (
             <Card className="border-lavender-300">
-              <CardHeader title={`รอสร้างผู้ใช้งาน ${d.waiting.length} คน`} subtitle="ผู้ที่บรรจุหรือรับโอนผ่านระบบ และยังไม่มีบัญชี สร้างได้ที่หน้าจอจัดทำทะเบียนประวัติของแต่ละคน" />
+              <CardHeader title={`รอสร้างผู้ใช้งาน ${d.waiting.length} คน`} subtitle="ผู้ที่บรรจุหรือรับโอนผ่านระบบ และยังไม่มีบัญชี กดที่ชื่อเพื่อกรอกข้อมูลและสร้างผู้ใช้งาน" />
               <ul className="divide-line flex flex-col divide-y">
                 {d.waiting.map((w) => (
                   <li key={w.person.id}>
-                    <Link href={`/records/${w.person.id}`} className="group hover:bg-selected -mx-3 flex items-center gap-3 rounded-control px-3 py-2.5 transition-colors">
+                    <Link href={d.canCreate ? `/users/new?person=${w.person.id}` : `/records/${w.person.id}`} className="group hover:bg-selected -mx-3 flex items-center gap-3 rounded-control px-3 py-2.5 transition-colors">
                       <Avatar name={w.person.name} src={w.person.avatarUrl} className="size-9 text-[13px]" />
                       <span className="min-w-0 flex-1">
                         <span className="block font-semibold">{w.person.name}</span>
@@ -57,7 +66,7 @@ export default async function UsersPage() {
                       </span>
                       <span className="text-primary flex items-center gap-1 text-[13px] font-semibold whitespace-nowrap">
                         <UserPlus className="size-4" aria-hidden />
-                        {d.canCreate ? "ไปสร้างผู้ใช้งาน" : "เปิดดู"}
+                        {d.canCreate ? "สร้างผู้ใช้งาน" : "เปิดดู"}
                         <ChevronRight className="size-4 transition-transform group-hover:translate-x-0.5" aria-hidden />
                       </span>
                     </Link>

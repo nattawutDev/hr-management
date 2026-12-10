@@ -440,64 +440,168 @@ tr:target {
   font-weight: 600;
 }
 
-/* A sample sheet of official paper (shared/ui/doc-sample.tsx): warm paper, a soft shadow, a watermark that says it is
-   a sample, and the registry's stamp on paper that came in. Colours come from the tokens. */
-.doc-sheet {
-  background: var(--surface);
+/* ── Official paper (shared/ui/paper.tsx) ─────────────────────────────────────────────────────────
+   An A4 sheet drawn to scale: every length inside is in centimetres of the page (--cm), so a sheet reads the same
+   whatever width it is given. Margins and the Garuda's sizes follow the Regulation of the Office of the Prime
+   Minister on Correspondence B.E. 2526 (left 3 cm, right 2 cm, top 2.5 cm on plain paper; the Garuda 3 cm on an
+   external letter, an order and an announcement, 1.5 cm on a memorandum). Every sheet carries "ตัวอย่าง". */
+.paper {
+  container-type: inline-size;
+  width: 100%;
+  max-width: 760px;
+  margin-inline: auto;
+}
+.paper-page {
+  --cm: calc(100cqw / 21);
+  position: relative;
+  overflow: hidden;
+  min-height: calc(var(--cm) * 29.7);
+  padding: calc(var(--cm) * 1.5) calc(var(--cm) * 2) calc(var(--cm) * 2) calc(var(--cm) * 3);
+  background: var(--paper);
+  color: var(--paper-ink);
   border: 1px solid var(--line);
-  border-radius: 6px;
   box-shadow: var(--elev-soft);
-  color: var(--ink);
+  font-family: var(--font-doc), "Sarabun", "TH Sarabun New", sans-serif;
+  font-size: calc(var(--cm) * 0.46);
+  line-height: 1.5;
+  font-weight: 400;
+  text-align: left;
 }
-.doc-line {
-  border-bottom: 1px dotted var(--line-strong);
+.paper-page + .paper-page {
+  margin-top: calc(var(--cm) * 0.6);
 }
-.doc-watermark {
+.paper-page b,
+.paper-page strong {
+  font-weight: 700;
+}
+.paper-garuda {
+  display: block;
+  width: calc(var(--cm) * 3);
+  height: calc(var(--cm) * 3);
+}
+.paper-garuda[data-size="memo"] {
+  width: calc(var(--cm) * 1.5);
+  height: calc(var(--cm) * 1.5);
+}
+/* the body: the first line of a paragraph starts 2.5 cm in; Thai text is spread to both margins */
+.paper-body p {
+  text-indent: calc(var(--cm) * 2.5);
+  text-align: justify;
+  text-justify: inter-character;
+}
+.paper-body p + p {
+  margin-top: calc(var(--cm) * 0.2);
+}
+/* "เรื่อง", "เรียน", "อ้างถึง", "สิ่งที่ส่งมาด้วย": the label, then what follows hangs beside it */
+.paper-field {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  column-gap: calc(var(--cm) * 0.3);
+}
+/* a memorandum's head lines run on dots to the right margin */
+.paper-dots {
+  border-bottom: 1px dotted var(--paper-rule);
+  min-width: 0;
+}
+/* the complimentary close and the signature start at the centre of the page */
+.paper-sign {
+  margin-left: 44%;
+  text-align: center;
+}
+.paper-ink {
+  display: block;
+  margin-inline: auto;
+  width: calc(var(--cm) * 4.2);
+  height: calc(var(--cm) * 1.5);
+  color: var(--sign-ink);
+}
+.paper-urgent {
+  color: var(--stamp-ink);
+  font-weight: 700;
+  font-size: 1.5em;
+  line-height: 1.1;
+}
+/* the registry's receiving stamp (clause 37): 2.5 × 5 cm at the top right, number, date and time */
+.paper-stamp {
+  position: absolute;
+  top: calc(var(--cm) * 1.1);
+  right: calc(var(--cm) * 1.2);
+  width: calc(var(--cm) * 5);
+  padding: calc(var(--cm) * 0.12) calc(var(--cm) * 0.2);
+  border: calc(var(--cm) * 0.045) solid var(--stamp-ink);
+  color: var(--stamp-ink);
+  font-size: 0.82em;
+  line-height: 1.35;
+  rotate: -1.5deg;
+  opacity: 0.88;
+}
+.paper-stamp b {
+  display: block;
+  text-align: center;
+}
+.paper-stamp span {
+  color: var(--sign-ink);
+}
+.paper-watermark {
   position: absolute;
   inset: 0;
   display: grid;
   place-items: center;
   pointer-events: none;
-  font-size: 72px;
+  font-size: calc(var(--cm) * 3.4);
   font-weight: 700;
-  letter-spacing: 0.08em;
-  color: var(--primary);
-  opacity: 0.05;
-  rotate: -24deg;
+  letter-spacing: 0.06em;
+  color: var(--stamp-ink);
+  opacity: 0.07;
+  rotate: -32deg;
   user-select: none;
 }
-/* On a phone the stamp sits above the heading, in the flow; from a tablet up it is stamped over the corner. */
-.doc-stamp {
-  display: block;
+/* the certified e-record form: numbered lines whose values sit on dots, and ruled tables */
+.paper-form dt {
+  white-space: nowrap;
+}
+.paper-form dd {
+  border-bottom: 1px dotted var(--paper-rule);
+  min-width: 0;
+  padding-inline: calc(var(--cm) * 0.15);
+  font-weight: 700;
+}
+.paper-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+.paper-table th,
+.paper-table td {
+  border: 1px solid var(--paper-ink);
+  padding: calc(var(--cm) * 0.06) calc(var(--cm) * 0.2);
+  vertical-align: top;
+}
+.paper-table th {
+  font-weight: 700;
+  text-align: center;
+}
+.paper-note {
+  font-size: 0.8em;
+  line-height: 1.4;
+}
+.paper-esign {
+  border: 1px solid var(--sign-ink);
+  border-radius: calc(var(--cm) * 0.12);
+  color: var(--sign-ink);
+  font-size: 0.72em;
+  line-height: 1.35;
+  padding: calc(var(--cm) * 0.1) calc(var(--cm) * 0.2);
   width: fit-content;
-  margin: 0 0 10px auto;
-  max-width: 190px;
-  padding: 4px 9px;
-  border: 1.5px solid var(--danger-dot);
-  border-radius: 4px;
-  color: var(--danger);
-  font-size: 11px;
-  font-weight: 600;
-  line-height: 1.45;
-  rotate: 2deg;
-  opacity: 0.78;
-  background: color-mix(in oklab, var(--surface) 80%, transparent);
+  margin-inline: auto;
 }
-@media (min-width: 640px) {
-  .doc-stamp {
-    position: absolute;
-    top: 18px;
-    right: 18px;
-    margin: 0;
-    rotate: 4deg;
+@media print {
+  .paper {
+    max-width: none;
   }
-}
-.doc-emblem {
-  display: block;
-  width: 44px;
-  height: 44px;
-  border-radius: 999px;
-  border: 1.5px solid var(--line-strong);
-  background: radial-gradient(closest-side, var(--surface-muted), transparent);
-  flex: none;
+  .paper-page {
+    border: 0;
+    box-shadow: none;
+    break-after: page;
+    margin: 0 !important;
+  }
 }

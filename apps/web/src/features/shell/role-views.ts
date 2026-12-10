@@ -48,11 +48,11 @@ export function pageOf(path: string): PageKey | null {
   if (path.startsWith("/people/")) return "profile"
   if (path === "/talent") return "talent"
   if (path === "/records" || path.startsWith("/records/")) return "record"
-  if (path === "/users") return "users"
+  if (path === "/users" || path.startsWith("/users/")) return "users"
   if (path === "/org/changes" || path.startsWith("/org/changes/")) return "changes"
   if (path === "/org") return "org"
   // The hub and the list of cases (ก); the channels' own screens (ข), (ค); รับโอน reads other departments' staff, so it is open to the roles the matching is.
-  if (path === "/recruitment" || path === "/recruitment/cases") return "recruitment"
+  if (path === "/recruitment" || path === "/recruitment/cases" || path === "/recruitment/cases/new") return "recruitment"
   if (path === "/recruitment/exams" || path.startsWith("/recruitment/exams/") || path === "/recruitment/special") return "channels"
   if (path === "/recruitment/transfer") return "transfer"
   if (path.startsWith("/recruitment/")) return "case"

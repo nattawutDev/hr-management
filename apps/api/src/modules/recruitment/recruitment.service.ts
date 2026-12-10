@@ -1,5 +1,5 @@
 import { Injectable } from "@nestjs/common"
-import { type CaseDetailDto, type CaseSummaryDto, type FlowInfoDto, type PositionDto, type RoleKey, type StepViewDto, type TaskDto, holdLabel, laneName, postBlock } from "@mofhr/contracts"
+import { type CaseDetailDto, type CaseSummaryDto, type FlowInfoDto, type PositionDto, type RoleKey, type StartFormDto, type StepViewDto, type TaskDto, holdLabel, laneName, postBlock } from "@mofhr/contracts"
 import { addDays, today } from "../../shared/dates"
 import { DomainError, notFound } from "../../shared/http/domain-error"
 import type { Tx } from "../../shared/prisma/prisma.service"
@@ -7,7 +7,7 @@ import { OrgService } from "../org"
 import { ProfileService, STATUS } from "../profile"
 import { FLOW, STAGES, stageOf } from "./flow/flow"
 import { type CaseState, type Effect, autoStep, choiceBlocked, choicesOf, complete, current, newCase, settle } from "./flow/machine"
-import { type TaskContext, cleanFields, fill, guideOf, labelled, nextText, taskOf } from "./flow/task-view"
+import { type TaskContext, cleanFields, fieldsOf, fill, guideOf, labelled, nextText, taskOf } from "./flow/task-view"
 import { ExamService } from "./channels/exam.service"
 import { OpeningRepository } from "./channels/opening.repository"
 import { SpecialService } from "./channels/special.service"
@@ -91,13 +91,26 @@ export class RecruitmentService {
     }
   }
 
-  /** Open a case for a vacant post. A01 ("the unit has a vacancy") is recorded as done. */
-  async start(positionNo: string, role: RoleKey, at = today()): Promise<{ no: string }> {
-    if (!MAY_START.includes(role)) throw new DomainError("role_mismatch", 403, "เริ่มงานสรรหาได้เฉพาะ กอง / สำนัก และ สบค.")
-    return this.repo.transaction((tx) => this.open(positionNo, at, tx))
+  /**
+   * What the unit sees before a case exists: the vacant post, and what reporting its vacancy asks for (box A01). The
+   * same refusals as opening a case are told here, so the screen can say why a post cannot be started on.
+   */
+  async startForm(positionNo: string, role: RoleKey): Promise<StartFormDto> {
+    const pos = await this.org.position(positionNo)
+    const blocked = pos.occupant ? "ตำแหน่งนี้มีผู้ครองแล้ว" : pos.caseNo ? `ตำแหน่งนี้มี${holdLabel(pos.caseNo)} เปิดอยู่แล้ว` : postBlock(pos) ? `ตำแหน่งนี้ยังสรรหาไม่ได้: ${postBlock(pos)}` : null
+    const s = FLOW.byId.get("A01")!
+    const c = contextOf(newCase("", positionNo, today(), []), pos)
+    const g = guideOf(s)
+    return { position: pos, title: fill(g.title, c), todo: g.todo.map((t) => fill(t, c)), fields: fieldsOf(s, c), blocked, canStart: MAY_START.includes(role) }
   }
 
-  private async open(positionNo: string, at: string, tx: Tx): Promise<{ no: string }> {
+  /** Open a case for a vacant post. A01 ("the unit has a vacancy") is recorded as done, with what the unit reported. */
+  async start(positionNo: string, role: RoleKey, at = today(), fields?: Record<string, string>): Promise<{ no: string }> {
+    if (!MAY_START.includes(role)) throw new DomainError("role_mismatch", 403, "เริ่มงานสรรหาได้เฉพาะ กอง / สำนัก และ สบค.")
+    return this.repo.transaction((tx) => this.open(positionNo, at, tx, fields, role))
+  }
+
+  private async open(positionNo: string, at: string, tx: Tx, fields?: Record<string, string>, by?: RoleKey): Promise<{ no: string }> {
     const pos = await this.org.position(positionNo, tx)
     if (pos.occupant) throw new DomainError("position_filled", 409, "ตำแหน่งนี้มีผู้ครองแล้ว")
     if (pos.caseNo) throw new DomainError("case_exists", 409, `ตำแหน่งนี้มี${holdLabel(pos.caseNo)} เปิดอยู่แล้ว`)
@@ -110,6 +123,13 @@ export class RecruitmentService {
       { agency: "กรม ข (สมมติ)", title: pos.fullTitle, remain: 18, expires: addDays(today(), 140) },
     ])
     settle(FLOW, k, at)
+    // the vacancy as the unit reported it stays with the first line of the case's history
+    const first = k.log.find((e) => e.box === "A01")
+    if (first && fields) {
+      first.data = cleanFields(FLOW.byId.get("A01")!, contextOf(k, pos), fields)
+      // reported by a person, so it reads as their work in the history, not as a box the system passed
+      if (first.data && by) first.by = by
+    }
     await this.repo.create(k, tx)
     await this.org.attachCase(positionNo, no, tx)
     return { no }

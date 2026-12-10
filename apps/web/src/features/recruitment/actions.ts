@@ -12,6 +12,18 @@ export async function startCase(positionNo: string): Promise<void> {
   redirect(`/recruitment/${created.no}`)
 }
 
+/**
+ * The unit reports a vacant post and attaches its papers (box A01), which opens the case; then go to it. What was
+ * typed, and the names of the files, stay with the first line of the case's history.
+ */
+export async function reportVacancy(positionNo: string, form: FormData): Promise<void> {
+  const fields: Record<string, string> = {}
+  for (const [key, value] of form.entries()) if (key.startsWith("f.") && typeof value === "string" && value.trim()) fields[key.slice(2)] = value.trim().slice(0, 240)
+  const created = await api<{ no: string }>("/recruitment/cases", { method: "POST", body: { positionNo, fields } })
+  revalidatePath("/", "layout")
+  redirect(`/recruitment/${created.no}`)
+}
+
 export async function completeStep(caseNo: string, box: string, choice: number | null): Promise<void> {
   await api(`/recruitment/cases/${caseNo}/steps/${box}/complete`, { method: "POST", body: { choice } })
   revalidatePath("/", "layout")

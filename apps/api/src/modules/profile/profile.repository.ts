@@ -32,6 +32,18 @@ export class ProfileRepository {
   find(id: string, tx?: Tx) {
     return (tx ?? this.prisma).profilePerson.findUnique({ where: { id }, include: { ledger: { orderBy: { at: "desc" } } } })
   }
+  /** The person whose finished e-record carries this verification code. */
+  findByVerifyCode(code: string, tx?: Tx) {
+    return (tx ?? this.prisma).profilePerson.findFirst({ where: { record: { path: ["verify", "code"], equals: code } }, omit: { personal: true } })
+  }
+  /** Whoever already has this national id: in a record brought in with the old data, or typed when an account was made. */
+  async holderOfNationalId(nationalId: string, tx?: Tx): Promise<{ id: string; name: string } | null> {
+    const db = tx ?? this.prisma
+    const old = await db.profilePerson.findFirst({ where: { personal: { path: ["nationalId"], equals: nationalId } }, select: { id: true, name: true } })
+    if (old) return old
+    const made = await db.profilePerson.findMany({ where: { record: { not: Prisma.DbNull } }, select: { id: true, name: true, record: true } })
+    return made.find((p) => ((p.record as { log?: { step: string; data?: { nationalId?: string } }[] } | null)?.log ?? []).some((e) => e.step === "02" && e.data?.nationalId === nationalId)) ?? null
+  }
   findMany(ids: string[], tx?: Tx) {
     return (tx ?? this.prisma).profilePerson.findMany({ where: { id: { in: ids } }, omit: { personal: true } })
   }

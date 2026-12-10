@@ -1,5 +1,5 @@
 import { Body, Controller, Get, HttpCode, Param, Post, Put } from "@nestjs/common"
-import { type AccountListDto, AccountPolicyInput, type PersonDetailDto, type PersonDto, PersonalInput, RecordActInput, type RecordDto, type RecordSummaryDto, type RoleKey, type TaskDto } from "@mofhr/contracts"
+import { type AccountListDto, AccountPolicyInput, NewRecordInput, type PersonDetailDto, type PersonDto, PersonalInput, RecordActInput, type RecordDto, type RecordSummaryDto, type RecordVerifyDto, type RoleKey, type TaskDto } from "@mofhr/contracts"
 import { Role } from "../../shared/http/role"
 import { ProfileService } from "./profile.service"
 
@@ -28,6 +28,12 @@ export class ProfileController {
     return this.profile.recordTasks(role)
   }
 
+  /** A new e-record begun from the "create user" button: the owner and their account in one step (boxes 01 and 02). */
+  @Post("records")
+  createRecord(@Role() role: RoleKey, @Body() body: unknown): Promise<{ id: string }> {
+    return this.profile.createRecord(NewRecordInput.parse(body), role)
+  }
+
   @Get("records/:id")
   record(@Role() role: RoleKey, @Param("id") id: string): Promise<RecordDto> {
     return this.profile.record(id, role)
@@ -43,6 +49,12 @@ export class ProfileController {
   @HttpCode(204)
   async recordAct(@Role() role: RoleKey, @Param("id") id: string, @Body() body: unknown): Promise<void> {
     await this.profile.recordAct(id, RecordActInput.parse(body ?? {}), role)
+  }
+
+  /** What a record's QR code leads to. Open to every role: the point of the code is that anyone holding it can check. */
+  @Get("verify/:code")
+  verify(@Role() _role: RoleKey, @Param("code") code: string): Promise<RecordVerifyDto> {
+    return this.profile.verify(code)
   }
 
   // User accounts, and who may make them.

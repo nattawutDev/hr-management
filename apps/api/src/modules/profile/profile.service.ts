@@ -1,14 +1,15 @@
+import { randomBytes } from "node:crypto"
 import { Injectable } from "@nestjs/common"
 import {
-  type AccountDto, type AccountListDto, type AccountPolicyInput, OTHER_DEPTS, PERSONAL_ITEMS, type PersonDetailDto, type PersonDto, type PersonRef, type PersonalDto, type PersonalInput, ROLES,
-  type RecordActInput, type RecordDto, type RecordStep, type RecordSummaryDto, type RecordTaskDto, type RoleKey, type TaskDto, personalDone, retireDate,
+  type AccountDto, type AccountListDto, type AccountPolicyInput, type NewRecordInput, OTHER_DEPTS, PERSONAL_ITEMS, type PersonDetailDto, type PersonDto, type PersonRef, type PersonalDto, type PersonalInput, ROLES,
+  type RecordActInput, type RecordDto, type RecordSignatureDto, type RecordStep, type RecordSummaryDto, type RecordTaskDto, type RecordVerifyDto, type RoleKey, type TaskDto, personalDone, retireDate,
 } from "@mofhr/contracts"
-import { addDays, addWorkingDays, iso, toDate, today } from "../../shared/dates"
+import { addDays, addWorkingDays, beYear, iso, thDate, toDate, today } from "../../shared/dates"
 import { DomainError, notFound } from "../../shared/http/domain-error"
 import type { Tx } from "../../shared/prisma/prisma.service"
 import { type PersonCreate, ProfileRepository } from "./profile.repository"
-import { PEOPLE_SEED, type PersonSeed, type StaffSlot, generatedStaff, mockPersonal } from "./profile.seed"
-import { M1A, RECORD_TASKS, RecordError, type RecordState, act, laneLabel, laneOf, newRecord, stagesOf } from "./record/record"
+import { PEOPLE_SEED, type PersonSeed, type StaffSlot, generatedStaff, mockPersonal, portraitOf } from "./profile.seed"
+import { M1A, RECORD_TASKS, RecordError, type RecordLog, type RecordState, act, laneLabel, laneOf, logLine, newRecord, stagesOf } from "./record/record"
 
 export const STATUS = { active: "รับราชการ", probation: "ทดลองปฏิบัติหน้าที่ราชการ", left: "ออกจากราชการ" } as const
 
@@ -25,6 +26,9 @@ const CREATOR_OPTIONS: RoleKey[] = ["hr", "div", "head"]
 const SEES_ID: RoleKey[] = ["hr", "cand"]
 const ACCOUNT_STATUS: Record<string, string> = { invited: "รอยืนยันตัวตน", active: "ใช้งานอยู่", closed: "ปิดการใช้งาน" }
 const ITEM_LABEL = Object.fromEntries(PERSONAL_ITEMS.map((i) => [i.key, i.label])) as Record<string, string>
+/** The office the records of this prototype belong to, as the certified form prints it. */
+const AGENCY = { ministry: "กระทรวงการคลัง", name: "สำนักงานปลัดกระทรวงการคลัง" }
+const RECORD_DOC = "ทะเบียนประวัติอิเล็กทรอนิกส์ ส่วนที่ 1/2 แบบรับรองทะเบียนประวัติข้าราชการพลเรือน"
 
 @Injectable()
 export class ProfileService {
@@ -43,14 +47,15 @@ export class ProfileService {
     return {
       ...toDto(row), ledger: row.ledger.map((e) => ({ at: iso(e.at), type: e.type, text: e.text })),
       completeness: Math.round((Object.values(items).filter(Boolean).length / PERSONAL_ITEMS.length) * 100),
-      personal, items, account: account ? accountDto(account, row.name) : null, seesId,
+      personal, items, account: account ? accountDto(account, row.name, row) : null, seesId,
+      recordVerify: verifyRef(row.record as unknown as RecordState | null),
     }
   }
 
   /** Names and statuses for the people other modules point at by id. */
   async summaries(ids: string[] | "all", tx?: Tx): Promise<Map<string, PersonRef>> {
     const rows = ids === "all" ? await this.repo.list(tx) : ids.length ? await this.repo.findMany(ids, tx) : []
-    return new Map(rows.map((r) => [r.id, { id: r.id, name: r.name, status: r.status, avatarUrl: r.avatarUrl }]))
+    return new Map(rows.map((r) => [r.id, { id: r.id, name: r.name, status: r.status, avatarUrl: pictureOf(r) }]))
   }
 
   /**
@@ -115,12 +120,74 @@ export class ProfileService {
     const personal = personalOf(row, seesId)
     return {
       person: toDto(row), positionTitle: positions?.title ?? null, unitName: positions?.unit ?? null,
-      task: k.step ? taskOf(k, role, creators) : null, done: !k.step, stages: stagesOf(k),
-      log: [...k.log].reverse().map((e) => ({ step: e.step, text: M1A.text(e.step), byName: laneLabel(e.by), at: e.at, note: e.note })),
-      account: account ? accountDto(account, row.name) : null, returned: k.returned, personal, items: personalDone(personal),
+      task: k.step ? taskOf(k, role, creators, row) : null, done: !k.step, stages: stagesOf(k),
+      log: [...k.log].reverse().map((e) => ({ step: e.step, ...logLine(e), text: M1A.text(e.step), byName: laneLabel(e.by), at: e.at, data: dataOf(e, seesId) })),
+      account: account ? accountDto(account, row.name, row) : null, returned: k.returned, personal, items: personalDone(personal),
       // the owner fills the nine items in at box 05; nobody else types into them
       canEdit: k.step === "05" && role === "cand", appointedAt: iso(row.startedAt),
+      order: orderOf(k), signatures: signaturesOf(k, row.name), verify: verifyRef(k),
     }
+  }
+
+  /**
+   * What the QR code of a finished record leads to (box 11). An unknown code is answered, not refused: the page
+   * says the document was not found. [mock] The real check belongs to the SEIS of the OCSC.
+   */
+  async verify(code: string): Promise<RecordVerifyDto> {
+    const clean = code.trim().toUpperCase()
+    const row = /^[0-9A-Z]{4}(-[0-9A-Z]{4}){2}$/.test(clean) ? await this.repo.findByVerifyCode(clean) : null
+    const k = (row?.record ?? null) as unknown as RecordState | null
+    if (!row || !k?.verify) {
+      return { valid: false, code: clean.slice(0, 20), docName: RECORD_DOC, ownerId: null, ownerName: "", agency: AGENCY.name, ministry: AGENCY.ministry, appointedAt: null, issuedAt: null, orderNo: null, signatures: [], mock: true }
+    }
+    return {
+      valid: true, code: k.verify.code, docName: RECORD_DOC, ownerId: row.id, ownerName: row.name, agency: AGENCY.name, ministry: AGENCY.ministry,
+      appointedAt: iso(row.startedAt), issuedAt: stamp(k.verify.at, k.verify.time), orderNo: orderOf(k)?.no ?? null, signatures: signaturesOf(k, row.name), mock: true,
+    }
+  }
+
+  /**
+   * Begin an e-record for someone whose order was not made through this system's own recruitment work, and make
+   * their user account in the same step (M1A boxes 01 and 02): the "create user" button of the records screen, asked
+   * for by the reviewers on 10 Dec 2569. The person holds no post here; a post is given where posts are kept.
+   */
+  async createRecord(input: NewRecordInput, role: RoleKey): Promise<{ id: string }> {
+    if (!(await this.creators()).includes(role)) throw new DomainError("role_mismatch", 403, "บทบาทนี้ไม่มีสิทธิ์สร้างผู้ใช้งาน")
+    const day = today()
+    if (input.startedAt > addDays(day, 60)) throw new DomainError("date_invalid", 422, "วันที่คำสั่งมีผลอยู่ไกลเกินไป ตรวจวันที่อีกครั้ง")
+    const k = newRecord(input.startedAt)
+    try {
+      act(k, "02", 0, "", day, [], input.fields)
+    } catch (e) {
+      if (e instanceof RecordError) throw new DomainError(e.code, e.status, e.message)
+      throw e
+    }
+    const made = k.log.find((e) => e.step === "02")!
+    await this.oneAccountPerId(made.data!.nationalId!)
+    const by = ROLES.find((r) => r.key === role)!
+    made.time = clock()
+    made.byName = signName(by.persona)
+    const name = `${input.prefix}${input.firstName} ${input.lastName}`
+    return this.repo.transaction(async (tx) => {
+      const id = `nU${String(await this.repo.nextNumber("profile_new_record", tx)).padStart(3, "0")}`
+      await this.repo.create(
+        {
+          id, name, bornBe: 2542, bornAt: null, startedAt: toDate(input.startedAt), education: "ตามหลักฐานการสมัคร (สมมติ)", skills: [], otherDept: null,
+          status: input.kind === "บรรจุ" ? STATUS.probation : STATUS.active, viaCaseNo: null, avatarUrl: newcomerAvatar(name, id), sort: -Math.floor(Date.now() / 1000), record: k,
+        },
+        tx,
+      )
+      await this.repo.addLedger(id, { at: toDate(input.startedAt), type: input.kind, text: `${input.kind}เป็นข้าราชการพลเรือนสามัญ ที่ สป.กค. (เริ่มทะเบียนประวัติจากหน้าสร้างผู้ใช้งาน)` }, tx)
+      const n = await this.repo.nextNumber("profile_account", tx)
+      await this.repo.createAccount({ personId: id, username: username(n), status: "invited", createdBy: role, createdByName: `${by.persona} · ${by.name}`, createdAt: toDate(day), sort: -Math.floor(Date.now() / 1000) }, tx)
+      return { id }
+    })
+  }
+
+  /** One person, one account: a national id that already signs someone in cannot be given to another. */
+  private async oneAccountPerId(nationalId: string, except?: string): Promise<void> {
+    const holder = await this.repo.holderOfNationalId(nationalId)
+    if (holder && holder.id !== except) throw new DomainError("national_id_taken", 409, `เลขประจำตัวประชาชนนี้เป็นของ ${holder.name} ซึ่งมีทะเบียนประวัติในระบบแล้ว หนึ่งคนมีได้หนึ่งบัญชี`)
   }
 
   /** The owner saves the nine items (box 05). What the civil registry gave at box 04 stays as it came. */
@@ -149,14 +216,24 @@ export class ProfileService {
     const items = personalDone(personal)
     const missing = Object.entries(items).filter(([, ok]) => !ok).map(([key]) => ITEM_LABEL[key]!)
     const day = today()
+    const before = k.log.length
     let effects: ReturnType<typeof act>
     try {
-      effects = act(k, input.step, input.choice, input.note, day, missing)
+      effects = act(k, input.step, input.choice, input.note, day, missing, input.fields)
     } catch (e) {
       if (e instanceof RecordError) throw new DomainError(e.code, e.status, e.message)
       throw e
     }
+    if (from === "02") await this.oneAccountPerId(k.log.at(-1)!.data!.nationalId!, id)
     const by = ROLES.find((r) => r.key === role)!
+    // who did it and when, for the electronic signatures on the certified form
+    const time = clock()
+    for (const e of k.log.slice(before)) {
+      e.time = time
+      if (e.by !== "sys") e.byName = e.by === "cand" ? row.name : signName(by.persona)
+    }
+    // box 11: the finished record gets the code its QR carries
+    if (effects.includes("complete")) k.verify = { code: verifyCode(), at: day, time }
     await this.repo.transaction(async (tx) => {
       if (!(await this.repo.moveRecord(id, from, k, tx))) throw new DomainError("step_not_waiting", 409, "มีผู้ดำเนินการขั้นตอนนี้ไปแล้ว โหลดหน้าใหม่แล้วลองอีกครั้ง")
       for (const e of effects) {
@@ -168,6 +245,8 @@ export class ProfileService {
         } else if (e === "prefill") {
           // [mock] box 04: what the civil registry would return for this person
           const first = registryData(row)
+          // the registrar typed the national id when making the account (box 02): the registry is asked about that one
+          first.nationalId = k.log.find((e) => e.step === "02")?.data?.nationalId ?? first.nationalId
           await this.repo.setPersonal(id, { personal: first, personalDone: count(first), bornAt: toDate(first.bornAt), bornBe: Number(first.bornAt.slice(0, 4)) + 543 }, tx)
         } else {
           await this.repo.addLedger(id, { at: toDate(day), type: "ทะเบียนประวัติ", text: "ทะเบียนประวัติอิเล็กทรอนิกส์ ส่วนที่ 1 สมบูรณ์ เจ้าของประวัติ ผู้จัดทำ และผู้ควบคุมทะเบียนประวัติลงนามครบ" }, tx)
@@ -191,9 +270,10 @@ export class ProfileService {
   async accounts(role: RoleKey): Promise<AccountListDto> {
     const [rows, people, creators] = await Promise.all([this.repo.accounts(), this.repo.list(), this.creators()])
     const name = new Map(people.map((p) => [p.id, p.name]))
+    const byId = new Map(people.map((p) => [p.id, p]))
     const has = new Set(rows.map((a) => a.personId))
     return {
-      accounts: rows.map((a) => accountDto(a, name.get(a.personId) ?? "—")),
+      accounts: rows.map((a) => accountDto(a, name.get(a.personId) ?? "—", byId.get(a.personId))),
       waiting: people.filter((p) => !has.has(p.id) && p.status !== STATUS.left).map((p) => ({ person: toDto(p), recordStep: (p.record as unknown as RecordState | null)?.step ?? null })),
       creators,
       options: CREATOR_OPTIONS.map((r) => ({
@@ -256,11 +336,81 @@ function mayAct(step: RecordStep, role: RoleKey, creators: RoleKey[]): boolean {
   return step === "02" ? creators.includes(role) : laneOf(step) === role
 }
 
-function taskOf(k: RecordState, role: RoleKey, creators: RoleKey[]): RecordTaskDto {
+function taskOf(k: RecordState, role: RoleKey, creators: RoleKey[], row: FullRow): RecordTaskDto {
   const step = k.step!
   const def = RECORD_TASKS[step]
   const lane = laneOf(step)
-  return { step, title: def.title, todo: def.todo, lane, laneName: laneLabel(lane), canAct: mayAct(step, role, creators), dueAt: def.days ? addWorkingDays(k.since, def.days) : null, choices: def.choices.map((c, index) => ({ index, ...c })) }
+  const canAct = mayAct(step, role, creators)
+  // [mock] the demo offers a value for each field; only the person whose task it is gets them (one is a national id)
+  const sample = canAct ? samples(row, k) : {}
+  return {
+    step, title: def.title, todo: def.todo, lane, laneName: laneLabel(lane), canAct, dueAt: def.days ? addWorkingDays(k.since, def.days) : null, choices: def.choices.map((c, index) => ({ index, ...c })),
+    fields: (def.fields ?? []).map((f) => ({ key: f.key, label: f.label, kind: f.kind, options: f.options ?? [], hint: f.hint ?? null, required: !!f.required, sample: sample[f.key] ?? "" })),
+  }
+}
+
+const hash = (s: string): number => [...s].reduce((sum, ch) => sum + ch.charCodeAt(0), 0)
+
+/** [mock] What the demo fills a box's fields with: the id the civil registry holds, a made-up address and number. */
+function samples(row: FullRow, k: RecordState): Record<string, string> {
+  const n = hash(row.id)
+  return {
+    nationalId: dashed(registryData(row).nationalId),
+    email: `${row.id.toLowerCase()}@mof.example`,
+    phone: `081-555-${String(1000 + (n % 9000))}`,
+    notify: "อีเมล",
+    orderNo: `สป.กค. ที่ ${120 + (n % 380)}/${beYear(k.startedAt)}`,
+    orderDate: k.startedAt,
+  }
+}
+
+/** [mock] A persona of the demo as a name is written under a signature: with its title. */
+const PERSONA_TITLE: Record<string, string> = { "อรุณี มีสุข": "นางสาว", "สมชาย ใจดี": "นาย", "ธนพล ศรีสุข": "นาย", "วิชัย ปัญญาดี": "นาย" }
+const signName = (persona: string): string => `${PERSONA_TITLE[persona] ?? ""}${persona}`
+
+/** "1103701234567" → "1-1037-01234-56-7", as a national id is written and read. */
+const dashed = (id: string): string => (/^\d{13}$/.test(id) ? `${id[0]}-${id.slice(1, 5)}-${id.slice(5, 10)}-${id.slice(10, 12)}-${id[12]}` : id)
+
+/** HH:MM in Thailand, for the time printed beside an electronic signature. */
+function clock(): string {
+  return new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Bangkok", hour: "2-digit", minute: "2-digit", hour12: false }).format(new Date())
+}
+const stamp = (day: string, time?: string): string => (time ? `${day}T${time}` : day)
+
+/** Twelve characters that are hard to misread (no I, L, O or U), in three groups: "K7QF-2M9X-4TPA". */
+function verifyCode(): string {
+  const alphabet = "0123456789ABCDEFGHJKMNPQRSTVWXYZ"
+  const chars = [...randomBytes(12)].map((b) => alphabet[b % 32]!)
+  return [chars.slice(0, 4), chars.slice(4, 8), chars.slice(8)].map((g) => g.join("")).join("-")
+}
+
+function verifyRef(k: RecordState | null): { code: string; issuedAt: string } | null {
+  return k?.verify ? { code: k.verify.code, issuedAt: stamp(k.verify.at, k.verify.time) } : null
+}
+
+/** The order recorded at box 09, as the foot of the certified form prints it. */
+function orderOf(k: RecordState): { no: string; date: string } | null {
+  const d = [...k.log].reverse().find((e) => e.step === "09")?.data
+  return d?.orderNo ? { no: d.orderNo, date: d.orderDate ?? k.startedAt } : null
+}
+
+/** The three electronic signatures of a record: the owner (08), the registrar (09) and the controller (10). */
+function signaturesOf(k: RecordState, ownerName: string): RecordSignatureDto[] {
+  const roles: [string, string][] = [["08", "เจ้าของประวัติ"], ["09", "ผู้จัดทำทะเบียนประวัติ"], ["10", "หัวหน้าส่วนราชการหรือผู้ที่ได้รับมอบหมาย"]]
+  return roles.flatMap(([box, role]) => {
+    const e = [...k.log].reverse().find((x) => x.step === box)
+    return e ? [{ box, role, name: e.byName ?? (box === "08" ? ownerName : laneLabel(e.by)), at: stamp(e.at, e.time) }] : []
+  })
+}
+
+/** What was recorded at a box, labelled. A national id is masked for a caller who may not see it in full. */
+function dataOf(e: RecordLog, seesId: boolean): { label: string; value: string }[] {
+  const defs = RECORD_TASKS[e.step as RecordStep]?.fields ?? []
+  return defs.flatMap((f) => {
+    const v = e.data?.[f.key]
+    if (!v) return []
+    return [{ label: f.label, value: f.key === "nationalId" ? (seesId ? v : maskId(v)) : f.kind === "date" ? thDate(v) : v }]
+  })
 }
 
 /** "1-1037-0XXXX-XX-X": enough to tell two people apart, not enough to use. */
@@ -281,8 +431,17 @@ function registryData(row: FullRow): PersonalDto {
   return { ...full, currentAddress: blank, photo: null, father: "", mother: "", spouse: "", children: [], disability: "", education: [], licences: [] }
 }
 
-function accountDto(a: AccountRow, personName: string): AccountDto {
-  return { id: a.id, personId: a.personId, personName, username: a.username, status: a.status as AccountDto["status"], statusLabel: ACCOUNT_STATUS[a.status] ?? a.status, createdByName: a.createdByName, createdAt: iso(a.createdAt) }
+/**
+ * An account with what its owner signs in with. An account made in this system (box 02) carries what the registrar
+ * typed; one brought in with an old record shows the id of that record. The id is always masked here.
+ */
+function accountDto(a: AccountRow, personName: string, row?: { record?: unknown; personal?: unknown }): AccountDto {
+  const made = (row?.record as RecordState | null | undefined)?.log.find((e) => e.step === "02")?.data
+  const id = made?.nationalId ?? (row?.personal as PersonalDto | null | undefined)?.nationalId ?? null
+  return {
+    id: a.id, personId: a.personId, personName, username: a.username, loginId: id ? maskId(id) : null, email: made?.email ?? null, phone: made?.phone ?? null, notifiedVia: made?.notify ?? null,
+    status: a.status as AccountDto["status"], statusLabel: ACCOUNT_STATUS[a.status] ?? a.status, createdByName: a.createdByName, createdAt: iso(a.createdAt),
+  }
 }
 
 /** [mock] A portrait for a newly appointed person, picked from the pool by the title in the name. */
@@ -292,10 +451,15 @@ function newcomerAvatar(name: string, id: string): string {
   return `/avatars/pool/${pool[n % pool.length]}.jpg`
 }
 
+/** Every person has a picture: their own, or the pool portrait an invented person stands for. [mock] */
+function pictureOf(r: { id: string; name: string; bornBe: number; avatarUrl: string | null }): string {
+  return r.avatarUrl ?? `/avatars/pool/${portraitOf(r.id, r.name, r.bornBe)}.jpg`
+}
+
 function toDto(r: ListRow | FullRow): PersonDto {
   const bornAt = r.bornAt ? iso(r.bornAt) : null
   return {
-    avatarUrl: r.avatarUrl, id: r.id, name: r.name, bornBe: r.bornBe, bornAt,
+    avatarUrl: pictureOf(r), id: r.id, name: r.name, bornBe: r.bornBe, bornAt,
     // without a date of birth only the year is known: the end of the fiscal year the person turns 60 in
     retireAt: bornAt ? retireDate(bornAt) : `${r.bornBe - 543 + 60}-09-30`,
     startedAt: iso(r.startedAt), education: r.education, skills: r.skills, otherDept: r.otherDept, status: r.status, viaCaseNo: r.viaCaseNo,

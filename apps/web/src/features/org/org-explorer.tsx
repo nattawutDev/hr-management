@@ -1,32 +1,80 @@
 "use client"
 
 import type { RoleKey, UnitDto } from "@mofhr/contracts"
+import { Check, ListTree, Network } from "lucide-react"
 import { type ReactNode, useMemo, useState } from "react"
+import { cn } from "@/shared/lib/cn"
 import { OrgCanvas } from "./org-canvas"
 import { buildIndex } from "./org-model"
+import { OrgTable } from "./org-table"
 import { UnitPanel } from "./unit-panel"
 
-/** The org chart page body: MFA's canvas over HR's units, the selected unit's positions under it, and `aside`. */
+type Mode = "chart" | "table"
+const MODES: [Mode, string, typeof Network, string][] = [
+  ["chart", "ผัง", Network, "ดูเป็นผังสายบังคับบัญชา ลากเพื่อเลื่อน กดเลขบนการ์ดเพื่อเปิดหน่วยงานย่อย"],
+  ["table", "ตาราง", ListTree, "ดูเป็นรายการเรียงตามลำดับชั้น พร้อมตัวเลขอัตรากำลังทุกประเภท ค้นหาชื่อหน่วยงานได้"],
+]
+
+/** The org chart page body: the structure as a chart or as a table, the selected unit's positions under it, and `aside`. */
 export function OrgExplorer({ units, role, canMatch = false, past = false, aside }: { units: UnitDto[]; role: RoleKey; canMatch?: boolean; past?: boolean; aside?: ReactNode }) {
   const index = useMemo(() => buildIndex(units), [units])
   // Opens on the first unit that has a vacant post ready to recruit: the next thing someone can act on.
   const [selectedId, setSelectedId] = useState<string | null>(() => units.find((u) => u.positions.some((p) => p.vacancy === "ready"))?.id ?? null)
+  const [mode, setMode] = useState<Mode>("chart")
+  const [vacantOnly, setVacantOnly] = useState(false)
   if (!index) return <p className="text-muted text-[13px]">ยังไม่มีข้อมูลโครงสร้างองค์กร</p>
   const chosen = (selectedId && index.find(selectedId)) || index.root
+  const withVacancy = units.filter((u) => u.id !== index.root.id && u.positions.some((p) => !p.occupant)).length
+  const openUnit = (id: string) => {
+    setSelectedId(id)
+    document.getElementById("org-unit-panel")?.scrollIntoView({ behavior: "smooth", block: "nearest" })
+  }
 
   return (
     <div className="flex flex-col gap-4">
-      <OrgCanvas
-        index={index}
-        selectedId={selectedId}
-        onSelect={setSelectedId}
-        onOpenUnit={(id) => {
-          setSelectedId(id)
-          document.getElementById("org-unit-panel")?.scrollIntoView({ behavior: "smooth", block: "nearest" })
-        }}
-      />
+      <div className="flex flex-wrap items-center gap-3">
+        <div role="group" aria-label="รูปแบบการแสดงผล" className="bg-surface-muted flex rounded-full p-1">
+          {MODES.map(([key, label, Icon, tip]) => (
+            <button
+              key={key}
+              type="button"
+              aria-pressed={mode === key}
+              data-tip={tip}
+              onClick={() => setMode(key)}
+              className={cn("flex h-10 items-center gap-2 rounded-full px-5 text-[15px] font-semibold transition-[background-color,color,box-shadow]", mode === key ? "bg-surface text-primary shadow-soft" : "text-muted hover:text-ink")}
+            >
+              <Icon className="size-[18px]" aria-hidden />
+              {label}
+            </button>
+          ))}
+        </div>
+        <button
+          type="button"
+          role="switch"
+          aria-checked={vacantOnly}
+          onClick={() => setVacantOnly((v) => !v)}
+          data-tip={mode === "chart" ? "หน่วยงานที่ตำแหน่งครบจะจางลง เหลือเด่นเฉพาะหน่วยงานที่มีตำแหน่งว่าง" : "แสดงเฉพาะหน่วยงานที่มีตำแหน่งว่าง"}
+          className={cn(
+            "flex h-10 items-center gap-2 rounded-full border px-4 text-[14px] font-semibold transition-[background-color,border-color,color,scale] active:scale-[0.97]",
+            vacantOnly ? "bg-primary border-primary text-primary-fg" : "bg-surface border-line-strong text-ink-2 hover:border-accent hover:text-primary",
+          )}
+        >
+          <span aria-hidden className={cn("grid size-[18px] place-items-center rounded-full border", vacantOnly ? "border-primary-fg" : "border-line-strong")}>
+            {vacantOnly ? <Check className="size-3" /> : null}
+          </span>
+          เฉพาะหน่วยงานที่มีตำแหน่งว่าง
+          <span className={cn("rounded-full px-1.5 text-xs tabular-nums", vacantOnly ? "bg-glass-dark-edge" : "bg-warn-bg text-warn")}>{withVacancy}</span>
+        </button>
+      </div>
+
+      {mode === "chart" ? (
+        <OrgCanvas index={index} selectedId={selectedId} vacantOnly={vacantOnly} onSelect={setSelectedId} onOpenUnit={openUnit} />
+      ) : (
+        <OrgTable index={index} selectedId={selectedId} vacantOnly={vacantOnly} onOpenUnit={openUnit} />
+      )}
+
       <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_420px]">
-        <UnitPanel unit={chosen} role={role} canMatch={canMatch} past={past} />
+        <UnitPanel unit={chosen} kids={index.children(chosen.id).length} role={role} canMatch={canMatch} past={past} />
         <div className="min-w-0">{aside}</div>
       </div>
     </div>

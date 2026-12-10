@@ -29,9 +29,8 @@ const H_SIBLING_GAP = 20
 const H_LEVEL_GAP = 72
 /** The spine's distance left of the stacked cards. */
 const SPINE_OFFSET = 18
-
-/** Stack the closed sub-units in a column from the third level down, or anywhere a unit has many. */
-const stacks = (depth: number, closed: number) => closed > 1 && (depth >= 2 || closed > 5)
+/** The most cards in one column where a unit near the top spreads its sub-units over several columns. */
+const STACK_ROWS = 4
 
 type Gaps = { sibling: number; level: number; stack: boolean }
 type Measured = { width: number; height: number; place: (left: number, top: number) => void }
@@ -72,45 +71,63 @@ function layoutDown(root: LayoutTree, gaps: Gaps): Layout {
         place: (left, top) => boxes.set(node.id, { x: left, y: top, w: node.w, h: node.h }),
       }
 
-    const closed = kids.filter((kid) => kid.children.length === 0)
-    const stacked = gaps.stack && stacks(level, closed.length) ? closed : []
-    const inRow = kids.filter((kid) => !stacked.includes(kid))
-    for (const kid of stacked) depth.set(kid.id, level + 1)
-
-    // A column of closed sub-units: the cards indented from a spine on their left.
-    const column: Measured | null = stacked.length
-      ? {
-          width: STACK_INDENT + Math.max(...stacked.map((kid) => kid.w)),
-          height: stacked.reduce((sum, kid) => sum + kid.h, 0) + STACK_GAP * (stacked.length - 1),
+    // Top-down, sub-units stand in columns under their unit, each card indented from a spine on its left, and an
+    // open sub-unit carries its own column under it: an indented list drawn as a chart. Opening a unit pushes
+    // down what stands below it and nothing moves sideways, so the chart stays about as wide as the frame and is
+    // read by scrolling down. The office itself spreads its units over several columns (four cards each, or one
+    // card each when there are few).
+    if (gaps.stack) {
+      const parts = kids.map((kid) => ({ id: kid.id, m: measure(kid, level + 1) }))
+      const perColumn = level > 0 ? parts.length : parts.length <= STACK_ROWS ? 1 : Math.ceil(parts.length / Math.ceil(parts.length / STACK_ROWS))
+      const columns: Measured[] = []
+      for (let i = 0; i < parts.length; i += perColumn) {
+        const part = parts.slice(i, i + perColumn)
+        columns.push({
+          width: STACK_INDENT + Math.max(...part.map((k) => k.m.width)),
+          height: part.reduce((sum, k) => sum + k.m.height, 0) + STACK_GAP * (part.length - 1),
           place: (left, top) => {
             let y = top
-            for (const kid of stacked) {
-              boxes.set(kid.id, { x: left + STACK_INDENT, y, w: kid.w, h: kid.h })
-              y += kid.h + STACK_GAP
+            for (const k of part) {
+              k.m.place(left + STACK_INDENT, y)
+              y += k.m.height + STACK_GAP
             }
           },
+        })
+      }
+      if (level > 0) {
+        // One column: the spine drops straight from the card's left side.
+        const column = columns[0]!
+        for (const k of parts) links.set(k.id, { parentId: node.id, route: "stack" })
+        return {
+          width: Math.max(node.w, column.width),
+          height: node.h + STACK_GAP + column.height,
+          place: (left, top) => {
+            boxes.set(node.id, { x: left, y: top, w: node.w, h: node.h })
+            column.place(left, top + node.h + STACK_GAP)
+          },
         }
-      : null
-
-    // Only a column under the unit: the spine drops straight from the card's left side, no row at all.
-    if (column && inRow.length === 0) {
-      for (const kid of stacked) links.set(kid.id, { parentId: node.id, route: "stack" })
+      }
+      for (const k of parts) links.set(k.id, { parentId: node.id, route: "rowStack" })
+      const rowWidth = columns.reduce((sum, c) => sum + c.width, 0) + gaps.sibling * (columns.length - 1)
+      const width = Math.max(node.w, rowWidth)
       return {
-        width: Math.max(node.w, column.width),
-        height: node.h + STACK_GAP + column.height,
+        width,
+        height: node.h + gaps.level + Math.max(...columns.map((c) => c.height)),
         place: (left, top) => {
-          boxes.set(node.id, { x: left, y: top, w: node.w, h: node.h })
-          column.place(left, top + node.h + STACK_GAP)
+          boxes.set(node.id, { x: left + (width - node.w) / 2, y: top, w: node.w, h: node.h })
+          let x = left + (width - rowWidth) / 2
+          for (const c of columns) {
+            c.place(x, top + node.h + gaps.level)
+            x += c.width + gaps.sibling
+          }
         },
       }
     }
 
+    // Left to right: the plain tree, every sub-unit in a row beside its unit.
+    const inRow = kids
     const items: Measured[] = inRow.map((kid) => measure(kid, level + 1))
     for (const kid of inRow) links.set(kid.id, { parentId: node.id, route: "row" })
-    if (column) {
-      items.push(column)
-      for (const kid of stacked) links.set(kid.id, { parentId: node.id, route: "rowStack" })
-    }
     const rowWidth = items.reduce((sum, item) => sum + item.width, 0) + gaps.sibling * (items.length - 1)
     const width = Math.max(node.w, rowWidth)
     const height = node.h + gaps.level + Math.max(...items.map((item) => item.height))

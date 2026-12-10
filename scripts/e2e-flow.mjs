@@ -277,19 +277,25 @@ await scenario("7. ทะเบียนประวัติ (M1A): สร้�
   const act = (role, step, body = {}) => call(role, "POST", `/profile/records/${id}/act`, { step, ...body })
   let r = await record()
   check(r.task.step === "02" && r.account === null && r.person.personalDone === 0, "a new appointee has no account and no personal data: the registrar's first task is box 02")
-  check((await act("div", "02")).status === 403, "by default only สบค. may make a user account (M1A box 02)")
+  // what box 02 asks for: the owner's national id (their user name), and how to tell them
+  const USER = { nationalId: "1-1037-01234-56-7", email: "new.staff@mof.example", phone: "081-555-0142", notify: "อีเมล" }
+  check(r.task.fields.map((f) => f.key).join() === "nationalId,email,phone,notify" && /^\d-\d{4}-\d{5}-\d{2}-\d$/.test(r.task.fields[0].sample) && (await record("head")).task.fields[0].sample === "", "box 02 is a form: national id, e-mail, telephone and how to tell the owner; the demo's sample id goes only to the role whose task it is")
+  check((await act("div", "02", { fields: USER })).status === 403, "by default only สบค. may make a user account (M1A box 02)")
   check((await call("div", "PUT", "/profile/accounts/policy", { creators: ["hr", "div"] })).status === 403, "and only สบค. sets who may")
   check((await call("hr", "PUT", "/profile/accounts/policy", { creators: ["div"] })).status === 204, "สบค. gives กอง / สำนัก the right")
   const policy = (await call("hr", "GET", "/profile/accounts")).json
   check(policy.creators.includes("hr") && policy.creators.includes("div"), "the registrar's own right cannot be taken away by the setting")
-  check((await act("div", "02")).status === 204, "now กอง / สำนัก makes the account")
+  check((await act("div", "02")).status === 422 && (await act("div", "02", { fields: { ...USER, nationalId: "12345" } })).status === 422 && (await record()).task.step === "02", "no account without the owner's national id, and the id must have 13 digits")
+  check((await act("div", "02", { fields: USER })).status === 204, "now กอง / สำนัก makes the account")
   r = await record()
   check(r.account?.status === "invited" && /^sp\d{5}$/.test(r.account.username) && r.task.step === "03", "the account exists, waits for the owner to prove who they are, and the record moves to box 03")
+  check(r.account.loginId === "1-1037-0XXXX-XX-X" && r.account.email === USER.email && r.account.phone === USER.phone && r.account.notifiedVia === "อีเมล", "the account says what its owner signs in with (the national id, masked), and how they were told")
+  check(r.log[0].step === "02" && r.log[0].data.some((d) => d.value === "1103701234567") && (await record("head")).log[0].data.some((d) => d.value === "1-1037-0XXXX-XX-X"), "the history keeps what was typed at box 02; the national id is masked for a role with no need of it")
   check((await act("hr", "03")).status === 403, "only the owner proves their identity")
   check((await act("cand", "03")).status === 204, "the owner signs in with Digital ID")
   r = await record("cand")
   check(r.account.status === "active" && r.task.step === "05" && r.items.name && r.items.nationalId && r.items.born && !r.items.address && !r.items.family, "box 04: name, national id and date of birth arrive from the civil registry; the rest is the owner's to fill")
-  check(/^\d{13}$/.test(r.personal.nationalId) && /X/.test((await record("head")).personal.nationalId), "the national id is whole for the owner and masked for a role with no need of it")
+  check(r.personal.nationalId === "1103701234567" && /X/.test((await record("head")).personal.nationalId), "the civil registry is asked about the id the registrar typed; it is whole for the owner and masked for a role with no need of it")
   check((await act("cand", "05")).status === 422, "the nine items cannot be sent while some are empty")
   const p = r.personal
   const full = {
@@ -307,13 +313,24 @@ await scenario("7. ทะเบียนประวัติ (M1A): สร้�
   check((await act("hr", "06", { choice: 1, note: "ที่อยู่ปัจจุบันไม่ตรงกับหลักฐาน" })).status === 204, "สบค. sends the data back")
   r = await record("cand")
   check(r.task.step === "05" && r.returned === "ที่อยู่ปัจจุบันไม่ตรงกับหลักฐาน" && r.canEdit, "the owner sees the note and may edit again")
-  for (const [role, step] of [["cand", "05"], ["hr", "06"], ["cand", "08"], ["hr", "09"]]) check((await act(role, step)).status === 204, `box ${step} done by ${role}`)
+  for (const [role, step] of [["cand", "05"], ["hr", "06"], ["cand", "08"]]) check((await act(role, step)).status === 204, `box ${step} done by ${role}`)
+  check((await act("hr", "09")).status === 422, "box 09 (P0203) needs the order's number and date")
+  check((await call("cand", "GET", `/profile/verify/AAAA-BBBB-CCCC`)).json.valid === false && (await record()).verify === null, "there is no code to check a record with before it is certified")
+  check((await act("hr", "09", { fields: { orderNo: "สป.กค. ที่ 318/2569", orderDate: "2026-12-08" } })).status === 204, "สบค. records the order")
   check((await act("hr", "10")).status === 403, "the registrar does not sign for the controller of records")
   check((await act("head", "10")).status === 204, "the controller signs")
   r = await record()
   check(r.done && r.task === null && r.log.map((e) => e.step).includes("12"), "the record is complete: boxes 11 and 12 are the systems' own")
+  check(r.log.every((e) => e.title && e.text) && r.log.find((e) => e.step === "07" && e.note)?.title.includes("ส่งกลับ") && r.log.find((e) => e.step === "11").title.includes("QR Code") && r.log.find((e) => e.step === "06").title !== r.log.find((e) => e.step === "06").text, "every line of the history has a plain headline of this system's own, with the flow's box text kept beside it")
+  // box 11: "ตรวจสอบด้วย QR Code" — the certified record carries a code, and the code leads to what proves the paper
+  check(/^[0-9A-Z]{4}-[0-9A-Z]{4}-[0-9A-Z]{4}$/.test(r.verify?.code ?? "") && r.order?.no === "สป.กค. ที่ 318/2569" && r.order.date === "2026-12-08", "the finished record has a verification code, and the order as recorded at box 09")
+  check(r.signatures.map((s) => s.box).join() === "08,09,10" && r.signatures[0].name === r.person.name && r.signatures.every((s) => /T\d{2}:\d{2}$/.test(s.at)), "three electronic signatures with their time: the owner, the registrar, the controller")
+  const v = (await call("ocsc", "GET", `/profile/verify/${r.verify.code}`)).json
+  check(v.valid && v.ownerName === r.person.name && v.orderNo === r.order.no && v.signatures.length === 3 && !JSON.stringify(v).includes("1103701234567"), "anyone holding the code can check it: the owner, the order and the signatures, never the national id")
+  check((await call("ocsc", "GET", `/profile/verify/${r.verify.code.toLowerCase()}`)).json.valid && !(await call("ocsc", "GET", "/profile/verify/0000-0000-0000")).json.valid && !(await call("ocsc", "GET", "/profile/verify/x")).json.valid, "the code is read whatever its case; an unknown or malformed code is answered as not found")
   const done = await person(id)
   check(done.ledger.some((e) => e.type === "ทะเบียนประวัติ") && done.completeness === 100 && done.bornAt && done.retireAt.endsWith("-09-30"), "the career ledger notes it, and the retirement day (30 September) is worked out from the date of birth")
+  check(done.recordVerify?.code === r.verify.code && (await person("p17")).recordVerify === null, "the profile of the owner carries the same code; a record made before the system has none")
   const tasks = (await call("cand", "GET", "/profile/records/tasks")).json
   check(!tasks.some((t) => t.caseNo === id), "a finished record leaves the task list")
   await call("hr", "PUT", "/profile/accounts/policy", { creators: ["hr"] })
@@ -392,6 +409,33 @@ await scenario("9. ผังองค์กร: โครงสร้างจ�
   check(tasks.length > 0 && tasks.every((t) => t.title && t.href.startsWith("/recruitment/R") && t.screen), "every waiting step is a task with a title and the screen it is done on")
   const k = (await call("hr", "GET", "/recruitment/cases/R002")).json
   check(k.active[0].task.title && k.active[0].task.todo.length > 0 && k.active[0].task.next, "a step says what to do and where the case goes next")
+})
+
+await scenario("10. ข้อเสนอของผู้ตรวจ 10 ธ.ค. 2569: แจ้งตำแหน่งว่างพร้อมแนบเอกสาร · เริ่มทะเบียนประวัติใหม่จากปุ่มสร้างผู้ใช้งาน · ทักษะด้านภาษา", async () => {
+  // the unit's first step: report the vacancy and attach its papers (box A01), from a list of vacant posts
+  // any post that is vacant and ready at this point of the run
+  const post = (await call("hr", "GET", "/org/positions")).json.find((x) => x.vacancy === "ready").no
+  const form = (await call("div", "GET", `/recruitment/start-form/${post}`)).json
+  check(form.position.no === post && form.blocked === null && form.canStart && form.fields.map((f) => f.key).join() === "cause,memoNo,memoDate,memo,report" && form.fields.filter((f) => f.kind === "file").length === 2, "before a case exists the unit is shown the post and what reporting its vacancy asks for: the cause, the memo and two files to attach")
+  check((await call("cand", "GET", `/recruitment/start-form/${post}`)).json.canStart === false, "a role that may not start a case is told so")
+  const made = await call("div", "POST", "/recruitment/cases", { positionNo: post, fields: { cause: "ขอโอน", memoNo: `กค 0205/${post}`, memoDate: "2026-12-09", memo: "หนังสือแจ้งตำแหน่งว่าง.pdf", report: "รายงานตำแหน่งว่าง.pdf", stray: "x" } })
+  const d = await detail(made.json.no)
+  const first = d.log.find((e) => e.box === "A01")
+  check(made.status < 300 && first.data.length === 5 && first.data.some((x) => x.value === "ขอโอน") && first.data.some((x) => x.value === "หนังสือแจ้งตำแหน่งว่าง.pdf") && !JSON.stringify(first.data).includes("stray"), "the case opens with what the unit reported on its first line: the cause, the memo's number and date, the names of the two files; nothing else is kept")
+  check((await call("div", "GET", `/recruitment/start-form/${post}`)).json.blocked !== null, "the post is now held by that case, and the form says so")
+  // a new e-record from the "create user" button: the owner and their account together
+  const fresh = { kind: "บรรจุกลับ", prefix: "นางสาว", firstName: "พิมพ์ลดา", lastName: "ตัวอย่างดี", startedAt: "2026-12-08", fields: { nationalId: "3101200456789", email: "pimlada.t@mof.example", phone: "", notify: "SMS" } }
+  check((await call("div", "POST", "/profile/records", fresh)).status === 403, "only a role that may make accounts begins a record this way")
+  check((await call("hr", "POST", "/profile/records", { ...fresh, fields: { ...fresh.fields, nationalId: "123" } })).status === 422 && (await call("hr", "POST", "/profile/records", { ...fresh, firstName: "" })).status >= 400, "a new record needs the owner's name and a national id of 13 digits")
+  const created = await call("hr", "POST", "/profile/records", fresh)
+  const r = (await call("hr", "GET", `/profile/records/${created.json.id}`)).json
+  check(created.status < 300 && /^nU\d{3}$/.test(created.json.id) && r.person.name === "นางสาวพิมพ์ลดา ตัวอย่างดี" && r.task.step === "03" && r.account.status === "invited" && r.account.loginId === "3-1012-0XXXX-XX-X" && r.account.notifiedVia === "SMS", "the person, their record and their account are made together: the record waits for the owner at box 03")
+  check((await call("hr", "POST", "/profile/records", { ...fresh, firstName: "อีกคน" })).status === 409, "one person, one account: the same national id cannot begin a second record")
+  check((await person(created.json.id)).status === "รับราชการ" && (await call("hr", "GET", "/profile/accounts")).json.accounts[0].personId === created.json.id, "someone re-appointed is in service at once, and their account heads the list")
+  // language skills, asked for on the knowledge graph
+  const people = (await call("hr", "GET", "/profile/people")).json
+  const speakers = people.filter((x) => x.skills.some((k) => k.startsWith("ภาษา")))
+  check(speakers.length >= 40 && people.find((x) => x.id === "p07").skills.includes("ภาษาญี่ปุ่น") && new Set(speakers.flatMap((x) => x.skills.filter((k) => k.startsWith("ภาษา")))).size >= 3, `people carry language skills, of at least three languages (${speakers.length} people)`)
 })
 
 const reset = await call("hr", "POST", "/demo/reset")

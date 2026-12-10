@@ -35,6 +35,10 @@ let ProfileController = class ProfileController {
     recordTasks(role) {
         return this.profile.recordTasks(role);
     }
+    /** A new e-record begun from the "create user" button: the owner and their account in one step (boxes 01 and 02). */
+    createRecord(role, body) {
+        return this.profile.createRecord(contracts_1.NewRecordInput.parse(body), role);
+    }
     record(role, id) {
         return this.profile.record(id, role);
     }
@@ -43,6 +47,10 @@ let ProfileController = class ProfileController {
     }
     async recordAct(role, id, body) {
         await this.profile.recordAct(id, contracts_1.RecordActInput.parse(body ?? {}), role);
+    }
+    /** What a record's QR code leads to. Open to every role: the point of the code is that anyone holding it can check. */
+    verify(_role, code) {
+        return this.profile.verify(code);
     }
     // User accounts, and who may make them.
     accounts(role) {
@@ -83,6 +91,14 @@ __decorate([
     __metadata("design:returntype", Promise)
 ], ProfileController.prototype, "recordTasks", null);
 __decorate([
+    (0, common_1.Post)("records"),
+    __param(0, (0, role_1.Role)()),
+    __param(1, (0, common_1.Body)()),
+    __metadata("design:type", Function),
+    __metadata("design:paramtypes", [String, Object]),
+    __metadata("design:returntype", Promise)
+], ProfileController.prototype, "createRecord", null);
+__decorate([
     (0, common_1.Get)("records/:id"),
     __param(0, (0, role_1.Role)()),
     __param(1, (0, common_1.Param)("id")),
@@ -110,6 +126,14 @@ __decorate([
     __metadata("design:paramtypes", [String, String, Object]),
     __metadata("design:returntype", Promise)
 ], ProfileController.prototype, "recordAct", null);
+__decorate([
+    (0, common_1.Get)("verify/:code"),
+    __param(0, (0, role_1.Role)()),
+    __param(1, (0, common_1.Param)("code")),
+    __metadata("design:type", Function),
+    __metadata("design:paramtypes", [String, String]),
+    __metadata("design:returntype", Promise)
+], ProfileController.prototype, "verify", null);
 __decorate([
     (0, common_1.Get)("accounts"),
     __param(0, (0, role_1.Role)()),

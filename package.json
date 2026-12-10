@@ -16,7 +16,7 @@
     "db:up": "docker compose -p mofhr -f infra/compose/docker-compose.yml up -d postgres",
     "db:down": "docker compose -p mofhr -f infra/compose/docker-compose.yml down",
     "db:reset": "docker compose -p mofhr -f infra/compose/docker-compose.yml down -v",
-    "flow:build": "python3 -I scripts/build-flow.py \"../SA/draft2/MOF-HR-BPF-M3A V2.0.0\" \"../SA/draft2/MOF-HR-BPF-M3B V2.0.0\"",
+    "flow:build": "python3 -I scripts/build-flow.py \"../SA/draft2/MOF-HR-BPF-M3A V2.0.0.html\" \"../SA/draft2/MOF-HR-BPF-M3B V2.0.0.html\"",
     "serve": "node scripts/serve.mjs",
     "db:apply": "node scripts/db-apply.mjs",
     "e2e": "node scripts/e2e-flow.mjs"

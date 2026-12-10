@@ -1,6 +1,6 @@
 // Turns a box's guide (task-guide.ts) into what the screen shows for one case: the words in braces filled in from the
 // case, and a plain sentence on where the case goes next, read from the SA's routes. Pure.
-import { type StepFieldDto, type StepTaskDto, laneName } from "@mofhr/contracts"
+import { type DocSampleDto, type StepFieldDto, type StepTaskDto, laneName } from "@mofhr/contracts"
 import type { Flow, Step } from "./flow"
 import { GUIDES, type Guide } from "./task-guide"
 
@@ -77,12 +77,38 @@ export function taskOf(flow: Flow, s: Step, c: TaskContext, decision: boolean): 
   const doc = (t: string): string => fill(t, c)
   return {
     title: fill(g.title, c), todo: g.todo.map((t) => fill(t, c)),
-    docs: (g.docs ?? []).map((d) => ({ ...d, no: doc(d.no), date: doc(d.date), from: doc(d.from), to: doc(d.to), subject: doc(d.subject), body: d.body.map(doc), signer: doc(d.signer), stamp: d.stamp ? doc(d.stamp) : null })),
+    docs: (g.docs ?? []).map((d) => dress({ ...d, no: doc(d.no), date: doc(d.date), from: doc(d.from), to: doc(d.to), subject: doc(d.subject), body: d.body.map(doc), signer: doc(d.signer), stamp: d.stamp ? doc(d.stamp) : null })),
     fields: fieldsOf(s, c),
     done: g.done ?? "บันทึกว่าดำเนินการแล้ว",
     next: decision ? "" : nextText(flow, s.id, null, c),
     link: g.link && (c.person || !g.link.href.includes("{person}")) ? { href: fill(g.link.href, c), label: g.link.label } : null,
   }
+}
+
+const OFFICE = "สำนักงานปลัดกระทรวงการคลัง"
+/** [mock] Who signs for each post in the sample papers: the demo's own personas, and invented names for the rest. */
+const SIGNERS: [RegExp, string][] = [
+  [/^ปลัดกระทรวงการคลัง/, "นายประสิทธิ์ ตัวอย่างดี"],
+  [/^รองปลัดกระทรวงการคลัง/, "นายสมชาย ใจดี"],
+  [/สำนักบริหารทรัพยากรบุคคล/, "นางสาวอรุณี มีสุข"],
+  [/^ประธานกรรมการ/, "นายวิชัย ปัญญาดี"],
+  [/^ผู้อำนวยการ/, "นายธนพล ศรีสุข"],
+  [/^อธิบดี/, "นางวรรณา สมมติวงศ์"],
+]
+/**
+ * What an official paper carries besides its text, so that a sample reads like the real thing: the signer's name
+ * under the signature, the office's address on an external letter, the office that owns the matter at its foot, the
+ * telephone on a memorandum. [mock] Names and telephone numbers are invented; a guide may set its own.
+ */
+function dress(d: DocSampleDto): DocSampleDto {
+  const ours = d.from.includes(OFFICE) || d.from.includes("สำนักบริหารทรัพยากรบุคคล")
+  const out: DocSampleDto = { ...d, signerName: d.signerName ?? SIGNERS.find(([post]) => post.test(d.signer))?.[1] ?? "นายสมศักดิ์ รักงาน" }
+  if (d.form === "memo") out.tel = d.tel ?? (ours ? "0 2555 0100 ต่อ 2412" : "0 2555 0100 ต่อ 3105")
+  if (d.form === "letter" && ours) {
+    out.address = d.address ?? ["ถนนพระรามที่ 6 กทม. 10400"]
+    out.contact = d.contact ?? ["สำนักบริหารทรัพยากรบุคคล", "โทร. 0 2555 0100 ต่อ 2412", "ไปรษณีย์อิเล็กทรอนิกส์ saraban-hr@mof.example"]
+  }
+  return out
 }
 
 /** Keep only what the step's form asks for, trimmed; a choice outside a field's options and a malformed date are dropped. */

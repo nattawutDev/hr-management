@@ -1,10 +1,12 @@
 import type { RecordSummaryDto } from "@mofhr/contracts"
-import { ChevronRight } from "lucide-react"
+import { ChevronRight, UserPlus } from "lucide-react"
 import Link from "next/link"
+import { can } from "@/features/shell/role-views"
 import { api, currentRole } from "@/shared/lib/api"
 import { thDate } from "@/shared/lib/format"
 import { Avatar } from "@/shared/ui/avatar"
 import { Banner } from "@/shared/ui/banner"
+import { buttonClass } from "@/shared/ui/button"
 import { Card, CardHeader, StatCard } from "@/shared/ui/card"
 import { PageHeader } from "@/shared/ui/page-header"
 import { MockTag, Pill } from "@/shared/ui/pill"
@@ -20,6 +22,14 @@ export default async function RecordsPage() {
         crumbs={[{ label: "บุคลากร" }, { label: "จัดทำทะเบียนประวัติ" }]}
         title="จัดทำทะเบียนประวัติ"
         meta={<span>ทะเบียนประวัติอิเล็กทรอนิกส์ ส่วนที่ 1 ของผู้ที่บรรจุ บรรจุกลับ หรือรับโอนผ่านระบบนี้</span>}
+        actions={
+          can(role, "users") ? (
+            <Link href="/users/new" className={buttonClass("primary")}>
+              <UserPlus className="size-4" aria-hidden />
+              สร้างผู้ใช้งานให้เจ้าของประวัติ
+            </Link>
+          ) : null
+        }
       />
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
         <StatCard label="กำลังจัดทำ" value={open.length} caption="ทะเบียน" />
@@ -58,7 +68,7 @@ export default async function RecordsPage() {
                         </Link>
                       </span>
                     </td>
-                    <td className="max-w-[360px] px-3 py-2.5">{r.taskTitle ?? "ทะเบียนประวัติสมบูรณ์"}</td>
+                    <td className="max-w-[360px] px-3 py-2.5">{r.taskTitle ?? "ทะเบียนประวัติสมบูรณ์ ตรวจสอบได้ด้วย QR Code"}</td>
                     <td className="px-3 py-2.5">{r.done ? <Pill tone="ok">เสร็จแล้ว</Pill> : <Pill tone={r.mine ? "warn" : "neutral"}>{r.mine ? "รอคุณ" : r.laneName}</Pill>}</td>
                     <td className="px-3 py-2.5 tabular-nums">{r.person.personalDone} / 9</td>
                     <td className="px-3 py-2.5 tabular-nums">{thDate(r.startedAt)}</td>

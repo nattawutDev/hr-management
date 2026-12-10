@@ -103,7 +103,8 @@ export function needOf(seat: Seat, pool: Person[]): SeatNeed {
   if (line) return { ...line, ...UNIT_NEEDS[`${seat.title}@${seat.unitId}`], source: "profile" }
   const holders = pool.filter((p) => p.title === seat.title)
   const counts = new Map<string, number>()
-  for (const p of holders) for (const k of p.skills) counts.set(k, (counts.get(k) ?? 0) + 1)
+  // a language a holder happens to speak is not a need of the line of work
+  for (const p of holders) for (const k of p.skills) if (!k.startsWith("ภาษา")) counts.set(k, (counts.get(k) ?? 0) + 1)
   const ranked = [...counts].sort((a, b) => b[1] - a[1])
   const core = ranked.filter(([, n]) => n * 2 >= holders.length).map(([k]) => k).slice(0, 4)
   return { core, plus: ranked.map(([k]) => k).filter((k) => !core.includes(k)).slice(0, 4), eduKeys: [], education: "ยังไม่มีเกณฑ์", related: [], source: "holders" }

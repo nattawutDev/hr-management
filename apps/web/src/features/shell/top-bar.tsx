@@ -5,16 +5,18 @@ import type React from "react"
 import { currentRole } from "@/shared/lib/api"
 import { allTasks } from "@/shared/lib/tasks"
 import { CommandPalette } from "./command-palette"
+import { DashLink } from "./dash-link"
 import { MobileNav } from "./mobile-nav"
 import { NavLinks } from "./nav-links"
 import { type LaneLoad, TaskBell } from "./task-bell"
-import { ROLE_VIEWS } from "./role-views"
+import { ROLE_VIEWS, can } from "./role-views"
 import { UserMenu } from "./user-menu"
 
 /**
  * The top bar of the team's Figma — seal and name, horizontal menu, then the person signed in — as frosted
- * glass, so the page scrolls by underneath it. The bell and the badge on "งานของฉัน" count the steps that
- * wait for the current role.
+ * glass, so the page scrolls by underneath it. The menu holds the modules only: the seal is the way home, the
+ * bell is "งานของฉัน" (it counts and lists the steps that wait for the current role), and the executives' overview
+ * is an icon beside them.
  */
 export async function TopBar() {
   const [role, tasks]: [Awaited<ReturnType<typeof currentRole>>, TaskDto[]] = await Promise.all([currentRole(), allTasks()])
@@ -36,7 +38,7 @@ export async function TopBar() {
         <span className="flex items-center xl:hidden">
           <MobileNav role={role} badges={badges} />
         </span>
-        <Link href="/" className="flex shrink-0 items-center gap-3 rounded-control">
+        <Link href="/" data-tip="หน้าหลัก" aria-label="MOF-HR หน้าหลัก" className="flex shrink-0 items-center gap-3 rounded-control">
           <Image src="/brand/mof-seal.png" alt="ตรากระทรวงการคลัง" width={40} height={40} priority />
           <span className="hidden sm:block">
             <span className="text-primary block text-[15px] leading-[1.3] font-bold">MOF-HR</span>
@@ -46,6 +48,7 @@ export async function TopBar() {
         <NavLinks role={role} badges={badges} />
         <div className="ml-auto flex shrink-0 items-center gap-1 xl:ml-0">
           <CommandPalette role={role} />
+          {can(role, "dashboard") ? <DashLink /> : null}
           <TaskBell mine={mine} elsewhere={elsewhere} />
           <span className="bg-line mx-1 hidden h-7 w-px sm:block" aria-hidden />
           <UserMenu role={role} load={load} />

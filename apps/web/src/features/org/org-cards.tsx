@@ -4,7 +4,7 @@
 // The cards on the canvas: a unit card (level accent, head, counts), the root card, and the branch toggle on its edge.
 
 import type { UnitDto } from "@mofhr/contracts"
-import { Building2, ChevronRight, Lock, Minus } from "lucide-react"
+import { ChevronRight, Lock, Minus } from "lucide-react"
 import Link from "next/link"
 import { memo } from "react"
 import { cn } from "@/shared/lib/cn"
@@ -17,8 +17,6 @@ import { VACANCY_STATES, VACANCY_TONE } from "./vacancy"
 const LEVEL_ACCENT = ["bg-primary", "bg-accent", "bg-lavender-300"] as const
 export const accentOf = (depth: number) => LEVEL_ACCENT[depth] ?? "bg-faint"
 export const LEVEL_ACCENTS = LEVEL_ACCENT
-/** Portraits shown on a card before "+n". */
-const MAX_FACES = 3
 
 export type CardProps = {
   unit: UnitDto
@@ -27,6 +25,10 @@ export type CardProps = {
   open: boolean
   lit: boolean
   current: boolean
+  /** Zoomed far out: the card keeps only what can still be read, the name and where its vacant posts stand. */
+  compact: boolean
+  /** The reader asked for units with vacant posts only, and this one has none. */
+  dim: boolean
   orientation: Orientation
   onToggle: (unitId: string) => void
   /** The card's "positions" button: select the unit and show its positions. */
@@ -35,7 +37,7 @@ export type CardProps = {
 
 /** The toggle on the card's edge where the line leaves it (the foot top-down, the right side left to right): the
  *  number below when closed, a minus when open. */
-function BranchToggle({ unit, kids, open, orientation, onToggle }: Pick<CardProps, "unit" | "kids" | "open" | "orientation" | "onToggle">) {
+function BranchToggle({ unit, kids, open, compact, orientation, onToggle }: Pick<CardProps, "unit" | "kids" | "open" | "compact" | "orientation" | "onToggle">) {
   const label = open ? `ปิดหน่วยงานใต้ ${unit.name}` : `เปิดหน่วยงานใต้ ${unit.name} (${kids})`
   return (
     <button
@@ -45,20 +47,23 @@ function BranchToggle({ unit, kids, open, orientation, onToggle }: Pick<CardProp
       data-tip={label}
       onClick={() => onToggle(unit.id)}
       className={cn(
-        "absolute flex h-6 min-w-6 items-center justify-center gap-0.5 rounded-full border px-1.5 text-xs font-semibold tabular-nums shadow-sm transition-colors after:absolute after:-inset-2.5 after:content-['']",
-        orientation === "h" ? "top-1/2 -right-3 -translate-y-1/2" : "-bottom-3 left-1/2 -translate-x-1/2",
+        "absolute flex items-center justify-center gap-0.5 rounded-full border font-semibold tabular-nums shadow-sm transition-colors after:absolute after:-inset-2.5 after:content-['']",
+        // far out the toggle grows with the text, so it stays something a finger or a pointer can hit
+        compact ? "h-10 min-w-10 px-2.5 text-lg" : "h-6 min-w-6 px-1.5 text-xs",
+        orientation === "h" ? cn("top-1/2 -translate-y-1/2", compact ? "-right-5" : "-right-3") : cn("left-1/2 -translate-x-1/2", compact ? "-bottom-5" : "-bottom-3"),
         open ? "bg-surface text-ink-2 border-line-strong hover:text-ink" : "bg-primary text-primary-fg border-primary hover:bg-primary-hover",
       )}
     >
-      {open ? <Minus className="size-3.5" aria-hidden /> : `+${kids}`}
+      {open ? <Minus className={compact ? "size-5" : "size-3.5"} aria-hidden /> : `+${kids}`}
     </button>
   )
 }
 
-/** How tall a unit's card is: every card has a name and its counts; the head's row and the line of the other three
- *  kinds of staff are there only on the units the chart gives them for. The canvas lays the chart out with this. */
+/** How tall a unit's card is: a name and its counts on every card, the head's row on the units the chart draws a head
+ *  for. The canvas lays the chart out with this. The other three kinds of staff, the portraits and the number of
+ *  sub-units left the card on 11 Dec 2026 (they made it hard to read); the panel under the chart shows them. */
 export function cardSize(unit: UnitDto, root: boolean): { w: number; h: number } {
-  return { w: root ? 300 : 252, h: 108 + (unit.headTitle ? 42 : 0) + (unit.staff ? 24 : 0) }
+  return { w: root ? 300 : 252, h: 94 + (unit.headTitle ? 42 : 0) }
 }
 
 const STATES = VACANCY_STATES
@@ -83,25 +88,6 @@ function Counts({ unit }: { unit: UnitDto }) {
       ) : (
         <Pill tone="ok">ครบ</Pill>
       )}
-    </span>
-  )
-}
-
-/** พนักงานราชการ · ลูกจ้างประจำ · ลูกจ้างชั่วคราว of the unit as a whole, on the units the chart counts them for. */
-function OtherStaff({ unit }: { unit: UnitDto }) {
-  if (!unit.staff) return null
-  const s = unit.staff
-  return (
-    <span className="border-line text-muted flex items-center gap-2.5 border-t pt-1.5 text-[11px] tabular-nums" data-tip={`กรอบอัตรากำลังอีก 3 ประเภทของ${unit.name}\nพนักงานราชการ ${s.emp} · ลูกจ้างประจำ ${s.perm} · ลูกจ้างชั่วคราว ${s.temp}\nข้าราชการ ${unit.total} ตำแหน่ง แสดงเป็นรายตำแหน่งในผัง`}>
-      <span>
-        พรก. <b className="text-ink-2 font-semibold">{s.emp}</b>
-      </span>
-      <span>
-        ลจป. <b className="text-ink-2 font-semibold">{s.perm}</b>
-      </span>
-      <span>
-        ลจช. <b className="text-ink-2 font-semibold">{s.temp}</b>
-      </span>
     </span>
   )
 }
@@ -136,70 +122,63 @@ function Head({ unit }: { unit: UnitDto }) {
   )
 }
 
-/** The staff of a unit with no units below it, as a row of small portraits, each one a link to that person's profile. */
-function Staff({ unit }: { unit: UnitDto }) {
-  const head = headOf(unit)
-  const staff = unit.positions.flatMap((p) => (p.occupant && p.occupant.id !== head?.id ? [p.occupant] : []))
-  if (!staff.length) return null
-  const shown = staff.slice(0, MAX_FACES)
+/** Far out: "ว่าง 3" beside one dot per state that has posts, or "ครบ", in type large enough to read small. */
+function CompactCounts({ unit }: { unit: UnitDto }) {
+  if (!unit.vacant) return <span className="text-ok text-[17px] font-semibold">ครบ</span>
   return (
-    <span className="flex items-center" aria-label={`บุคลากรใน ${unit.name}`}>
-      {shown.map((s) => (
-        <Link
-          key={s.id}
-          href={`/people/${s.id}`}
-          title={`ดูโปรไฟล์ ${s.name}`}
-          className="ring-surface hover:ring-primary relative -ml-1.5 rounded-full ring-2 transition-transform first:ml-0 hover:z-10 hover:scale-125"
-        >
-          <Avatar name={s.name} src={s.avatarUrl} className="size-6 text-[10px]" />
-        </Link>
+    <span className="flex items-center gap-2 text-[17px] font-semibold" aria-label={`ว่าง ${unit.vacant} ตำแหน่ง`}>
+      ว่าง {unit.vacant}
+      {STATES.filter((k) => unit[k] > 0).map((k) => (
+        <span key={k} aria-hidden className={cn("size-3.5 rounded-full", VACANCY_TONE[k].dot)} />
       ))}
-      {staff.length > shown.length ? <span className="text-muted ml-1 text-[11px] font-semibold">+{staff.length - shown.length}</span> : null}
     </span>
   )
 }
 
 export const UnitCard = memo(function UnitCard(props: CardProps) {
-  const { unit, kids, depth, lit, current, onOpenUnit } = props
+  const { unit, kids, depth, lit, current, compact, dim, onOpenUnit } = props
   const root = depth === 0
   return (
     <div
       data-node-id={unit.id}
       data-canvas-card=""
       className={cn(
-        "text-ink relative flex h-full flex-col rounded-control border text-left shadow-sm transition-[box-shadow,border-color] duration-200",
+        "text-ink relative flex h-full flex-col rounded-control border text-left shadow-sm transition-[box-shadow,border-color,opacity] duration-200",
         root ? "bg-info-bg" : "bg-surface",
-        current ? "border-primary ring-primary ring-1" : lit ? "border-primary shadow-md" : "border-line-strong hover:shadow-md",
+        current ? "border-primary ring-primary ring-2" : lit ? "border-primary shadow-md" : "border-line-strong hover:shadow-md",
+        dim && !current && "opacity-35",
       )}
     >
-      <span aria-hidden className={cn("absolute inset-x-4 top-0 h-1 rounded-b-full", accentOf(depth))} />
-      <div className="flex min-h-0 flex-1 flex-col gap-1.5 p-3 pt-3.5">
+      <span aria-hidden className={cn("absolute inset-x-4 top-0 rounded-b-full", compact ? "h-1.5" : "h-1", accentOf(depth))} />
+      {compact ? (
         <button
           type="button"
           aria-pressed={current}
           onClick={() => onOpenUnit(unit.id)}
-          className="focus-visible:ring-primary -mx-1 rounded px-1 text-left text-sm font-semibold focus-visible:ring-2 focus-visible:outline-none"
+          data-tip={unit.headName ? `${unit.name}\n${unit.headName} · ${unit.headTitle}\nครอง ${unit.filled}/${unit.total}` : `${unit.name}\nครอง ${unit.filled}/${unit.total}`}
+          className="focus-visible:ring-primary flex min-h-0 flex-1 flex-col justify-between gap-1 overflow-hidden rounded-control px-3 pt-3 pb-2 text-left focus-visible:ring-2 focus-visible:outline-none"
         >
-          <span className="line-clamp-2 wrap-anywhere" title={unit.name}>{unit.name}</span>
+          <span className={cn("text-[21px] leading-[1.2] font-semibold wrap-anywhere", unit.headTitle ? "line-clamp-3" : "line-clamp-2")}>{unit.name}</span>
+          <CompactCounts unit={unit} />
         </button>
-        <Head unit={unit} />
-        <div className="mt-auto flex min-w-0 items-center justify-between gap-2">
-          <Counts unit={unit} />
-          <span className="text-muted flex shrink-0 items-center gap-2 text-xs">
-            {/* portraits only where they are the unit's own staff; a unit with units below shows how many it has */}
-            {kids > 0 ? (
-              <span className="flex items-center gap-1" data-tip="จำนวนหน่วยงานย่อย">
-                <Building2 className="size-3.5" aria-hidden />
-                {kids}
-              </span>
-            ) : (
-              <Staff unit={unit} />
-            )}
-          </span>
+      ) : (
+        <div className="flex min-h-0 flex-1 flex-col gap-1.5 p-3 pt-3.5">
+          <button
+            type="button"
+            aria-pressed={current}
+            onClick={() => onOpenUnit(unit.id)}
+            data-tip="คลิกเพื่อดูตำแหน่งและรายละเอียดของหน่วยงานนี้"
+            className="focus-visible:ring-primary hover:text-primary -mx-1 rounded px-1 text-left text-sm font-semibold transition-colors focus-visible:ring-2 focus-visible:outline-none"
+          >
+            <span className="line-clamp-2 wrap-anywhere">{unit.name}</span>
+          </button>
+          <Head unit={unit} />
+          <div className="mt-auto flex min-w-0 items-center">
+            <Counts unit={unit} />
+          </div>
         </div>
-        <OtherStaff unit={unit} />
-      </div>
-      {kids > 0 ? <BranchToggle unit={unit} kids={kids} open={props.open} orientation={props.orientation} onToggle={props.onToggle} /> : null}
+      )}
+      {kids > 0 ? <BranchToggle unit={unit} kids={kids} open={props.open} compact={compact} orientation={props.orientation} onToggle={props.onToggle} /> : null}
     </div>
   )
 })

@@ -38,7 +38,8 @@ let RecruitmentController = class RecruitmentController {
         return this.recruitment.start(contracts_1.StartCaseInput.parse(body).positionNo, role);
     }
     async complete(role, no, box, body) {
-        await this.recruitment.complete(no, box, contracts_1.CompleteStepInput.parse(body ?? {}).choice ?? null, role);
+        const input = contracts_1.CompleteStepInput.parse(body ?? {});
+        await this.recruitment.complete(no, box, input.choice ?? null, role, input.fields);
     }
     /** [mock] Presenter's shortcut. Not part of the real system. */
     async auto(_role, no, body) {

@@ -48,7 +48,7 @@ var __importStar = (this && this.__importStar) || (function () {
     };
 })();
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.JsonNullValueFilter = exports.NullsOrder = exports.QueryMode = exports.JsonNullValueInput = exports.SortOrder = exports.NumberSeriesScalarFieldEnum = exports.InsightNominationScalarFieldEnum = exports.RecruitOpeningScalarFieldEnum = exports.RecruitCaseLogScalarFieldEnum = exports.RecruitCandidateScalarFieldEnum = exports.RecruitCaseScalarFieldEnum = exports.ProfileLedgerEntryScalarFieldEnum = exports.ProfilePersonScalarFieldEnum = exports.OrgPositionScalarFieldEnum = exports.OrgUnitScalarFieldEnum = exports.TransactionIsolationLevel = exports.ModelName = exports.AnyNull = exports.JsonNull = exports.DbNull = exports.NullTypes = exports.Decimal = void 0;
+exports.JsonNullValueFilter = exports.NullsOrder = exports.QueryMode = exports.NullableJsonNullValueInput = exports.JsonNullValueInput = exports.SortOrder = exports.NumberSeriesScalarFieldEnum = exports.InsightNominationScalarFieldEnum = exports.RecruitOpeningScalarFieldEnum = exports.RecruitCaseLogScalarFieldEnum = exports.RecruitCandidateScalarFieldEnum = exports.RecruitCaseScalarFieldEnum = exports.ProfileLedgerEntryScalarFieldEnum = exports.ProfileSettingScalarFieldEnum = exports.ProfileAccountScalarFieldEnum = exports.ProfilePersonScalarFieldEnum = exports.OrgChangeScalarFieldEnum = exports.OrgPositionScalarFieldEnum = exports.OrgUnitScalarFieldEnum = exports.TransactionIsolationLevel = exports.ModelName = exports.AnyNull = exports.JsonNull = exports.DbNull = exports.NullTypes = exports.Decimal = void 0;
 const runtime = __importStar(require("@prisma/client/runtime/index-browser"));
 exports.Decimal = runtime.Decimal;
 exports.NullTypes = {
@@ -77,7 +77,10 @@ exports.AnyNull = runtime.AnyNull;
 exports.ModelName = {
     OrgUnit: 'OrgUnit',
     OrgPosition: 'OrgPosition',
+    OrgChange: 'OrgChange',
     ProfilePerson: 'ProfilePerson',
+    ProfileAccount: 'ProfileAccount',
+    ProfileSetting: 'ProfileSetting',
     ProfileLedgerEntry: 'ProfileLedgerEntry',
     RecruitCase: 'RecruitCase',
     RecruitCandidate: 'RecruitCandidate',
@@ -101,6 +104,10 @@ exports.OrgUnitScalarFieldEnum = {
     name: 'name',
     headTitle: 'headTitle',
     headPosNo: 'headPosNo',
+    kind: 'kind',
+    frameEmp: 'frameEmp',
+    framePerm: 'framePerm',
+    frameTemp: 'frameTemp',
     sort: 'sort'
 };
 exports.OrgPositionScalarFieldEnum = {
@@ -110,6 +117,21 @@ exports.OrgPositionScalarFieldEnum = {
     unitId: 'unitId',
     occupantId: 'occupantId',
     caseNo: 'caseNo',
+    roleTitle: 'roleTitle',
+    blockNote: 'blockNote',
+    changeNo: 'changeNo',
+    sort: 'sort'
+};
+exports.OrgChangeScalarFieldEnum = {
+    no: 'no',
+    kind: 'kind',
+    positionNo: 'positionNo',
+    unitId: 'unitId',
+    status: 'status',
+    step: 'step',
+    data: 'data',
+    effectiveAt: 'effectiveAt',
+    createdAt: 'createdAt',
     sort: 'sort'
 };
 exports.ProfilePersonScalarFieldEnum = {
@@ -123,7 +145,25 @@ exports.ProfilePersonScalarFieldEnum = {
     status: 'status',
     avatarUrl: 'avatarUrl',
     viaCaseNo: 'viaCaseNo',
+    bornAt: 'bornAt',
+    personal: 'personal',
+    personalDone: 'personalDone',
+    record: 'record',
     sort: 'sort'
+};
+exports.ProfileAccountScalarFieldEnum = {
+    id: 'id',
+    personId: 'personId',
+    username: 'username',
+    status: 'status',
+    createdBy: 'createdBy',
+    createdByName: 'createdByName',
+    createdAt: 'createdAt',
+    sort: 'sort'
+};
+exports.ProfileSettingScalarFieldEnum = {
+    key: 'key',
+    value: 'value'
 };
 exports.ProfileLedgerEntryScalarFieldEnum = {
     id: 'id',
@@ -161,7 +201,8 @@ exports.RecruitCaseLogScalarFieldEnum = {
     by: 'by',
     at: 'at',
     choice: 'choice',
-    side: 'side'
+    side: 'side',
+    data: 'data'
 };
 exports.RecruitOpeningScalarFieldEnum = {
     no: 'no',
@@ -199,6 +240,10 @@ exports.SortOrder = {
     desc: 'desc'
 };
 exports.JsonNullValueInput = {
+    JsonNull: exports.JsonNull
+};
+exports.NullableJsonNullValueInput = {
+    DbNull: exports.DbNull,
     JsonNull: exports.JsonNull
 };
 exports.QueryMode = {

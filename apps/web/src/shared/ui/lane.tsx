@@ -10,10 +10,10 @@ export function LaneTag({ lane, name }: { lane: LaneKey; name: string }) {
   )
 }
 
-/** Number of a box in the SA's flow (A07, B21). */
+/** Number of a step in the process flow (A07, B21): a reference for the team, never the headline of a task. */
 export function BoxChip({ id }: { id: string }) {
   return (
-    <span className="bg-primary text-primary-fg cursor-help rounded-full px-2.5 py-0.5 font-mono text-xs font-semibold" data-tip={`กล่อง ${id} ใน flow ของ SA\n${id.startsWith("B") ? "Phase B (M3B) · รับสมัคร ประเมิน เรียกรายงานตัว จนบรรจุ" : "Phase A (M3A) · ตำแหน่งว่าง จนขอใช้บัญชีและตั้งคณะกรรมการ"}`}>
+    <span className="bg-primary text-primary-fg cursor-help rounded-full px-2.5 py-0.5 font-mono text-xs font-semibold" data-tip={`รหัสขั้นตอน ${id} ในผังกระบวนการ\n${id.startsWith("B") ? "ช่วงรับสมัคร ประเมิน เรียกรายงานตัว จนบรรจุ" : "ช่วงตำแหน่งว่าง จนขอใช้บัญชีและตั้งคณะกรรมการ"}`}>
       {id}
     </span>
   )

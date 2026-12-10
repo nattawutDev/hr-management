@@ -1,8 +1,9 @@
-import { OTHER_DEPTS, type PersonDetailDto, type PositionDto, holdLabel } from "@mofhr/contracts"
+import { OTHER_DEPTS, PERSONAL_ITEMS, type PersonDetailDto, type PositionDto, holdLabel } from "@mofhr/contracts"
 import { Database, Lock, Pencil } from "lucide-react"
 import Link from "next/link"
 import type { ReactNode } from "react"
 import { KnowledgeGraph } from "@/features/profile/knowledge-graph"
+import { PersonalItems } from "@/features/profile/personal-items"
 import { PrintButton } from "@/features/profile/print-button"
 import { can } from "@/features/shell/role-views"
 import { api, currentRole, notFoundOn404 } from "@/shared/lib/api"
@@ -42,14 +43,15 @@ export default async function PersonPage({ params, searchParams }: { params: Pro
   const canSearch = can(role, "talent")
   const pos = positions.find((x) => x.occupant?.id === p.id) ?? null
   const facts: { label: string; value: ReactNode; wide?: boolean }[] = [
-    { label: "รหัสประจำตัวบุคคล", value: <span className="text-muted tracking-wide">x-xxxx-xxxxx-xx-x</span> },
+    { label: "วันเกิด", value: p.bornAt ? thDate(p.bornAt) : `พ.ศ. ${p.bornBe}` },
     { label: "วันเริ่มรับราชการ", value: thDate(p.startedAt) },
     { label: "สังกัดปัจจุบัน", value: pos?.unitName ?? "—" },
     { label: "ระดับ", value: pos?.level ?? "—" },
     { label: "เลขที่ตำแหน่ง", value: pos?.no ?? "—" },
-    { label: "ปีที่ครบเกษียณ", value: `พ.ศ. ${p.bornBe + 60}` },
+    { label: "วันครบเกษียณ", value: <span data-tip="สิ้นปีงบประมาณ (30 กันยายน) ของปีที่อายุครบ 60 ปีบริบูรณ์ คำนวณจากวันเกิด ผู้เกิดตั้งแต่ 2 ตุลาคม จะครบในปีงบประมาณถัดไป">{thDate(p.retireAt)}</span> },
     { label: "คุณวุฒิ", value: p.education, wide: true },
   ]
+  const missing = PERSONAL_ITEMS.filter((it) => !p.items[it.key]).map((it) => it.label)
   if (p.viaCaseNo) {
     facts.push({
       label: "ที่มา",
@@ -119,7 +121,20 @@ export default async function PersonPage({ params, searchParams }: { params: Pro
           </span>
         </Banner>
       ) : null}
-      {p.completeness < 100 ? <Banner tone="warn">ข้อมูลในทะเบียนประวัติยังไม่ครบ ({p.completeness}%) — กรุณาตรวจสอบและเพิ่มเติม</Banner> : null}
+      {p.recordStep ? (
+        <Banner tone="warn">
+          <span className="flex flex-wrap items-center justify-between gap-2">
+            <span>ทะเบียนประวัติอิเล็กทรอนิกส์ของบุคคลนี้กำลังจัดทำ ข้อมูลส่วนบุคคลบันทึกแล้ว {missing.length ? 9 - missing.length : 9} จาก 9 รายการ</span>
+            {can(role, "record") ? (
+              <Link href={`/records/${p.id}`} className="font-semibold underline-offset-2 hover:underline">
+                ไปที่หน้าจอ จัดทำทะเบียนประวัติ ›
+              </Link>
+            ) : null}
+          </span>
+        </Banner>
+      ) : missing.length ? (
+        <Banner tone="warn">ข้อมูลส่วนบุคคลยังไม่ครบ 9 รายการ ขาด: {missing.join(", ")}</Banner>
+      ) : null}
 
       <div className="grid gap-4 xl:grid-cols-[minmax(0,453fr)_minmax(0,571fr)_336px]">
         <Card className="flex flex-col gap-4 print:break-inside-avoid">
@@ -159,8 +174,8 @@ export default async function PersonPage({ params, searchParams }: { params: Pro
             </p>
           </div>
           <div className="border-line mt-auto border-t pt-4">
-            <p className="text-muted flex items-baseline justify-between text-[13px]" data-tip="สัดส่วนช่องข้อมูลหลักในทะเบียนประวัติที่กรอกครบแล้ว">
-              ความครบถ้วนของข้อมูล<span className="text-ink text-sm font-semibold tabular-nums">{p.completeness}%</span>
+            <p className="text-muted flex items-baseline justify-between text-[13px]" data-tip="นับจากข้อมูลส่วนบุคคล 9 รายการ ที่เจ้าของประวัติบันทึกเอง (คู่มือ ว 8/2567 ข้อ 2.2.1–2.2.9)">
+              ข้อมูลส่วนบุคคล 9 รายการ<span className="text-ink text-sm font-semibold tabular-nums">{9 - missing.length} / 9</span>
             </p>
             <div className="bg-line rounded-tag mt-2 h-2 overflow-hidden">
               <div className="bg-primary rounded-tag h-full" style={{ width: `${p.completeness}%` }} />
@@ -213,6 +228,26 @@ export default async function PersonPage({ params, searchParams }: { params: Pro
           </dl>
         </Card>
       </div>
+
+      <Card className="print:break-inside-avoid">
+        <CardHeader
+          title="ข้อมูลส่วนบุคคล 9 รายการ"
+          subtitle="รายการที่เจ้าของประวัติบันทึกเอง ตามคู่มือ ว 8/2567 (สิ่งที่ส่งมาด้วย 3) ข้อ 2.2.1–2.2.9"
+          aside={
+            <>
+              {p.account ? (
+                <span className="text-muted text-[13px]" data-tip={`สร้างโดย ${p.account.createdByName}`}>
+                  ผู้ใช้งาน <span className="text-ink font-mono font-semibold">{p.account.username}</span> · {p.account.statusLabel}
+                </span>
+              ) : (
+                <Pill tone="warn">ยังไม่มีผู้ใช้งาน</Pill>
+              )}
+              <MockTag tip="ข้อมูลส่วนบุคคลในต้นแบบเป็นข้อมูลสมมติทั้งหมด เลขประจำตัวประชาชนไม่ใช่ของบุคคลจริง">ข้อมูลสมมติ</MockTag>
+            </>
+          }
+        />
+        <PersonalItems personal={p.personal} items={p.items} name={p.name} seesId={p.seesId} />
+      </Card>
 
       <Card className="print:break-inside-avoid">
         <CardHeader title="ข้อมูลเชื่อมโยงระหว่างหน่วยงาน (Cross-Department Data)" subtitle="ดึงข้อมูลจากหน่วยงานในสังกัดกระทรวงการคลังตามสิทธิ์ที่ได้รับ (PDPA)" aside={<MockTag />} />

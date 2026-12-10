@@ -25,7 +25,7 @@ export default async function DashboardPage() {
   const max = Math.max(...d.byUnit.map((u) => u.filled + u.vacant), 1)
   return (
     <>
-      <PageHeader crumbs={[{ label: "ภาพรวมผู้บริหาร" }]} title="แดชบอร์ดผู้บริหาร" meta={<span>ตัวเลขนับจากข้อมูลในระบบต้นแบบ และเปลี่ยนตามเมื่อเดินงานสรรหา</span>} actions={<MockTag>ยังไม่มีใน flow ของ SA</MockTag>} />
+      <PageHeader crumbs={[{ label: "ภาพรวมผู้บริหาร" }]} title="แดชบอร์ดผู้บริหาร" meta={<span>ตัวเลขนับจากข้อมูลในระบบต้นแบบ และเปลี่ยนตามเมื่อเดินงานสรรหา</span>} actions={<MockTag>ข้อมูลสาธิต</MockTag>} />
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <Tile icon={<Users className="size-6" />} label="อัตรากำลังที่ครองอยู่" value={d.people} unit="คน" />
         <Tile icon={<Armchair className="size-6" />} label="ตำแหน่งว่าง" value={d.vacant} unit="ตำแหน่ง" />

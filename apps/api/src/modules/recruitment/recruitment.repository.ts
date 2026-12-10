@@ -62,7 +62,7 @@ export class RecruitmentRepository {
       }
     }
     const fresh = k.log.slice(before.logged)
-    if (fresh.length) await tx.recruitCaseLog.createMany({ data: fresh.map((e, i) => ({ caseNo: k.no, seq: before.logged + i + 1, box: e.box, by: e.by, at: toDate(e.at), choice: e.choice, side: e.side })) })
+    if (fresh.length) await tx.recruitCaseLog.createMany({ data: fresh.map((e, i) => ({ caseNo: k.no, seq: before.logged + i + 1, box: e.box, by: e.by, at: toDate(e.at), choice: e.choice, side: e.side, ...(e.data ? { data: e.data } : {}) })) })
     return true
   }
 
@@ -94,7 +94,7 @@ function newlyCreated(k: CaseState): CaseState {
 
 type CaseRow = NonNullable<Awaited<ReturnType<PrismaService["recruitCase"]["findUnique"]>>> & {
   candidates: { no: number; name: string; status: string; score: number | null; rank: number | null }[]
-  log: { box: string; by: string; at: Date; choice: string | null; side: string[] }[]
+  log: { box: string; by: string; at: Date; choice: string | null; side: string[]; data: unknown }[]
 }
 
 function toState(row: CaseRow): CaseState {
@@ -102,6 +102,6 @@ function toState(row: CaseRow): CaseState {
     no: row.no, positionNo: row.positionNo, status: row.status as CaseState["status"], outcome: row.outcome, tokens: [...row.tokens],
     lists: row.lists as unknown as EligibleList[], listIdx: row.listIdx, ptr: row.ptr, personId: row.personId, openedAt: iso(row.openedAt),
     cands: row.candidates.map((c) => ({ no: c.no, name: c.name, status: c.status, score: c.score, rank: c.rank })),
-    log: row.log.map((e) => ({ box: e.box, by: e.by as LaneKey, at: iso(e.at), choice: e.choice, side: e.side })),
+    log: row.log.map((e) => ({ box: e.box, by: e.by as LaneKey, at: iso(e.at), choice: e.choice, side: e.side, data: (e.data ?? null) as Record<string, string> | null })),
   }
 }

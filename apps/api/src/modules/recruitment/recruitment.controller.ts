@@ -35,7 +35,8 @@ export class RecruitmentController {
   @Post("cases/:no/steps/:box/complete")
   @HttpCode(204)
   async complete(@Role() role: RoleKey, @Param("no") no: string, @Param("box") box: string, @Body() body: unknown): Promise<void> {
-    await this.recruitment.complete(no, box, CompleteStepInput.parse(body ?? {}).choice ?? null, role)
+    const input = CompleteStepInput.parse(body ?? {})
+    await this.recruitment.complete(no, box, input.choice ?? null, role, input.fields)
   }
 
   /** [mock] Presenter's shortcut. Not part of the real system. */

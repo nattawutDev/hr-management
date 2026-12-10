@@ -1,5 +1,5 @@
 import type { ChannelDto, ChannelKey, RecruitActivityDto, RecruitOverviewDto, RoleKey, VacancyRowDto } from "@mofhr/contracts"
-import { ArrowRight, ChevronRight, CircleDashed, Clock3, Plus, UserCheck } from "lucide-react"
+import { ArrowRight, ChevronRight, CircleDashed, Clock3, Lock, Plus, UserCheck } from "lucide-react"
 import Link from "next/link"
 import type { ReactNode } from "react"
 import { can } from "@/features/shell/role-views"
@@ -65,7 +65,7 @@ export function HubHero({ o }: { o: RecruitOverviewDto }) {
               <span className="bg-ok-dot size-2 rounded-full" aria-hidden />
               ข้อมูล ณ {thDate(o.asOf)}
             </span>
-            <MockTag tip="โครงสร้าง ตำแหน่ง และรายชื่อเป็นข้อมูลสมมติเพื่อสาธิต ตัวเลขนับจากข้อมูลชุดนั้นจริง">ข้อมูลสาธิต</MockTag>
+            <MockTag tip="โครงสร้างและกรอบอัตรากำลังเป็นของ สป.กค. ตามแผนภูมิ ส่วนตำแหน่งที่ว่างและรายชื่อเป็นข้อมูลสมมติเพื่อสาธิต ตัวเลขนับจากข้อมูลชุดนั้นจริง">ข้อมูลสาธิต</MockTag>
           </p>
           <h2 className="mt-4 flex flex-wrap items-baseline gap-x-3 gap-y-1 font-bold">
             <span className="text-[60px] leading-[1.05] tracking-tight tabular-nums">{t.vacant}</span>
@@ -82,7 +82,7 @@ export function HubHero({ o }: { o: RecruitOverviewDto }) {
                   key={v.position.no}
                   href={`#post-${v.position.no}`}
                   role="listitem"
-                  data-tip={`${v.position.fullTitle} · เลขที่ ${v.position.no}\n${v.channel ? `${CHANNEL[v.channel].name} · ` : ""}${p ? `ขั้น ${p.at} / ${p.of}` : "ยังไม่เริ่มสรรหา"}`}
+                  data-tip={`${v.position.fullTitle} · เลขที่ ${v.position.no}\n${v.channel ? `${CHANNEL[v.channel].name} · ` : ""}${p ? p.label : v.blocked ? `ยังสรรหาไม่ได้: ${v.blocked}` : "ยังไม่เริ่มสรรหา"}`}
                   className="bg-glass-dark-edge hover:bg-glass-dark-hover relative h-3 min-w-0 flex-1 overflow-hidden rounded-full transition-[background-color,scale] duration-300 hover:scale-y-150"
                 >
                   {p ? <span className="grow-x bg-surface block h-full rounded-full" style={{ width: `${(p.at / p.of) * 100}%` }} /> : null}
@@ -94,18 +94,18 @@ export function HubHero({ o }: { o: RecruitOverviewDto }) {
           <p className="text-lavender-300 mt-3 flex flex-wrap gap-x-5 gap-y-1 text-xs">
             <span className="inline-flex items-center gap-1.5">
               <span className="bg-surface h-1.5 w-4 rounded-full" aria-hidden />
-              กำลังสรรหา {t.recruiting} ตำแหน่ง
+              อยู่ระหว่างสรรหา {t.recruiting} ตำแหน่ง
             </span>
             <span className="inline-flex items-center gap-1.5">
               <span className="bg-glass-dark-edge h-1.5 w-4 rounded-full" aria-hidden />
-              ยังไม่เริ่ม {t.idle} อัตรา
+              พร้อมสรรหา {t.idle} · ยังสรรหาไม่ได้ {t.blocked}
             </span>
           </p>
         </div>
 
         <ul className="grid gap-3 sm:grid-cols-3">
-          <HeroTile visual={<Ring value={share} />} value={t.recruiting} unit="ตำแหน่ง" label="กำลังดำเนินการสรรหา" caption={`ผ่าน ${t.channelsInUse} ช่องทางการสรรหา`} tip="ตำแหน่งว่างที่มีงานสรรหา การสอบ การคัดเลือก หรือคำขอนำเข้าเดินอยู่ คิดเป็นร้อยละของอัตราว่างทั้งหมด" />
-          <HeroTile visual={<Clock3 />} value={t.idle} unit="อัตรา" label="ยังไม่เริ่มสรรหา" caption="เลือกช่องทางได้จากตาราง" tip="ตำแหน่งว่างที่ยังไม่มีช่องทางใดเดินอยู่" />
+          <HeroTile visual={<Ring value={share} />} value={t.recruiting} unit="ตำแหน่ง" label="อยู่ระหว่างสรรหา" caption={`ผ่าน ${t.channelsInUse} ช่องทางการสรรหา`} tip="ตำแหน่งว่างที่มีงานสรรหา การสอบ การคัดเลือก หรือคำขอนำเข้าเดินอยู่ คิดเป็นร้อยละของอัตราว่างทั้งหมด" />
+          <HeroTile visual={<Clock3 />} value={t.idle} unit="อัตรา" label="พร้อมสรรหา ยังไม่เริ่ม" caption={t.blocked ? `อีก ${t.blocked} อัตรายังสรรหาไม่ได้` : "เลือกช่องทางได้จากตาราง"} tip="ตำแหน่งว่างที่มีงบประมาณและยังไม่มีช่องทางใดเดินอยู่ เลือกช่องทางได้จากตาราง ตำแหน่งที่ยังสรรหาไม่ได้คือตำแหน่งที่ไม่มีงบประมาณ หรืออยู่ระหว่างขอเปลี่ยนตำแหน่ง" />
           <HeroTile visual={<UserCheck />} value={t.appointed} unit="คน" label="บรรจุแล้วผ่านระบบนี้" caption="บรรจุ ย้าย และรับโอน" tip="บุคลากรที่เข้าตำแหน่งจากงานในเมนูนี้" />
         </ul>
       </div>
@@ -130,18 +130,16 @@ function HeroTile({ visual, value, unit, label, caption, tip }: { visual: ReactN
 }
 
 /** The ways to fill a post, one card each, with two figures of what is under way. */
-export function ChannelCards({ channels, flow, role }: { channels: RecruitOverviewDto["channels"]; flow: ChannelDto[]; role: RoleKey }) {
+export function ChannelCards({ channels, role }: { channels: RecruitOverviewDto["channels"]; role: RoleKey }) {
   return (
     // five cards: two rows of 3 + 2 would leave a hole, so the middle width splits them 3 / 2 across the full row
     <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-6 xl:grid-cols-5">
       {CHANNELS.map((c, i) => {
         const figures = channels.find((x) => x.key === c.key)
-        const sa = c.sa ? flow.find((f) => f.name.startsWith(c.sa!)) : undefined
         return (
           <ChannelCard
             key={c.key} c={c} a={figures?.a} b={figures?.b} open={can(role, c.page)}
             className={cn(i < 3 ? "lg:col-span-2" : "lg:col-span-3", "xl:col-span-1", i === 4 && "sm:max-lg:col-span-2")}
-            saTip={sa ? `ช่องทางใน flow ของ SA\n${plain(sa.name)}\n${plain(sa.rule)}` : "ไม่อยู่ใน 4 ช่องทางของ SA\nเป็นการย้ายหรือเลื่อนภายใน สป.กค. ตามแนวทางของ SANHA"}
           />
         )
       })}
@@ -149,7 +147,7 @@ export function ChannelCards({ channels, flow, role }: { channels: RecruitOvervi
   )
 }
 
-function ChannelCard({ c, a, b, open, saTip, className }: { c: ChannelMeta; a?: { label: string; value: number }; b?: { label: string; value: number }; open: boolean; saTip: string; className?: string }) {
+function ChannelCard({ c, a, b, open, className }: { c: ChannelMeta; a?: { label: string; value: number }; b?: { label: string; value: number }; open: boolean; className?: string }) {
   const body = (
     <>
       {/* depth without colour of its own: a light in the corner, and the channel's icon very faint behind the text */}
@@ -158,9 +156,6 @@ function ChannelCard({ c, a, b, open, saTip, className }: { c: ChannelMeta; a?: 
       <span className="relative flex items-start justify-between gap-2">
         <span className="from-primary to-navy-700 text-primary-fg shadow-raised grid size-12 place-items-center rounded-[13px] bg-linear-to-br">
           <c.icon className="size-6" aria-hidden />
-        </span>
-        <span className={cn(CHIP, "cursor-help", !c.sa && "bg-surface-muted text-ink-2")} data-tip={saTip}>
-          {c.sa ? `SA ${c.sa}` : "SANHA"}
         </span>
       </span>
       <span className="relative mt-4 block text-[19px] leading-tight font-bold">{c.name}</span>
@@ -246,7 +241,7 @@ export function VacancyTable({ rows, role, canStart, canManage }: { rows: Vacanc
             {rows.map((r) => {
               const p = r.progress
               const linked = r.ref && can(role, refPage(r.ref, r.channel))
-              const Icon = r.channel ? CHANNEL[r.channel].icon : CircleDashed
+              const Icon = r.channel ? CHANNEL[r.channel].icon : r.blocked ? Lock : CircleDashed
               return (
                 <tr key={r.position.no} id={`post-${r.position.no}`} className="hover:bg-selected/45 scroll-mt-24 transition-colors duration-200">
                   <td className="px-5 py-3.5">
@@ -264,16 +259,9 @@ export function VacancyTable({ rows, role, canStart, canManage }: { rows: Vacanc
                   </td>
                   <td className="text-ink-2 px-3 py-3.5 whitespace-nowrap">{r.position.level}</td>
                   <td className="px-3 py-3.5">
-                    <span className="block w-32 cursor-help" data-tip={p ? `ขั้นที่ ${p.at} จาก ${p.of}\n${p.label}` : "ยังไม่มีช่องทางใดเดินอยู่"}>
-                      <span className={cn("mb-1.5 block text-[13px] tabular-nums", p ? "font-semibold" : "text-muted")}>
-                        {p ? (
-                          <>
-                            ขั้น {p.at} <span className="text-muted font-normal">/ {p.of}</span>
-                          </>
-                        ) : (
-                          "ยังไม่เริ่ม"
-                        )}
-                      </span>
+                    {/* the name of the stretch the work is in, not "step 4 of 6": a number alone told nobody what was going on */}
+                    <span className="block w-44 cursor-help" data-tip={p ? `${p.label}\nช่วงที่ ${p.at} จาก ${p.of} ของช่องทางนี้` : r.blocked ? "ตำแหน่งนี้ยังเปิดสรรหาไม่ได้" : "ยังไม่มีช่องทางใดเดินอยู่"}>
+                      <span className={cn("mb-1.5 block text-[13px] leading-snug", p ? "font-semibold" : "text-muted")}>{p ? p.label : r.blocked ? "ยังเริ่มไม่ได้" : "ยังไม่เริ่ม"}</span>
                       {p ? <Steps at={p.at} of={p.of} /> : <span className="bg-line block h-1.5 rounded-full" aria-hidden />}
                     </span>
                   </td>
@@ -287,14 +275,23 @@ export function VacancyTable({ rows, role, canStart, canManage }: { rows: Vacanc
                         </ChannelChip>
                         <span className="text-muted text-xs">{r.detail}</span>
                       </span>
+                    ) : r.blocked ? (
+                      <span className="text-ink-2 flex max-w-64 flex-col gap-1 text-[13px]">
+                        <span>{r.blocked}</span>
+                        {can(role, "org") ? (
+                          <Link href="/org" className="text-primary text-xs font-semibold underline-offset-2 hover:underline">
+                            ดูในผังองค์กร ›
+                          </Link>
+                        ) : null}
+                      </span>
                     ) : (
                       <StartChips r={r} role={role} canStart={canStart} canManage={canManage} />
                     )}
                   </td>
                   <td className="px-5 py-3.5 whitespace-nowrap">
                     <span className="inline-flex items-center gap-2">
-                      <span className={cn("size-2 rounded-full", r.channel ? "bg-primary" : "bg-ok-dot")} aria-hidden />
-                      {r.channel ? "กำลังสรรหา" : "พร้อมสรรหา"}
+                      <span className={cn("size-2 rounded-full", r.channel ? "bg-primary" : r.blocked ? "bg-faint" : "bg-warn-dot")} aria-hidden />
+                      {r.channel ? "อยู่ระหว่างสรรหา" : r.blocked ? "ยังสรรหาไม่ได้" : "พร้อมสรรหา"}
                     </span>
                   </td>
                 </tr>
@@ -306,7 +303,7 @@ export function VacancyTable({ rows, role, canStart, canManage }: { rows: Vacanc
       <footer className="bg-surface-muted border-line flex flex-wrap justify-between gap-x-6 gap-y-1 border-t px-5 py-3 text-[13px]">
         <span className="text-ink-2">รวม {rows.length} ตำแหน่ง</span>
         <span className="font-semibold">
-          อัตราว่าง {rows.length} · กำลังสรรหา {busy} · ยังไม่เริ่ม {rows.length - busy}
+          อัตราว่าง {rows.length} · อยู่ระหว่างสรรหา {busy} · พร้อมสรรหา {rows.filter((r) => !r.channel && !r.blocked).length} · ยังสรรหาไม่ได้ {rows.filter((r) => r.blocked).length}
         </span>
       </footer>
     </section>
@@ -338,10 +335,10 @@ function StartChips({ r, role, canStart, canManage }: { r: VacancyRowDto; role: 
         </ChannelChip>
       ) : null}
       {canStart ? (
-        <form action={startCase.bind(null, no)} data-tip="เริ่มงานสรรหาตาม flow ของ SA: ตรวจตำแหน่งว่าง งบประมาณ แล้วให้ผู้บริหารเลือกช่องทาง">
+        <form action={startCase.bind(null, no)} data-tip="เริ่มงานสรรหา: ตรวจตำแหน่งว่าง ตรวจงบประมาณ แล้วให้ผู้บริหารเลือกช่องทาง">
           <SubmitButton variant="outline" size="sm" pendingLabel="กำลังเปิด…" className="hover:border-primary! hover:text-primary! h-[22px]! rounded-full! px-2.5! text-xs! shadow-none!">
             <Plus className="size-3" aria-hidden />
-            บัญชี (ก)
+            เริ่มงานสรรหา
           </SubmitButton>
         </form>
       ) : null}

@@ -22,6 +22,8 @@ export interface LogEntry {
   at: string
   choice: string | null
   side: string[]
+  /** What the person recorded on the step's form. */
+  data?: Record<string, string> | null
 }
 export interface CaseState {
   no: string
@@ -42,6 +44,8 @@ export interface CaseState {
 export type Effect =
   | { type: "appoint"; name: string; at: string }
   | { type: "status"; status: "active" | "left"; ledgerType: string; ledgerText: string; at: string; vacate: boolean }
+  /** A04: the post has no budget to hire, so it is closed to recruitment until it has. */
+  | { type: "block"; note: string }
 
 // Demo data: fifteen invented names (five times one vacancy, at least fifteen) and invented scores.
 const FIRST = ["กฤษณะ", "ขวัญใจ", "จิรายุ", "ชุติมา", "ณัฐวุฒิ", "ดารุณี", "ทศพล", "นันทนา", "บุญญฤทธิ์", "ปวีณา", "พงศกร", "มนัสนันท์", "ยศวริศ", "รวิสรา", "ศุภณัฐ"]
@@ -86,8 +90,8 @@ export function choiceBlocked(flow: Flow, k: CaseState, box: string, index: numb
 }
 
 /** Complete one waiting box, then pass through any start/end connector boxes it leads to. */
-export function complete(flow: Flow, k: CaseState, box: string, choice: number | null, at: string): Effect[] {
-  const effects = step(flow, k, box, choice, at, false)
+export function complete(flow: Flow, k: CaseState, box: string, choice: number | null, at: string, data: Record<string, string> | null = null): Effect[] {
+  const effects = step(flow, k, box, choice, at, false, data)
   return effects.concat(settle(flow, k, at))
 }
 
@@ -102,7 +106,7 @@ export function settle(flow: Flow, k: CaseState, at: string): Effect[] {
   return effects
 }
 
-function step(flow: Flow, k: CaseState, box: string, choice: number | null, at: string, auto: boolean): Effect[] {
+function step(flow: Flow, k: CaseState, box: string, choice: number | null, at: string, auto: boolean, data: Record<string, string> | null = null): Effect[] {
   const at0 = k.tokens.indexOf(box)
   if (at0 < 0) throw new Error(`box ${box} is not waiting in case ${k.no}`)
   const s = flow.byId.get(box)!
@@ -120,7 +124,7 @@ function step(flow: Flow, k: CaseState, box: string, choice: number | null, at: 
   }
   const cur = current(k)
   k.tokens.splice(at0, 1)
-  k.log.push({ box, by: auto ? "auto" : s.lk, at, choice: label, side: s.side.map((x) => x.to) })
+  k.log.push({ box, by: auto ? "auto" : s.lk, at, choice: label, side: s.side.map((x) => x.to), data })
   // B26: the appointee is ordered to leave, which ends every parallel branch.
   if (box === "B26") k.tokens = []
   for (const t of targets) if (!k.tokens.includes(t)) k.tokens.push(t)
@@ -129,6 +133,9 @@ function step(flow: Flow, k: CaseState, box: string, choice: number | null, at: 
 
   const effects: Effect[] = []
   switch (box) {
+    case "A04":
+      effects.push({ type: "block", note: `ตำแหน่งว่างไม่มีงบประมาณจ้าง (งานสรรหา ${k.no})` })
+      break
     case "A09":
       k.listIdx ??= 0
       break

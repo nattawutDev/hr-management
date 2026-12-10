@@ -116,7 +116,7 @@ export class SpecialService {
     const target = now.match.position
     await this.repo.transaction(async (tx) => {
       const pos = await this.org.position(target.no, tx)
-      if (pos.occupant || pos.caseNo) throw new DomainError("post_blocked", 409, "ตำแหน่งนี้ไม่ว่างแล้ว หรือมีการสรรหาช่องทางอื่นเปิดอยู่")
+      if (pos.occupant || pos.caseNo || pos.vacancy === "blocked") throw new DomainError("post_blocked", 409, "ตำแหน่งนี้ไม่ว่างแล้ว หรือมีการสรรหาช่องทางอื่นเปิดอยู่")
       await this.saveBatch(rows, { ...batch, placed: { ...batch.placed, [id]: { positionNo: pos.no, personId, at: day } }, events: [...batch.events, { at: day, text: `บรรจุ ${s.name} (${s.fund}) เข้าตำแหน่ง${pos.fullTitle} ${pos.unitName}` }] }, tx)
       await this.profile.createFromAppointment(
         { id: personId, name: s.name, at: day, caseNo: BATCH, bornBe: s.bornBe, education: `${s.education} · ${s.school}`, skills: s.skills, orderText: `บรรจุและแต่งตั้ง ตำแหน่ง${pos.fullTitle} ที่ สป.กค. ตามสัญญา${s.fund} (คัดเลือกกรณีพิเศษ)` },
@@ -230,7 +230,8 @@ function scholarsOf(batch: ScholarData, units: UnitDto[], positions: PositionDto
 
 function openMatch(s: MockScholar, unitName: string, fit: (p: PositionDto) => NonNullable<ScholarDto["match"]>, batch: ScholarData, units: UnitDto[], positions: PositionDto[], taken: Set<string>): Pick<ScholarDto, "match" | "state" | "note"> {
   const inUnit = subtree(units, s.unitId)
-  const seats = positions.filter((p) => !p.occupant && p.title === s.line && inUnit.has(p.unitId) && !taken.has(p.no))
+  // a post closed to recruitment (no budget, a change of the post under way) is not a seat to offer
+  const seats = positions.filter((p) => !p.occupant && p.vacancy !== "blocked" && p.title === s.line && inUnit.has(p.unitId) && !taken.has(p.no))
   const free = seats.find((p) => !p.caseNo)
   if (free) {
     taken.add(free.no)

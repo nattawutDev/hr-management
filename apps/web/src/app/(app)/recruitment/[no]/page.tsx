@@ -9,7 +9,6 @@ import { cn } from "@/shared/lib/cn"
 import { Avatar } from "@/shared/ui/avatar"
 import { thDate } from "@/shared/lib/format"
 import { Card, CardHeader } from "@/shared/ui/card"
-import { BoxChip } from "@/shared/ui/lane"
 import { PageHeader } from "@/shared/ui/page-header"
 import { MockTag, Pill, statusTone } from "@/shared/ui/pill"
 
@@ -26,7 +25,7 @@ export default async function CasePage({ params }: { params: Promise<{ no: strin
       <PageHeader
         crumbs={can(role, "recruitment") ? [{ label: "สรรหาและบรรจุ", href: "/recruitment" }, { label: "คัดเลือกจากบัญชี", href: back.href }, { label: k.no }] : [{ label: "งานของฉัน", href: back.href }, { label: k.no }]}
         back={back}
-        eyebrow={`งานสรรหา ${k.no} · ช่องทาง (ก) คัดเลือกจากบัญชีผู้สอบแข่งขันได้`}
+        eyebrow={`งานสรรหา ${k.no} · คัดเลือกจากบัญชีผู้สอบแข่งขันได้`}
         title={k.position.fullTitle}
         meta={
           <>
@@ -60,10 +59,7 @@ export default async function CasePage({ params }: { params: Promise<{ no: strin
           {k.outcome ? (
             <Card>
               <CardHeader title="งานสรรหานี้ปิดแล้ว" />
-              <p className="flex flex-wrap items-center gap-2">
-                <BoxChip id={k.outcome.box} />
-                <span className="flow-text" dangerouslySetInnerHTML={{ __html: k.outcome.text }} />
-              </p>
+              <p className="flow-text" dangerouslySetInnerHTML={{ __html: k.outcome.text }} />
             </Card>
           ) : null}
 
@@ -74,7 +70,7 @@ export default async function CasePage({ params }: { params: Promise<{ no: strin
             </h2>
           ) : null}
           {k.active.map((s) => (
-            <StepCard key={s.id} caseNo={k.no} step={s} channels={flow.channels} />
+            <StepCard key={s.id} caseNo={k.no} step={s} channels={flow.channels} role={role} />
           ))}
 
           {k.listsSearched && show.lists ? (
@@ -145,21 +141,30 @@ export default async function CasePage({ params }: { params: Promise<{ no: strin
         {/* On a wide screen the history stays beside the work and scrolls on its own, newest first. */}
         {show.history ? (
         <Card className="xl:sticky xl:top-[88px] xl:flex xl:max-h-[calc(100dvh-112px)] xl:flex-col">
-          <CardHeader title="ประวัติการดำเนินการ" subtitle={`${k.log.length} ขั้น · ใหม่สุดอยู่บน · บันทึกเพิ่มได้อย่างเดียว แก้ย้อนหลังไม่ได้`} />
+          <CardHeader title="ประวัติการดำเนินการ" subtitle={`${k.log.filter((e) => e.by !== "auto").length} งานที่ทำแล้ว · ใหม่สุดอยู่บน · แก้ย้อนหลังไม่ได้`} />
+          {k.log.some((e) => e.by !== "auto") ? null : <p className="text-muted text-[13px]">ยังไม่มีงานที่ทำแล้ว งานแรกรออยู่ในการ์ด สิ่งที่ต้องทำตอนนี้</p>}
           <ol className="relative -mr-3 flex flex-col overflow-y-auto overscroll-contain pr-3 [scrollbar-width:thin]">
-            {k.log.map((e, i) => (
+            {/* what people did, as tasks; the flow's own connector boxes (start, end) are not somebody's work and stay out */}
+            {k.log.filter((e) => e.by !== "auto").map((e, i, shown) => (
               <li key={`${e.box}-${i}`} className="relative flex gap-3 pb-4 last:pb-0">
-                {i < k.log.length - 1 ? <span className="bg-line absolute top-3 bottom-0 left-[5px] w-px" aria-hidden /> : null}
+                {i < shown.length - 1 ? <span className="bg-line absolute top-3 bottom-0 left-[5px] w-px" aria-hidden /> : null}
                 <span className="bg-accent relative mt-1.5 size-[11px] shrink-0 rounded-full" aria-hidden />
                 <span className="min-w-0 text-[13px]">
                   <span className="text-muted block text-xs">
                     {thDate(e.at)} · {e.byName}
                   </span>
-                  <span className="mt-0.5 flex flex-wrap items-baseline gap-x-2">
-                    <span className="font-mono text-xs font-semibold">{e.box}</span>
-                    <span className="flow-text" dangerouslySetInnerHTML={{ __html: e.text }} />
-                  </span>
-                  {e.choice ? <Pill tone="info" className="mt-1">เลือก: {e.choice}</Pill> : null}
+                  <span className="mt-0.5 block leading-[1.55] font-medium" title={`ขั้นตอน ${e.box}`}>{e.title}</span>
+                  {e.choice ? <Pill tone="info" className="mt-1 whitespace-normal!">ผล: <span className="flow-text" dangerouslySetInnerHTML={{ __html: e.choice }} /></Pill> : null}
+                  {e.data.length ? (
+                    <dl className="text-ink-2 mt-1 grid grid-cols-[auto_1fr] gap-x-2 text-xs">
+                      {e.data.map((d) => (
+                        <div key={d.label} className="contents">
+                          <dt className="text-muted">{d.label}</dt>
+                          <dd className="min-w-0 wrap-anywhere">{d.value}</dd>
+                        </div>
+                      ))}
+                    </dl>
+                  ) : null}
                 </span>
               </li>
             ))}

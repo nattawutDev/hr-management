@@ -44,23 +44,43 @@ export const DEFAULT_ROLE: RoleKey = "hr"
 export const StartCaseInput = z.object({ positionNo: z.string().min(1).max(12) })
 export type StartCaseInput = z.infer<typeof StartCaseInput>
 
-export const CompleteStepInput = z.object({ choice: z.number().int().min(0).max(9).nullable().optional() })
+export const CompleteStepInput = z.object({
+  choice: z.number().int().min(0).max(9).nullable().optional(),
+  /** What the person typed into the step's form, by field key. */
+  fields: z.record(z.string().max(24), z.string().max(240)).optional(),
+})
 export type CompleteStepInput = z.infer<typeof CompleteStepInput>
 
 export const AutoRunInput = z.object({ until: z.enum(["one", "appoint", "end"]) })
 export type AutoRunInput = z.infer<typeof AutoRunInput>
 
 // ── org ─────────────────────────────────────────────────────────────────────────────────────────
+/** Where a vacant post stands. Null on a post that is held. */
+export type VacancyState = "ready" | "recruiting" | "blocked"
+export const VACANCY_LABEL: Record<VacancyState, string> = { ready: "พร้อมสรรหา", recruiting: "อยู่ระหว่างสรรหา", blocked: "ยังสรรหาไม่ได้" }
+
 export interface PositionDto {
   no: string
   title: string
   level: string
   /** Title as written on an order: the level is joined on for operational grades. */
   fullTitle: string
+  /** Name of the post in the office's management beside its line of work ("ผู้เชี่ยวชาญด้าน…"), when the chart gives one. */
+  roleTitle: string | null
   unitId: string
   unitName: string
   occupant: PersonRef | null
   caseNo: string | null
+  /** Why this vacant post cannot be recruited yet (no budget to hire). */
+  blockNote: string | null
+  /** The request to change this post that is under way (C…). */
+  changeNo: string | null
+  vacancy: VacancyState | null
+}
+/** Why nothing can be started on this vacant post now, or null. */
+export function postBlock(p: Pick<PositionDto, "blockNote" | "changeNo">): string | null {
+  if (p.changeNo) return `อยู่ระหว่างขอเปลี่ยนตำแหน่ง (คำขอ ${p.changeNo})`
+  return p.blockNote
 }
 /** The little another module needs to show a person: who, in what standing, with which picture. */
 export interface PersonRef {
@@ -69,27 +89,171 @@ export interface PersonRef {
   status: string
   avatarUrl: string | null
 }
+/** The four kinds of staff the office's chart counts. Civil servants have a post each; the other three are counted per unit. */
+export const STAFF_KINDS = [
+  { key: "gov", short: "ขรก.", name: "ข้าราชการ" },
+  { key: "emp", short: "พรก.", name: "พนักงานราชการ" },
+  { key: "perm", short: "ลจป.", name: "ลูกจ้างประจำ" },
+  { key: "temp", short: "ลจช.", name: "ลูกจ้างชั่วคราว" },
+] as const
+export interface StaffFrameDto {
+  emp: number
+  perm: number
+  temp: number
+}
 export interface UnitDto {
   id: string
   parentId: string | null
   name: string
+  /** สำนักงาน · สำนัก · ศูนย์ · กลุ่ม · ส่วน · ฝ่าย · กลุ่มงาน */
+  kind: string
   headTitle: string
   headName: string | null
   headAvatarUrl: string | null
   /** Positions of this unit only. */
   positions: PositionDto[]
-  /** Counts over this unit and every unit below it. */
+  /** Counts of civil servants' posts over this unit and every unit below it. */
   total: number
   filled: number
   vacant: number
+  /** The vacant posts by where they stand: ready + recruiting + blocked = vacant. */
+  ready: number
+  recruiting: number
+  blocked: number
+  /** พรก. · ลจป. · ลูกจ้างชั่วคราว of the unit as a whole, on the units the chart counts them for. */
+  staff: StaffFrameDto | null
+}
+
+export type OrgChangeKind = "improve" | "move" | "retitle" | "restructure"
+export const ORG_CHANGE_KINDS: { key: OrgChangeKind; label: string; hint: string }[] = [
+  { key: "improve", label: "ปรับปรุงการกำหนดตำแหน่ง", hint: "เปลี่ยนระดับของตำแหน่ง ในสายงานเดิม" },
+  { key: "retitle", label: "เปลี่ยนชื่อตำแหน่งในสายงาน", hint: "เปลี่ยนสายงานของตำแหน่ง เช่น จากเจ้าพนักงานธุรการเป็นนักจัดการงานทั่วไป" },
+  { key: "move", label: "เกลี่ยอัตรากำลัง", hint: "ย้ายตำแหน่งไปสังกัดหน่วยงานอื่นใน สป.กค." },
+  { key: "restructure", label: "จัดโครงสร้างการแบ่งงานภายใน", hint: "เปลี่ยนการแบ่งงานภายในของหน่วยงาน" },
+]
+export function orgChangeLabel(kind: string): string {
+  return ORG_CHANGE_KINDS.find((k) => k.key === kind)?.label ?? kind
+}
+/** One change of the structure: what changed, by which resolution and order, from which day. */
+export interface OrgOrderDto {
+  no: string
+  kind: OrgChangeKind
+  kindLabel: string
+  subject: string
+  unitId: string
+  unitName: string
+  positionNo: string | null
+  resolution: string
+  order: string
+  effectiveAt: string
+  /** chart: noted on the office's chart · request: asked for and approved in this system. */
+  source: "chart" | "request"
+  /** The post's state before the change is known, so the chart can be drawn as it was. */
+  reversible: boolean
 }
 export interface OrgChartDto {
+  /** The day the chart is drawn for: today, or an earlier day that was asked for. */
   asOf: string
+  today: string
+  /** Units, posts and staff counts follow the office's own chart of this date. */
+  frame: { name: string; asOf: string }
+  /** The change in force on `asOf`: the last one that took effect on or before it. */
+  basis: OrgOrderDto | null
+  /** Every change of the structure on record, newest first. */
+  orders: OrgOrderDto[]
   units: UnitDto[]
-  totals: { total: number; filled: number; vacant: number; recruiting: number }
-  /** Every figure comes from invented demo data. */
+  totals: { total: number; filled: number; vacant: number; recruiting: number; ready: number; blocked: number; emp: number; perm: number; temp: number }
+  /** Requests to change a post that are under way. */
+  openChanges: number
+  /** Holders, vacancies and position numbers are demo data; the frame is the chart's. */
   mock: true
 }
+
+// A request to change a post (the SA's M2B: 13 boxes, 5 lanes).
+/** Boxes of M2B that wait for a person. 12 (the system updates the post) and 13 (the half-yearly report) are not tasks of a request. */
+export type OrgChangeStep = "03" | "04" | "05" | "06" | "07" | "08" | "09" | "10" | "11"
+export interface PostShape {
+  title: string
+  level: string
+  unitId: string
+  unitName: string
+}
+export interface OrgChangeLogDto {
+  step: string
+  text: string
+  by: LaneKey
+  byName: string
+  at: string
+  note: string | null
+}
+export interface OrgChangeTaskDto {
+  step: OrgChangeStep
+  /** The task, said to the person who does it. */
+  title: string
+  todo: string[]
+  lane: RoleKey
+  laneName: string
+  canAct: boolean
+  /** Buttons: one for a plain step, several at a decision. */
+  choices: { index: number; label: string; tone: "primary" | "outline" | "danger" }[]
+  /** What the person fills in before pressing a button. */
+  fields: { key: string; label: string; kind: "text" | "date" | "post"; required: boolean; hint: string | null }[]
+  /** Vacant posts that can be given up to cover a higher cost (step 05). */
+  offsets: { no: string; label: string }[]
+}
+export interface OrgChangeSummaryDto {
+  no: string
+  kind: OrgChangeKind
+  kindLabel: string
+  status: "open" | "done" | "rejected"
+  statusLabel: string
+  position: PositionDto | null
+  unitId: string
+  unitName: string
+  from: PostShape
+  to: PostShape
+  createdAt: string
+  effectiveAt: string | null
+  /** Who the request waits for, when it is open. */
+  waitingFor: string | null
+  stepAt: number
+  stepCount: number
+}
+export interface OrgChangeDetailDto extends OrgChangeSummaryDto {
+  reason: string
+  duty: string
+  costMore: boolean | null
+  offsetNo: string | null
+  resolution: string | null
+  order: string | null
+  task: OrgChangeTaskDto | null
+  stages: StageDto[]
+  log: OrgChangeLogDto[]
+}
+export interface OrgChangeFormDto {
+  /** Posts a request can be made on: not being recruited, not already under a request. */
+  posts: { position: PositionDto; blocked: string | null }[]
+  units: { id: string; name: string }[]
+  titles: string[]
+  levels: string[]
+  canCreate: boolean
+}
+export const OrgChangeInput = z.object({
+  kind: z.enum(["improve", "move", "retitle"]),
+  positionNo: z.string().min(1).max(12),
+  toTitle: z.string().max(80).optional(),
+  toLevel: z.string().max(40).optional(),
+  toUnitId: z.string().max(12).optional(),
+  reason: z.string().trim().min(10, "อธิบายเหตุผลความจำเป็นอย่างน้อย 10 ตัวอักษร").max(600),
+  duty: z.string().trim().max(600).default(""),
+})
+export type OrgChangeInput = z.infer<typeof OrgChangeInput>
+export const OrgChangeActInput = z.object({
+  step: z.string().regex(/^\d{2}$/),
+  choice: z.number().int().min(0).max(3),
+  fields: z.record(z.string().max(24), z.string().max(240)).default({}),
+})
+export type OrgChangeActInput = z.infer<typeof OrgChangeActInput>
 
 // ── profile ─────────────────────────────────────────────────────────────────────────────────────
 export interface LedgerEntryDto {
@@ -101,6 +265,10 @@ export interface PersonDto {
   id: string
   name: string
   bornBe: number
+  /** Date of birth, once the record holds it. */
+  bornAt: string | null
+  /** The day the person leaves on reaching 60 (retireDate), worked out from the date of birth or, without one, the year. */
+  retireAt: string
   startedAt: string
   education: string
   skills: string[]
@@ -109,11 +277,218 @@ export interface PersonDto {
   viaCaseNo: string | null
   /** [mock] AI-generated portrait; no picture is of a real person. */
   avatarUrl: string | null
+  /** How many of the nine items of personal data hold a value (0–9). */
+  personalDone: number
+  /** The e-record is still being made (M1A): the box it waits on. Null once done, and for records made before this system. */
+  recordStep: RecordStep | null
 }
+
+/**
+ * The day a civil servant leaves on reaching 60: the end of the fiscal year (30 September) in which they complete
+ * 60 years (พ.ร.บ.บำเหน็จบำนาญข้าราชการ พ.ศ. 2494 ม.19). A year of age is complete on the eve of the birthday, so someone
+ * born on 1 October completes 60 on 30 September and leaves that day; born on 2 October, a year later.
+ * The SA's M1A box 06 writes the short form "พ.ศ. เกิด + 60".
+ */
+export function retireDate(bornAt: string): string {
+  const [y, m, d] = bornAt.split("-").map(Number) as [number, number, number]
+  const late = m > 10 || (m === 10 && d >= 2)
+  return `${y + 60 + (late ? 1 : 0)}-09-30`
+}
+
+// The nine items of personal data the owner of a record enters themselves: M1A box 05, ว 8/2567 คู่มือ 2.2.1–2.2.9.
+export interface AddressDto {
+  line: string
+  subdistrict: string
+  district: string
+  province: string
+  postcode: string
+}
+export interface EducationRowDto {
+  level: string
+  /** Month and year of entry and of leaving, as YYYY-MM. */
+  from: string
+  to: string
+  degree: string
+  major: string
+  school: string
+}
+export interface LicenceDto {
+  name: string
+  no: string
+  issuedAt: string
+  expiresAt: string
+}
+export interface PersonalDto {
+  prefix: string
+  firstName: string
+  middleName: string
+  lastName: string
+  /** 13 digits. The API masks it for roles that have no need of it. */
+  nationalId: string
+  bornAt: string
+  homeAddress: AddressDto
+  currentAddress: AddressDto
+  /** A colour picture of at least 300 DPI. */
+  photo: { url: string; dpi: number } | null
+  father: string
+  mother: string
+  spouse: string
+  children: string[]
+  /** Kind of disability, or "ไม่มี". Empty until the owner answers. */
+  disability: string
+  education: EducationRowDto[]
+  licences: LicenceDto[]
+}
+export const PERSONAL_ITEMS = [
+  { no: 1, key: "name", label: "ชื่อ–นามสกุล", ref: "2.2.1", hint: "คำนำหน้า (รวมบรรดาศักดิ์หรือชั้นยศถ้ามี) ชื่อ ชื่อกลาง (ถ้ามี) นามสกุล" },
+  { no: 2, key: "nationalId", label: "เลขประจำตัวประชาชน 13 หลัก", ref: "2.2.2", hint: "ดึงจากทะเบียนราษฎร กรมการปกครอง" },
+  { no: 3, key: "born", label: "วัน เดือน ปีเกิด", ref: "2.2.3", hint: "ดึงจากทะเบียนราษฎร ใช้คำนวณวันครบเกษียณ" },
+  { no: 4, key: "address", label: "ที่อยู่", ref: "2.2.4", hint: "ตามทะเบียนบ้านและที่อยู่ปัจจุบัน ละเอียดถึงรหัสไปรษณีย์" },
+  { no: 5, key: "photo", label: "รูปถ่าย", ref: "2.2.5", hint: "รูปสี ความละเอียดอย่างน้อย 300 DPI" },
+  { no: 6, key: "family", label: "ครอบครัว", ref: "2.2.6", hint: "บิดา มารดา คู่สมรสที่ชอบด้วยกฎหมาย และบุตร (ไม่นับบุญธรรม)" },
+  { no: 7, key: "disability", label: "ความพิการ", ref: "2.2.7", hint: "ระบุประเภทความพิการ หรือระบุว่าไม่มี" },
+  { no: 8, key: "education", label: "ประวัติการศึกษา", ref: "2.2.8", hint: "ทุกระดับตั้งแต่ประถมจนถึงระดับสูงสุด เฉพาะวุฒิที่ ก.พ. รับรอง" },
+  { no: 9, key: "licence", label: "ใบอนุญาตประกอบวิชาชีพ", ref: "2.2.9", hint: "เฉพาะใบที่มาตรฐานกำหนดตำแหน่งกำหนดเป็นคุณสมบัติ (ถ้ามี)" },
+] as const
+export type PersonalItemKey = (typeof PERSONAL_ITEMS)[number]["key"]
+const filledAddress = (a: AddressDto | undefined): boolean => !!a && !!a.line.trim() && !!a.province.trim() && /^\d{5}$/.test(a.postcode)
+/**
+ * Which of the nine items hold a value. Item 7 counts once the owner has answered (a kind, or "ไม่มี"); item 9 is
+ * optional by the manual ("ถ้ามี"), so it counts as soon as the record exists.
+ */
+export function personalDone(p: PersonalDto | null): Record<PersonalItemKey, boolean> {
+  if (!p) return { name: false, nationalId: false, born: false, address: false, photo: false, family: false, disability: false, education: false, licence: false }
+  return {
+    name: !!p.prefix.trim() && !!p.firstName.trim() && !!p.lastName.trim(),
+    nationalId: /^\d{13}$/.test(p.nationalId) || /^\d-\d{4}-[\dX]{5}-[\dX]{2}-[\dX]$/.test(p.nationalId),
+    born: /^\d{4}-\d{2}-\d{2}$/.test(p.bornAt),
+    address: filledAddress(p.homeAddress) && filledAddress(p.currentAddress),
+    photo: !!p.photo && p.photo.dpi >= 300,
+    family: !!p.father.trim() && !!p.mother.trim(),
+    disability: !!p.disability.trim(),
+    education: p.education.length > 0 && p.education.every((e) => !!e.level && !!e.school.trim()),
+    licence: true,
+  }
+}
+const Address = z.object({ line: z.string().trim().max(160), subdistrict: z.string().trim().max(60), district: z.string().trim().max(60), province: z.string().trim().max(60), postcode: z.string().trim().max(5) })
+export const PersonalInput = z.object({
+  prefix: z.string().trim().max(40),
+  firstName: z.string().trim().max(60),
+  middleName: z.string().trim().max(60),
+  lastName: z.string().trim().max(80),
+  homeAddress: Address,
+  currentAddress: Address,
+  photo: z.object({ url: z.string().max(200), dpi: z.number().int().min(0).max(2400) }).nullable(),
+  father: z.string().trim().max(120),
+  mother: z.string().trim().max(120),
+  spouse: z.string().trim().max(120),
+  children: z.array(z.string().trim().min(1).max(120)).max(12),
+  disability: z.string().trim().max(120),
+  education: z.array(z.object({ level: z.string().trim().max(40), from: z.string().trim().max(7), to: z.string().trim().max(7), degree: z.string().trim().max(120), major: z.string().trim().max(120), school: z.string().trim().max(160) })).max(12),
+  licences: z.array(z.object({ name: z.string().trim().min(1).max(120), no: z.string().trim().max(40), issuedAt: z.string().trim().max(10), expiresAt: z.string().trim().max(10) })).max(8),
+})
+export type PersonalInput = z.infer<typeof PersonalInput>
+
+// The making of an e-record when someone is appointed (the SA's M1A: 12 boxes, 5 lanes).
+/** Boxes of M1A that wait for a person. 01 is the order itself; 04, 11 and 12 are the systems' own. */
+export type RecordStep = "02" | "03" | "05" | "06" | "08" | "09" | "10"
+export const RECORD_STEPS: { step: RecordStep; lane: "hr" | "cand" | "head"; stage: number }[] = [
+  { step: "02", lane: "hr", stage: 0 },
+  { step: "03", lane: "cand", stage: 0 },
+  { step: "05", lane: "cand", stage: 1 },
+  { step: "06", lane: "hr", stage: 1 },
+  { step: "08", lane: "cand", stage: 2 },
+  { step: "09", lane: "hr", stage: 2 },
+  { step: "10", lane: "head", stage: 2 },
+]
+export const RECORD_STAGES = ["เปิดเคสและยืนยันตัวตน", "บันทึกและตรวจสอบข้อมูล", "รับรองทะเบียนประวัติ"] as const
+/** Who stands in each lane of M1A in this prototype. */
+export const RECORD_LANES: Record<"hr" | "cand" | "head", string> = { hr: "ผู้จัดทำทะเบียนประวัติ (สบค.)", cand: "เจ้าของประวัติ", head: "ผู้ควบคุมทะเบียนประวัติ" }
+export interface RecordLogDto {
+  step: string
+  text: string
+  byName: string
+  at: string
+  note: string | null
+}
+export interface RecordTaskDto {
+  step: RecordStep
+  title: string
+  todo: string[]
+  lane: "hr" | "cand" | "head"
+  laneName: string
+  canAct: boolean
+  /** Working days left, counted from the day the step began; null when the step has no limit. */
+  dueAt: string | null
+  choices: { index: number; label: string; tone: "primary" | "outline" | "danger" }[]
+}
+export interface AccountDto {
+  id: string
+  personId: string
+  personName: string
+  username: string
+  status: "invited" | "active" | "closed"
+  statusLabel: string
+  createdByName: string
+  createdAt: string
+}
+export interface RecordDto {
+  person: PersonDto
+  positionTitle: string | null
+  unitName: string | null
+  /** Null once the record is complete. */
+  task: RecordTaskDto | null
+  done: boolean
+  stages: StageDto[]
+  log: RecordLogDto[]
+  account: AccountDto | null
+  /** Sent back by the registrar with this note (box 07 "ไม่ – แจ้งแก้ไข"). */
+  returned: string | null
+  personal: PersonalDto | null
+  items: Record<PersonalItemKey, boolean>
+  /** The caller may change the nine items now. */
+  canEdit: boolean
+  appointedAt: string
+}
+export interface RecordSummaryDto {
+  person: PersonDto
+  step: RecordStep | null
+  taskTitle: string | null
+  laneName: string | null
+  mine: boolean
+  done: boolean
+  startedAt: string
+}
+export const RecordActInput = z.object({
+  step: z.string().regex(/^\d{2}$/),
+  choice: z.number().int().min(0).max(2).default(0),
+  note: z.string().trim().max(300).default(""),
+})
+export type RecordActInput = z.infer<typeof RecordActInput>
+export interface AccountListDto {
+  accounts: AccountDto[]
+  /** People appointed in this system who have no account yet. */
+  waiting: { person: PersonDto; recordStep: RecordStep | null }[]
+  /** Roles that may make a user account. */
+  creators: RoleKey[]
+  /** Roles the setting can be given to; the registrar's is fixed by the SA's M1A box 02. */
+  options: { role: RoleKey; name: string; fixed: boolean; note: string }[]
+  canCreate: boolean
+  canSetPolicy: boolean
+  mock: true
+}
+export const AccountPolicyInput = z.object({ creators: z.array(RoleKey).max(7) })
+export type AccountPolicyInput = z.infer<typeof AccountPolicyInput>
+
 export interface PersonDetailDto extends PersonDto {
   ledger: LedgerEntryDto[]
-  /** Share of the profile fields that hold a value, 0–100. */
+  /** Share of the nine items of personal data that hold a value, 0–100. */
   completeness: number
+  personal: PersonalDto | null
+  items: Record<PersonalItemKey, boolean>
+  account: AccountDto | null
+  /** The national id is shown in full to this caller. */
+  seesId: boolean
 }
 export const OTHER_DEPTS: Record<string, { name: string; short: string; data: string }> = {
   rd: { name: "กรมสรรพากร", short: "สร", data: "ข้อมูลภาษีเงินได้ / ค่าลดหย่อน" },
@@ -132,6 +507,50 @@ export interface StepChoiceDto {
   index: number
   label: string
   blocked: string | null
+  /** Where the case goes when this is chosen: "ส่งต่อให้ …" or how it ends. */
+  next: string
+}
+/** A paper the step receives, or a document it sends out, drawn as a sample sheet. [mock] No file is read or made. */
+export interface DocSampleDto {
+  dir: "in" | "out"
+  /** memo บันทึกข้อความ · letter หนังสือภายนอก · order คำสั่ง · notice ประกาศ · form แบบ */
+  form: "memo" | "letter" | "order" | "notice" | "form"
+  /** Name of the sample, on its tab: "กรณีลาออก". */
+  label: string
+  no: string
+  date: string
+  from: string
+  to: string
+  subject: string
+  body: string[]
+  signer: string
+  /** The registry's stamp on a paper that came in. */
+  stamp: string | null
+}
+export interface StepFieldDto {
+  key: string
+  label: string
+  kind: "text" | "date" | "select" | "file"
+  options: string[]
+  /** [mock] The value the demo fills in; the person may change it. */
+  sample: string
+  hint: string | null
+}
+/**
+ * A box of the flow as a task: what to do, on which screen, with what. The wording is this system's own, written from
+ * the box; the SA's text stays beside it untouched (StepViewDto.text).
+ */
+export interface StepTaskDto {
+  title: string
+  todo: string[]
+  docs: DocSampleDto[]
+  fields: StepFieldDto[]
+  /** The button of a step with no choice. */
+  done: string
+  /** Where the case goes once a plain step is recorded. */
+  next: string
+  /** The screen the work itself is done on, when it is not the case's. */
+  link: { href: string; label: string } | null
 }
 export interface StepViewDto {
   id: string
@@ -152,6 +571,7 @@ export interface StepViewDto {
   system: boolean
   choices: StepChoiceDto[] | null
   fork: number
+  task: StepTaskDto
 }
 export interface CandidateDto {
   no: number
@@ -169,10 +589,14 @@ export interface EligibleListDto {
 export interface CaseLogDto {
   box: string
   text: string
+  /** The step as a task: what was done. */
+  title: string
   by: LaneKey
   byName: string
   at: string
   choice: string | null
+  /** What was recorded on the step's form. */
+  data: { label: string; value: string }[]
 }
 export interface StageDto {
   name: string
@@ -187,6 +611,8 @@ export interface CaseSummaryDto {
   tokens: string[]
   stageName: string
   waitingFor: string[]
+  /** The first task that waits, said to whoever does it; null once the case is closed. */
+  nextTask: string | null
   outcome: { box: string; text: string } | null
   /** Names on the list the owning agency sent, once it has. */
   candidateCount: number
@@ -205,8 +631,17 @@ export interface CaseDetailDto extends CaseSummaryDto {
   appointee: PersonRef | null
   log: CaseLogDto[]
 }
+/** One thing that waits for someone: a step of a recruitment case, of an e-record (M1A) or of a change of a post (M2B). */
 export interface TaskDto {
+  kind: "recruit" | "record" | "change"
+  /** R001 · the person's id · C001 */
   caseNo: string
+  /** The task, said to the person who does it. */
+  title: string
+  /** The screen the task is done on, and its name. */
+  href: string
+  screen: string
+  /** What it is about: the post, the person. */
   positionTitle: string
   step: { id: string; text: string; lane: LaneKey; laneName: string }
   mine: boolean
@@ -467,6 +902,8 @@ export interface VacancyRowDto {
   detail: string
   /** How far what is under way has come: step `at` of `of`, with the step's name. Null when nothing has started. */
   progress: { at: number; of: number; label: string } | null
+  /** Why nothing can be started on this post yet (no budget, a change of the post under way); null when something can. */
+  blocked: string | null
   /** People whose match is at least "fair" (50 or more): สป.กค. staff, and other departments' staff when the role may see them. */
   poolIn: number
   poolOut: number
@@ -482,7 +919,8 @@ export interface RecruitActivityDto {
 }
 export interface RecruitOverviewDto {
   asOf: string
-  totals: { vacant: number; units: number; recruiting: number; channelsInUse: number; idle: number; appointed: number }
+  /** vacant = recruiting + idle (free to start) + blocked (cannot be recruited yet). */
+  totals: { vacant: number; units: number; recruiting: number; channelsInUse: number; idle: number; blocked: number; appointed: number }
   channels: { key: ChannelKey; a: { label: string; value: number }; b: { label: string; value: number } }[]
   vacancies: VacancyRowDto[]
   activity: RecruitActivityDto[]
@@ -499,7 +937,7 @@ export interface DashboardDto {
   vacant: number
   openCases: number
   retiringWithinBe: number
-  retiring: { id: string; name: string; title: string; yearBe: number }[]
+  retiring: { id: string; name: string; title: string; yearBe: number; retireAt: string }[]
   byUnit: { unitName: string; filled: number; vacant: number }[]
   cases: CaseSummaryDto[]
   mock: true

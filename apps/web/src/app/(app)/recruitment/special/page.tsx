@@ -23,7 +23,7 @@ export default async function SpecialPage({ searchParams }: { searchParams: Prom
     { key: "scholar", title: "นักเรียนทุนรัฐบาล", sub: "ทุน ก.พ. / ทุนกระทรวงการคลัง ที่สำเร็จการศึกษา", badge: `${d.scholars.length} คน`, icon: GraduationCap, href: "/recruitment/special?type=scholar" },
     { key: "talent", title: "ผู้มีความสามารถพิเศษ", sub: "ผลงาน รางวัล หรือทักษะหายาก", badge: "ยังไม่เปิด", icon: Star, href: null },
   ]
-  const add = kind === "expert" ? { label: "เปิดตำแหน่งคัดเลือกพิเศษ", why: "ฟอร์มเปิดตำแหน่งและตั้งเกณฑ์ยังไม่ได้ออกแบบ (ในแนวทางของ SANHA ก็ยังไม่ออกแบบ)" } : { label: "นำเข้ารายชื่อนักเรียนทุน", why: "ยังไม่เปิดใช้ในต้นแบบ: ระบบจริงจะอัปโหลดไฟล์ตามแม่แบบ หรือดึงจากระบบของสำนักงาน ก.พ." }
+  const add = kind === "expert" ? { label: "เปิดตำแหน่งคัดเลือกพิเศษ", why: "ฟอร์มเปิดตำแหน่งและตั้งเกณฑ์ยังไม่ได้ออกแบบ" } : { label: "นำเข้ารายชื่อนักเรียนทุน", why: "ยังไม่เปิดใช้ในต้นแบบ: ระบบจริงจะอัปโหลดไฟล์ตามแม่แบบ หรือดึงจากระบบของสำนักงาน ก.พ." }
   return (
     <>
       <PageHeader
@@ -64,7 +64,7 @@ export default async function SpecialPage({ searchParams }: { searchParams: Prom
             </>
           )
           const shell = "shadow-soft rounded-card relative flex items-center gap-3 border px-4 py-3.5"
-          if (!t.href) return <span key={t.key} className={cn(shell, "bg-surface border-line cursor-not-allowed opacity-60")} data-tip="ยังไม่เปิดใช้ ทั้งในแนวทางของ SANHA และในต้นแบบนี้">{body}</span>
+          if (!t.href) return <span key={t.key} className={cn(shell, "bg-surface border-line cursor-not-allowed opacity-60")} data-tip="ยังไม่เปิดใช้ในต้นแบบนี้">{body}</span>
           return (
             <Link key={t.key} href={t.href} aria-current={on ? "page" : undefined} className={cn(shell, "transition-[background-color,border-color,box-shadow]", on ? "bg-primary border-primary text-primary-fg shadow-raised" : "bg-surface border-line hover:border-lavender-300 hover:shadow-raised")}>
               {body}

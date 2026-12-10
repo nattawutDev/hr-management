@@ -44,7 +44,7 @@ let DemoService = class DemoService {
             await this.recruitment.clear(tx);
             await this.org.clear(tx);
             await this.profile.clear(tx);
-            await this.profile.seed(tx);
+            await this.profile.seed(tx, this.org.staffSlots());
             await this.org.seed(tx);
             await this.recruitment.seed(tx);
         }, { timeout: 120_000, maxWait: 20_000 });

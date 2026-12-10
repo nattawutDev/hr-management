@@ -55,6 +55,20 @@ export const NEEDS: Record<string, Need> = {
     education: "วิทยาการคอมพิวเตอร์ วิศวกรรมคอมพิวเตอร์ หรือเทคโนโลยีสารสนเทศ",
     related: [],
   },
+  นักวิชาการเงินและบัญชี: {
+    core: ["บัญชีภาครัฐ", "เบิกจ่ายเงิน", "ตรวจสอบใบสำคัญ"],
+    plus: ["งบประมาณ", "จัดทำรายงาน", "จัดซื้อจัดจ้าง"],
+    eduKeys: ["บัญชี", "บริหาร", "เศรษฐศาสตร"],
+    education: "บัญชี บริหารธุรกิจ หรือเศรษฐศาสตร์",
+    related: ["นักวิชาการตรวจสอบภายใน", "นักวิชาการพัสดุ", "เจ้าพนักงานการเงินและบัญชี"],
+  },
+  นักวิชาการตรวจสอบภายใน: {
+    core: ["ตรวจสอบภายใน", "ประเมินความเสี่ยง", "บัญชีภาครัฐ"],
+    plus: ["ตรวจสอบใบสำคัญ", "จัดทำรายงาน", "งบประมาณ"],
+    eduKeys: ["บัญชี", "บริหาร", "เศรษฐศาสตร"],
+    education: "บัญชี บริหารธุรกิจ หรือเศรษฐศาสตร์",
+    related: ["นักวิชาการเงินและบัญชี"],
+  },
   นิติกร: {
     core: ["กฎหมายปกครอง", "ร่างคำสั่ง", "ตรวจร่างสัญญา"],
     plus: ["วินัยข้าราชการ", "กฎหมายข้าราชการพลเรือน", "บริหารสัญญา"],
@@ -71,14 +85,15 @@ export const NEEDS: Record<string, Need> = {
   },
 }
 
+/** What the centre's software side and its infrastructure side ask of the same line of work. */
+const DEV: Pick<Need, "core" | "plus"> = { core: ["พัฒนาโปรแกรม", "ฐานข้อมูล", "วิเคราะห์ข้อมูล"], plus: ["สถาปัตยกรรมระบบ", "บริหารโครงการไอที", "ความมั่นคงปลอดภัยสารสนเทศ"] }
+const INFRA: Pick<Need, "core" | "plus"> = { core: ["เครือข่าย", "ศูนย์ข้อมูล", "ดูแลระบบ"], plus: ["ความมั่นคงปลอดภัยสารสนเทศ", "ฐานข้อมูล", "สถาปัตยกรรมระบบ"] }
+/** Units of ศูนย์เทคโนโลยีสารสนเทศและการสื่อสาร (org.seed.ts) by which side they are on. */
+const DEV_UNITS = ["stt2", "stt2a", "stt2b", "stt3", "stt3a", "stt3b", "stt5", "stt5a", "stt5b", "stt7"]
+const INFRA_UNITS = ["stt4", "stt4a", "stt4b", "stt6"]
+
 /** The same line of work asks for different things in different units: "title@unit" overrides the line's list. */
-export const UNIT_NEEDS: Record<string, Pick<Need, "core" | "plus">> = {
-  "นักวิชาการคอมพิวเตอร์@u4a": {
-    core: ["พัฒนาโปรแกรม", "ฐานข้อมูล", "วิเคราะห์ข้อมูล"],
-    plus: ["สถาปัตยกรรมระบบ", "บริหารโครงการไอที", "ความมั่นคงปลอดภัยสารสนเทศ"],
-  },
-  "นักวิชาการคอมพิวเตอร์@u4b": {
-    core: ["เครือข่าย", "ศูนย์ข้อมูล", "ดูแลระบบ"],
-    plus: ["ความมั่นคงปลอดภัยสารสนเทศ", "ฐานข้อมูล", "สถาปัตยกรรมระบบ"],
-  },
-}
+export const UNIT_NEEDS: Record<string, Pick<Need, "core" | "plus">> = Object.fromEntries([
+  ...DEV_UNITS.map((u) => [`นักวิชาการคอมพิวเตอร์@${u}`, DEV] as const),
+  ...INFRA_UNITS.map((u) => [`นักวิชาการคอมพิวเตอร์@${u}`, INFRA] as const),
+])

@@ -1,0 +1,1011 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>รีวิว Design System MOF-HR</title>
+<meta name="claude:search" content="รายงานรีวิว Design System ของไฟล์ Figma MOF-HR เป็นภาษาไทย มีผลตรวจ 12 ข้อเรียงตามความสำคัญ แต่ละข้อบอกสิ่งที่พบ ภาพเทียบตอนนี้กับข้อเสนอ เหตุผล วิธีแก้ และเกณฑ์ว่าเสร็จ ท้ายหน้ามีเช็กลิสต์ให้ติ๊กติดตามงาน เป็นเอกสาร design review หรือ UX/UI audit สำหรับนักออกแบบ">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans+Thai:wght@400;500;600;700&family=IBM+Plex+Sans+Thai+Looped:wght@400;500;600;700&display=swap">
+<style>
+:root{
+  /* layout: one reading column, 900px max. Specimen panels are fixed-light and drawn from the file's real values. */
+  --bg:#F3F3F8; --surface:#FFFFFF; --sunken:#E9E9F2; --ink:#17182C; --ink-2:#51536B; --line:#D9DAE6;
+  --accent:#151787; --accent-soft:#E6E6F5;
+  --p0:#A93232; --p0-soft:#F7E1E1; --p1:#85560A; --p1-soft:#F5E8D0; --p2:#4A4E66; --p2-soft:#E6E7F0;
+  --good:#1B6B3A; --good-soft:#DBEFE2;
+  --font-display:"IBM Plex Sans Thai","IBM Plex Sans Thai Looped","Sarabun","Thonburi","Leelawadee UI",sans-serif;
+  --font-body:"IBM Plex Sans Thai Looped","IBM Plex Sans Thai","Sarabun","Thonburi","Leelawadee UI",sans-serif;
+  --font-mono:"IBM Plex Mono",ui-monospace,"SFMono-Regular",Menlo,monospace;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    color-scheme:dark;
+    --bg:#0F1020; --surface:#181A2E; --sunken:#22243C; --ink:#ECEDF8; --ink-2:#A8AAC6; --line:#30325A;
+    --accent:#B4B6F5; --accent-soft:#25274B;
+    --p0:#F29A9A; --p0-soft:#3B1E24; --p1:#E6BC72; --p1-soft:#3A2D16; --p2:#B0B3CE; --p2-soft:#272A40;
+    --good:#7AD19E; --good-soft:#17321F;
+  }
+}
+:root[data-theme="dark"]{
+  color-scheme:dark;
+  --bg:#0F1020; --surface:#181A2E; --sunken:#22243C; --ink:#ECEDF8; --ink-2:#A8AAC6; --line:#30325A;
+  --accent:#B4B6F5; --accent-soft:#25274B;
+  --p0:#F29A9A; --p0-soft:#3B1E24; --p1:#E6BC72; --p1-soft:#3A2D16; --p2:#B0B3CE; --p2-soft:#272A40;
+  --good:#7AD19E; --good-soft:#17321F;
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%;scroll-behavior:smooth}
+@media (prefers-reduced-motion: reduce){html{scroll-behavior:auto}}
+body{margin:0;background:var(--bg);color:var(--ink);font:400 16px/1.75 var(--font-body)}
+.wrap{max-width:900px;margin:0 auto;padding:40px 20px 96px}
+h1,h2,h3,h4{font-family:var(--font-display);line-height:1.35;margin:0;text-wrap:balance}
+h1{font-size:32px;font-weight:700}
+h2{font-size:23px;font-weight:700;margin:60px 0 14px;scroll-margin-top:16px}
+h3{font-size:19px;font-weight:600}
+p{margin:0 0 12px;max-width:70ch}
+ul,ol{margin:0 0 12px;padding-left:22px;max-width:72ch}
+li{margin-bottom:6px}
+a{color:var(--accent);text-underline-offset:3px}
+a:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:3px}
+code{font-family:var(--font-mono);font-size:.86em;background:var(--sunken);padding:1px 5px;border-radius:4px;white-space:nowrap}
+strong{font-weight:600}
+.eyebrow{font:500 14px/1.4 var(--font-mono);color:var(--ink-2);margin-bottom:10px}
+.lede{font-size:18px;color:var(--ink-2);margin-top:12px}
+.facts{display:flex;flex-wrap:wrap;gap:8px;margin-top:18px;padding:0;list-style:none;max-width:none}
+.facts li{margin:0;background:var(--surface);border:1px solid var(--line);border-radius:999px;padding:3px 12px;font-size:14px;color:var(--ink-2)}
+.facts b{color:var(--ink);font-weight:600;font-variant-numeric:tabular-nums}
+.toc{display:flex;flex-wrap:wrap;gap:6px 14px;margin:26px 0 0;padding:14px 16px;list-style:none;background:var(--surface);border:1px solid var(--line);border-radius:12px;max-width:none;font-size:15px}
+.toc li{margin:0}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:22px}
+.verdict{font:600 21px/1.5 var(--font-display);margin-bottom:10px;max-width:38ch}
+.three{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin:18px 0 6px}
+.three>div{background:var(--p0-soft);border-radius:10px;padding:14px 16px}
+.three b{display:block;font:600 16px/1.4 var(--font-display);color:var(--p0);margin-bottom:4px}
+.three span{font-size:14.5px;line-height:1.6;display:block}
+@media (max-width:700px){.three{grid-template-columns:1fr}}
+.tbl-wrap{overflow-x:auto;margin:10px 0 12px}
+table{border-collapse:collapse;width:100%;min-width:540px;font-size:14.5px;line-height:1.55}
+th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font:600 13.5px/1.4 var(--font-display);color:var(--ink-2);white-space:nowrap}
+td.num,th.num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+tr:last-child td{border-bottom:0}
+.st{display:inline-block;font:600 13px/1.4 var(--font-display);padding:2px 10px;border-radius:999px;white-space:nowrap}
+.st.ok{background:var(--good-soft);color:var(--good)}
+.st.fix{background:var(--p1-soft);color:var(--p1)}
+.st.bad{background:var(--p0-soft);color:var(--p0)}
+.note{font-size:14.5px;color:var(--ink-2)}
+.src{display:inline-block;font:500 12px/1.4 var(--font-mono);color:var(--ink-2);border:1px solid var(--line);border-radius:4px;padding:0 5px;margin-left:4px;white-space:nowrap}
+.good-list{display:grid;grid-template-columns:1fr 1fr;gap:10px 22px;padding:0;list-style:none;max-width:none}
+.good-list li{margin:0;padding-left:16px;border-left:3px solid var(--good);font-size:15px;line-height:1.65}
+.good-list b{display:block;font:600 15.5px/1.45 var(--font-display)}
+@media (max-width:700px){.good-list{grid-template-columns:1fr}}
+.group-h{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap}
+.pill{display:inline-block;font:600 13px/1.4 var(--font-display);padding:3px 11px;border-radius:999px;white-space:nowrap}
+.pill.p0{background:var(--p0-soft);color:var(--p0)}
+.pill.p1{background:var(--p1-soft);color:var(--p1)}
+.pill.p2{background:var(--p2-soft);color:var(--p2)}
+.finding{background:var(--surface);border:1px solid var(--line);border-left-width:5px;border-radius:12px;padding:22px 22px 20px;margin-top:18px;scroll-margin-top:16px}
+.finding.p0{border-left-color:var(--p0)}
+.finding.p1{border-left-color:var(--p1)}
+.finding.p2{border-left-color:var(--p2)}
+.f-head{display:flex;gap:14px;align-items:flex-start}
+.f-num{flex:none;width:38px;height:38px;border-radius:10px;background:var(--sunken);display:grid;place-items:center;font:600 16px var(--font-mono)}
+.f-head h3{margin-top:4px}
+.f-where{font-size:14px;color:var(--ink-2);margin:8px 0 0 52px}
+.f-where a{margin-right:10px;white-space:nowrap}
+@media (max-width:560px){.f-where{margin-left:0}}
+.lbl{font:600 14.5px/1.4 var(--font-display);color:var(--accent);margin:22px 0 8px}
+.done{background:var(--good-soft);border-radius:10px;padding:12px 16px;margin-top:18px;font-size:15px}
+.done b{font-family:var(--font-display);font-weight:600;color:var(--good)}
+/* specimen: always light, shows the file's own colours */
+.spec{color-scheme:light;background:#F7F7F7;color:#1C1C21;border:1px solid #D1D1DB;border-radius:10px;padding:16px;font-family:"IBM Plex Sans Thai Looped","IBM Plex Sans Thai","Sarabun","Thonburi",sans-serif;line-height:1.5;overflow-x:auto}
+.spec-cap{font-size:13.5px;color:var(--ink-2);margin:6px 0 0}
+.cmp{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.cmp.one{grid-template-columns:1fr}
+@media (max-width:700px){.cmp{grid-template-columns:1fr}}
+.pane{background:#FFFFFF;border:1px solid #E6E6E8;border-radius:10px;padding:14px;min-width:0}
+.tag{display:inline-block;font:600 12px/1.5 "IBM Plex Sans Thai",sans-serif;padding:1px 9px;border-radius:999px;margin-bottom:12px}
+.tag.now{background:#F5D1D1;color:#9D0000}
+.tag.next{background:#CAE6D5;color:#185933}
+.ann{font:500 12px/1.4 "IBM Plex Mono",ui-monospace,monospace;color:#434348;white-space:nowrap}
+.ladder{display:grid;grid-template-columns:128px 1fr 1fr;gap:10px 18px;align-items:baseline;min-width:640px}
+.ladder .k{font:500 12px/1.4 "IBM Plex Mono",ui-monospace,monospace;color:#434348}
+.ladder .k small{display:block;color:#62626A;font-size:12px}
+.fx-field{display:grid;grid-template-columns:1fr auto;gap:4px 10px;align-items:center;margin-bottom:12px}
+.fx-field .fx-label,.fx-field .fx-help{grid-column:1 / -1}
+.fx-label{font-weight:600;color:#434348}
+.fx-box{display:flex;align-items:center;justify-content:space-between;background:#FFFFFF;border:1px solid #73737D;border-radius:8px;padding:0 12px;min-width:0}
+.fx-btn{display:inline-flex;align-items:center;justify-content:center;gap:4px;border-radius:8px;font-weight:600;padding:0 14px;white-space:nowrap;border:1px solid transparent}
+.fx-bar{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.fx-bar .btns{display:flex;gap:8px;flex-wrap:wrap}
+.m-row{display:flex;align-items:center;gap:8px;margin-bottom:8px}
+.m-row .hit{flex:1;display:flex;align-items:center;gap:8px;padding:0 4px;min-width:0}
+.hit.small{outline:1px dashed #B63B3B}
+.hit.fine{outline:1px dashed #24824B}
+.dot-radio{flex:none;border:1.5px solid #73737D;border-radius:50%;background:#fff}
+.dot-check{flex:none;border-radius:4px;background:#151787}
+.ruler{position:relative;min-width:640px;padding:6px 0 0 34px}
+.ruler-items{display:flex;gap:8px;align-items:flex-end;height:56px;border-bottom:1px solid #1C1C21}
+.ruler-items div{flex:1;border-radius:4px 4px 0 0}
+.ruler-labels{display:flex;gap:8px;margin-top:6px}
+.ruler-labels div{flex:1;font:500 12px/1.35 "IBM Plex Mono",ui-monospace,monospace;color:#434348;text-align:center}
+.ruler-line{position:absolute;left:34px;right:0;border-top:1px dashed #1C1C21;height:0}
+.ruler-line span{position:absolute;left:-34px;top:-9px;width:28px;text-align:right;font:500 12px/1.4 "IBM Plex Mono",ui-monospace,monospace;color:#1C1C21}
+.sw{display:flex;flex-wrap:wrap;gap:10px}
+.sw>div{flex:1;min-width:150px;border-radius:8px;padding:10px 12px;font-size:13px;line-height:1.5}
+.sw code{background:transparent;padding:0;font-size:12px;white-space:normal}
+/* bars use page tokens */
+.bars{display:grid;grid-template-columns:auto 1fr auto;gap:6px 12px;align-items:center;font-size:14px;max-width:560px}
+.bars .k{font-family:var(--font-mono);font-size:13.5px}
+.bars .track{background:var(--sunken);border-radius:4px;height:14px;overflow:hidden}
+.bars .fill{display:block;height:100%;background:var(--ink-2);border-radius:4px}
+.bars .fill.small{background:var(--p0)}
+.bars .v{font-variant-numeric:tabular-nums;text-align:right;color:var(--ink-2)}
+.steps{counter-reset:s;list-style:none;padding:0;max-width:none}
+.steps>li{counter-increment:s;position:relative;padding:0 0 14px 46px;margin:0}
+.steps>li::before{content:counter(s);position:absolute;left:0;top:1px;width:30px;height:30px;border-radius:50%;background:var(--accent-soft);color:var(--accent);display:grid;place-items:center;font:600 14px var(--font-mono)}
+.steps b{font-family:var(--font-display);font-weight:600}
+.todo{list-style:none;padding:0;max-width:none}
+.todo li{display:flex;gap:10px;align-items:flex-start;padding:8px 0;border-bottom:1px solid var(--line);margin:0}
+.todo li:last-child{border-bottom:0}
+.todo input{width:20px;height:20px;margin:4px 0 0;flex:none;accent-color:var(--accent)}
+.todo label{flex:1;cursor:pointer}
+#todo-count{font:600 14px var(--font-mono);color:var(--ink-2)}
+footer{margin-top:56px;font-size:14px;color:var(--ink-2)}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header>
+  <div class="eyebrow">รีวิวรอบ 2 · 10 ธ.ค. 2569 · ไฟล์ Figma v3.3.0</div>
+  <h1>รีวิว Design System MOF-HR</h1>
+  <p class="lede">ตรวจไฟล์ Figma ตามหลัก UX/UI แล้วสรุปเป็น 12 ข้อ เรียงตามความสำคัญ แต่ละข้อบอกว่าพบอะไร ทำไมเป็นปัญหา แก้อย่างไร และเช็กอย่างไรว่าเสร็จ</p>
+  <ul class="facts">
+    <li>ตัวแปร <b>238</b></li>
+    <li>Text style <b>14</b></li>
+    <li>Component <b>33</b> ชุด + <b>10</b> ตัว</li>
+    <li>Icon <b>74</b></li>
+    <li>หน้าจอ <b>51</b> จอ ใน 6 ชุด</li>
+    <li>ดูภาพจริง <b>35</b> ภาพ</li>
+  </ul>
+  <ul class="toc">
+    <li><a href="#overview">สรุป</a></li>
+    <li><a href="#good">สิ่งที่ทำได้ดี</a></li>
+    <li><a href="#quick">แก้ได้ทันที</a></li>
+    <li><a href="#must">ต้องแก้ก่อน (ข้อ 1–3)</a></li>
+    <li><a href="#should">ควรแก้รอบนี้ (ข้อ 4–8)</a></li>
+    <li><a href="#tidy">เก็บงาน (ข้อ 9–12)</a></li>
+    <li><a href="#order">ลำดับการแก้</a></li>
+    <li><a href="#checklist">เช็กลิสต์</a></li>
+    <li><a href="#limits">ข้อจำกัดและอ้างอิง</a></li>
+  </ul>
+</header>
+
+<h2 id="overview">สรุป</h2>
+<div class="card">
+  <p class="verdict">โครงสร้างของ Design System ทำถูกหลักแล้ว ที่ต้องแก้คือค่าที่ใส่ไว้ข้างใน 3 เรื่อง และการนำไปใช้บนหน้าจอ</p>
+  <p>Token แบ่ง 2 ชั้น component ผูก token ครบ มี state ครบ และมีเอกสารกับกติกาดูแล ปัญหาส่วนใหญ่จึงแก้ได้ที่ต้นทางจุดเดียว แต่ตอนนี้ยังไม่ควรใช้เป็น baseline ให้ dev เพราะ 3 เรื่องนี้กระทบทุกจอ</p>
+  <div class="three">
+    <div><b>1. ตัวอักษรเล็กเกินไป</b><span>76% ของข้อความบนจอมีขนาด 11px หรือเล็กกว่า ขนาดที่ใช้มากที่สุดคือ 10px</span></div>
+    <div><b>2. ปุ่มและช่องกรอกเตี้ยเกินไป</b><span>บนมือถือมีแค่ Button/xl กับ Bottom Nav ที่สูงถึง 44px ตามเกณฑ์ที่ไฟล์ตั้งเอง</span></div>
+    <div><b>3. ช่องกรอกแยกไม่ออกว่ากรอกแล้วหรือยัง</b><span>ค่าที่กรอกแล้วใช้สีเทาเดียวกับ placeholder</span></div>
+  </div>
+  <div class="lbl">ผลตามหลัก</div>
+  <div class="tbl-wrap">
+  <table>
+    <thead><tr><th>หลักที่ตรวจ</th><th>ผล</th><th>หลักฐาน</th></tr></thead>
+    <tbody>
+      <tr><td>โครงสร้าง token (Primitives → Semantic)</td><td><span class="st ok">ผ่าน</span></td><td>119 + 119 ตัว semantic ชี้ไป primitive ทุกตัว</td></tr>
+      <tr><td>การสร้าง component (auto layout, variant, state)</td><td><span class="st ok">ผ่าน</span></td><td>สีผูก token 842 จาก 842 จุด ของที่กดได้มี state focus ทุกตัว</td></tr>
+      <tr><td>Contrast ของข้อความ</td><td><span class="st ok">ผ่าน</span></td><td>ทุก state ที่ใช้งานได้ได้ 4.69:1 ขึ้นไป ต่ำกว่านั้นมีเฉพาะ state disabled</td></tr>
+      <tr><td>เอกสารและกติกาดูแล</td><td><span class="st ok">ผ่าน</span></td><td>มีครบ แต่ตัวเลขบางจุดไม่ตรงของจริง (ข้อ 9)</td></tr>
+      <tr><td>ขนาดตัวอักษร</td><td><span class="st bad">ไม่ผ่าน</span></td><td>1,537 จาก 2,021 ข้อความบนจอ ≤ 11px (ข้อ 1)</td></tr>
+      <tr><td>ขนาดพื้นที่กด</td><td><span class="st bad">ไม่ผ่านบนมือถือ</span></td><td>Input 34px, Checkbox 26px, Tabs 30px (ข้อ 2)</td></tr>
+      <tr><td>ความชัดของ state ในฟอร์ม</td><td><span class="st bad">ไม่ผ่าน</span></td><td>Input และ Select ไม่แยกค่าที่กรอกแล้วกับ placeholder (ข้อ 3)</td></tr>
+      <tr><td>หน้าจอใช้ของจากระบบ</td><td><span class="st fix">ผ่านบางชุด</span></td><td>M1A ผูกครบ อีก 5 ชุดยังไม่ผูก text style และระยะห่าง (ข้อ 4)</td></tr>
+      <tr><td>ลำดับความสำคัญของปุ่ม</td><td><span class="st fix">ต้องแก้</span></td><td>ปุ่มยกเลิกเด่นกว่าปุ่มบันทึกร่าง (ข้อ 5)</td></tr>
+      <tr><td>ความครบของ component</td><td><span class="st fix">ดีขึ้นใน v3.3.0</span></td><td>มี Select แล้ว ยังขาด Date Picker และอีก 7 ตัว (ข้อ 6)</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <p class="note">ตัวเลขทั้งหมดอ่านจากค่าในไฟล์ Figma โดยตรง ข้อที่มีป้าย <span class="src">จากภาพ</span> คือสิ่งที่เห็นจากภาพหน้าจอ ยังไม่ได้วัดจากค่า ส่วนภาพเทียบในหน้านี้วาดขึ้นใหม่จากค่าจริงในไฟล์ (สี ขนาด ความสูง) ไม่ใช่ภาพถ่ายหน้าจอ เปิดดูที่ zoom 100% จะได้ขนาดเท่าของจริง</p>
+</div>
+
+<h2 id="good">สิ่งที่ทำได้ดี ให้คงไว้</h2>
+<ul class="good-list">
+  <li><b>Token 2 ชั้น ตั้งชื่อตาม shadcn</b>Semantic 119 ตัวชี้ไป Primitives ทุกตัว ชื่ออย่าง <code>background</code> <code>card</code> <code>primary</code> <code>ring</code> ทำให้ dev จับคู่กับโค้ดได้ตรง</li>
+  <li><b>สีใน component ไม่มี hex ดิบ</b>ผูก token 842 จาก 842 จุด ทั้ง 33 ชุดและ 10 ตัว</li>
+  <li><b>Line height เหมาะกับภาษาไทย</b>Text style 14 ตัวผูกตัวแปรขนาดและระยะบรรทัด อัตราส่วนอยู่ที่ 1.5–1.65 สระบนล่างไม่ชนกัน</li>
+  <li><b>State ครบและ focus เห็นชัด</b>ของที่กดได้มี hover, focus, disabled และใช้ Effect style <code>Focus/Ring</code> เหมือนกันทุกตัว</li>
+  <li><b>Icon 74 ตัวโครงสร้างเดียวกันหมด</b>vector ชั้นเดียวชื่อ <code>icon</code> เส้น 1.33px ผูก <code>foreground</code> สลับ icon แล้วสีไม่หลุด</li>
+  <li><b>หน้า M1A เป็นตัวอย่างที่ถูกต้อง</b>9 จอ ข้อความใช้ text style 164 จาก 164 ชิ้น สีดิบ 0 จุด frame ทุกตัวเป็น auto layout</li>
+  <li><b>เอกสารครบ</b>Usage, Anatomy, Accessibility (คีย์บอร์ดและ ARIA ราย component), Governance, Changelog แบบ semver, Heuristic Evaluation และ Usability Test Plan</li>
+  <li><b>สถานะไม่พึ่งสีอย่างเดียว</b>Badge มีทั้งจุดสีและข้อความ ข้อความ error บอกวิธีแก้ ("ต้องมี 10 หลัก ตอนนี้มี 9 หลัก")</li>
+  <li><b>กันพลาดในขั้นที่ย้อนไม่ได้</b>ปุ่มรับรองกดไม่ได้จนตรวจครบ และมี dialog ยืนยันก่อนลงลายมือชื่อ (M1A-04c)</li>
+  <li><b>v3.3.0 เดินมาถูกทาง</b>เพิ่ม Select, Timeline Entry, Empty State, Progress และจอชุดใหม่ (HRD, HRM) ใช้ Stat Card, Alert, Input จาก Library แล้ว</li>
+</ul>
+
+<h2 id="quick">แก้ได้ทันที ไม่ต้องรอตัดสินใจ</h2>
+<div class="card">
+  <p>6 เรื่องนี้ใช้เวลาเรื่องละไม่กี่นาที และไม่กระทบโครงสร้าง ทำก่อนได้เลย</p>
+  <ol>
+    <li>Reset สี icon ของ 3 ปุ่มที่ icon เป็นสีเข้มบนพื้นกรมท่า (รายละเอียดใน <a href="#finding-8">ข้อ 8</a>)</li>
+    <li>Input และ Select ใน <code>state=hover</code>: ผูกสีของ layer <code>Value</code> ใหม่ ตอนนี้ออกเป็น #000000 (ข้อ 3)</li>
+    <li>แก้เลขเวอร์ชันให้เป็น 3.3.0 ทั้ง 3 ที่ และจำนวน icon จาก 69 เป็น 74 (ข้อ 9)</li>
+    <li>เปลี่ยน Button/lg 5 ปุ่มบนจอมือถือเป็น Button/xl ตามกติกาใน Usage Guidelines (ข้อ 2)</li>
+    <li>ลบ <code>Rectangle 1</code> และ <code>Rectangle 2</code> ที่หลงอยู่ในหน้า Screens และตั้งชื่อ frame <code>Main</code> ใน Journey 01 ใหม่ (ข้อ 11)</li>
+    <li>ย้ายโน้ตสรุปประชุมออกจากหน้า Docs (ข้อ 11)</li>
+  </ol>
+</div>
+
+<!-- ===================== P0 ===================== -->
+<div class="group-h"><h2 id="must">ต้องแก้ก่อนใช้เป็น baseline</h2><span class="pill p0">ข้อ 1–3</span></div>
+<p class="note">สามข้อนี้กระทบทุกจอ ถ้า dev เริ่มทำจากค่าปัจจุบัน จะต้องแก้ซ้ำทั้งระบบภายหลัง</p>
+
+<section class="finding p0" id="finding-1">
+  <div class="f-head"><div class="f-num">1</div><h3>ตัวอักษรเล็กเกินไปทั้งระบบ</h3></div>
+  <div class="f-where">ดูในไฟล์:
+    <a href="https://www.figma.com/design/ot7blhADJw5X00gciy0N4a/MOF-HR?node-id=93-191">คู่มือ 1.2 ตัวอักษร</a>
+    <a href="https://www.figma.com/design/ot7blhADJw5X00gciy0N4a/MOF-HR?node-id=273-142">M1A-02 ฟอร์ม</a>
+    <a href="https://www.figma.com/design/ot7blhADJw5X00gciy0N4a/MOF-HR?node-id=289-1155">Changelog</a>
+  </div>
+
+  <div class="lbl">พบอะไร</div>
+  <ul>
+    <li>Text style ที่ใช้กับเนื้อหา: Body 11px, Body Small 10px, Label 10px, Caption 9px ส่วนปุ่มขนาด default ใช้ตัวอักษร 10px และปุ่ม sm กับ xs ใช้ 9px</li>
+    <li>บนหน้าจอ 34 จอ (M1A และ Journey 01–03) มีข้อความที่มองเห็น 2,021 ชิ้น ในนั้น 1,537 ชิ้น (76%) มีขนาด 11px หรือเล็กกว่า ทั้งเดสก์ท็อป (1,385 จาก 1,820) และมือถือ (152 จาก 201) ได้ 76% เท่ากัน</li>
+    <li>ตัวอย่างบน M1A-02: ป้ายชื่อช่องกรอก 10px ค่าในช่อง 11px ข้อความ error 9px</li>
+    <li>หน้า Usage Guidelines เขียนกติกาไว้ว่า "ขนาดเล็กสุด Caption 9px"</li>
+    <li>Changelog v3.3.0 มีรายการ "รออนุมัติ: ขนาดตัวอักษรเนื้อหา 11 → 13px" แปลว่าเห็นปัญหานี้อยู่แล้ว ข้อนี้เสนอให้ไปต่ออีกขั้น</li>
+  </ul>
+  <div class="bars" role="img" aria-label="จำนวนข้อความบนหน้าจอแยกตามขนาดตัวอักษร: 9px 234 ชิ้น, 10px 720, 11px 583, 12px 280, 13px 131, 14 ถึง 16px 24, 18px ขึ้นไป 49">
+    <span class="k">9px</span><span class="track"><span class="fill small" style="width:32.5%"></span></span><span class="v">234</span>
+    <span class="k">10px</span><span class="track"><span class="fill small" style="width:100%"></span></span><span class="v">720</span>
+    <span class="k">11px</span><span class="track"><span class="fill small" style="width:81%"></span></span><span class="v">583</span>
+    <span class="k">12px</span><span class="track"><span class="fill" style="width:38.9%"></span></span><span class="v">280</span>
+    <span class="k">13px</span><span class="track"><span class="fill" style="width:18.2%"></span></span><span class="v">131</span>
+    <span class="k">14–16px</span><span class="track"><span class="fill" style="width:3.3%"></span></span><span class="v">24</span>
+    <span class="k">18px ขึ้นไป</span><span class="track"><span class="fill" style="width:6.8%"></span></span><span class="v">49</span>
+  </div>
+  <p class="spec-cap">จำนวนข้อความบนหน้าจอ 34 จอ แยกตามขนาด แถบสีแดงคือขนาดที่เสนอให้เลิกใช้</p>
+
+  <div class="lbl">ดูให้เห็นภาพ</div>
+  <div class="spec">
+    <div class="ladder">
+      <span class="k">Text style</span><span><span class="tag now" style="margin:0">ตอนนี้</span></span><span><span class="tag next" style="margin:0">เสนอ</span></span>
+      <span class="k">Caption<small>9/14 → 12/18</small></span><span style="font-size:9px;line-height:14px">ทะเบียนประวัติผู้ที่ได้รับการบรรจุ ปี 2569</span><span style="font-size:12px;line-height:18px">ทะเบียนประวัติผู้ที่ได้รับการบรรจุ ปี 2569</span>
+      <span class="k">Label<small>10/16 → 14/20</small></span><span style="font-size:10px;line-height:16px;font-weight:600">ทะเบียนประวัติผู้ที่ได้รับการบรรจุ ปี 2569</span><span style="font-size:14px;line-height:20px;font-weight:600">ทะเบียนประวัติผู้ที่ได้รับการบรรจุ ปี 2569</span>
+      <span class="k">Body Small<small>10/16 → 12/18</small></span><span style="font-size:10px;line-height:16px">ทะเบียนประวัติผู้ที่ได้รับการบรรจุ ปี 2569</span><span style="font-size:12px;line-height:18px">ทะเบียนประวัติผู้ที่ได้รับการบรรจุ ปี 2569</span>
+      <span class="k">Body<small>11/18 → 14/22</small></span><span style="font-size:11px;line-height:18px">ทะเบียนประวัติผู้ที่ได้รับการบรรจุ ปี 2569</span><span style="font-size:14px;line-height:22px">ทะเบียนประวัติผู้ที่ได้รับการบรรจุ ปี 2569</span>
+      <span class="k">Body Large<small>12/20 → 16/26</small></span><span style="font-size:12px;line-height:20px">ทะเบียนประวัติผู้ที่ได้รับการบรรจุ ปี 2569</span><span style="font-size:16px;line-height:26px">ทะเบียนประวัติผู้ที่ได้รับการบรรจุ ปี 2569</span>
+      <span class="k">H3<small>13/20 → 16/24</small></span><span style="font-size:13px;line-height:20px;font-weight:600">ทะเบียนประวัติผู้ที่ได้รับการบรรจุ</span><span style="font-size:16px;line-height:24px;font-weight:600">ทะเบียนประวัติผู้ที่ได้รับการบรรจุ</span>
+      <span class="k">H2<small>16/24 → 20/30</small></span><span style="font-size:16px;line-height:24px;font-weight:700">ทะเบียนประวัติผู้ที่ได้รับการบรรจุ</span><span style="font-size:20px;line-height:30px;font-weight:700">ทะเบียนประวัติผู้ที่ได้รับการบรรจุ</span>
+      <span class="k">H1<small>20/30 → 24/36</small></span><span style="font-size:20px;line-height:30px;font-weight:700">ทะเบียนประวัติ</span><span style="font-size:24px;line-height:36px;font-weight:700">ทะเบียนประวัติ</span>
+    </div>
+  </div>
+  <p class="spec-cap">ข้อความเดียวกันในขนาดจริงของแต่ละ text style ลองอ่านคำว่า "ผู้" "ที่" "ได้" ในแถว Caption และ Label ฝั่งซ้าย</p>
+
+  <div class="lbl">ทำไมเป็นปัญหา</div>
+  <ul>
+    <li><b>ภาษาไทยซ้อนกันหลายชั้น</b> คำอย่าง "ผู้" "ที่" "น้ำ" มีสระล่าง ตัวอักษร สระบน และวรรณยุกต์อยู่ในบรรทัดเดียว ฟอนต์ Looped แยก ด ค ต และ ผ ฝ พ ฟ ด้วยหัวกลมกับหาง ซึ่งเป็นส่วนแรกที่หายเมื่อย่อเหลือ 9–10px</li>
+    <li><b>ต่ำกว่าขั้นต่ำของแพลตฟอร์ม</b> Apple กำหนดขนาดข้อความ iOS ค่าเริ่มต้น 17pt ต่ำสุด 11pt และ macOS ค่าเริ่มต้น 13pt ต่ำสุด 10pt ดังนั้น Caption 9px ต่ำกว่าขั้นต่ำของทุกแพลตฟอร์ม Label 10px ต่ำกว่าขั้นต่ำของมือถือ และ Body 11px เท่ากับค่า "ต่ำสุด" ไม่ใช่ค่าปกติ</li>
+    <li><b>ขั้นห่างกันทีละ 1px</b> ชุด 9, 10, 11, 12, 13, 14 ตาแยกไม่ออก ลำดับชั้นของข้อความจึงพึ่งความหนาอย่างเดียว</li>
+    <li><b>ช่องกรอกบนมือถือ</b> ถ้าตัวอักษรในช่องเล็กกว่า 16px เบราว์เซอร์บน iOS จะซูมหน้าจอเองทุกครั้งที่แตะช่อง ผู้ใช้ต้องซูมออกเองหลังกรอก</li>
+    <li><b>จอแน่นได้โดยไม่ต้องย่อตัวอักษร</b> ถ้าเหตุผลของ 11px คือต้องการให้เห็นข้อมูลมากในจอเดียว ซึ่งเป็นเป้าหมายที่ถูกสำหรับระบบงานหลังบ้าน ให้ลดที่ระยะห่างและความสูงแถวแทน</li>
+  </ul>
+
+  <div class="lbl">แก้อย่างไร</div>
+  <div class="tbl-wrap">
+  <table>
+    <thead><tr><th>Text style</th><th class="num">ตอนนี้</th><th class="num">เสนอ</th><th>ใช้กับ</th></tr></thead>
+    <tbody>
+      <tr><td>Display</td><td class="num">28/40</td><td class="num">30/44</td><td>ตัวเลขใหญ่ใน Stat Card</td></tr>
+      <tr><td>H1</td><td class="num">20/30</td><td class="num">24/36</td><td>ชื่อหน้า</td></tr>
+      <tr><td>H2</td><td class="num">16/24</td><td class="num">20/30</td><td>หัวข้อการ์ด</td></tr>
+      <tr><td>H3</td><td class="num">13/20</td><td class="num">16/24</td><td>หัวข้อย่อย แท็บ</td></tr>
+      <tr><td>Body Large</td><td class="num">12/20</td><td class="num">16/26</td><td>ค่าในช่องกรอกบนมือถือ</td></tr>
+      <tr><td>Body · Body Strong</td><td class="num">11/18</td><td class="num">14/22</td><td>เนื้อหา ตาราง ช่องกรอกเดสก์ท็อป</td></tr>
+      <tr><td>Label</td><td class="num">10/16</td><td class="num">14/20</td><td>ป้ายชื่อช่องกรอก</td></tr>
+      <tr><td>Body Small</td><td class="num">10/16</td><td class="num">12/18</td><td>ข้อความรอง helper error</td></tr>
+      <tr><td>Caption</td><td class="num">9/14</td><td class="num">12/18</td><td>ยุบรวมกับ Body Small</td></tr>
+      <tr><td>Button Giant · Large · Medium · Small</td><td class="num">14 · 12 · 10 · 9</td><td class="num">16 · 14 · 14 · 12</td><td>ปุ่ม xl · lg · default · sm</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <p>ผลคือเหลือขนาดที่ใช้จริง 6 ค่า: 12, 14, 16, 20, 24, 30 เทียบกับข้อเสนอ 13px ใน Changelog: 14px ให้ขั้น 12 · 14 · 16 ที่ห่างกันพอให้ตาแยกออก และเรื่องนี้ต้องขยับ Label กับ Caption ด้วย ไม่ใช่เฉพาะ Body ตัวเลขชุดนี้เป็นข้อเสนอเริ่มต้น ให้คุยสรุปกันก่อนเปลี่ยนค่าจริง</p>
+  <ol>
+    <li><b>ยังไม่เปลี่ยนค่าจนกว่าจะทำข้อ 4 เสร็จ</b> ไม่เช่นนั้นจอที่ยังไม่ผูก text style จะไม่เปลี่ยนตาม</li>
+    <li>เพิ่ม primitive ที่ยังไม่มี: <code>font-size/24</code>, <code>font-size/30</code> และ <code>line-height/22</code>, <code>/26</code>, <code>/36</code>, <code>/44</code></li>
+    <li>เปิด Local variables ชุด Semantic แล้วเปลี่ยนค่าของ <code>text/*</code> และ <code>leading/*</code> ตามตาราง Text style ทั้ง 14 ตัวจะเปลี่ยนตามเอง เพราะผูกตัวแปรไว้แล้ว</li>
+    <li>ไล่ดู component ที่ความสูงตายตัว เช่น Button, Input, Badge, Tabs, Table/Cell (ทำพร้อมข้อ 2)</li>
+    <li>เปิดดูทุกจอ หาข้อความที่ล้นหรือถูกตัด โดยเฉพาะตารางและแถบเมนูบนที่มี 7 เมนู</li>
+    <li>แก้กติกาในหน้า Usage Guidelines เป็น "ขนาดเล็กสุด 12px"</li>
+  </ol>
+  <div class="done"><b>เสร็จเมื่อ</b> ไม่มีข้อความเล็กกว่า 12px ในหน้า Components และ Screens และค่าในช่องกรอกบนจอ 390px มีขนาด 16px</div>
+</section>
+
+<section class="finding p0" id="finding-2">
+  <div class="f-head"><div class="f-num">2</div><h3>ปุ่มและช่องกรอกเตี้ยเกินไป โดยเฉพาะบนมือถือ</h3></div>
+  <div class="f-where">ดูในไฟล์:
+    <a href="https://www.figma.com/design/ot7blhADJw5X00gciy0N4a/MOF-HR?node-id=275-298">M1A-02m</a>
+    <a href="https://www.figma.com/design/ot7blhADJw5X00gciy0N4a/MOF-HR?node-id=275-390">M1A-03m</a>
+    <a href="https://www.figma.com/design/ot7blhADJw5X00gciy0N4a/MOF-HR?node-id=438-3205">J02-4</a>
+    <a href="https://www.figma.com/design/ot7blhADJw5X00gciy0N4a/MOF-HR?node-id=289-1153">Accessibility</a>
+  </div>
+
+  <div class="lbl">พบอะไร</div>
+  <ul>
+    <li>ไฟล์ตั้งเกณฑ์ไว้เอง 3 ที่: หน้า Accessibility ข้อ 6 "พื้นที่กดบนมือถือ ≥ 44×44 px" หน้า Usage Guidelines "บนมือถือใช้ Button/xl (48px)" และ checklist ใน Governance "บนมือถือพื้นที่กด ≥ 44px"</li>
+    <li>บนจอมือถือ ของที่ถึงเกณฑ์มี 2 อย่าง: Button/xl 48px และ Bottom Nav/Item 56px</li>
+    <li>ที่ไม่ถึง: Input 34px 6 ช่อง, Checkbox 26px 5 จุด, Radio 26px 3 จุด (M1A-02m) · Tabs 30px 4 จุด (M1A-03m) · Button/lg 40px 5 ปุ่ม (J02-4 และจอสมัครงานใน Journey 03)</li>
+    <li>บนเดสก์ท็อปมี Checkbox ที่ถูกย่อเหลือกล่อง 16px 9 จุด (J01-5 5 จุด, J03-1 4 จุด)</li>
+    <li>Button/xs สูง 22px และยังไม่มีจอไหนใช้</li>
+  </ul>
+
+  <div class="lbl">ดูให้เห็นภาพ</div>
+  <div class="spec">
+    <div class="ruler">
+      <div class="ruler-line" style="top:18px"><span>44</span></div>
+      <div class="ruler-line" style="top:38px"><span>24</span></div>
+      <div class="ruler-items">
+        <div style="height:22px;background:#B63B3B"></div>
+        <div style="height:26px;background:#CC8C33"></div>
+        <div style="height:28px;background:#CC8C33"></div>
+        <div style="height:30px;background:#CC8C33"></div>
+        <div style="height:32px;background:#CC8C33"></div>
+        <div style="height:34px;background:#CC8C33"></div>
+        <div style="height:34px;background:#CC8C33"></div>
+        <div style="height:40px;background:#CC8C33"></div>
+        <div style="height:48px;background:#24824B"></div>
+      </div>
+      <div class="ruler-labels">
+        <div>Button/xs<br>22</div><div>Checkbox Radio Switch<br>26</div><div>Button/sm<br>28</div><div>Tabs<br>30</div><div>Pagination<br>32</div><div>Input Select<br>34</div><div>Button/default<br>34</div><div>Button/lg<br>40</div><div>Button/xl<br>48</div>
+      </div>
+    </div>
+  </div>
+  <p class="spec-cap">ความสูงจริงของแต่ละ component (หน่วย px) เส้นประ 44 คือเกณฑ์มือถือที่ไฟล์ตั้งไว้เอง เส้นประ 24 คือขั้นต่ำของ WCAG 2.2 ระดับ AA สีแดงต่ำกว่า 24px สีส้มใช้บนมือถือไม่ได้ สีเขียวผ่านเกณฑ์มือถือ</p>
+
+  <div class="spec" style="margin-top:12px">
+    <div class="cmp">
+      <div class="pane">
+        <span class="tag now">ตอนนี้ บนจอ 390px</span>
+        <div class="m-row"><div class="hit small" style="height:26px"><span class="dot-radio" style="width:16px;height:16px"></span><span style="font-size:11px">บรรจุใหม่</span></div><span class="ann">26px</span></div>
+        <div class="m-row"><div class="hit small" style="height:26px"><span class="dot-radio" style="width:16px;height:16px"></span><span style="font-size:11px">บรรจุกลับ</span></div><span class="ann">26px</span></div>
+        <div class="fx-label" style="font-size:10px;line-height:16px;margin:10px 0 4px">เลขที่คำสั่ง</div>
+        <div class="m-row"><div class="fx-box" style="flex:1;height:34px;font-size:11px;color:#62626A">สป. 1234/2569</div><span class="ann">34px</span></div>
+        <div class="m-row"><div class="hit small" style="height:26px"><span class="dot-check" style="width:16px;height:16px"></span><span style="font-size:11px">ตรวจกับหลักฐานราชการแล้ว</span></div><span class="ann">26px</span></div>
+        <div class="m-row"><div class="fx-btn" style="flex:1;height:48px;font-size:14px;background:#151787;color:#FFFFFF">ส่งรับรอง</div><span class="ann">48px</span></div>
+      </div>
+      <div class="pane">
+        <span class="tag next">เสนอ บนจอ 390px</span>
+        <div class="m-row"><div class="hit fine" style="height:44px"><span class="dot-radio" style="width:20px;height:20px"></span><span style="font-size:16px">บรรจุใหม่</span></div><span class="ann">44px</span></div>
+        <div class="m-row"><div class="hit fine" style="height:44px"><span class="dot-radio" style="width:20px;height:20px"></span><span style="font-size:16px">บรรจุกลับ</span></div><span class="ann">44px</span></div>
+        <div class="fx-label" style="font-size:14px;line-height:20px;margin:10px 0 4px">เลขที่คำสั่ง</div>
+        <div class="m-row"><div class="fx-box" style="flex:1;height:48px;font-size:16px;color:#1C1C21">สป. 1234/2569</div><span class="ann">48px</span></div>
+        <div class="m-row"><div class="hit fine" style="height:44px"><span class="dot-check" style="width:20px;height:20px"></span><span style="font-size:16px">ตรวจกับหลักฐานราชการแล้ว</span></div><span class="ann">44px</span></div>
+        <div class="m-row"><div class="fx-btn" style="flex:1;height:48px;font-size:16px;background:#151787;color:#FFFFFF">ส่งรับรอง</div><span class="ann">48px</span></div>
+      </div>
+    </div>
+  </div>
+  <p class="spec-cap">เส้นประคือพื้นที่ที่นิ้วกดได้ของแต่ละแถว กล่อง Checkbox ไม่จำเป็นต้องใหญ่ 44px แต่ frame ที่ครอบต้องสูงถึง</p>
+
+  <div class="lbl">ทำไมเป็นปัญหา</div>
+  <ul>
+    <li><b>นิ้วไม่แม่นเท่าเมาส์</b> เป้ายิ่งเล็ก ผู้ใช้ยิ่งใช้เวลาเล็งและกดพลาดง่าย (Fitts's Law ที่หน้า Laws of UX ของไฟล์อ้างไว้) Apple จึงกำหนดพื้นที่กดขั้นต่ำ 44×44pt</li>
+    <li><b>ขัดกับเกณฑ์ที่ไฟล์เขียนเอง</b> dev ที่อ่านหน้า Accessibility จะคาดว่าของบนมือถือสูง 44px แต่ component ที่ได้รับสูง 26–34px</li>
+    <li><b>WCAG 2.2 ระดับ AA ข้อ 2.5.8</b> กำหนดเป้ากดขั้นต่ำ 24×24px (ยกเว้นเป้าที่มีระยะห่างรอบตัวพอ) Button/xs 22px และ Checkbox ที่ย่อเหลือ 16px จึงเสี่ยงตก หน้า Accessibility ตั้งเป้า WCAG 2.1 ซึ่งยังไม่มีข้อนี้ แนะนำให้ขยับเป้าเป็น 2.2</li>
+  </ul>
+
+  <div class="lbl">แก้อย่างไร</div>
+  <div class="tbl-wrap">
+  <table>
+    <thead><tr><th>Component</th><th class="num">ตอนนี้</th><th class="num">เดสก์ท็อป</th><th class="num">มือถือ</th></tr></thead>
+    <tbody>
+      <tr><td>Button/xs</td><td class="num">22</td><td class="num">ตัดออก หรือ 24</td><td class="num">ไม่ใช้</td></tr>
+      <tr><td>Button/sm</td><td class="num">28</td><td class="num">32</td><td class="num">ไม่ใช้</td></tr>
+      <tr><td>Button/default</td><td class="num">34</td><td class="num">36</td><td class="num">ไม่ใช้</td></tr>
+      <tr><td>Button/lg</td><td class="num">40</td><td class="num">40</td><td class="num">ไม่ใช้</td></tr>
+      <tr><td>Button/xl</td><td class="num">48</td><td class="num">48</td><td class="num">48</td></tr>
+      <tr><td>Input · Select (ตัวช่อง)</td><td class="num">34</td><td class="num">36</td><td class="num">48</td></tr>
+      <tr><td>Checkbox · Radio · Switch (ทั้งแถว)</td><td class="num">26</td><td class="num">32</td><td class="num">44</td></tr>
+      <tr><td>Tabs/Trigger</td><td class="num">30</td><td class="num">40</td><td class="num">44</td></tr>
+      <tr><td>Pagination/Item</td><td class="num">32</td><td class="num">36</td><td class="num">44</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <ol>
+    <li>เพิ่ม property <code>size</code> (default, lg) ให้ Input, Select, Checkbox, Radio Group/Item, Switch และ Tabs/Trigger โดย default ใช้กับเดสก์ท็อป lg ใช้กับมือถือ</li>
+    <li>ปรับความสูงตามตาราง Input กับ Button/default สูงเท่ากันที่ 36px เพื่อให้วางแถวเดียวกันได้พอดี</li>
+    <li>บนจอ 390px ทุกจอ: เปลี่ยน Button/lg เป็น Button/xl และใช้ <code>size=lg</code> กับ Input, Checkbox, Radio, Tabs</li>
+    <li>Checkbox ที่ย่อเหลือ 16px: ใช้ทั้งแถว (กล่องกับ label) หรือใช้ Table/Cell <code>type=checkbox</code> ที่มีพื้นที่ 24×48 อยู่แล้ว</li>
+    <li>ตัดสินใจเรื่อง Button/xs: ยังไม่มีจอใช้ ตัดออกได้ ถ้าจะเก็บให้สูง 24px และใช้เฉพาะในแถวตาราง</li>
+  </ol>
+  <div class="done"><b>เสร็จเมื่อ</b> ทุกจอ 390px ไม่มีของที่กดได้เตี้ยกว่า 44px และบนเดสก์ท็อปไม่มีของที่กดได้เล็กกว่า 24px</div>
+</section>
+
+<section class="finding p0" id="finding-3">
+  <div class="f-head"><div class="f-num">3</div><h3>Input และ Select: ช่องที่กรอกแล้วหน้าตาเหมือนช่องว่าง</h3></div>
+  <div class="f-where">ดูในไฟล์:
+    <a href="https://www.figma.com/design/ot7blhADJw5X00gciy0N4a/MOF-HR?node-id=239-46">Input</a>
+    <a href="https://www.figma.com/design/ot7blhADJw5X00gciy0N4a/MOF-HR?node-id=639-2507">Select</a>
+    <a href="https://www.figma.com/design/ot7blhADJw5X00gciy0N4a/MOF-HR?node-id=273-142">M1A-02</a>
+  </div>
+
+  <div class="lbl">พบอะไร</div>
+  <p>Input และ Select ใช้ค่าชุดเดียวกัน และมี text layer เดียวชื่อ <code>Value</code> (ค่าเริ่มต้น "กรอกข้อมูล") ทำหน้าที่เป็นทั้ง placeholder และค่าที่กรอกแล้ว</p>
+  <div class="tbl-wrap">
+  <table>
+    <thead><tr><th>state</th><th>สีตัวอักษรในช่อง</th><th>ขอบ</th><th>ข้อสังเกต</th></tr></thead>
+    <tbody>
+      <tr><td>default</td><td><code>muted-foreground</code> #62626A</td><td><code>input</code> 1px</td><td>สีเดียว ใช้ทั้งตอนว่างและตอนกรอกแล้ว</td></tr>
+      <tr><td>hover</td><td>ชื่อตัวแปร <code>muted-foreground</code> แต่สีออกเป็น #000000</td><td><code>input-hover</code> 1px</td><td>ค่าไม่ตรงกับตัวแปร</td></tr>
+      <tr><td>focus</td><td><code>foreground</code> #1C1C21</td><td><code>ring</code> 1.5px</td><td>ถูกต้อง</td></tr>
+      <tr><td>invalid</td><td><code>foreground</code> #1C1C21</td><td><code>destructive</code> 1.5px</td><td>ถูกต้อง แต่ข้อความ error ขนาด 9px</td></tr>
+      <tr><td>disabled</td><td><code>disabled-foreground</code> #B3B3BD บนพื้น <code>muted</code> #D1D1DB</td><td><code>border-disabled</code></td><td>contrast 1.37:1</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <ul>
+    <li>บน M1A-02 มี Input 7 ช่อง หกช่องที่กรอกแล้ว (อีเมลราชการ วุฒิการศึกษา สถานภาพสมรส เลขที่คำสั่ง วันที่คำสั่งมีผล ตำแหน่ง) อยู่ใน <code>state=default</code> ตัวอักษรจึงเป็นสีเทา ช่องเดียวที่ตัวอักษรเข้มคือช่องที่ error (โทรศัพท์มือถือ)</li>
+    <li>ยังไม่มี: state read-only, เครื่องหมายช่องบังคับกรอก, ที่วาง icon หรือหน่วยหน้าและหลังค่า</li>
+    <li>Select มีเฉพาะตัวช่อง ยังไม่มีรายการตัวเลือกที่เปิดออกมา</li>
+    <li>Checkbox, Radio, Switch ไม่มี state invalid และ label ใน state disabled ได้ contrast 2.08:1</li>
+    <li>Usability Test Plan งาน T2 ตั้งจุดสังเกตว่า "รู้ไหมว่าช่องสีเทาแก้ไม่ได้" แต่ตอนนี้ช่องที่แก้ได้และกรอกแล้วก็เป็นตัวอักษรสีเทา ผลทดสอบข้อนี้จะตีความไม่ได้</li>
+  </ul>
+
+  <div class="lbl">ดูให้เห็นภาพ</div>
+  <div class="spec">
+    <div class="cmp">
+      <div class="pane">
+        <span class="tag now">ตอนนี้</span>
+        <div class="fx-field"><span class="fx-label" style="font-size:10px;line-height:16px">เลขที่คำสั่ง</span><div class="fx-box" style="height:34px;font-size:11px;color:#62626A">สป. 1234/2569</div><span class="ann">กรอกแล้ว</span></div>
+        <div class="fx-field"><span class="fx-label" style="font-size:10px;line-height:16px">ตำแหน่ง</span><div class="fx-box" style="height:34px;font-size:11px;color:#62626A">นักวิชาการคลังปฏิบัติการ</div><span class="ann">กรอกแล้ว</span></div>
+        <div class="fx-field"><span class="fx-label" style="font-size:10px;line-height:16px">หมายเหตุ</span><div class="fx-box" style="height:34px;font-size:11px;color:#62626A">กรอกข้อมูล</div><span class="ann">ยังว่าง</span></div>
+        <div class="fx-field"><span class="fx-label" style="font-size:10px;line-height:16px">โทรศัพท์มือถือ</span><div class="fx-box" style="height:34px;font-size:11px;color:#1C1C21;border:1.5px solid #B63B3B">08 1234 567</div><span class="ann">error</span><span class="fx-help" style="font-size:9px;line-height:14px;color:#B63B3B">ต้องมี 10 หลัก ตอนนี้มี 9 หลัก</span></div>
+        <div class="fx-field" style="margin-bottom:0"><span class="fx-label" style="font-size:10px;line-height:16px">หน่วยงาน</span><div class="fx-box" style="height:34px;font-size:11px;color:#B3B3BD;background:#D1D1DB;border-color:#D1D1DB">สำนักงานปลัดกระทรวง</div><span class="ann">disabled</span></div>
+      </div>
+      <div class="pane">
+        <span class="tag next">เสนอ</span>
+        <div class="fx-field"><span class="fx-label" style="font-size:14px;line-height:20px">เลขที่คำสั่ง <span style="color:#B63B3B">*</span></span><div class="fx-box" style="height:36px;font-size:14px;color:#1C1C21">สป. 1234/2569</div><span class="ann">กรอกแล้ว</span></div>
+        <div class="fx-field"><span class="fx-label" style="font-size:14px;line-height:20px">ตำแหน่ง <span style="color:#B63B3B">*</span></span><div class="fx-box" style="height:36px;font-size:14px;color:#1C1C21"><span>นักวิชาการคลังปฏิบัติการ</span><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#434348" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></div><span class="ann">กรอกแล้ว</span></div>
+        <div class="fx-field"><span class="fx-label" style="font-size:14px;line-height:20px">หมายเหตุ</span><div class="fx-box" style="height:36px;font-size:14px;color:#62626A">เช่น เลขที่หนังสืออ้างอิง</div><span class="ann">ยังว่าง</span></div>
+        <div class="fx-field"><span class="fx-label" style="font-size:14px;line-height:20px">โทรศัพท์มือถือ <span style="color:#B63B3B">*</span></span><div class="fx-box" style="height:36px;font-size:14px;color:#1C1C21;border:1.5px solid #B63B3B">08 1234 567</div><span class="ann">error</span><span class="fx-help" style="font-size:12px;line-height:18px;color:#B63B3B">ต้องมี 10 หลัก ตอนนี้มี 9 หลัก</span></div>
+        <div class="fx-field"><span class="fx-label" style="font-size:14px;line-height:20px">เลขประจำตัวประชาชน</span><div class="fx-box" style="height:36px;font-size:14px;color:#1C1C21;background:#F6F6F6;border-color:#E6E6E8">x-xxxx-xxxxx-xx-x</div><span class="ann">read-only</span></div>
+        <div class="fx-field" style="margin-bottom:0"><span class="fx-label" style="font-size:14px;line-height:20px">หน่วยงาน</span><div class="fx-box" style="height:36px;font-size:14px;color:#62626A;background:#E6E6E8;border-color:#E6E6E8">สำนักงานปลัดกระทรวง</div><span class="ann">disabled</span></div>
+      </div>
+    </div>
+  </div>
+  <p class="spec-cap">ฝั่งซ้ายใช้สีและขนาดจริงของ component ตอนนี้ สามช่องแรกสีเดียวกันทั้งที่สองช่องกรอกแล้ว ฝั่งขวาใช้ขนาดตามข้อ 1 และ 2 ด้วย</p>
+
+  <div class="lbl">ทำไมเป็นปัญหา</div>
+  <ul>
+    <li><b>ผู้ใช้กวาดตาหาช่องที่ยังไม่ได้กรอก</b> ก่อนกดส่งฟอร์ม คนจะมองหาช่องที่ยังว่าง ตัวอักษรสีเทาอ่อนเป็นภาษาภาพที่คนคุ้นว่า "ยังไม่มีค่า" หรือ "แก้ไม่ได้" ถ้าค่าที่กรอกแล้วเป็นสีเทาด้วย ผู้ใช้ต้องอ่านทีละช่อง</li>
+    <li><b>ค่าที่กรอกคือสิ่งสำคัญที่สุดในฟอร์ม</b> ตอนนี้ค่าที่กรอก (#62626A) จางกว่าป้ายชื่อช่อง (#434348) ลำดับความสำคัญกลับด้าน</li>
+    <li><b>disabled 1.37:1 อ่านไม่ออก</b> WCAG ยกเว้นเกณฑ์ contrast ให้ของที่ใช้งานไม่ได้ จึงไม่ถือว่าผิดเกณฑ์ แต่ถ้าค่าในช่องยังต้องอ่านได้ เช่น ข้อมูลที่ดึงมาและแก้ไม่ได้ ต้องใช้ read-only ไม่ใช่ disabled</li>
+    <li><b>ไม่มีเครื่องหมายบังคับกรอก</b> ผู้ใช้รู้ว่าช่องไหนต้องกรอกเมื่อกดส่งแล้วเจอ error ซึ่งช้าไปหนึ่งขั้น</li>
+  </ul>
+
+  <div class="lbl">แก้อย่างไร</div>
+  <ol>
+    <li>ใน Input และ Select เพิ่ม property <code>filled</code> (false, true) ถ้า false ตัวอักษรใช้ <code>muted-foreground</code> ถ้า true ใช้ <code>foreground</code> อีกวิธีคือแยกเป็น text layer สองตัว Placeholder กับ Value แล้วสลับด้วย boolean</li>
+    <li>ใน <code>state=hover</code> คลิก layer <code>Value</code> ลบ fill เดิมแล้วผูกตัวแปรใหม่ ทั้งใน Input และ Select</li>
+    <li>เพิ่ม state <code>read-only</code>: ตัวอักษร <code>foreground</code> บนพื้น <code>secondary</code> (#F6F6F6) ได้ contrast 15.70:1</li>
+    <li>ปรับ disabled ให้อ่านออก: ตัวอักษร gray/600 บนพื้น gray/100 ได้ 4.85:1</li>
+    <li>เพิ่ม boolean <code>Required</code> แสดงดอกจันสี <code>destructive</code> หลังป้ายชื่อ และเพิ่มที่วาง icon หน้ากับหลังค่า</li>
+    <li>ให้ข้อความ error ใช้ Body Small (12px หลังแก้ข้อ 1) และเว้นระยะก่อนป้ายชื่อช่องถัดไปให้มากกว่าระยะจากป้ายชื่อถึงช่อง ข้อความ error จะได้ดูเป็นของช่องบน <span class="src">จากภาพ</span></li>
+    <li>เพิ่ม state invalid ให้ Checkbox, Radio Group/Item และ Switch</li>
+    <li>บน M1A-02: ตั้ง 6 ช่องที่กรอกแล้วเป็น <code>filled=true</code> และเปลี่ยนสถานภาพสมรส วุฒิการศึกษา ตำแหน่ง เป็น Select</li>
+  </ol>
+  <div class="done"><b>เสร็จเมื่อ</b> เปิด M1A-02 ที่ zoom 100% แล้วบอกได้ภายใน 3 วินาทีว่าช่องไหนว่าง กรอกแล้ว แก้ไม่ได้ หรือผิด</div>
+</section>
+
+<!-- ===================== P1 ===================== -->
+<div class="group-h"><h2 id="should">ควรแก้ในรอบเดียวกัน</h2><span class="pill p1">ข้อ 4–8</span></div>
+<p class="note">ข้อ 4 ต้องทำก่อนเปลี่ยนค่าในข้อ 1 ส่วนข้อ 8 ใช้เวลาไม่กี่นาที</p>
+
+<section class="finding p1" id="finding-4">
+  <div class="f-head"><div class="f-num">4</div><h3>หน้าจอ 5 ชุดยังไม่ผูก text style และระยะห่างกับระบบ</h3></div>
+  <div class="f-where">ดูในไฟล์:
+    <a href="https://www.figma.com/design/ot7blhADJw5X00gciy0N4a/MOF-HR?node-id=289-1162">M1A (ตัวอย่างที่ถูก)</a>
+    <a href="https://www.figma.com/design/ot7blhADJw5X00gciy0N4a/MOF-HR?node-id=437-2186">Journey 01</a>
+    <a href="https://www.figma.com/design/ot7blhADJw5X00gciy0N4a/MOF-HR?node-id=438-2547">Journey 02</a>
+    <a href="https://www.figma.com/design/ot7blhADJw5X00gciy0N4a/MOF-HR?node-id=439-2940">Journey 03</a>
+    <a href="https://www.figma.com/design/ot7blhADJw5X00gciy0N4a/MOF-HR?node-id=648-5497">HRD</a>
+    <a href="https://www.figma.com/design/ot7blhADJw5X00gciy0N4a/MOF-HR?node-id=685-7540">HRM</a>
+  </div>
+
+  <div class="lbl">พบอะไร</div>
+  <p>ตารางนี้นับเฉพาะ layer ที่วางเองบนหน้าจอ ไม่นับของที่อยู่ข้างใน component</p>
+  <div class="tbl-wrap">
+  <table>
+    <thead><tr><th>ชุดหน้าจอ</th><th class="num">ข้อความใช้ text style</th><th class="num">gap ผูก token</th><th class="num">padding ผูก token</th><th class="num">radius ผูก token</th><th class="num">สีผูก token</th></tr></thead>
+    <tbody>
+      <tr><td>M1A (9 จอ)</td><td class="num">164 / 164</td><td class="num">147 / 156</td><td class="num">139 / 148</td><td class="num">42 / 43</td><td class="num">267 / 267</td></tr>
+      <tr><td>Journey 01 (8 จอ)</td><td class="num">0 / 387</td><td class="num">0 / 247</td><td class="num">0 / 506</td><td class="num">0 / 134</td><td class="num">692 / 692</td></tr>
+      <tr><td>Journey 02 (9 จอ)</td><td class="num">0 / 414</td><td class="num">0 / 280</td><td class="num">0 / 605</td><td class="num">0 / 173</td><td class="num">763 / 763</td></tr>
+      <tr><td>Journey 03 (8 จอ)</td><td class="num">2 / 262</td><td class="num">1 / 182</td><td class="num">0 / 414</td><td class="num">0 / 126</td><td class="num">471 / 471</td></tr>
+      <tr><td>HRD Journey 04–06 (เพิ่ม 9 ธ.ค.)</td><td class="num">0 / 876</td><td class="num">0 / 498</td><td class="num">0 / 1,093</td><td class="num">217 / 256</td><td class="num">1,497 / 1,497</td></tr>
+      <tr><td>HRM (เพิ่ม 9 ธ.ค.)</td><td class="num">0 / 359</td><td class="num">0 / 218</td><td class="num">0 / 312</td><td class="num">22 / 47</td><td class="num">596 / 596</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <ul>
+    <li>สีผูก token ครบทุกชุด และชุด HRD เริ่มผูก radius แล้ว ส่วนที่ยังขาดคือ text style (2 จาก 2,298 ชิ้น) gap (1 จาก 1,425) และ padding (0 จาก 2,930)</li>
+    <li>ค่าที่พิมพ์เองมีค่านอก scale: gap 6px 166 จุด และ 10px 109 จุด (scale มี 2, 4, 8, 12, 14, 16, 20, 24) · radius 16px 25 จุด (scale มี 4, 8, 12) · ขนาดตัวอักษร 18, 22, 24, 26, 30</li>
+    <li>ใน Journey 01–03 มีของที่ประกอบมือทั้งที่มี component อยู่แล้ว ดูจากจำนวน instance บนจอ</li>
+  </ul>
+  <div class="tbl-wrap">
+  <table>
+    <thead><tr><th>Component</th><th class="num">M1A</th><th class="num">Journey 01</th><th class="num">Journey 02</th><th class="num">Journey 03</th><th>ที่เห็นบนจอ <span class="src">จากภาพ</span></th></tr></thead>
+    <tbody>
+      <tr><td>Input</td><td class="num">17</td><td class="num">0</td><td class="num">0</td><td class="num">0</td><td>ช่องกรอกใน J02-1 และ J03-1</td></tr>
+      <tr><td>Tabs/Trigger</td><td class="num">16</td><td class="num">0</td><td class="num">0</td><td class="num">0</td><td>แท็บใน J01-3, J02-2, J03-5</td></tr>
+      <tr><td>Stat Card</td><td class="num">8</td><td class="num">0</td><td class="num">0</td><td class="num">0</td><td>การ์ดตัวเลข 4 ใบใน J01-3 และ J03-5</td></tr>
+      <tr><td>Alert</td><td class="num">5</td><td class="num">0</td><td class="num">0</td><td class="num">0</td><td>แถบเตือนใน J01-1, J02-1, J02-2, J03-1, J03-5</td></tr>
+    </tbody>
+  </table>
+  </div>
+
+  <div class="lbl">ทำไมเป็นปัญหา</div>
+  <ul>
+    <li><b>แก้ที่ต้นทางแล้วจอไม่เปลี่ยนตาม</b> เมื่อเปลี่ยนขนาดตัวอักษรตามข้อ 1 จอ M1A จะเปลี่ยนทั้งหมด แต่ข้อความ 2,298 ชิ้นในอีก 5 ชุดจะค้างที่ขนาดเดิม ขณะที่ข้อความในปุ่ม badge และเมนู (ซึ่งเป็น component) ขยาย จอเดียวกันจะมีสองสเกลปนกัน</li>
+    <li><b>Design System มีค่าเมื่อจอใช้มันจริง</b> ค่าที่พิมพ์เองคือจุดที่ dev ต้องเดาว่าตั้งใจหรือพลาด เช่น gap 6px ควรเป็น 4 หรือ 8</li>
+    <li><b>ขัดกับกติกาของไฟล์</b> checklist ใน Governance เขียนว่า "สี ระยะ มุม ผูก Semantic token ครบ"</li>
+  </ul>
+
+  <div class="lbl">แก้อย่างไร</div>
+  <ol>
+    <li><b>ทำทีละชุด เริ่มจาก text style</b> เลือกข้อความ 1 ชิ้น แล้วใช้เมนู Edit → Select all with same font เพื่อเลือกข้อความที่ขนาดและน้ำหนักเดียวกันทั้งชุด จากนั้นใส่ text style ตามตารางด้านล่าง</li>
+    <li>ขนาดนอก scale (18, 22, 24, 26, 30) ให้ปัดเข้า text style ที่ใกล้ที่สุด</li>
+    <li><b>ระยะห่าง</b> เลือก frame แล้วผูก gap และ padding กับ <code>spacing/*</code> ค่านอก scale ให้ตัดสินใจทีละกลุ่ม: 6 เป็น 4 หรือ 8, 10 เป็น 8 หรือ 12</li>
+    <li>แทนของที่ประกอบมือด้วย instance: Stat Card, Alert, Tabs/Trigger, Input, Select, Data Table</li>
+    <li>ของที่ใช้ซ้ำตั้งแต่ 2 จอแต่ยังไม่มี component เช่น ปุ่มขอบส้มในแถบเตือนของ J02-2 ให้เสนอเข้า Library ตามขั้นตอนใน Governance</li>
+  </ol>
+  <div class="tbl-wrap">
+  <table>
+    <thead><tr><th>ขนาดและน้ำหนักที่พบ</th><th>ใส่ text style</th></tr></thead>
+    <tbody>
+      <tr><td>9 Regular</td><td>Caption</td></tr>
+      <tr><td>10 Regular · 10 SemiBold</td><td>Body Small · Label</td></tr>
+      <tr><td>11 Regular · 11 SemiBold</td><td>Body · Body Strong</td></tr>
+      <tr><td>12 Regular</td><td>Body Large</td></tr>
+      <tr><td>13 SemiBold</td><td>H3</td></tr>
+      <tr><td>16 Bold · 20 Bold · 28 Bold</td><td>H2 · H1 · Display</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <div class="done"><b>เสร็จเมื่อ</b> ตัวเลขของทุกชุดใกล้เคียงกับ M1A: ข้อความใช้ text style ครบ และ gap กับ padding ผูก token เกิน 90%</div>
+</section>
+
+<section class="finding p1" id="finding-5">
+  <div class="f-head"><div class="f-num">5</div><h3>ปุ่ม: ลำดับความสำคัญยังไม่ชัด</h3></div>
+  <div class="f-where">ดูในไฟล์:
+    <a href="https://www.figma.com/design/ot7blhADJw5X00gciy0N4a/MOF-HR?node-id=250-376">Button/default</a>
+    <a href="https://www.figma.com/design/ot7blhADJw5X00gciy0N4a/MOF-HR?node-id=273-142">M1A-02 แถบล่าง</a>
+    <a href="https://www.figma.com/design/ot7blhADJw5X00gciy0N4a/MOF-HR?node-id=274-386">M1A-04</a>
+    <a href="https://www.figma.com/design/ot7blhADJw5X00gciy0N4a/MOF-HR?node-id=329-1892">M1A-04c</a>
+  </div>
+
+  <div class="lbl">พบอะไร</div>
+  <ul>
+    <li>Button มี 7 <code>variant</code>: หกแบบเป็นสีทึบ (default, neutral, success, warning, destructive, info) และ secondary ที่เป็นพื้นเทาอ่อนมีขอบ ยังไม่มีแบบไม่มีพื้น (ghost) แบบลิงก์ แบบ icon อย่างเดียว และ state loading</li>
+    <li>การใช้จริงบน 34 จอ จากปุ่ม 84 ปุ่ม:</li>
+  </ul>
+  <div class="bars" role="img" aria-label="จำนวนปุ่มบนหน้าจอแยกตาม variant: secondary 45, default 33, neutral 2, success 2, destructive 2, warning 0, info 0">
+    <span class="k">secondary</span><span class="track"><span class="fill" style="width:100%"></span></span><span class="v">45</span>
+    <span class="k">default</span><span class="track"><span class="fill" style="width:73.3%"></span></span><span class="v">33</span>
+    <span class="k">neutral</span><span class="track"><span class="fill" style="width:4.4%"></span></span><span class="v">2</span>
+    <span class="k">success</span><span class="track"><span class="fill" style="width:4.4%"></span></span><span class="v">2</span>
+    <span class="k">destructive</span><span class="track"><span class="fill" style="width:4.4%"></span></span><span class="v">2</span>
+    <span class="k">warning</span><span class="track"><span class="fill" style="width:0%"></span></span><span class="v">0</span>
+    <span class="k">info</span><span class="track"><span class="fill" style="width:0%"></span></span><span class="v">0</span>
+  </div>
+  <ul style="margin-top:12px">
+    <li><b>M1A-02 แถบล่าง</b> ปุ่ม "ยกเลิก" ใช้ neutral (เทาทึบ #73737D ตัวอักษรขาว) ส่วน "บันทึกร่าง" ใช้ secondary ปุ่มที่ทิ้งงานจึงเด่นกว่าปุ่มที่เก็บงาน</li>
+    <li><b>ปุ่มเดียวกันแต่คนละสี</b> "รับรองและลงลายมือชื่อ" เป็น default ใน M1A-04 แต่เป็น success ใน M1A-04c · "ขอแก้ไขข้อมูล" เป็น default บนเดสก์ท็อป (M1A-03) แต่เป็น secondary บนมือถือ (M1A-03m)</li>
+    <li><b>สีตอน hover</b> <code>primary-hover</code> ชี้ไป navy/400 #6768B1 ซึ่งสว่างขึ้นมากจาก #151787 และต่างจาก <code>info</code> #6B6CA1 เพียง 1.02:1 ปุ่มหลักตอน hover จึงดูเป็นปุ่ม info</li>
+    <li><b>ทิศทางของ state ไม่ตรงกัน</b> primary สว่างขึ้นตอน hover แล้วเข้มลงตอน active · warning สว่างขึ้นทั้งสองขั้น · สีที่เหลือเข้มลงทั้งสองขั้น</li>
+    <li>state disabled มีคู่กับ <code>variant=default</code> เท่านั้น (ชุดละ 29 variant = 7 × 4 + 1)</li>
+  </ul>
+
+  <div class="lbl">ดูให้เห็นภาพ</div>
+  <div class="spec">
+    <div class="cmp one">
+      <div class="pane">
+        <span class="tag now">ตอนนี้ · แถบล่างของ M1A-02</span>
+        <div class="fx-bar">
+          <span style="font-size:10px;color:#62626A">บันทึกร่างล่าสุด 09:42 น.</span>
+          <div class="btns">
+            <span class="fx-btn" style="height:34px;font-size:10px;background:#73737D;color:#FFFFFF">ยกเลิก</span>
+            <span class="fx-btn" style="height:34px;font-size:10px;background:#F6F6F6;color:#434348;border-color:#73737D">บันทึกร่าง</span>
+            <span class="fx-btn" style="height:34px;font-size:10px;background:#151787;color:#FFFFFF">ส่งให้เจ้าของประวัติรับรอง</span>
+          </div>
+        </div>
+      </div>
+      <div class="pane">
+        <span class="tag next">เสนอ</span>
+        <div class="fx-bar">
+          <span style="font-size:12px;color:#62626A">บันทึกร่างล่าสุด 09:42 น.</span>
+          <div class="btns">
+            <span class="fx-btn" style="height:36px;font-size:14px;background:transparent;color:#434348">ยกเลิก</span>
+            <span class="fx-btn" style="height:36px;font-size:14px;background:#FFFFFF;color:#434348;border-color:#73737D">บันทึกร่าง</span>
+            <span class="fx-btn" style="height:36px;font-size:14px;background:#151787;color:#FFFFFF">ส่งให้เจ้าของประวัติรับรอง</span>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="sw" style="margin-top:14px">
+      <div style="background:#151787;color:#FFFFFF">ปุ่มหลัก<br><code>primary</code> #151787</div>
+      <div style="background:#6768B1;color:#FFFFFF">ปุ่มหลักตอน hover<br><code>primary-hover</code> #6768B1</div>
+      <div style="background:#6B6CA1;color:#FFFFFF">ปุ่ม info<br><code>info</code> #6B6CA1</div>
+      <div style="background:#2C2E93;color:#FFFFFF">ตัวอย่าง hover ที่เสนอ<br><code>primary</code> 90% #2C2E93</div>
+    </div>
+  </div>
+  <p class="spec-cap">สองช่องกลางของแถบสีแทบแยกกันไม่ออก ช่องขวาสุดเป็นตัวอย่างแนวทาง ไม่ใช่ค่าที่กำหนดตายตัว</p>
+
+  <div class="lbl">ทำไมเป็นปัญหา</div>
+  <ul>
+    <li><b>ปุ่มทึบทุกปุ่มแย่งกันเด่น</b> หนึ่งจอควรมีปุ่มหลักหนึ่งปุ่ม ผู้ใช้จะได้รู้ทันทีว่าขั้นต่อไปคืออะไร เมื่อปุ่มรองเป็นสีทึบด้วย ปุ่มหลักจะเด่นน้อยลง</li>
+    <li><b>เทาทึบอ่านเป็นปุ่มที่กดไม่ได้</b> ปุ่ม neutral (#73737D) ใกล้เคียงกับภาพจำของปุ่ม disabled</li>
+    <li><b>การกระทำเดียวกันควรหน้าตาเดียวกัน</b> ถ้าปุ่มรับรองเป็นสีกรมท่าในจอหนึ่งและสีเขียวในอีกจอ ผู้ใช้ต้องอ่านข้อความใหม่ทุกครั้ง</li>
+    <li><b>hover ควรบอกว่า "ยังเป็นปุ่มเดิม"</b> ถ้าสีเปลี่ยนไปเหมือนปุ่มอีกประเภท ผู้ใช้จะสับสนว่าปุ่มเปลี่ยนความหมาย</li>
+  </ul>
+
+  <div class="lbl">แก้อย่างไร</div>
+  <ol>
+    <li>กำหนดระดับของปุ่มให้เหลือ 4 แบบ: หลัก (default) รอง (secondary มีขอบ) ไม่มีพื้น (ghost ตัวใหม่) และ destructive</li>
+    <li>ตัด warning และ info แบบทึบที่ยังไม่มีจอไหนใช้ และเลิกใช้ neutral ส่วน success ถ้าจะเก็บ ให้เขียนกติกาใน Usage Guidelines ว่าใช้กับปุ่มยืนยันขั้นสุดท้ายที่ย้อนไม่ได้เท่านั้น</li>
+    <li>เปลี่ยนปุ่ม "ยกเลิก" เป็น ghost</li>
+    <li>ใช้กติกาเดียว: hover เข้มขึ้น 1 ขั้น active เข้มขึ้น 2 ขั้น และแก้ warning ให้ตาม ข้อยกเว้นเดียวคือ primary ซึ่งเข้มจนขั้นที่เข้มกว่าแทบมองไม่ออก ให้ hover สว่างขึ้นเพียงเล็กน้อย (ประมาณ <code>primary</code> ที่ 90%) แล้วเขียนข้อยกเว้นนี้ไว้ใน Usage Guidelines (ดูข้อ 7)</li>
+    <li>เพิ่ม state loading สำหรับปุ่มส่งและบันทึก และ property สำหรับปุ่ม icon อย่างเดียว</li>
+    <li>แก้ 2 จุดที่ปุ่มเดียวกันใช้คนละสี ให้ตรงกันทั้งเดสก์ท็อปและมือถือ</li>
+  </ol>
+  <div class="done"><b>เสร็จเมื่อ</b> ทุกจอมีปุ่มสีทึบไม่เกิน 1 ปุ่ม ปุ่มยกเลิกไม่ใช่ปุ่มทึบ และสี hover ของปุ่มหลักไม่ซ้ำกับสี info</div>
+</section>
+
+<section class="finding p1" id="finding-6">
+  <div class="f-head"><div class="f-num">6</div><h3>Component ที่งานฟอร์มต้องใช้แต่ยังไม่มี</h3></div>
+  <div class="f-where">ดูในไฟล์:
+    <a href="https://www.figma.com/design/ot7blhADJw5X00gciy0N4a/MOF-HR?node-id=273-142">M1A-02</a>
+    <a href="https://www.figma.com/design/ot7blhADJw5X00gciy0N4a/MOF-HR?node-id=330-367">Heuristic Evaluation</a>
+  </div>
+
+  <div class="lbl">พบอะไร</div>
+  <ul>
+    <li>v3.2.0 และ v3.3.0 (9 ธ.ค.) เพิ่ม Select, Filter Chip, Segmented Control, Progress Bar, Progress Ring, Timeline Entry, Queue Item, Candidate Card, Empty State และ Next Step แล้ว</li>
+    <li>ที่ยังไม่มี เรียงตามความจำเป็น:</li>
+  </ul>
+  <div class="tbl-wrap">
+  <table>
+    <thead><tr><th>Component</th><th>ตอนนี้บนจอทำอย่างไร</th></tr></thead>
+    <tbody>
+      <tr><td>Date Picker (พ.ศ.)</td><td>"วันที่คำสั่งมีผล" ใน M1A-02 เป็น Input ธรรมดา Heuristic Evaluation ข้อ 5 บันทึก "ต้องมี Date Picker" ไว้ สถานะยังเปิด</td></tr>
+      <tr><td>รายการตัวเลือกของ Select</td><td>Select มีเฉพาะตัวช่อง ยังไม่มีเมนูที่เปิดออกมาและ state ของตัวเลือก</td></tr>
+      <tr><td>Textarea</td><td>ช่อง "หมายเหตุถึงผู้จัดทำ" ใน M1A-04 ใช้ Input บรรทัดเดียว <span class="src">จากภาพ</span></td></tr>
+      <tr><td>File Upload</td><td>"หลักฐานแนบ" ใน M1A-02 เป็นรายการไฟล์ที่ประกอบมือกับปุ่ม "แนบไฟล์"</td></tr>
+      <tr><td>Breadcrumb</td><td>ทุกจอมี แต่เป็นข้อความที่วางเอง</td></tr>
+      <tr><td>Tooltip · Dropdown Menu</td><td>ยังไม่มีทั้งสองตัว ปุ่ม icon อย่างเดียวจะไม่มีคำอธิบาย</td></tr>
+      <tr><td>Dialog ทั่วไป · Drawer</td><td>มีเฉพาะ Alert Dialog สำหรับยืนยัน</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <ul>
+    <li>M1A-02 ยังไม่ได้เปลี่ยนมาใช้ Select ที่เพิ่งเพิ่ม: สถานภาพสมรส วุฒิการศึกษา และตำแหน่ง ยังเป็น Input</li>
+    <li>Component ใหม่ใน v3.2.0–3.3.0 มีข้อความ 42 ชิ้นที่ไม่ได้ใช้ text style (Timeline Entry 15, Chart/Legend Item 7, Queue Item 4, Next Step 4 และอื่น ๆ) ซึ่งไม่ผ่าน checklist ของ Governance</li>
+  </ul>
+
+  <div class="lbl">ทำไมเป็นปัญหา</div>
+  <ul>
+    <li><b>ผู้ใช้ไม่รู้ว่าช่องไหนพิมพ์ ช่องไหนเลือก</b> เมื่อช่องเลือกและช่องวันที่หน้าตาเหมือนช่องพิมพ์ ผู้ใช้จะพิมพ์ค่าที่ระบบไม่รับ เช่น วันที่ผิดรูปแบบ หรือสับสน พ.ศ. กับ ค.ศ.</li>
+    <li><b>ของที่ไม่มีใน Library จะถูกประกอบมือซ้ำทุกจอ</b> และแต่ละจอจะออกมาไม่เหมือนกัน</li>
+  </ul>
+
+  <div class="lbl">แก้อย่างไร</div>
+  <ol>
+    <li>ทำ Date Picker ก่อน เพราะเป็นข้อที่ Heuristic Evaluation เปิดค้างไว้ และฟอร์ม HR มีวันที่เกือบทุกจอ</li>
+    <li>เพิ่มรายการตัวเลือกให้ Select แล้วเปลี่ยน 3 ช่องใน M1A-02</li>
+    <li>ทำ Textarea, File Upload, Breadcrumb, Tooltip ตามลำดับ</li>
+    <li>ใส่ text style ให้ข้อความ 42 ชิ้นใน component ใหม่ และใช้ checklist ใน Governance ทุกครั้งก่อนย้ายของเข้าหน้า Components</li>
+  </ol>
+  <div class="done"><b>เสร็จเมื่อ</b> M1A-02 ไม่มี Input ที่ทำหน้าที่แทน Select หรือ Date Picker</div>
+</section>
+
+<section class="finding p1" id="finding-7">
+  <div class="f-head"><div class="f-num">7</div><h3>Semantic token บางตัวชื่อหรือค่าชวนให้ใช้ผิด</h3></div>
+  <div class="f-where">ดูในไฟล์: Local variables ชุด Semantic
+    <a href="https://www.figma.com/design/ot7blhADJw5X00gciy0N4a/MOF-HR?node-id=93-42">คู่มือ 1.1 สี</a>
+  </div>
+
+  <div class="lbl">พบอะไร</div>
+  <div class="tbl-wrap">
+  <table>
+    <thead><tr><th>Token</th><th>ค่าตอนนี้</th><th>ปัญหา</th><th>แนะนำ</th></tr></thead>
+    <tbody>
+      <tr><td><code>muted</code> คู่กับ <code>muted-foreground</code></td><td>#D1D1DB กับ #62626A</td><td>contrast 3.99:1 ต่ำกว่า 4.5 ชื่อบอกว่าเป็นคู่กัน dev จะวางข้อความทับ</td><td>เปลี่ยน <code>muted</code> เป็น gray/100 (4.85:1) หรือ gray/75 (5.59:1) และตั้ง token แยกสำหรับพื้น disabled</td></tr>
+      <tr><td><code>border-muted</code></td><td>gray/400 #B3B3BD</td><td>เข้มกว่า <code>border</code> (gray/100 #E6E6E8) ชื่อกลับด้านกับค่า</td><td>เปลี่ยนชื่อ หรือสลับค่าให้ muted อ่อนกว่า</td></tr>
+      <tr><td><code>primary-hover</code></td><td>navy/400 #6768B1</td><td>แทบเป็นสีเดียวกับ <code>info</code> #6B6CA1</td><td>ใช้สีที่ใกล้ primary กว่านี้ เช่น primary ที่ 90% (#2C2E93)</td></tr>
+      <tr><td><code>info</code></td><td>indigo/600 #6B6CA1</td><td>อยู่โทนเดียวกับ primary และ accent แถบ info จึงดูคล้ายของที่ถูกเลือก</td><td>ขยับเฉดของ info ให้ห่างจากสีแบรนด์ หรือยุบรวมกับ accent</td></tr>
+      <tr><td><code>warning-hover</code> · <code>warning-active</code></td><td>amber/400 · amber/300</td><td>สว่างขึ้น สวนทางกับสีอื่นที่เข้มลง</td><td>ให้เข้มขึ้นทางเดียวกัน</td></tr>
+      <tr><td><code>background</code> กับ <code>secondary</code></td><td>#F7F7F7 กับ #F6F6F6</td><td>ต่างกัน 1 ระดับ ตามองไม่เห็น ปุ่ม secondary บนพื้นหน้าจอเหลือแค่ขอบ</td><td>ให้ห่างกันอย่างน้อยเท่า gray/100</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <ul>
+    <li>Primitive ซ้ำค่า: navy/100 เท่ากับ indigo/200 (#C5C5E1) และ navy/200 เท่ากับ indigo/300 (#B2B2D7)</li>
+    <li>ชุด navy กระโดดจาก 400 (#6768B1) ไป 500 (#151787) และตั้งแต่ 500 ขึ้นไปเข้มจนแยกกันยาก จึงหาสี hover กับ active ที่พอดีไม่ได้ เป็นต้นเหตุของข้อ 5</li>
+  </ul>
+
+  <div class="lbl">ดูให้เห็นภาพ</div>
+  <div class="spec">
+    <div class="sw">
+      <div style="background:#D1D1DB;color:#62626A">ข้อความรองบนพื้น muted<br><code>muted</code> ตอนนี้ · 3.99:1</div>
+      <div style="background:#E6E6E8;color:#62626A">ข้อความรองบนพื้น muted<br>gray/100 · 4.85:1</div>
+      <div style="background:#F6F6F6;color:#62626A">ข้อความรองบนพื้น muted<br>gray/75 · 5.59:1</div>
+    </div>
+    <div class="sw" style="margin-top:10px">
+      <div style="background:#FFFFFF;border:2px solid #E6E6E8"><code>border</code><br>#E6E6E8</div>
+      <div style="background:#FFFFFF;border:2px solid #B3B3BD"><code>border-muted</code><br>#B3B3BD เข้มกว่าตัวปกติ</div>
+      <div style="background:#FFFFFF;border:2px solid #73737D"><code>border-strong</code><br>#73737D</div>
+    </div>
+  </div>
+
+  <div class="lbl">ทำไมเป็นปัญหา</div>
+  <ul>
+    <li><b>ชื่อ token คือคำสั่งถึง dev</b> คนที่ไม่ได้เปิด Figma จะเลือก token จากชื่อ ถ้า <code>muted</code> ไม่ได้อ่อน หรือคู่ foreground กับพื้นไม่ผ่าน contrast ของที่สร้างตามชื่อจะออกมาผิดโดยไม่มีใครตั้งใจ</li>
+    <li><b>ชื่อตาม shadcn มีความหมายติดมาด้วย</b> component สำเร็จรูปของ shadcn ใช้ <code>muted</code> เป็นพื้นอ่อนของหลายตัว ถ้าค่าในระบบนี้เป็นเทาเข้ม ของพวกนั้นจะเข้มตามทันที</li>
+  </ul>
+
+  <div class="lbl">แก้อย่างไร</div>
+  <ol>
+    <li>แก้ตามคอลัมน์ "แนะนำ" ในตาราง เริ่มจาก <code>muted</code> เพราะกระทบ state disabled ของ Input, Select และ Button</li>
+    <li>เพิ่มขั้นสีในชุด navy ระหว่าง 400 กับ 500 โดยให้ใกล้ 500 แล้วชี้ <code>primary-hover</code> ไปที่ขั้นนั้น</li>
+    <li>ลบ primitive ที่ซ้ำค่า หรือทำให้สองชุดต่างกันจริง</li>
+    <li>หลังแก้ ให้ตรวจ contrast ของทุกคู่ foreground กับพื้นอีกครั้ง</li>
+  </ol>
+  <div class="done"><b>เสร็จเมื่อ</b> ทุกคู่ที่ชื่อเป็น foreground กับพื้นได้ 4.5:1 ขึ้นไป และชื่อ token เรียงตรงกับความเข้มของค่า</div>
+</section>
+
+<section class="finding p1" id="finding-8">
+  <div class="f-head"><div class="f-num">8</div><h3>Icon มองไม่เห็นในปุ่มสีกรมท่า 3 ปุ่ม</h3></div>
+  <div class="f-where">ดูในไฟล์:
+    <a href="https://www.figma.com/design/ot7blhADJw5X00gciy0N4a/MOF-HR?node-id=272-61">เปิดเคสใหม่ (M1A-01)</a>
+    <a href="https://www.figma.com/design/ot7blhADJw5X00gciy0N4a/MOF-HR?node-id=329-2070">เปิดเคสใหม่ (M1A-01b)</a>
+    <a href="https://www.figma.com/design/ot7blhADJw5X00gciy0N4a/MOF-HR?node-id=438-2805">บันทึกและสร้าง Profile กลาง (J02-1)</a>
+  </div>
+
+  <div class="lbl">พบอะไร</div>
+  <ul>
+    <li>ตัว component ถูกต้อง: ทุก variant ของ Button ทั้ง 5 ขนาด icon ใช้ token เดียวกับข้อความ</li>
+    <li>แต่ 3 ปุ่มบนหน้าจอมี override ที่เส้นของ icon เป็น <code>foreground</code> #1C1C21 บนพื้น <code>primary</code> #151787 ได้ contrast 1.22:1 ทั้งสามปุ่มใช้ Icon/Plus</li>
+    <li>ปุ่มหลักที่มี icon อีก 27 ปุ่มบน 34 จอ icon เป็น <code>primary-foreground</code> ถูกต้อง</li>
+  </ul>
+
+  <div class="lbl">ดูให้เห็นภาพ</div>
+  <div class="spec">
+    <div class="cmp">
+      <div class="pane">
+        <span class="tag now">ตอนนี้</span><br>
+        <span class="fx-btn" style="height:34px;font-size:10px;background:#151787;color:#FFFFFF"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#1C1C21" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M5 12h14M12 5v14"/></svg>เปิดเคสใหม่</span>
+      </div>
+      <div class="pane">
+        <span class="tag next">หลัง reset</span><br>
+        <span class="fx-btn" style="height:34px;font-size:10px;background:#151787;color:#FFFFFF"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M5 12h14M12 5v14"/></svg>เปิดเคสใหม่</span>
+      </div>
+    </div>
+  </div>
+
+  <div class="lbl">แก้อย่างไร</div>
+  <ol>
+    <li>เปิดลิงก์ทั้ง 3 จุดด้านบน คลิกเข้าไปที่ layer icon ในปุ่ม แล้วคลิกขวาเลือก Reset all changes</li>
+    <li>วิธีเช็กเร็ว: เลือกปุ่มแล้วดูแผง Selection colors ปุ่มหลักต้องมีแค่ <code>primary</code> กับ <code>primary-foreground</code></li>
+    <li>ใน Journey 02 มีปุ่ม secondary อีก 1 ปุ่มที่ icon เป็น <code>foreground</code> แทน <code>secondary-foreground</code> ยังมองเห็นได้ แต่ควร reset ให้ตรงกัน</li>
+  </ol>
+  <div class="done"><b>เสร็จเมื่อ</b> Selection colors ของทั้ง 3 ปุ่มไม่มี <code>foreground</code></div>
+</section>
+
+<!-- ===================== P2 ===================== -->
+<div class="group-h"><h2 id="tidy">เก็บงาน</h2><span class="pill p2">ข้อ 9–12</span></div>
+<p class="note">ไม่กระทบการใช้งานทันที แต่ทำให้ไฟล์ใช้ต่อได้ง่ายและคนอื่นเชื่อเอกสารได้</p>
+
+<section class="finding p2" id="finding-9">
+  <div class="f-head"><div class="f-num">9</div><h3>เอกสารไม่ตรงกับของจริง</h3></div>
+  <div class="f-where">ดูในไฟล์:
+    <a href="https://www.figma.com/design/ot7blhADJw5X00gciy0N4a/MOF-HR?node-id=289-1150">Foundations</a>
+    <a href="https://www.figma.com/design/ot7blhADJw5X00gciy0N4a/MOF-HR?node-id=289-1155">Changelog</a>
+    <a href="https://www.figma.com/design/ot7blhADJw5X00gciy0N4a/MOF-HR?node-id=289-1151">Usage Guidelines</a>
+    <a href="https://www.figma.com/design/ot7blhADJw5X00gciy0N4a/MOF-HR?node-id=291-528">Icons</a>
+  </div>
+  <div class="lbl">พบอะไร</div>
+  <ul>
+    <li><b>เลขเวอร์ชัน 3 ค่าในไฟล์เดียว</b> ปกของ Foundations เขียน 3.0.0 หัวของ Changelog เขียน "เวอร์ชันปัจจุบัน 3.0.0 · 25 พ.ย. 2569" และ Usage Guidelines เขียน "ตามกติกาใน Design System v1.5.0" ส่วนรายการล่าสุดใน Changelog คือ v3.3.0 (9 ธ.ค. 2569)</li>
+    <li><b>จำนวน icon</b> Changelog และหน้า Icons เขียน 69 นับจริงได้ 74</li>
+    <li><b>สีในคู่มือ 1.1</b> แสดง Success #2A9958, Destructive #D64545, Status #7E7FBD ซึ่งเป็นขั้น 500 แต่ token ที่ component ใช้ชี้ไปขั้น 600: #24824B, #B63B3B, #6B6CA1</li>
+    <li><b>Usage Guidelines</b> ยังไม่มีบทของ component ที่เพิ่มใน v3.2.0–3.3.0 เช่น Select, Filter Chip, Segmented Control, Timeline Entry</li>
+    <li><b>Accessibility</b> ตาราง ARIA เขียน "Dialog (อนาคต)" ทั้งที่มี Alert Dialog แล้ว</li>
+    <li><b>Governance</b> ชื่อผู้รับผิดชอบยังเป็น "[ชื่อ]" 4 ตำแหน่ง</li>
+  </ul>
+  <div class="lbl">ทำไมเป็นปัญหา</div>
+  <p>คนที่เจอตัวเลขผิดหนึ่งจุดจะเลิกเชื่อเอกสารทั้งหน้า แล้วกลับไปเปิดดู component เอง เอกสารที่ทำมาดีจึงไม่ถูกใช้</p>
+  <div class="lbl">แก้อย่างไร</div>
+  <ol>
+    <li>ให้เลขเวอร์ชันอยู่ที่เดียวคือหัวของ Changelog ที่อื่นเขียนว่า "ดูเวอร์ชันที่ Changelog"</li>
+    <li>ให้ตัวอย่างสีในคู่มือผูกตัวแปรจริงแทนการพิมพ์ hex ค่าจะเปลี่ยนตามเอง</li>
+    <li>เพิ่มบทของ component ใหม่ใน Usage Guidelines และ Anatomy ตามขั้น Publish ที่ Governance กำหนดไว้</li>
+    <li>ออกรอบแก้นี้เป็น v4.0.0 เพราะมีการเปลี่ยนชื่อและรวม property ซึ่งตรงกับกติกา MAJOR ของไฟล์</li>
+  </ol>
+  <div class="done"><b>เสร็จเมื่อ</b> เลขเวอร์ชัน จำนวน icon และค่าสีในหน้า Docs ตรงกับหน้า Components ทุกจุด</div>
+</section>
+
+<section class="finding p2" id="finding-10">
+  <div class="f-head"><div class="f-num">10</div><h3>โครงสร้างและชื่อของ component</h3></div>
+  <div class="f-where">ดูในไฟล์:
+    <a href="https://www.figma.com/design/ot7blhADJw5X00gciy0N4a/MOF-HR?node-id=250-140">Button/xl</a>
+    <a href="https://www.figma.com/design/ot7blhADJw5X00gciy0N4a/MOF-HR?node-id=279-217">Table/Cell</a>
+    <a href="https://www.figma.com/design/ot7blhADJw5X00gciy0N4a/MOF-HR?node-id=251-51">Alert</a>
+    <a href="https://www.figma.com/design/ot7blhADJw5X00gciy0N4a/MOF-HR?node-id=670-2637">Timeline Entry</a>
+  </div>
+  <div class="lbl">พบอะไร</div>
+  <ul>
+    <li><b>Button แยกเป็น 5 ชุดตามขนาด</b> (xl, lg, default, sm, xs ชุดละ 29 variant) ขัดกับกติกาในหน้า Naming convention ที่ให้ property ตรงกับ prop ในโค้ด และ Avatar กับ Progress ใช้ <code>size</code> เป็น property อยู่แล้ว</li>
+    <li><b>คำว่า default มีสองความหมาย</b> <code>Button/default</code> คือขนาด ส่วน <code>variant=default</code> คือสี</li>
+    <li><b>Text style ของปุ่มมี 4 ตัว</b> (Giant, Large, Medium, Small) แต่ปุ่มมี 5 ขนาด และชื่อไม่ตรงกัน</li>
+    <li><b>ระยะห่างใน component ยังเป็นค่าที่พิมพ์เอง</b> padding 365 จาก 1,075 จุด (34%) และ gap 104 จาก 355 จุด (29%) เช่น Checkbox, Radio, Switch, Tabs/Trigger, Navigation Menu/Link, Data Table, Filter Chip, Segmented Control บางค่าอยู่นอก scale (1, 3, 5, 6, 7, 10)</li>
+    <li><b>Table/Cell สูงไม่เท่ากัน</b> header 40 · text 42 · badge 44 · avatar และ checkbox 48</li>
+    <li><b>Alert ใช้ตัวอักษรเป็น icon</b> (text layer ชื่อ <code>glyph</code> มีค่า "ⓘ") ไม่ได้ใช้ Icon จาก Library</li>
+    <li><b>ชื่อ layer ใน component ใหม่</b> สั้นเกินไปหรือเป็นชื่อเริ่มต้น เช่น <code>h</code>, <code>t</code>, <code>b</code>, <code>Ellipse</code>, <code>Rectangle</code></li>
+    <li><b>ไม่มีคำอธิบาย</b> 9 ตัว: Checkbox, Radio Group/Item, Switch, Pagination/Item, Pagination, Stat Card, Bottom Nav, Bottom Nav/Item, Segmented Control/Item</li>
+  </ul>
+  <div class="lbl">ทำไมเป็นปัญหา</div>
+  <p>ในโค้ดปุ่มคือ component เดียวที่มี prop <code>size</code> ถ้าใน Figma เป็น 5 ชุด การเปลี่ยนขนาดปุ่มบนจอต้อง swap ทั้ง instance และการแก้ปุ่มหนึ่งครั้งต้องทำ 5 รอบ ส่วนแถวตารางที่สูงไม่เท่ากันทำให้ตารางกระโดดเมื่อชนิดของ cell เปลี่ยน</p>
+  <div class="lbl">แก้อย่างไร</div>
+  <ol>
+    <li>รวม Button เป็นชุดเดียว มี property <code>size</code> (xs, sm, md, lg, xl) และใช้ md แทนคำว่า default เพื่อไม่ให้ซ้ำกับ <code>variant=default</code></li>
+    <li>ตั้งชื่อ text style ของปุ่มตามขนาดปุ่ม เช่น Button/xl, Button/lg, Button/md, Button/sm</li>
+    <li>ผูก padding และ gap ที่เหลือกับ <code>spacing/*</code> ค่านอก scale ให้ปัดเข้าค่าที่มี</li>
+    <li>กำหนดความสูงแถวของ Table/Cell ค่าเดียวทุกชนิด</li>
+    <li>เปลี่ยน icon ของ Alert เป็น instance จาก Icon เปลี่ยนชื่อ layer ตามหน้าที่ และเติมคำอธิบายให้ครบ</li>
+  </ol>
+  <div class="done"><b>เสร็จเมื่อ</b> Button เหลือชุดเดียว และ padding กับ gap ใน component ผูก token เกิน 90%</div>
+</section>
+
+<section class="finding p2" id="finding-11">
+  <div class="f-head"><div class="f-num">11</div><h3>ความเรียบร้อยของไฟล์</h3></div>
+  <div class="f-where">ดูในไฟล์:
+    <a href="https://www.figma.com/design/ot7blhADJw5X00gciy0N4a/MOF-HR?node-id=611-457">หน้า Docs ส่วนที่เป็นจอ SANHA</a>
+    <a href="https://www.figma.com/design/ot7blhADJw5X00gciy0N4a/MOF-HR?node-id=437-2708">frame Main</a>
+  </div>
+  <div class="lbl">พบอะไร</div>
+  <ul>
+    <li><b>หน้า Docs</b> นอกจากคู่มือ 14 ส่วน ยังมีจอ SANHA 20 frame (10 จอ 2 ชุด) frame "Components · Sanha" กลุ่ม <code>Group 1</code> กว้าง 28,920px และข้อความโน้ตสรุปประชุม</li>
+    <li><b>หน้า Sandbox</b> มีจอ SANHA ชุดเดียวกันอีก 20 frame กับ <code>Group 1</code> อีกชุด ชื่อ frame ไม่ได้ขึ้นต้นด้วยเลขคำขอตามกติกาที่หน้า Sandbox เขียนไว้</li>
+    <li><b>หน้า Screens</b> งานสำรวจเก่ายังปนกับจอปัจจุบัน: Phase 1, Phase 2, ผังองค์กร Version 2, Wireframes, Design Directions, Typography Directions</li>
+    <li><b>ของหลง</b> <code>Rectangle 1</code> กับ <code>Rectangle 2</code> อยู่นอก section และ frame ชื่อ <code>Main</code> ใน Journey 01 ไม่ตามรูปแบบ <code>J01-n · ชื่อ</code></li>
+    <li><b>รหัสหน้าจอมี 4 แบบ</b> M1A-01, J01-1, W17 และ HRM-01 และคำว่า "Journey 01–03" ใช้ซ้ำสองชุด (Flow กับ HRM)</li>
+    <li><b>มือถือออกแบบที่ 390px ขนาดเดียว</b> ยังไม่ได้ลองที่ 360px</li>
+  </ul>
+  <div class="lbl">ทำไมเป็นปัญหา</div>
+  <p>คนที่เปิดไฟล์ครั้งแรกแยกไม่ออกว่าจอไหนคือของล่าสุด และของที่ซ้ำกันหลายชุดจะถูกแก้ไม่ครบทุกชุด</p>
+  <div class="lbl">แก้อย่างไร</div>
+  <ol>
+    <li>ให้หน้า Docs เหลือเฉพาะคู่มือ ย้ายจอ SANHA ไปรวมไว้ที่เดียว และลบชุดที่ซ้ำ</li>
+    <li>สร้างหน้า Archive แล้วย้ายงานสำรวจเก่าออกจากหน้า Screens</li>
+    <li>เลือกรหัสหน้าจอแบบเดียว แล้วเขียนไว้ในหน้า Naming convention</li>
+    <li>ย่อจอมือถือเป็น 360px ดูว่ามีอะไรล้นหรือถูกตัด</li>
+  </ol>
+  <div class="done"><b>เสร็จเมื่อ</b> หน้า Screens มีเฉพาะจอปัจจุบัน หน้า Docs มีเฉพาะคู่มือ และไม่มีจอชุดเดียวกันซ้ำสองที่</div>
+</section>
+
+<section class="finding p2" id="finding-12">
+  <div class="f-head"><div class="f-num">12</div><h3>ข้อความบนหน้าจอ</h3></div>
+  <div class="f-where">ดูในไฟล์:
+    <a href="https://www.figma.com/design/ot7blhADJw5X00gciy0N4a/MOF-HR?node-id=438-2844">J02-2</a>
+    <a href="https://www.figma.com/design/ot7blhADJw5X00gciy0N4a/MOF-HR?node-id=437-2279">J01-3</a>
+    <a href="https://www.figma.com/design/ot7blhADJw5X00gciy0N4a/MOF-HR?node-id=274-216">M1A-03</a>
+  </div>
+  <div class="lbl">พบอะไร <span class="src">จากภาพ</span></div>
+  <ul>
+    <li><b>หัวข้อภาษาอังกฤษบนจอภาษาไทย</b> "Personnel Knowledge Graph", "Career History Ledger", "(Cross-Department Data)" ใน J02-2 และ "Export PDF / Excel" ใน J01-3</li>
+    <li><b>รหัสภายในอยู่บนปุ่ม</b> "ส่ง 3 ตำแหน่งไปสรรหา → Journey 03", "ดูผลการปฏิบัติงานประกอบ (W2)", "บันทึกและสร้าง Profile กลาง (W7)"</li>
+    <li><b>ศัพท์ระบบ</b> M1A-03 ยังมีคำว่า "HR Platform" และ "SEIS" ซึ่ง Heuristic Evaluation ข้อ 2 ของไฟล์บันทึกไว้แล้วว่าเจ้าของประวัติอาจไม่รู้จัก สถานะยังเปิด</li>
+  </ul>
+  <div class="lbl">ทำไมเป็นปัญหา</div>
+  <p>หน้า Information Architecture ของไฟล์เขียนหลักไว้ว่าให้ตั้งชื่อตามคำที่ผู้ใช้ใช้ รหัสอย่าง W2 หรือ Journey 03 มีความหมายกับทีมออกแบบเท่านั้น ผู้ใช้จริงจะไม่รู้ว่าหมายถึงอะไร</p>
+  <div class="lbl">แก้อย่างไร</div>
+  <ol>
+    <li>เปลี่ยนหัวข้อเป็นภาษาไทยที่ผู้ใช้ใช้ เช่น "ประวัติการรับราชการ" แทน "Career History Ledger"</li>
+    <li>ย้ายรหัส W และ Journey ไปไว้ในชื่อ frame หรือ annotation ไม่ให้อยู่ในข้อความบนปุ่ม</li>
+    <li>ปิด Heuristic Evaluation ข้อ 2 ตามที่เสนอไว้เอง</li>
+  </ol>
+  <div class="done"><b>เสร็จเมื่อ</b> ไม่มีรหัส W หรือ Journey ในข้อความที่ผู้ใช้เห็น และหัวข้อบนจอเป็นภาษาไทยทั้งหมด</div>
+</section>
+
+<h2 id="order">ลำดับการแก้ที่แนะนำ</h2>
+<div class="card">
+  <ol class="steps">
+    <li><b>เก็บ 6 เรื่องที่แก้ได้ทันที</b><br>ไม่ต้องรอใคร ดูรายการที่หัวข้อ "แก้ได้ทันที"</li>
+    <li><b>สรุปตัวเลขขนาดตัวอักษรและความสูง</b><br>ตารางในข้อ 1 และ 2 เป็นข้อเสนอ คุยให้ได้ข้อสรุปก่อนลงมือ เพราะทุกขั้นหลังจากนี้อิงตัวเลขชุดนี้</li>
+    <li><b>ผูก text style และ spacing token ให้จอ 5 ชุด (ข้อ 4)</b><br>ต้องทำก่อนขั้นถัดไป ไม่เช่นนั้นจอเหล่านี้จะไม่เปลี่ยนตาม</li>
+    <li><b>เปลี่ยนค่าตัวแปรและความสูงของ component (ข้อ 1, 2)</b><br>แล้วเปิดดูทุกจอ หาข้อความที่ล้นหรือถูกตัด</li>
+    <li><b>แก้ Input, Select และ Button (ข้อ 3, 5)</b></li>
+    <li><b>ปรับ semantic token (ข้อ 7)</b></li>
+    <li><b>เพิ่ม component ที่ขาด เริ่มจาก Date Picker (ข้อ 6)</b></li>
+    <li><b>อัปเดตเอกสาร ออก v4.0.0 แล้วเก็บไฟล์ (ข้อ 9–12)</b></li>
+  </ol>
+</div>
+
+<h2 id="checklist">เช็กลิสต์ติดตามงาน</h2>
+<div class="card">
+  <p class="note">ติ๊กเพื่อจดว่าทำถึงไหนแล้ว ข้อมูลเก็บในเบราว์เซอร์ของเครื่องนี้เท่านั้น คนอื่นที่เปิดหน้านี้จะไม่เห็น <span id="todo-count">ทำแล้ว 0 จาก 16 ข้อ</span></p>
+  <ul class="todo">
+    <li><input type="checkbox" id="q-icon"><label for="q-icon">Reset สี icon ของ 3 ปุ่ม (ข้อ 8)</label></li>
+    <li><input type="checkbox" id="q-hover"><label for="q-hover">ผูกสี <code>Value</code> ใหม่ใน <code>state=hover</code> ของ Input และ Select</label></li>
+    <li><input type="checkbox" id="q-version"><label for="q-version">แก้เลขเวอร์ชัน 3 ที่ และจำนวน icon เป็น 74</label></li>
+    <li><input type="checkbox" id="q-xl"><label for="q-xl">เปลี่ยน Button/lg 5 ปุ่มบนจอมือถือเป็น Button/xl</label></li>
+    <li><input type="checkbox" id="q-stray"><label for="q-stray">ลบ Rectangle 1, 2 และตั้งชื่อ frame Main ใหม่</label></li>
+    <li><input type="checkbox" id="q-note"><label for="q-note">ย้ายโน้ตสรุปประชุมออกจากหน้า Docs</label></li>
+    <li><input type="checkbox" id="m-decide"><label for="m-decide">ได้ข้อสรุปตัวเลขขนาดตัวอักษรและความสูง</label></li>
+    <li><input type="checkbox" id="m-bind"><label for="m-bind">ผูก text style และ spacing token ให้ Journey 01–03, HRD, HRM (ข้อ 4)</label></li>
+    <li><input type="checkbox" id="m-type"><label for="m-type">เปลี่ยนค่า <code>text/*</code> และ <code>leading/*</code> แล้วไล่ดูจอที่ล้น (ข้อ 1)</label></li>
+    <li><input type="checkbox" id="m-size"><label for="m-size">เพิ่ม <code>size</code> ให้ control และปรับความสูง (ข้อ 2)</label></li>
+    <li><input type="checkbox" id="m-input"><label for="m-input">Input และ Select: filled, read-only, required, disabled (ข้อ 3)</label></li>
+    <li><input type="checkbox" id="m-button"><label for="m-button">Button: ลด variant เพิ่ม ghost และ loading แก้สี hover (ข้อ 5)</label></li>
+    <li><input type="checkbox" id="m-token"><label for="m-token">ปรับ semantic token (ข้อ 7)</label></li>
+    <li><input type="checkbox" id="m-new"><label for="m-new">Date Picker และ component ที่ขาด (ข้อ 6)</label></li>
+    <li><input type="checkbox" id="m-docs"><label for="m-docs">อัปเดต Docs และ Changelog รวม Button เป็นชุดเดียว (ข้อ 9, 10)</label></li>
+    <li><input type="checkbox" id="m-tidy"><label for="m-tidy">จัดหน้า Screens, Docs, Sandbox และแก้ข้อความบนจอ (ข้อ 11, 12)</label></li>
+  </ul>
+</div>
+
+<h2 id="limits">ข้อจำกัดของการตรวจและแหล่งอ้างอิง</h2>
+<div class="card">
+  <div class="lbl" style="margin-top:0">สิ่งที่ยังไม่ได้ตรวจ หรือยังไม่แน่ใจ</div>
+  <ul>
+    <li>ดูภาพจริง 35 ภาพ เป็นหน้าจอ 15 จาก 51 จอ (M1A 8 จอ, Journey 01–03 7 จอ) จอชุด HRD และ HRM ดูแค่ส่วนหัวกับผัง journey ตัวเลขของสองชุดนี้มาจากค่าในไฟล์</li>
+    <li>จอมือถือของ Journey 02–03 ประกอบมือ จึงวัดความสูงของช่องกรอกบนจอเหล่านั้นไม่ได้</li>
+    <li>ไม่ได้ตรวจ prototype (การเชื่อมหน้าและ animation) และไม่ได้ตรวจงานสำรวจเก่าในหน้า Screens</li>
+    <li>Contrast คำนวณจากสีตัวอักษรเทียบกับพื้นทึบที่อยู่ข้างหลัง ข้อความบนรูปภาพหรือ gradient ไม่ได้ตรวจ</li>
+    <li>ยังไม่ทราบสาเหตุที่ <code>state=hover</code> ของ Input ออกเป็นสีดำ ทราบแค่ค่าที่อ่านได้</li>
+    <li>ค่าของ shadcn อ้างจากสำเนาซอร์สที่ค้นเจอ เวอร์ชันล่าสุดอาจต่างเล็กน้อย และพฤติกรรมซูมของ iOS อ้างจากบทความของนักพัฒนา ไม่ใช่เอกสารของ Apple</li>
+    <li>ตัวเลขที่เสนอในข้อ 1 และ 2 ควรยืนยันอีกครั้งในรอบ usability test ที่วางแผนไว้ในหน้า Docs</li>
+  </ul>
+  <div class="lbl">แหล่งอ้างอิง</div>
+  <ul>
+    <li><a href="https://www.w3.org/WAI/WCAG22/Understanding/target-size-minimum.html">WCAG 2.2 ข้อ 2.5.8 Target Size (Minimum)</a> เป้ากดขั้นต่ำ 24×24px ระดับ AA</li>
+    <li><a href="https://www.w3.org/WAI/WCAG22/Understanding/contrast-minimum.html">WCAG 2.2 ข้อ 1.4.3 Contrast (Minimum)</a> ข้อความ 4.5:1 และข้อยกเว้นของ component ที่ใช้งานไม่ได้</li>
+    <li><a href="https://www.w3.org/WAI/WCAG22/Understanding/non-text-contrast.html">WCAG 2.2 ข้อ 1.4.11 Non-text Contrast</a> ขอบและ icon 3:1</li>
+    <li><a href="https://developer.apple.com/design/human-interface-guidelines/typography">Apple Human Interface Guidelines: Typography</a> ขนาดค่าเริ่มต้นและขนาดต่ำสุดของแต่ละแพลตฟอร์ม</li>
+    <li><a href="https://css-tricks.com/?p=339455">CSS-Tricks: ตัวอักษร 16px ขึ้นไปกันการซูมฟอร์มบน iOS</a></li>
+    <li><a href="https://www.smashingmagazine.com/2024/07/getting-bottom-minimum-wcag-conformant-interactive-element-size/">Smashing Magazine: ขนาดขั้นต่ำของเป้ากดตาม WCAG</a> อธิบายข้อยกเว้นของเกณฑ์ 24px</li>
+    <li><a href="https://ui.shadcn.com/docs/components/button">shadcn/ui: Button</a> ระบบที่ไฟล์นี้ตั้งชื่อตาม</li>
+  </ul>
+</div>
+
+<footer>ตรวจเมื่อ 10 ธ.ค. 2569 จากไฟล์ Figma MOF-HR เวอร์ชัน v3.3.0 · ไม่ได้แก้ไขอะไรในไฟล์ Figma</footer>
+</div>
+
+<script>
+(function(){
+  var KEY='ds-review-2026-12-10-todo';
+  var boxes=[].slice.call(document.querySelectorAll('.todo input[type=checkbox]'));
+  var out=document.getElementById('todo-count');
+  var state={};
+  try{ state=JSON.parse(localStorage.getItem(KEY)||'{}')||{}; }catch(e){ state={}; }
+  function paint(){
+    var n=boxes.filter(function(b){return b.checked;}).length;
+    out.textContent='ทำแล้ว '+n+' จาก '+boxes.length+' ข้อ';
+  }
+  boxes.forEach(function(b){
+    if(state[b.id]) b.checked=true;
+    b.addEventListener('change',function(){
+      state[b.id]=b.checked;
+      try{ localStorage.setItem(KEY,JSON.stringify(state)); }catch(e){}
+      paint();
+    });
+  });
+  paint();
+})();
+</script>
+</body>
+</html>

@@ -1,7 +1,7 @@
 import { Injectable } from "@nestjs/common"
 import {
   type ChannelKey, type DashboardDto, EXAM_STEPS, type HoldRef, type MatchCandidateDto, type MatchDto, type MatchPersonDto, type NominateInput, type NominationDto, type NominationStatus, OTHER_DEPTS, type PersonDto,
-  type PositionDto, ROLES, type RecruitActivityDto, type RecruitOverviewDto, type RoleKey, TALENT_ROLES, type TalentHitDto, type TalentScope, type TalentSearchDto, type VacancyRowDto, holdKind, holdLabel,
+  type PositionDto, ROLES, type RecruitActivityDto, type RecruitOverviewDto, type RoleKey, TALENT_ROLES, type TalentHitDto, type TalentScope, type TalentSearchDto, type VacancyRowDto, holdKind, holdLabel, postBlock,
 } from "@mofhr/contracts"
 import { beYear, iso, toDate, today } from "../../shared/dates"
 import { DomainError, notFound } from "../../shared/http/domain-error"
@@ -65,26 +65,31 @@ export class InsightService {
         const k = cases.cases.find((c) => c.no === v.caseNo)
         const e = exams.exams.find((x) => x.no === v.caseNo)
         const s = special.holds.find((h) => h.no === v.caseNo)
-        const detail = kind === "case" ? (k ? `${k.stageName} · รอ ${k.waitingFor.join(" · ")}` : "") : kind === "exam" ? (e?.statusLabel ?? "") : (s?.detail ?? "")
+        // a case says what is to be done now and by whom, not which box it stands on
+        const detail = kind === "case" ? (k ? `รอ ${k.waitingFor.join(" · ")}: ${k.nextTask ?? k.stageName}` : "") : kind === "exam" ? (e?.statusLabel ?? "") : (s?.detail ?? "")
         const progress =
           kind === "case" ? (k ? { at: k.stageAt, of: k.stageCount, label: k.stageName } : null)
           : kind === "exam" ? (e ? { at: Math.min(e.step + 1, EXAM_STEPS.length), of: EXAM_STEPS.length, label: EXAM_STEPS[Math.min(e.step, EXAM_STEPS.length - 1)]! } : null)
           : (s?.progress ?? null)
-        return { position: v, channel: kind === "case" ? "list" : kind, ref: { kind, no: v.caseNo }, detail, progress, ...counts }
+        return { position: v, channel: kind === "case" ? "list" : kind, ref: { kind, no: v.caseNo }, detail, progress, blocked: null, ...counts }
       }
+      // closed to recruitment for now (no budget, or the post is being changed): nothing can be started on it
+      const closed = postBlock(v)
+      if (closed) return { position: v, channel: null, ref: null, detail: closed, progress: null, blocked: closed, ...counts }
       if (live) {
         const consent = live.status === "consent"
         const where = consent ? `รอความยินยอมจาก${live.deptName}` : "ต้นสังกัดยินยอมแล้ว รอนำเข้า"
         // the three steps of a nomination: consent asked, consent given, imported
-        return { position: v, channel: live.deptKey === ops ? "select" : "transfer", ref: { kind: "match", no: v.no }, detail: `${live.personName} · ${where}`, progress: { at: consent ? 1 : 2, of: 3, label: consent ? "ขอความยินยอมจากต้นสังกัด" : "ต้นสังกัดยินยอมแล้ว รอนำเข้า" }, ...counts }
+        return { position: v, channel: live.deptKey === ops ? "select" : "transfer", ref: { kind: "match", no: v.no }, detail: `${live.personName} · ${where}`, progress: { at: consent ? 1 : 2, of: 3, label: consent ? "ขอความยินยอมจากต้นสังกัด" : "ต้นสังกัดยินยอมแล้ว รอนำเข้า" }, blocked: null, ...counts }
       }
-      return { position: v, channel: null, ref: null, detail: "ยังไม่เริ่มสรรหา", progress: null, ...counts }
+      return { position: v, channel: null, ref: null, detail: "ยังไม่เริ่มสรรหา", progress: null, blocked: null, ...counts }
     })
 
     const openCases = cases.cases.filter((c) => c.status === "open")
     const openExams = exams.exams.filter((e) => e.status === "open")
     const liveOut = nominations.filter((n) => LIVE.includes(n.status as NominationStatus) && n.deptKey !== ops)
-    const idle = vacancies.filter((x) => !x.channel)
+    const closed = vacancies.filter((x) => x.blocked)
+    const idle = vacancies.filter((x) => !x.channel && !x.blocked)
     const title = (no: string) => positions.find((p) => p.no === no)?.fullTitle ?? `เลขที่ ${no}`
     const activity: RecruitActivityDto[] = [
       ...cases.events.map((e) => ({ at: e.at, channel: "list" as const, title: `${e.no} · ${e.title}`, text: e.text, flow: true, ref: { kind: "case", no: e.no } as HoldRef })),
@@ -102,8 +107,8 @@ export class InsightService {
     return {
       asOf: today(),
       totals: {
-        vacant: vacancies.length, units: new Set(vacancies.map((x) => x.position.unitId)).size, recruiting: vacancies.length - idle.length,
-        channelsInUse: new Set(vacancies.flatMap((x) => (x.channel ? [x.channel] : []))).size, idle: idle.length,
+        vacant: vacancies.length, units: new Set(vacancies.map((x) => x.position.unitId)).size, recruiting: vacancies.length - idle.length - closed.length,
+        channelsInUse: new Set(vacancies.flatMap((x) => (x.channel ? [x.channel] : []))).size, idle: idle.length, blocked: closed.length,
         appointed: people.filter((p) => p.viaCaseNo && p.status !== STATUS.left).length + nominations.filter((n) => n.status === "imported").length,
       },
       channels: [
@@ -122,11 +127,12 @@ export class InsightService {
     const positions = chart.units.flatMap((u) => u.positions)
     const active = people.filter((p) => p.status !== STATUS.left)
     const horizon = beYear(today()) + 2
-    const retiring = active.filter((p) => p.bornBe + 60 <= horizon).map((p) => ({ id: p.id, name: p.name, title: positions.find((x) => x.occupant?.id === p.id)?.fullTitle ?? "—", yearBe: p.bornBe + 60 }))
+    // the year a person leaves is the fiscal year their 60th year is complete in (contracts retireDate), not simply birth + 60
+    const retiring = active.filter((p) => beYear(p.retireAt) <= horizon).map((p) => ({ id: p.id, name: p.name, title: positions.find((x) => x.occupant?.id === p.id)?.fullTitle ?? "—", yearBe: beYear(p.retireAt), retireAt: p.retireAt }))
     return {
       people: active.length, vacant: chart.totals.vacant, openCases: cases.filter((c) => c.status === "open").length,
-      retiringWithinBe: horizon, retiring: retiring.sort((a, b) => a.yearBe - b.yearBe),
-      byUnit: chart.units.filter((u) => u.parentId === "u0").map((u) => ({ unitName: u.name, filled: u.filled, vacant: u.vacant })),
+      retiringWithinBe: horizon, retiring: retiring.sort((a, b) => a.retireAt.localeCompare(b.retireAt) || a.name.localeCompare(b.name, "th")),
+      byUnit: chart.units.filter((u) => u.parentId && !chart.units.find((x) => x.id === u.parentId)?.parentId).map((u) => ({ unitName: u.name, filled: u.filled, vacant: u.vacant })),
       cases: cases.filter((c) => c.status === "open"), mock: true,
     }
   }
@@ -281,7 +287,7 @@ export class InsightService {
     const ctx = await this.context(n.positionNo, role)
     if (!ctx.at || ctx.at.v.no !== n.positionNo) throw new DomainError("post_filled", 409, "ตำแหน่งนี้ไม่ว่างแล้ว")
     const v = ctx.at.v
-    if (v.caseNo) throw new DomainError("post_blocked", 409, blockedReason(v, undefined)!)
+    if (v.caseNo || postBlock(v)) throw new DomainError("post_blocked", 409, blockedReason(v, undefined)!)
     const c = ctx.at.r.candidates.find((x) => x.key === n.personKey)
     if (!c) throw new DomainError("not_a_candidate", 409, `${n.personName} ไม่อยู่ในผู้เข้าเกณฑ์ของตำแหน่งนี้แล้ว`)
     const day = today()
@@ -325,7 +331,7 @@ export class InsightService {
   private async context(positionNo: string | undefined, role: RoleKey): Promise<MatchContext> {
     const [positions, people, nominations] = await Promise.all([this.org.positions(), this.profile.list(), this.repo.nominations()])
     const { ranked, crossDept } = rankVacancies(positions, people, nominations, role)
-    const free = (v: PositionDto) => !v.caseNo && !liveFor(nominations, v.no)
+    const free = (v: PositionDto) => !v.caseNo && !postBlock(v) && !liveFor(nominations, v.no)
     const at = ranked.find((x) => x.v.no === positionNo) ?? ranked.find((x) => free(x.v)) ?? ranked[0]
     return { positions, nominations, crossDept, ranked, at }
   }
@@ -356,6 +362,8 @@ function seatOf(p: PositionDto): Seat {
 /** Why no one can be put forward for this post now, or null. */
 function blockedReason(v: PositionDto, live: NominationRow | undefined): string | null {
   if (v.caseNo) return `ตำแหน่งนี้มี${holdLabel(v.caseNo)} เปิดอยู่ หนึ่งตำแหน่งดำเนินการได้ทีละช่องทาง`
+  const closed = postBlock(v)
+  if (closed) return `ตำแหน่งนี้ยังสรรหาไม่ได้: ${closed}`
   if (live) return `อยู่ระหว่างนำเข้า ${live.personName} (${live.status === "consent" ? "รอความยินยอมจากต้นสังกัด" : "ต้นสังกัดยินยอมแล้ว รอนำเข้า"})`
   return null
 }
@@ -393,7 +401,7 @@ function matchPool(positions: PositionDto[], people: PersonDto[], crossDept: boo
     return [{
       key: person.id, personId: person.id, name: person.name, avatarUrl: person.avatarUrl, title: pos.title, level: pos.level, fullTitle: pos.fullTitle,
       unitId: pos.unitId, unitName: pos.unitName, deptKey: ops.key, deptName: ops.name, inOrg: true, skills: person.skills, education: person.education,
-      years: Math.max(0, nowBe - beYear(person.startedAt)), bornBe: person.bornBe, retireBe: person.bornBe + 60, onProbation: person.status === STATUS.probation, vacantInUnit: vacant.get(pos.unitId) ?? 0,
+      years: Math.max(0, nowBe - beYear(person.startedAt)), bornBe: person.bornBe, retireBe: beYear(person.retireAt), onProbation: person.status === STATUS.probation, vacantInUnit: vacant.get(pos.unitId) ?? 0,
     }]
   })
   if (!crossDept) return own

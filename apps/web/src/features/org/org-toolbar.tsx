@@ -8,6 +8,7 @@ import { ChevronRight, ChevronsDownUp, ChevronsUpDown, Crosshair, Home, Info, Ma
 import { useState } from "react"
 import { cn } from "@/shared/lib/cn"
 import { LEVEL_ACCENTS } from "./org-cards"
+import { VACANCY_TONE } from "./vacancy"
 import type { Orientation } from "./org-layout"
 
 const TOOL = "hover:bg-surface-muted text-ink-2 focus-visible:ring-primary inline-flex h-8 min-w-8 items-center justify-center gap-1.5 rounded-control px-2 text-[13px] font-semibold focus-visible:ring-2 focus-visible:outline-none"
@@ -130,6 +131,17 @@ export function OrgToolbar(props: {
                 ))}
               </span>
               แถบสีบนการ์ด แทนระดับของหน่วยงาน
+            </li>
+            <li className="border-line mt-1 flex flex-col gap-1.5 border-t pt-2">
+              <span className="font-semibold">สถานะของตำแหน่งว่าง (ตัวเลขบนการ์ด)</span>
+              {(["ready", "recruiting", "blocked"] as const).map((k) => (
+                <span key={k} className="flex items-start gap-2">
+                  <span aria-hidden className={cn("mt-1 size-2 shrink-0 rounded-full", VACANCY_TONE[k].dot)} />
+                  <span>
+                    <b className="font-semibold">{VACANCY_TONE[k].label}</b> · {VACANCY_TONE[k].hint}
+                  </span>
+                </span>
+              ))}
             </li>
           </ul>
         </div>

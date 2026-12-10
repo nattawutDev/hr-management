@@ -2,7 +2,10 @@
 # Installs, build output and secrets stay out; each image installs and builds for itself.
 **/node_modules
 **/.next
+**/.next-check
 **/dist
+# The dev API's own build (apps/api/.dist-dev, see CLAUDE.md): a workstation artefact, never part of an image.
+**/.dist-dev
 **/.turbo
 **/coverage
 **/src/generated

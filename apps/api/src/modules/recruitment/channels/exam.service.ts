@@ -1,7 +1,7 @@
 import { Injectable } from "@nestjs/common"
 import {
   type ExamAction, type ExamDetailDto, type ExamDraftDto, type ExamFields, type ExamFormDto, type ExamInput, type ExamListDto, type ExamStatus, type ExamSummaryDto, type PersonRef,
-  type PositionDto, type RoleKey, examProblems, holdLabel,
+  type PositionDto, type RoleKey, examProblems, holdLabel, postBlock,
 } from "@mofhr/contracts"
 import { addDays, iso, toDate, today } from "../../../shared/dates"
 import { DomainError, notFound } from "../../../shared/http/domain-error"
@@ -61,7 +61,7 @@ export class ExamService {
     return {
       posts: positions.filter((p) => !p.occupant).map((p) => {
         const line = lineExam(p.title)
-        return { position: p, blocked: p.caseNo ? `มี${holdLabel(p.caseNo)} เปิดอยู่ หนึ่งตำแหน่งดำเนินการได้ทีละช่องทาง` : null, degrees: line.options, salary: "ตามอัตราแรกบรรจุที่ ก.พ. กำหนด", quals: line.quals }
+        return { position: p, blocked: p.caseNo ? `มี${holdLabel(p.caseNo)} เปิดอยู่ หนึ่งตำแหน่งดำเนินการได้ทีละช่องทาง` : postBlock(p), degrees: line.options, salary: "ตามอัตราแรกบรรจุที่ ก.พ. กำหนด", quals: line.quals }
       }),
       draft: draft && draft.kind === "exam" && draft.status === "draft" && MAY_MANAGE.includes(role) ? draftOf(draft, positions) : null,
       today: today(), canManage: MAY_MANAGE.includes(role),
@@ -109,6 +109,8 @@ export class ExamService {
       const pos = await this.org.position(fields.positionNo, tx)
       if (pos.occupant) throw new DomainError("position_filled", 409, "ตำแหน่งนี้มีผู้ครองแล้ว")
       if (pos.caseNo) throw new DomainError("post_blocked", 409, `ตำแหน่งนี้มี${holdLabel(pos.caseNo)} เปิดอยู่ หนึ่งตำแหน่งดำเนินการได้ทีละช่องทาง`)
+      const closed = postBlock(pos)
+      if (closed) throw new DomainError("post_blocked", 409, `ตำแหน่งนี้ยังสรรหาไม่ได้: ${closed}`)
       const data: ExamData = {
         degree: fields.degree.trim(), quals: fields.quals.trim(), seats: 1,
         schedule: { applyFrom: fields.applyFrom, applyTo: fields.applyTo, eligibleAt: fields.eligibleAt || null, writtenAt: fields.writtenAt, interviewAt: fields.interviewAt || null, resultAt: fields.resultAt },

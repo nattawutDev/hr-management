@@ -18,6 +18,7 @@ const org_1 = require("../org");
 const profile_1 = require("../profile");
 const flow_1 = require("./flow/flow");
 const machine_1 = require("./flow/machine");
+const task_view_1 = require("./flow/task-view");
 const exam_service_1 = require("./channels/exam.service");
 const opening_repository_1 = require("./channels/opening.repository");
 const special_service_1 = require("./channels/special.service");
@@ -54,7 +55,10 @@ let RecruitmentService = class RecruitmentService {
             cases: cases.flatMap((k) => (post(k) ? [summary(k, post(k))] : [])),
             events: cases.flatMap((k) => {
                 const last = [...k.log].reverse().find((e) => e.by !== "auto");
-                return last && post(k) ? [{ no: k.no, title: post(k).fullTitle, at: last.at, text: flow_1.FLOW.byId.get(last.box).text + (last.choice ? ` → ${last.choice}` : "") }] : [];
+                if (!last || !post(k))
+                    return [];
+                const title = (0, task_view_1.fill)((0, task_view_1.guideOf)(flow_1.FLOW.byId.get(last.box)).title, contextOf(k, post(k)));
+                return [{ no: k.no, title: post(k).fullTitle, at: last.at, text: title + (last.choice ? ` → ${last.choice.replace(/<[^>]+>/g, "")}` : "") }];
             }),
         };
     }
@@ -62,7 +66,11 @@ let RecruitmentService = class RecruitmentService {
         const [cases, positions] = await Promise.all([this.repo.loadAll(), this.org.positions()]);
         return cases.flatMap((k) => k.tokens.map((t) => {
             const s = flow_1.FLOW.byId.get(t);
-            return { caseNo: k.no, positionTitle: positions.find((p) => p.no === k.positionNo).fullTitle, step: { id: s.id, text: s.text, lane: s.lk, laneName: (0, contracts_1.laneName)(s.lk) }, mine: s.lk === role };
+            const position = positions.find((p) => p.no === k.positionNo);
+            return {
+                kind: "recruit", caseNo: k.no, title: (0, task_view_1.fill)((0, task_view_1.guideOf)(s).title, contextOf(k, position)), href: `/recruitment/${k.no}`, screen: `งานสรรหา ${k.no}`,
+                positionTitle: position.fullTitle, step: { id: s.id, text: s.text, lane: s.lk, laneName: (0, contracts_1.laneName)(s.lk) }, mine: s.lk === role,
+            };
         }));
     }
     async detail(no, role) {
@@ -78,14 +86,17 @@ let RecruitmentService = class RecruitmentService {
         return {
             ...summary(k, position),
             stages: flow_1.STAGES.map((s, i) => ({ ...s, state: now.includes(i) ? "now" : i <= reached ? "done" : "todo" })),
-            active: k.tokens.map((t) => stepView(k, t, role)),
+            active: k.tokens.map((t) => stepView(k, t, role, contextOf(k, position))),
             lists: k.lists,
             listIdx: k.listIdx,
             listsSearched: k.log.some((e) => e.box === "A07"),
             candidates: k.cands,
             currentRank: (0, machine_1.current)(k)?.rank ?? null,
             appointee: k.personId ? (people.get(k.personId) ?? null) : null,
-            log: [...k.log].reverse().map((e) => ({ box: e.box, text: flow_1.FLOW.byId.get(e.box).text, by: e.by, byName: (0, contracts_1.laneName)(e.by), at: e.at, choice: e.choice })),
+            log: [...k.log].reverse().map((e) => {
+                const s = flow_1.FLOW.byId.get(e.box);
+                return { box: e.box, text: s.text, title: (0, task_view_1.fill)((0, task_view_1.guideOf)(s).title, contextOf(k, position)), by: e.by, byName: (0, contracts_1.laneName)(e.by), at: e.at, choice: e.choice, data: (0, task_view_1.labelled)(s, e.data) };
+            }),
         };
     }
     /** Open a case for a vacant post. A01 ("the unit has a vacancy") is recorded as done. */
@@ -100,6 +111,9 @@ let RecruitmentService = class RecruitmentService {
             throw new domain_error_1.DomainError("position_filled", 409, "ตำแหน่งนี้มีผู้ครองแล้ว");
         if (pos.caseNo)
             throw new domain_error_1.DomainError("case_exists", 409, `ตำแหน่งนี้มี${(0, contracts_1.holdLabel)(pos.caseNo)} เปิดอยู่แล้ว`);
+        const blocked = (0, contracts_1.postBlock)(pos);
+        if (blocked)
+            throw new domain_error_1.DomainError("post_blocked", 409, `ตำแหน่งนี้ยังสรรหาไม่ได้: ${blocked}`);
         const no = `R${String(await this.repo.nextNumber("recruit_case", tx)).padStart(3, "0")}`;
         // [mock] Lists found in the OCSC system: invented agencies and figures.
         const k = (0, machine_1.newCase)(no, positionNo, at, [
@@ -112,7 +126,7 @@ let RecruitmentService = class RecruitmentService {
         return { no };
     }
     /** Complete one waiting box. Only the lane that owns the box may do it; the system lane is open to all in the demo. */
-    async complete(no, box, choice, role) {
+    async complete(no, box, choice, role, fields) {
         // Read and check before opening the transaction; the conditional write in save() catches a race.
         const k = await this.mustLoad(no);
         const s = flow_1.FLOW.byId.get(box);
@@ -128,7 +142,9 @@ let RecruitmentService = class RecruitmentService {
                 throw new domain_error_1.DomainError("choice_blocked", 409, blocked);
         }
         const before = (0, recruitment_repository_1.snapshot)(k);
-        const effects = (0, machine_1.complete)(flow_1.FLOW, k, box, choice, (0, dates_1.today)());
+        // what the person typed into the step's form is kept with the step, in the case's log
+        const data = fields ? (0, task_view_1.cleanFields)(s, contextOf(k, await this.org.position(k.positionNo)), fields) : null;
+        const effects = (0, machine_1.complete)(flow_1.FLOW, k, box, choice, (0, dates_1.today)(), data);
         // an appointment order names the post; read it before the transaction opens
         const title = effects.some((e) => e.type === "appoint") ? (await this.org.position(k.positionNo)).fullTitle : undefined;
         await this.repo.transaction(async (tx) => {
@@ -161,6 +177,9 @@ let RecruitmentService = class RecruitmentService {
                 await this.org.setOccupant(k.positionNo, id, tx);
                 k.personId = id;
             }
+            else if (e.type === "block") {
+                await this.org.setBlock(k.positionNo, e.note, tx);
+            }
             else if (k.personId) {
                 await this.profile.changeStatus(k.personId, e.status === "active" ? profile_1.STATUS.active : profile_1.STATUS.left, { at: e.at, type: e.ledgerType, text: e.ledgerText }, tx);
                 if (e.vacate)
@@ -180,13 +199,16 @@ let RecruitmentService = class RecruitmentService {
             throw (0, domain_error_1.notFound)("งานสรรหา");
         return k;
     }
-    /** Demo data: two cases already under way, so the system opens mid-story. */
+    /** Demo data: three cases already under way, so the system opens mid-story. */
     async seed(tx) {
         const t = (0, dates_1.today)();
         const a = await this.open("104", (0, dates_1.addDays)(t, -41), tx);
         await this.run(a.no, (k) => k.tokens.includes("B05"), 300, (0, dates_1.addDays)(t, -40), true, tx);
         const b = await this.open("412", (0, dates_1.addDays)(t, -9), tx);
         await this.run(b.no, (k) => k.tokens.includes("A09"), 300, (0, dates_1.addDays)(t, -8), true, tx);
+        // a third one past the appointment order: its three branches wait, and the appointee's e-record has begun (M1A box 02)
+        const c = await this.open("232", (0, dates_1.addDays)(t, -24), tx);
+        await this.run(c.no, (k) => !!k.personId, 300, (0, dates_1.addDays)(t, -23), true, tx);
         // channels (ข) and (ค): one exam taking applications, one selection of an expert, this year's scholars
         await this.exams.seed(tx);
         await this.special.seed(tx);
@@ -212,13 +234,22 @@ function summary(k, position) {
         no: k.no, position, status: k.status, openedAt: k.openedAt, tokens: k.tokens,
         stageName: k.tokens.length ? flow_1.STAGES[(0, flow_1.stageOf)(k.tokens[0])].name : "ปิดแล้ว",
         waitingFor: waiting,
+        nextTask: k.tokens.length ? (0, task_view_1.fill)((0, task_view_1.guideOf)(flow_1.FLOW.byId.get(k.tokens[0])).title, contextOf(k, position)) : null,
         outcome: k.outcome && k.status === "closed" ? { box: k.outcome, text: flow_1.FLOW.byId.get(k.outcome).text } : null,
         candidateCount: k.cands.length,
         stageAt: k.tokens.length ? (0, flow_1.stageOf)(k.tokens[0]) + 1 : flow_1.STAGES.length,
         stageCount: flow_1.STAGES.length,
     };
 }
-function stepView(k, box, role) {
+/** The words a task's sentences are filled in with, from the case as it stands. */
+function contextOf(k, position) {
+    const cur = (0, machine_1.current)(k);
+    return {
+        caseNo: k.no, position: position.fullTitle, no: position.no, unit: position.unitName, agency: k.listIdx !== null ? (k.lists[k.listIdx]?.agency ?? "ส่วนราชการเจ้าของบัญชี") : "ส่วนราชการเจ้าของบัญชี",
+        candidate: cur?.name ?? "ผู้ได้รับการคัดเลือก", rank: cur?.rank ? String(cur.rank) : "–", count: String(k.cands.length || 15), person: k.personId ?? "", today: (0, dates_1.today)(),
+    };
+}
+function stepView(k, box, role, ctx) {
     const s = flow_1.FLOW.byId.get(box);
     const options = (0, machine_1.choicesOf)(flow_1.FLOW, box);
     const system = s.lk === "sys";
@@ -230,8 +261,9 @@ function stepView(k, box, role) {
             return o ? [{ id: o.id, text: o.text, lane: o.lk, laneName: (0, contracts_1.laneName)(o.lk) }] : [];
         }),
         canAct: system || s.lk === role, system,
-        choices: options ? options.map((c) => ({ index: c.index, label: channelLabel(box, c.label) + (c.note ? ` · ${c.note}` : ""), blocked: (0, machine_1.choiceBlocked)(flow_1.FLOW, k, box, c.index) })) : null,
+        choices: options ? options.map((c) => ({ index: c.index, label: channelLabel(box, c.label) + (c.note ? ` · ${c.note}` : ""), blocked: (0, machine_1.choiceBlocked)(flow_1.FLOW, k, box, c.index), next: (0, task_view_1.nextText)(flow_1.FLOW, box, c.index, ctx) })) : null,
         fork: options ? 0 : s.main.length,
+        task: (0, task_view_1.taskOf)(flow_1.FLOW, s, ctx, !!options),
     };
 }
 /** At A06 the SA's branch labels are just "(ก)", "(ข)"…; show the channel's full name instead. */

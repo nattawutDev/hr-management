@@ -18,7 +18,7 @@ export class ApiError extends Error {
 }
 
 /** Call the API from the server as the current role. The browser never talks to the API itself. */
-export async function api<T>(path: string, init?: { method?: "GET" | "POST"; body?: unknown }): Promise<T> {
+export async function api<T>(path: string, init?: { method?: "GET" | "POST" | "PUT"; body?: unknown }): Promise<T> {
   const res = await fetch(`${API_URL}/api/v1${path}`, {
     method: init?.method ?? "GET",
     headers: { [ROLE_HEADER]: await currentRole(), ...(init?.body !== undefined ? { "content-type": "application/json" } : {}) },

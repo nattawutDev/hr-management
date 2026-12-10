@@ -1,25 +1,44 @@
 import type { TaskDto } from "@mofhr/contracts"
-import { ChevronRight } from "lucide-react"
+import { ArrowLeftRight, ChevronRight, ClipboardList, IdCard, type LucideIcon, MonitorSmartphone } from "lucide-react"
 import Link from "next/link"
 import type { ReactNode } from "react"
 import { cn } from "@/shared/lib/cn"
-import { BoxChip, LaneTag } from "@/shared/ui/lane"
+import { LaneTag } from "@/shared/ui/lane"
 import { LinkPending } from "@/shared/ui/link-pending"
 
-/** One waiting step. The whole row opens its case — not just the small link at the end. */
+const KIND: Record<TaskDto["kind"], { icon: LucideIcon; name: string }> = {
+  recruit: { icon: ClipboardList, name: "สรรหาและบรรจุ" },
+  record: { icon: IdCard, name: "ทะเบียนประวัติ" },
+  change: { icon: ArrowLeftRight, name: "โครงสร้างและอัตรากำลัง" },
+}
+
+/**
+ * One waiting task: what to do, what it is about, and the screen it is done on. The whole row opens that screen.
+ * (Until 9 Dec 2026 the row showed the flow's box number and text; the reviewers asked for the task instead.)
+ */
 export function TaskRow({ task: t, muted }: { task: TaskDto; muted?: boolean }) {
+  const k = KIND[t.kind]
   return (
     <li>
-      <Link
-        href={`/recruitment/${t.caseNo}`}
-        className={cn("group hover:bg-selected relative -mx-3 flex flex-wrap items-center gap-x-4 gap-y-1 rounded-control px-3 py-3 transition-colors", muted && "opacity-90")}
-      >
-        <BoxChip id={t.step.id} />
-        <span className="flow-text min-w-[240px] flex-1 font-medium" dangerouslySetInnerHTML={{ __html: t.step.text }} />
-        <span className="text-muted text-[13px]">{t.positionTitle}</span>
-        <LaneTag lane={t.step.lane} name={t.step.laneName} />
-        <span className="text-primary flex items-center gap-0.5 text-[13px] font-semibold whitespace-nowrap">
-          {muted ? "ดูงาน" : "เปิดงาน"} {t.caseNo}
+      <Link href={t.href} className={cn("group hover:bg-selected relative -mx-3 flex items-start gap-3 rounded-control px-3 py-3 transition-colors", muted && "opacity-90")}>
+        <span className="bg-info-bg text-primary mt-0.5 grid size-9 shrink-0 place-items-center rounded-control" data-tip={k.name}>
+          <k.icon className="size-[18px]" aria-hidden />
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className="block text-[14.5px] leading-[1.5] font-semibold">{t.title}</span>
+          <span className="text-muted mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[13px]">
+            <span>{t.positionTitle}</span>
+            <span className="inline-flex items-center gap-1" data-tip="หน้าจอที่ใช้ทำงานนี้">
+              <MonitorSmartphone className="size-3.5" aria-hidden />
+              ทำที่หน้าจอ {t.screen}
+            </span>
+          </span>
+        </span>
+        <span className="mt-1 hidden shrink-0 sm:block">
+          <LaneTag lane={t.step.lane} name={t.step.laneName} />
+        </span>
+        <span className="text-primary mt-1 flex shrink-0 items-center gap-0.5 text-[13px] font-semibold whitespace-nowrap">
+          {muted ? "เปิดดู" : "ไปทำงานนี้"}
           <ChevronRight className="size-4 transition-transform group-hover:translate-x-0.5" aria-hidden />
         </span>
         <LinkPending />
@@ -33,7 +52,7 @@ export function TaskList({ tasks, empty, muted }: { tasks: TaskDto[]; empty: Rea
   return (
     <ul className="divide-line flex flex-col divide-y">
       {tasks.map((t) => (
-        <TaskRow key={`${t.caseNo}-${t.step.id}`} task={t} muted={muted} />
+        <TaskRow key={`${t.kind}-${t.caseNo}-${t.step.id}`} task={t} muted={muted} />
       ))}
     </ul>
   )

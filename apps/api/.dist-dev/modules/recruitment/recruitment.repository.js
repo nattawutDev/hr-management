@@ -73,7 +73,7 @@ let RecruitmentRepository = class RecruitmentRepository {
         }
         const fresh = k.log.slice(before.logged);
         if (fresh.length)
-            await tx.recruitCaseLog.createMany({ data: fresh.map((e, i) => ({ caseNo: k.no, seq: before.logged + i + 1, box: e.box, by: e.by, at: (0, dates_1.toDate)(e.at), choice: e.choice, side: e.side })) });
+            await tx.recruitCaseLog.createMany({ data: fresh.map((e, i) => ({ caseNo: k.no, seq: before.logged + i + 1, box: e.box, by: e.by, at: (0, dates_1.toDate)(e.at), choice: e.choice, side: e.side, ...(e.data ? { data: e.data } : {}) })) });
         return true;
     }
     async clear(tx) {
@@ -103,7 +103,7 @@ function toState(row) {
         no: row.no, positionNo: row.positionNo, status: row.status, outcome: row.outcome, tokens: [...row.tokens],
         lists: row.lists, listIdx: row.listIdx, ptr: row.ptr, personId: row.personId, openedAt: (0, dates_1.iso)(row.openedAt),
         cands: row.candidates.map((c) => ({ no: c.no, name: c.name, status: c.status, score: c.score, rank: c.rank })),
-        log: row.log.map((e) => ({ box: e.box, by: e.by, at: (0, dates_1.iso)(e.at), choice: e.choice, side: e.side })),
+        log: row.log.map((e) => ({ box: e.box, by: e.by, at: (0, dates_1.iso)(e.at), choice: e.choice, side: e.side, data: (e.data ?? null) })),
     };
 }
 //# sourceMappingURL=recruitment.repository.js.map

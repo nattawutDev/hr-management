@@ -1,4 +1,4 @@
-import type { FlowInfoDto, RecruitOverviewDto } from "@mofhr/contracts"
+import type { RecruitOverviewDto } from "@mofhr/contracts"
 import { Plus } from "lucide-react"
 import { ActivityFeed, ChannelCards, HubHero, VacancyTable } from "@/features/recruitment/hub"
 import { HubReport } from "@/features/recruitment/hub-report"
@@ -14,7 +14,7 @@ import { PageHeader } from "@/shared/ui/page-header"
  * recruitment has come; posts are one seat each.
  */
 export default async function RecruitmentHubPage() {
-  const [o, flow, role] = await Promise.all([api<RecruitOverviewDto>("/insight/recruiting"), api<FlowInfoDto>("/recruitment/flow"), currentRole()])
+  const [o, role] = await Promise.all([api<RecruitOverviewDto>("/insight/recruiting"), currentRole()])
   return (
     <>
       <PageHeader
@@ -41,9 +41,8 @@ export default async function RecruitmentHubPage() {
             <h2 className="text-[21px]">ช่องทางการสรรหา</h2>
             <p className="text-muted mt-0.5 text-[14.5px]">เลือกช่องทางเพื่อหาคนเข้าบรรจุในตำแหน่งที่ว่าง</p>
           </div>
-          <p className="text-muted text-xs">ป้ายมุมขวาของการ์ดบอกว่าช่องทางนั้นตรงกับข้อใดใน flow ของ SA</p>
         </div>
-        <ChannelCards channels={o.channels} flow={flow.channels} role={role} />
+        <ChannelCards channels={o.channels} role={role} />
       </section>
 
       <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_390px]">

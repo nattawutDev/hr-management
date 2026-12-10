@@ -439,3 +439,65 @@ tr:target {
 .flow-text b {
   font-weight: 600;
 }
+
+/* A sample sheet of official paper (shared/ui/doc-sample.tsx): warm paper, a soft shadow, a watermark that says it is
+   a sample, and the registry's stamp on paper that came in. Colours come from the tokens. */
+.doc-sheet {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  box-shadow: var(--elev-soft);
+  color: var(--ink);
+}
+.doc-line {
+  border-bottom: 1px dotted var(--line-strong);
+}
+.doc-watermark {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+  font-size: 72px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: var(--primary);
+  opacity: 0.05;
+  rotate: -24deg;
+  user-select: none;
+}
+/* On a phone the stamp sits above the heading, in the flow; from a tablet up it is stamped over the corner. */
+.doc-stamp {
+  display: block;
+  width: fit-content;
+  margin: 0 0 10px auto;
+  max-width: 190px;
+  padding: 4px 9px;
+  border: 1.5px solid var(--danger-dot);
+  border-radius: 4px;
+  color: var(--danger);
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.45;
+  rotate: 2deg;
+  opacity: 0.78;
+  background: color-mix(in oklab, var(--surface) 80%, transparent);
+}
+@media (min-width: 640px) {
+  .doc-stamp {
+    position: absolute;
+    top: 18px;
+    right: 18px;
+    margin: 0;
+    rotate: 4deg;
+  }
+}
+.doc-emblem {
+  display: block;
+  width: 44px;
+  height: 44px;
+  border-radius: 999px;
+  border: 1.5px solid var(--line-strong);
+  background: radial-gradient(closest-side, var(--surface-muted), transparent);
+  flex: none;
+}

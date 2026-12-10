@@ -4,7 +4,8 @@ import type { PageKey } from "@/features/shell/role-views"
 
 // The five ways to fill a vacant post, as the recruitment menu shows them. The split and the words of four of them
 // follow the SANHA guide's menu (คัดสรร, แข่งขัน, คัดเลือกพิเศษ, รับโอน); "คัดเลือกจากบัญชี" is the SA's channel (ก), the
-// only one the SA's flow draws. `sa` is the letter the SA's flow gives the channel at box A06, when it is one of the four.
+// only one the SA's flow draws. Where each comes from is for the team (docs/design-reference.md §8), not for the
+// screen: the reviewers asked on 9 Dec 2569 that no label on a page say "SA".
 export interface ChannelMeta {
   key: ChannelKey
   name: string
@@ -12,15 +13,14 @@ export interface ChannelMeta {
   page: PageKey
   icon: LucideIcon
   blurb: string
-  sa: string | null
 }
 
 export const CHANNELS: ChannelMeta[] = [
-  { key: "select", name: "คัดสรร", href: "/insight/matching", page: "matching", icon: GitCompareArrows, blurb: "คัดจากข้าราชการที่มีอยู่แล้ว ค้นตามสายงาน อายุ เพศ ทักษะ แล้วดูผลจับคู่กับตำแหน่ง", sa: null },
-  { key: "list", name: "คัดเลือกจากบัญชี", href: "/recruitment/cases", page: "recruitment", icon: ListChecks, blurb: "ขอใช้บัญชีผู้สอบแข่งขันได้ของส่วนราชการอื่น เดินทีละขั้นตาม flow ของ SA จนสั่งบรรจุ", sa: "(ก)" },
-  { key: "exam", name: "แข่งขัน", href: "/recruitment/exams", page: "channels", icon: Trophy, blurb: "สร้างตำแหน่งสอบแข่งขัน เปิดรับสมัคร ติดตามผู้สมัคร คะแนน และประกาศผล", sa: "(ข)" },
-  { key: "special", name: "คัดเลือกพิเศษ", href: "/recruitment/special", page: "channels", icon: Award, blurb: "ผู้เชี่ยวชาญเฉพาะทาง และนักเรียนทุนรัฐบาล ตามเกณฑ์จำเป็น", sa: "(ค)" },
-  { key: "transfer", name: "รับโอน", href: "/recruitment/transfer", page: "transfer", icon: ArrowLeftRight, blurb: "รับโอนข้าราชการจากกรมอื่นในกระทรวง เพื่อเติมตำแหน่งที่ว่าง", sa: "(ง)" },
+  { key: "select", name: "คัดสรร", href: "/insight/matching", page: "matching", icon: GitCompareArrows, blurb: "คัดจากข้าราชการที่มีอยู่แล้ว ค้นตามสายงาน อายุ เพศ ทักษะ แล้วดูผลจับคู่กับตำแหน่ง" },
+  { key: "list", name: "คัดเลือกจากบัญชี", href: "/recruitment/cases", page: "recruitment", icon: ListChecks, blurb: "ขอใช้บัญชีผู้สอบแข่งขันได้ของส่วนราชการอื่น ทำทีละงานตามผู้รับผิดชอบ จนสั่งบรรจุ" },
+  { key: "exam", name: "แข่งขัน", href: "/recruitment/exams", page: "channels", icon: Trophy, blurb: "สร้างตำแหน่งสอบแข่งขัน เปิดรับสมัคร ติดตามผู้สมัคร คะแนน และประกาศผล" },
+  { key: "special", name: "คัดเลือกพิเศษ", href: "/recruitment/special", page: "channels", icon: Award, blurb: "ผู้เชี่ยวชาญเฉพาะทาง และนักเรียนทุนรัฐบาล ตามเกณฑ์จำเป็น" },
+  { key: "transfer", name: "รับโอน", href: "/recruitment/transfer", page: "transfer", icon: ArrowLeftRight, blurb: "รับโอนข้าราชการจากกรมอื่นในกระทรวง เพื่อเติมตำแหน่งที่ว่าง" },
 ]
 
 export const CHANNEL = Object.fromEntries(CHANNELS.map((c) => [c.key, c])) as Record<ChannelKey, ChannelMeta>

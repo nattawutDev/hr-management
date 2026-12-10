@@ -4,7 +4,6 @@ import type { TaskDto } from "@mofhr/contracts"
 import { Bell, ChevronRight, Inbox } from "lucide-react"
 import Link from "next/link"
 import { cn } from "@/shared/lib/cn"
-import { BoxChip } from "@/shared/ui/lane"
 import { useAnchoredPopover } from "@/shared/ui/use-anchored-popover"
 
 export interface LaneLoad {
@@ -47,13 +46,13 @@ export function TaskBell({ mine, elsewhere }: { mine: TaskDto[]; elsewhere: Lane
           {mine.length ? (
             <ul className="max-h-[60vh] overflow-y-auto p-1.5">
               {mine.map((t) => (
-                <li key={`${t.caseNo}-${t.step.id}`}>
-                  <Link href={`/recruitment/${t.caseNo}`} onClick={close} className="group hover:bg-selected flex items-start gap-3 rounded-control px-3 py-2.5 transition-colors">
-                    <BoxChip id={t.step.id} />
+                <li key={`${t.kind}-${t.caseNo}-${t.step.id}`}>
+                  <Link href={t.href} onClick={close} className="group hover:bg-selected flex items-start gap-3 rounded-control px-3 py-2.5 transition-colors">
+                    <span className="bg-primary mt-1.5 size-2 shrink-0 rounded-full" aria-hidden />
                     <span className="min-w-0 flex-1">
-                      <span className="flow-text block text-[13px] leading-[1.5] font-medium" dangerouslySetInnerHTML={{ __html: t.step.text }} />
+                      <span className="block text-[13px] leading-[1.5] font-medium">{t.title}</span>
                       <span className="text-muted block text-xs">
-                        งานสรรหา {t.caseNo} · {t.positionTitle}
+                        {t.positionTitle} · ทำที่หน้าจอ {t.screen}
                       </span>
                     </span>
                     <ChevronRight className="text-faint group-hover:text-primary mt-0.5 size-4 shrink-0 transition-transform group-hover:translate-x-0.5" aria-hidden />

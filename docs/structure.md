@@ -15,17 +15,20 @@ poc/
 │           ├── main.ts · app.module.ts          bootstrap and wiring only
 │           ├── shared/            prisma (the one client) · http (problem filter, role, errors) · dates
 │           └── modules/
-│               ├── org/           units, positions, the chart            tables org_*
-│               ├── profile/       people, career ledger                  tables profile_*
+│               ├── org/           units, positions, the chart, changes of the structure        tables org_*
+│               │   ├── org.seed.ts   the office's own chart written down (units, posts, staff counts, the orders it notes)
+│               │   └── change/    m2b-flow.json (generated) · change.ts (+ spec): a request to change a post (M2B)
+│               ├── profile/       people, career ledger, personal data, user accounts          tables profile_*
+│               │   └── record/    m1a-flow.json (generated) · record.ts (+ spec): the making of an e-record (M1A)
 │               ├── recruitment/   cases along the SA flow (flow/) · exams and special selection (channels/)   tables recruit_*, number_series
-│               │   ├── flow/      sa-flow.json (generated) · flow.ts · machine.ts (+ spec)
+│               │   ├── flow/      sa-flow.json (generated) · flow.ts · machine.ts (+ spec) · task-guide.ts · task-view.ts (+ spec)
 │               │   └── channels/  opening.repository.ts · exam.ts (+ spec) · exam.service.ts · special.service.ts · *.mock.ts
 │               ├── insight/       concept pages: dashboard, matching     no tables
 │               └── demo/          seed and reset                         no tables
 ├── packages/contracts/            roles, request schemas (zod), response types; no framework imports
-├── scripts/                       build-flow.py · db-apply.mjs · serve.mjs
+├── scripts/                       build-flow.py · build-side-flows.py · db-apply.mjs · e2e-flow.mjs · serve.mjs
 ├── infra/compose/                 optional local PostgreSQL (not used while .env points at Railway)
-└── docs/                          design-reference.md · structure.md
+└── docs/                          design-reference.md · structure.md · review-2026-12-08.md · review-2026-12-09-sa.md · reply-to-sa-2026-12-10.md
 ```
 
 ## Boundaries

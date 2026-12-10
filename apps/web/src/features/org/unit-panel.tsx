@@ -1,81 +1,133 @@
 "use client"
 
 // MFA shows a unit's people in a list under the chart (connect-explorer / org-results); this is HR's version: the
-// selected unit's own positions, each one a filled seat (the occupant) or a vacant slot.
+// selected unit's own positions, each one a filled seat (the occupant) or a vacant slot that says where it stands —
+// ready to recruit, being recruited, or not open yet — with the next thing to do right on the row.
 
-import type { PositionDto, RoleKey, UnitDto } from "@mofhr/contracts"
-import { ChevronRight, GitCompareArrows } from "lucide-react"
+import { type PositionDto, type RoleKey, type UnitDto, holdLabel } from "@mofhr/contracts"
+import { ChevronRight, GitCompareArrows, Lock, Replace } from "lucide-react"
 import Link from "next/link"
 import { startCase } from "@/features/recruitment/actions"
 import { cn } from "@/shared/lib/cn"
 import { Avatar } from "@/shared/ui/avatar"
 import { Pill, statusTone } from "@/shared/ui/pill"
 import { SubmitButton } from "@/shared/ui/submit-button"
+import { fundPost } from "./actions"
+import { VACANCY_TONE } from "./vacancy"
 
 const MAY_START: RoleKey[] = ["div", "hr"]
+/** The unit asks for a change of its post (M2B box 02); สบค. records that a post has its budget (A03's lane). */
+const MAY_REQUEST: RoleKey[] = ["div"]
+const MAY_FUND: RoleKey[] = ["hr"]
 const LINK = "text-primary font-medium underline-offset-2 hover:underline"
 
-export function UnitPanel({ unit, role, canMatch = false }: { unit: UnitDto; role: RoleKey; canMatch?: boolean }) {
+export function UnitPanel({ unit, role, canMatch = false, past = false }: { unit: UnitDto; role: RoleKey; canMatch?: boolean; past?: boolean }) {
+  const s = unit.staff
   return (
     <section aria-label={`ตำแหน่งใน ${unit.name}`} id="org-unit-panel" className="scroll-mt-4">
       <h3 className="text-[15px]">
-        ตำแหน่งใน {unit.name} <span className="text-muted font-normal">· {unit.positions.length} ตำแหน่ง</span>
+        ตำแหน่งข้าราชการใน {unit.name} <span className="text-muted font-normal">· {unit.positions.length} ตำแหน่ง{unit.total > unit.positions.length ? ` (รวมหน่วยงานใต้สังกัด ${unit.total})` : ""}</span>
       </h3>
+      {s ? (
+        <p className="text-muted mt-1 flex flex-wrap gap-x-4 gap-y-0.5 text-[13px]" data-tip="ตัวเลขของหน่วยงานนี้ทั้งหน่วย ตามแผนภูมิโครงสร้างและอัตรากำลังของ สป.กค. ระบบยังไม่มีข้อมูลรายคนของ 3 ประเภทนี้">
+          บุคลากรประเภทอื่นของหน่วยงานนี้:
+          <span>
+            พนักงานราชการ <b className="text-ink font-semibold tabular-nums">{s.emp}</b>
+          </span>
+          <span>
+            ลูกจ้างประจำ <b className="text-ink font-semibold tabular-nums">{s.perm}</b>
+          </span>
+          <span>
+            ลูกจ้างชั่วคราว <b className="text-ink font-semibold tabular-nums">{s.temp}</b>
+          </span>
+        </p>
+      ) : null}
       {unit.positions.length ? (
         <ul className="divide-line mt-2 divide-y">
           {unit.positions.map((p) => (
-            <PositionRow key={p.no} p={p} canStart={MAY_START.includes(role)} canMatch={canMatch} />
+            <PositionRow key={p.no} p={p} role={role} canMatch={canMatch} past={past} />
           ))}
         </ul>
       ) : (
-        <p className="text-muted mt-2 text-[13px]">หน่วยงานระดับนี้ไม่มีตำแหน่งของตัวเองในข้อมูลตัวอย่าง ตำแหน่งอยู่ที่หน่วยงานใต้ลงไป</p>
+        <p className="text-muted mt-2 text-[13px]">หน่วยงานระดับนี้ไม่มีตำแหน่งของตัวเองในแผนภูมิ ตำแหน่งอยู่ที่หน่วยงานใต้ลงไป กดเลขบนการ์ดเพื่อเปิดดู</p>
       )}
     </section>
   )
 }
 
-/** One position: the occupant when filled; a "ว่าง" slot when vacant, with the case it is being recruited by or the
- *  button that starts one. */
-function PositionRow({ p, canStart, canMatch }: { p: PositionDto; canStart: boolean; canMatch: boolean }) {
+/** One position: the holder when filled; when vacant, its state and what can be done about it now. */
+function PositionRow({ p, role, canMatch, past }: { p: PositionDto; role: RoleKey; canMatch: boolean; past: boolean }) {
+  const tone = p.vacancy ? VACANCY_TONE[p.vacancy] : null
+  // a view of an earlier day is for reading: nothing is started from it
+  const canStart = !past && MAY_START.includes(role)
+  const canRequest = !past && MAY_REQUEST.includes(role) && !p.caseNo && !p.changeNo && /^(ปฏิบัติ|ชำนาญ|เชี่ยวชาญ|ทรงคุณวุฒิ|อาวุโส|ทักษะพิเศษ)/.test(p.level)
   return (
-    <li className={cn("flex flex-wrap items-center gap-x-4 gap-y-1 px-2 py-2.5", !p.occupant && "bg-warn-bg/40 rounded-control")}>
-      <span className="text-muted w-9 font-mono text-xs">{p.no}</span>
+    <li className={cn("flex flex-wrap items-center gap-x-4 gap-y-1.5 px-2 py-2.5", p.vacancy === "ready" && "bg-warn-bg/40 rounded-control", p.vacancy === "recruiting" && "bg-info-bg/50 rounded-control", p.vacancy === "blocked" && "bg-surface-muted/70 rounded-control")}>
+      <span className="text-muted w-9 font-mono text-xs" data-tip="เลขที่ตำแหน่ง">
+        {p.no}
+      </span>
       <span className="min-w-[200px] flex-1">
-        <span className="font-medium">{p.fullTitle}</span>
+        {p.roleTitle ? <span className="block text-[13px] font-semibold">{p.roleTitle}</span> : null}
+        <span className={cn(p.roleTitle ? "text-muted text-[13px]" : "font-medium")}>{p.fullTitle}</span>
       </span>
       {p.occupant ? (
         <Link href={`/people/${p.occupant.id}`} className="group hover:bg-selected -my-1 flex items-center gap-2.5 rounded-control px-2 py-1 transition-colors">
           <Avatar name={p.occupant.name} src={p.occupant.avatarUrl} className="size-8 text-xs" />
           <span className="font-medium group-hover:text-primary">{p.occupant.name}</span>
           {p.occupant.status !== "รับราชการ" ? <Pill tone={statusTone(p.occupant.status)}>{p.occupant.status}</Pill> : null}
-          <span className="text-primary flex items-center text-[13px] font-semibold">
-            ดูโปรไฟล์
-            <ChevronRight className="size-4 transition-transform group-hover:translate-x-0.5" aria-hidden />
-          </span>
+          <ChevronRight className="text-primary size-4 opacity-60 transition-transform group-hover:translate-x-0.5 group-hover:opacity-100" aria-hidden />
         </Link>
-      ) : p.caseNo ? (
-        <span className="flex items-center gap-2">
-          <Pill tone="warn">ว่าง</Pill>
-          <Link href={`/recruitment/${p.caseNo}`} className={LINK}>
-            กำลังสรรหา {p.caseNo}
-          </Link>
-          {canMatch ? <MatchLink no={p.no} /> : null}
+      ) : tone ? (
+        <span className="flex flex-wrap items-center gap-x-2.5 gap-y-1.5">
+          <span className={cn("inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-semibold whitespace-nowrap", tone.chip)} data-tip={tone.hint}>
+            {p.vacancy === "blocked" ? <Lock className="size-3" aria-hidden /> : <span className={cn("size-1.5 rounded-full", tone.dot)} aria-hidden />}
+            ว่าง · {tone.label}
+          </span>
+          {p.vacancy === "recruiting" && p.caseNo ? (
+            <Link href={`/recruitment/${p.caseNo}`} className={LINK}>
+              {holdLabel(p.caseNo)} ›
+            </Link>
+          ) : null}
+          {p.vacancy === "blocked" ? (
+            p.changeNo ? (
+              <Link href={`/org/changes/${p.changeNo}`} className={LINK}>
+                อยู่ระหว่างขอเปลี่ยนตำแหน่ง {p.changeNo} ›
+              </Link>
+            ) : (
+              <>
+                <span className="text-ink-2 text-[13px]">{p.blockNote}</span>
+                {!past && MAY_FUND.includes(role) ? (
+                  <form action={fundPost.bind(null, p.no)} data-tip="บันทึกว่าตำแหน่งนี้ได้รับงบประมาณจ้างแล้ว ตำแหน่งจะกลับเป็น พร้อมสรรหา">
+                    <SubmitButton variant="outline" size="sm" pendingLabel="กำลังบันทึก…">
+                      มีงบประมาณแล้ว
+                    </SubmitButton>
+                  </form>
+                ) : null}
+              </>
+            )
+          ) : null}
+          {p.vacancy === "ready" ? (
+            canStart ? (
+              <form action={startCase.bind(null, p.no)} data-tip={`เปิดงานสรรหาสำหรับตำแหน่ง ${p.no}\nเริ่มจากลงรับหนังสือแจ้งตำแหน่งว่าง และตรวจงบประมาณ`}>
+                <SubmitButton size="sm" pendingLabel="กำลังเปิดงาน…">
+                  เริ่มสรรหา
+                </SubmitButton>
+              </form>
+            ) : past ? null : (
+              <span className="text-muted cursor-help text-xs" data-tip="เริ่มสรรหาได้เฉพาะบทบาท กอง / สำนัก หรือ สบค.">
+                เริ่มสรรหาได้โดย กอง / สำนัก หรือ สบค.
+              </span>
+            )
+          ) : null}
+          {canMatch && !past && p.vacancy !== "blocked" ? <MatchLink no={p.no} /> : null}
         </span>
-      ) : (
-        <span className="flex items-center gap-2">
-          <Pill tone="warn">ว่าง</Pill>
-          {canStart ? (
-            <form action={startCase.bind(null, p.no)} data-tip={`เปิดงานสรรหาใหม่สำหรับตำแหน่ง ${p.no}\nเดินตาม flow ของ SA ตั้งแต่ขั้นแรก`}>
-              <SubmitButton size="sm" pendingLabel="กำลังเปิดงาน…">
-                เริ่มสรรหา
-              </SubmitButton>
-            </form>
-          ) : (
-            <span className="text-muted cursor-help text-xs" data-tip="เริ่มสรรหาได้เฉพาะบทบาท กอง / สำนัก หรือ สบค.">เริ่มสรรหาได้โดย กอง / สำนัก หรือ สบค.</span>
-          )}
-          {canMatch ? <MatchLink no={p.no} /> : null}
-        </span>
-      )}
+      ) : null}
+      {canRequest ? (
+        <Link href={`/org/changes/new?position=${p.no}`} className="text-ink-2 hover:bg-selected hover:text-primary inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-semibold transition-colors" data-tip="ขอปรับปรุง เกลี่ย หรือเปลี่ยนชื่อตำแหน่งนี้ เสนอ อ.ก.พ. กระทรวง">
+          <Replace className="size-3.5" aria-hidden />
+          ขอเปลี่ยนตำแหน่ง
+        </Link>
+      ) : null}
     </li>
   )
 }

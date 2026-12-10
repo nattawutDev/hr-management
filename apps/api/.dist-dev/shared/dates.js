@@ -7,6 +7,7 @@ exports.today = today;
 exports.daysBetween = daysBetween;
 exports.thDate = thDate;
 exports.beYear = beYear;
+exports.addWorkingDays = addWorkingDays;
 // Dates travel as ISO strings (YYYY-MM-DD) in the domain and the DTOs, and as DATE columns in the database.
 function iso(d) {
     return d.toISOString().slice(0, 10);
@@ -37,5 +38,16 @@ function thDate(s) {
 /** Buddhist-era year of an ISO date. */
 function beYear(s) {
     return Number(s.slice(0, 4)) + 543;
+}
+/** `n` working days after `s`: Saturdays and Sundays are stepped over. [mock] Public holidays are not known here. */
+function addWorkingDays(s, n) {
+    const d = toDate(s);
+    for (let left = n; left > 0;) {
+        d.setUTCDate(d.getUTCDate() + 1);
+        const day = d.getUTCDay();
+        if (day !== 0 && day !== 6)
+            left -= 1;
+    }
+    return iso(d);
 }
 //# sourceMappingURL=dates.js.map

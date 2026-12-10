@@ -45,8 +45,8 @@ function choiceBlocked(flow, k, box, index) {
     return null;
 }
 /** Complete one waiting box, then pass through any start/end connector boxes it leads to. */
-function complete(flow, k, box, choice, at) {
-    const effects = step(flow, k, box, choice, at, false);
+function complete(flow, k, box, choice, at, data = null) {
+    const effects = step(flow, k, box, choice, at, false, data);
     return effects.concat(settle(flow, k, at));
 }
 /** Start and end boxes are states, not tasks: nobody is asked to click them. */
@@ -60,7 +60,7 @@ function settle(flow, k, at) {
     }
     return effects;
 }
-function step(flow, k, box, choice, at, auto) {
+function step(flow, k, box, choice, at, auto, data = null) {
     const at0 = k.tokens.indexOf(box);
     if (at0 < 0)
         throw new Error(`box ${box} is not waiting in case ${k.no}`);
@@ -82,7 +82,7 @@ function step(flow, k, box, choice, at, auto) {
     }
     const cur = current(k);
     k.tokens.splice(at0, 1);
-    k.log.push({ box, by: auto ? "auto" : s.lk, at, choice: label, side: s.side.map((x) => x.to) });
+    k.log.push({ box, by: auto ? "auto" : s.lk, at, choice: label, side: s.side.map((x) => x.to), data });
     // B26: the appointee is ordered to leave, which ends every parallel branch.
     if (box === "B26")
         k.tokens = [];
@@ -95,6 +95,9 @@ function step(flow, k, box, choice, at, auto) {
         k.status = "closed";
     const effects = [];
     switch (box) {
+        case "A04":
+            effects.push({ type: "block", note: `ตำแหน่งว่างไม่มีงบประมาณจ้าง (งานสรรหา ${k.no})` });
+            break;
         case "A09":
             k.listIdx ??= 0;
             break;

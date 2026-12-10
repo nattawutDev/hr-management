@@ -18,6 +18,18 @@ export async function completeStep(caseNo: string, box: string, choice: number |
 }
 
 /**
+ * A step's form: the fields the task asks for (inputs named "f.<key>") and, at a decision, the button that was
+ * pressed (named "choice"). What was typed is kept with the step in the case's history.
+ */
+export async function submitStep(caseNo: string, box: string, form: FormData): Promise<void> {
+  const picked = form.get("choice")
+  const fields: Record<string, string> = {}
+  for (const [key, value] of form.entries()) if (key.startsWith("f.") && typeof value === "string" && value.trim()) fields[key.slice(2)] = value.trim().slice(0, 240)
+  await api(`/recruitment/cases/${caseNo}/steps/${box}/complete`, { method: "POST", body: { choice: typeof picked === "string" && picked !== "" ? Number(picked) : null, fields } })
+  revalidatePath("/", "layout")
+}
+
+/**
  * [mock] Presenter's shortcut: move the case along. The role stays as it is; the only place to change it is the
  * account menu (lead, 8 Dec 2026).
  */

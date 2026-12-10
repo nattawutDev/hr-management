@@ -29,3 +29,13 @@ export function thDate(s: string): string {
 export function beYear(s: string): number {
   return Number(s.slice(0, 4)) + 543
 }
+/** `n` working days after `s`: Saturdays and Sundays are stepped over. [mock] Public holidays are not known here. */
+export function addWorkingDays(s: string, n: number): string {
+  const d = toDate(s)
+  for (let left = n; left > 0; ) {
+    d.setUTCDate(d.getUTCDate() + 1)
+    const day = d.getUTCDay()
+    if (day !== 0 && day !== 6) left -= 1
+  }
+  return iso(d)
+}

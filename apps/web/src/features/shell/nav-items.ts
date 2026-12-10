@@ -1,5 +1,5 @@
 import type { RoleKey } from "@mofhr/contracts"
-import { ArrowLeftRight, Award, BriefcaseBusiness, ChartPie, GitCompareArrows, House, IdCard, LayoutGrid, ListChecks, ListTodo, type LucideIcon, Network, Trophy, UserSearch, Users } from "lucide-react"
+import { ArrowLeftRight, Award, BriefcaseBusiness, ChartPie, FilePenLine, GitCompareArrows, House, IdCard, LayoutGrid, ListChecks, ListTodo, type LucideIcon, Network, Replace, Trophy, UserCog, UserSearch, Users } from "lucide-react"
 import { type PageKey, can } from "./role-views"
 
 export interface NavLeaf {
@@ -38,14 +38,26 @@ export const NAV: NavEntry[] = [
     kind: "group",
     id: "people",
     label: "บุคลากร",
-    hint: "ทะเบียนประวัติ และค้นหาคนตามทักษะ",
+    hint: "ทะเบียนประวัติ ผู้ใช้งาน และค้นหาคนตามทักษะ",
     icon: Users,
     children: [
       leaf("people", "/people", "ทะเบียนประวัติ", "รายชื่อและโปรไฟล์บุคลากรของ สป.กค.", IdCard),
+      leaf("record", "/records", "จัดทำทะเบียนประวัติ", "ทะเบียนประวัติของผู้บรรจุใหม่: สร้างผู้ใช้งาน บันทึกข้อมูล 9 รายการ ลงนามรับรอง", FilePenLine),
+      leaf("users", "/users", "ผู้ใช้งานและสิทธิ์", "บัญชีผู้ใช้งาน และใครสร้างผู้ใช้งานได้", UserCog),
       leaf("talent", "/talent", "ค้นหาตามทักษะ", "หาคนจากทักษะ ใน สป.กค. หรือข้ามกรมในกระทรวง", UserSearch),
     ],
   },
-  leaf("org", "/org", "โครงสร้างและอัตรากำลัง", "ผังองค์กร ตำแหน่งว่าง และเริ่มสรรหา", Network),
+  {
+    kind: "group",
+    id: "org",
+    label: "โครงสร้างและอัตรากำลัง",
+    hint: "ผังองค์กร ตำแหน่งว่าง และคำขอเปลี่ยนตำแหน่ง",
+    icon: Network,
+    children: [
+      { ...leaf("org", "/org", "ผังองค์กร", "โครงสร้าง อัตรากำลัง 4 ประเภท ตำแหน่งว่าง และเริ่มสรรหา", Network), exact: true },
+      leaf("changes", "/org/changes", "คำขอเปลี่ยนตำแหน่ง", "ขอปรับปรุง เกลี่ย หรือเปลี่ยนชื่อตำแหน่ง และติดตามมติ", Replace),
+    ],
+  },
   {
     kind: "group",
     id: "recruit",
@@ -56,7 +68,7 @@ export const NAV: NavEntry[] = [
     children: [
       { ...leaf("recruitment", "/recruitment", "ภาพรวมสรรหา", "ตำแหน่งว่าง ช่องทางสรรหา และสิ่งที่เพิ่งเกิดขึ้น", LayoutGrid), exact: true },
       leaf("matching", "/insight/matching", "คัดสรร · จับคู่ตำแหน่งว่าง", "หาคนที่เหมาะกับตำแหน่งว่าง เปรียบเทียบ แล้วนำเข้าตำแหน่ง", GitCompareArrows),
-      { ...leaf("recruitment", "/recruitment/cases", "คัดเลือกจากบัญชี", "ช่องทาง (ก) เดินทีละขั้นตาม flow ของ SA", ListChecks), also: /^\/recruitment\/R\d/ },
+      { ...leaf("recruitment", "/recruitment/cases", "คัดเลือกจากบัญชี", "ขอใช้บัญชีผู้สอบแข่งขันได้ของส่วนราชการอื่น ทำทีละงานจนสั่งบรรจุ", ListChecks), also: /^\/recruitment\/R\d/ },
       leaf("channels", "/recruitment/exams", "แข่งขัน", "ตำแหน่งสอบแข่งขัน ผู้สมัคร และผลสอบ", Trophy),
       leaf("channels", "/recruitment/special", "คัดเลือกพิเศษ", "ผู้เชี่ยวชาญเฉพาะทาง และนักเรียนทุนรัฐบาล", Award),
       leaf("transfer", "/recruitment/transfer", "รับโอน", "รับโอนข้าราชการจากกรมอื่นเข้าตำแหน่งว่าง", ArrowLeftRight),
@@ -66,6 +78,7 @@ export const NAV: NavEntry[] = [
 ]
 
 /** The menu one role sees: pages it may not open are dropped; a menu left with one page becomes that page. */
+// (Until 10 Dec 2026 such a page took the menu's label; no role had a one-page menu then.)
 export function navFor(role: RoleKey): NavEntry[] {
   const out: NavEntry[] = []
   for (const e of NAV) {
@@ -74,7 +87,8 @@ export function navFor(role: RoleKey): NavEntry[] {
       continue
     }
     const kids = e.children.filter((c) => can(role, c.page))
-    if (kids.length === 1) out.push({ ...kids[0]!, label: e.label, icon: e.icon })
+    // one page left of a menu: it stands in the bar under its own name, which says more than the menu's
+    if (kids.length === 1) out.push(kids[0]!)
     else if (kids.length > 1) out.push({ ...e, children: kids })
   }
   return out

@@ -33,7 +33,7 @@ export class DemoService implements OnApplicationBootstrap {
         await this.recruitment.clear(tx)
         await this.org.clear(tx)
         await this.profile.clear(tx)
-        await this.profile.seed(tx)
+        await this.profile.seed(tx, this.org.staffSlots())
         await this.org.seed(tx)
         await this.recruitment.seed(tx)
       },

@@ -70,7 +70,7 @@ function ListAction({ position, canStart }: { position: PositionDto; canStart: b
       </span>
     )
   return (
-    <form action={startCase.bind(null, position.no)} data-tip={`เปิดงานสรรหาใหม่สำหรับตำแหน่ง ${position.no}\nเดินตาม flow ของ SA ตั้งแต่ขั้นแรก`}>
+    <form action={startCase.bind(null, position.no)} data-tip={`เปิดงานสรรหาใหม่สำหรับตำแหน่ง ${position.no}\nเริ่มจากตรวจตำแหน่งว่างและงบประมาณ`}>
       <SubmitButton size="sm" pendingLabel="กำลังเปิดงาน…">
         เริ่มสรรหาตำแหน่งนี้
       </SubmitButton>

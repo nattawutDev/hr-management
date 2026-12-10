@@ -2,7 +2,8 @@ import { type TaskDto, laneName } from "@mofhr/contracts"
 import Image from "next/image"
 import Link from "next/link"
 import type React from "react"
-import { api, currentRole } from "@/shared/lib/api"
+import { currentRole } from "@/shared/lib/api"
+import { allTasks } from "@/shared/lib/tasks"
 import { CommandPalette } from "./command-palette"
 import { MobileNav } from "./mobile-nav"
 import { NavLinks } from "./nav-links"
@@ -16,7 +17,7 @@ import { UserMenu } from "./user-menu"
  * wait for the current role.
  */
 export async function TopBar() {
-  const [role, tasks] = await Promise.all([currentRole(), api<TaskDto[]>("/recruitment/tasks").catch(() => [] as TaskDto[])])
+  const [role, tasks]: [Awaited<ReturnType<typeof currentRole>>, TaskDto[]] = await Promise.all([currentRole(), allTasks()])
   const mine = tasks.filter((t) => t.mine)
   const load: Record<string, number> = {}
   for (const t of tasks) load[t.step.lane] = (load[t.step.lane] ?? 0) + 1

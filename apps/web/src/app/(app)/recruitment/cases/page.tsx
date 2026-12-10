@@ -36,10 +36,10 @@ export default async function CasesPage() {
         <StatCard label="งานสรรหาทั้งหมด" value={cases.length} />
         <StatCard label="กำลังดำเนินการ" value={open.length}>{open.length ? <Pill tone="warn">รอดำเนินการ</Pill> : null}</StatCard>
         <StatCard label="ปิดแล้ว" value={cases.length - open.length} />
-        <StatCard label="ขั้นตอนใน flow" value={flow.boxes} caption="กล่อง ตามเอกสารของ SA" />
+        <StatCard label="งานที่รอดำเนินการ" value={open.reduce((sum, c) => sum + c.tokens.length, 0)} caption="รวมทุกงานสรรหาที่เปิดอยู่" />
       </div>
       <Banner>
-        ช่องทางนี้เดินตาม flow ของ SA ทีละขั้น แยกงานตามผู้รับผิดชอบ ข้อความและเส้นทางของทุกขั้นตอนดึงจากไฟล์ {flow.source.join(" และ ")} ของ SA
+        ช่องทางนี้ทำทีละงาน แยกตามผู้รับผิดชอบ แต่ละงานบอกว่าต้องทำอะไร ต้องบันทึกอะไร และเสร็จแล้วงานไปที่ใคร เปิดงานสรรหาเพื่อดูงานที่รออยู่
       </Banner>
       <Card>
         <CardHeader title="รายการงานสรรหา" subtitle="คลิกแถวเพื่อเปิดงานสรรหา" />
@@ -50,8 +50,8 @@ export default async function CasesPage() {
                 <th className="px-3 py-2 font-semibold">เลขที่</th>
                 <th className="px-3 py-2 font-semibold">ตำแหน่ง</th>
                 <th className="px-3 py-2 font-semibold">หน่วยงาน</th>
-                <th className="px-3 py-2 font-semibold">อยู่ที่ช่วง</th>
-                <th className="px-3 py-2 font-semibold">สถานะ</th>
+                <th className="px-3 py-2 font-semibold">งานที่รออยู่</th>
+                <th className="px-3 py-2 font-semibold">รอใคร</th>
                 <th className="px-3 py-2 font-semibold">เปิดเมื่อ</th>
                 <th className="w-8 px-3 py-2" />
               </tr>
@@ -64,8 +64,10 @@ export default async function CasesPage() {
                   </td>
                   <td className="px-3 py-3 font-medium">{c.position.fullTitle}</td>
                   <td className="px-3 py-3">{c.position.unitName}</td>
-                  <td className="px-3 py-3">
-                    {c.stageName} <span className="text-muted font-mono text-xs">{c.tokens.join(" · ")}</span>
+                  <td className="max-w-[340px] px-3 py-3">
+                    {c.nextTask ?? "—"}
+                    {c.tokens.length > 1 ? <span className="text-muted"> และอีก {c.tokens.length - 1} งาน</span> : null}
+                    <span className="text-muted block text-xs">ช่วง: {c.stageName}</span>
                   </td>
                   <td className="px-3 py-3">{c.status === "open" ? <Pill tone="warn">รอ {c.waitingFor.join(" · ")}</Pill> : <Pill tone="neutral">ปิดแล้ว</Pill>}</td>
                   <td className="px-3 py-3 tabular-nums">{thDate(c.openedAt)}</td>

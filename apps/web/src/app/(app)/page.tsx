@@ -5,6 +5,7 @@ import type { ReactNode } from "react"
 import { TaskList } from "@/features/recruitment/task-row"
 import { PAGE_NAMES, ROLE_VIEWS, can } from "@/features/shell/role-views"
 import { api, currentRole } from "@/shared/lib/api"
+import { allTasks } from "@/shared/lib/tasks"
 import { LinkButton } from "@/shared/ui/button"
 import { Card, CardHeader, StatCard } from "@/shared/ui/card"
 import { LinkPending } from "@/shared/ui/link-pending"
@@ -23,7 +24,7 @@ export default async function HomePage() {
   const staff = view.space === "staff"
   const exec = view.space === "exec"
   const [tasks, chart, cases, dash] = await Promise.all([
-    api<TaskDto[]>("/recruitment/tasks"),
+    allTasks(),
     staff ? api<OrgChartDto>("/org/chart") : null,
     staff ? api<CaseSummaryDto[]>("/recruitment/cases") : null,
     exec ? api<DashboardDto>("/insight/dashboard") : null,
@@ -94,7 +95,7 @@ export default async function HomePage() {
           <StatCard label="งานที่รอคุณ" value={mine.length} icon={<ListTodo />} href="/tasks" tip="ขั้นตอนที่ถึงคิวบทบาทของคุณ · คลิกเพื่อดูทั้งหมด">
             {mine.length ? <Pill tone="warn">ต้องดำเนินการ</Pill> : <Pill tone="ok">ไม่มีงานค้าง</Pill>}
           </StatCard>
-          <StatCard label="งานสรรหาที่เปิดอยู่" value={cases.filter((c) => c.status === "open").length} icon={<ClipboardList />} href={can(role, "recruitment") ? "/recruitment/cases" : undefined} caption={`ทั้งหมด ${cases.length} งาน`} tip="งานสรรหาที่ยังเดินอยู่ตาม flow ของ SA" />
+          <StatCard label="งานสรรหาที่เปิดอยู่" value={cases.filter((c) => c.status === "open").length} icon={<ClipboardList />} href={can(role, "recruitment") ? "/recruitment/cases" : undefined} caption={`ทั้งหมด ${cases.length} งาน`} tip="งานสรรหาที่ยังดำเนินการอยู่" />
           <StatCard label="ตำแหน่งว่าง" value={chart.totals.vacant} icon={<Network />} href={can(role, "org") ? "/org" : undefined} caption={`จาก ${chart.totals.total} ตำแหน่ง`} tip="ตำแหน่งตามกรอบอัตรากำลังที่ยังไม่มีผู้ครอง · คลิกเพื่อดูในผังองค์กร" />
           <StatCard label="บุคลากร" value={chart.totals.filled} icon={<Users />} href={can(role, "people") ? "/people" : undefined} caption="คนครองตำแหน่ง" tip="บุคลากรที่ครองตำแหน่งอยู่ · คลิกเพื่อเปิดทะเบียนประวัติ" />
         </div>
@@ -134,14 +135,12 @@ function Hero({ role, mine, busiest, aside }: { role: RoleKey; mine: TaskDto[]; 
           </p>
           {next ? (
             <>
-              <h2 className="mt-4 text-[22px] leading-[1.45] font-bold text-balance md:text-[26px]">
-                <span className="flow-text" dangerouslySetInnerHTML={{ __html: next.step.text }} />
-              </h2>
+              <h2 className="mt-4 text-[22px] leading-[1.45] font-bold text-balance md:text-[26px]">{next.title}</h2>
               <p className="text-lavender-300 mt-2 text-[13px]">
-                <span className="font-mono font-semibold">{next.step.id}</span> · งานสรรหา {next.caseNo} · {next.positionTitle}
+                {next.positionTitle} · ทำที่หน้าจอ {next.screen}
               </p>
               <div className="mt-6 flex flex-wrap items-center gap-3">
-                <LinkButton href={`/recruitment/${next.caseNo}`} variant="inverse" size="lg" className="group" tip={`เปิดงานสรรหา ${next.caseNo} ที่ขั้น ${next.step.id} เพื่อดำเนินการ`}>
+                <LinkButton href={next.href} variant="inverse" size="lg" className="group" tip={`ไปที่หน้าจอ ${next.screen} เพื่อทำงานนี้`}>
                   ทำต่อ
                   <ArrowRight className="size-[18px] transition-transform group-hover:translate-x-0.5" aria-hidden />
                 </LinkButton>

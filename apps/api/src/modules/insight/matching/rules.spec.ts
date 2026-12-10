@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { POSITIONS_SEED, UNITS_SEED } from "../../org/org.seed"
-import { PEOPLE_SEED } from "../../profile/profile.seed"
+import { PEOPLE_SEED, POSITIONS_SEED, UNITS_SEED } from "./rules.fixture"
 import { OTHER_DEPT_STAFF } from "../talent.mock"
 import { type Person, type Seat, channels, genderOf, kindOf, rank, splitTitle } from "./rules"
 

@@ -1,5 +1,5 @@
 import { Injectable } from "@nestjs/common"
-import { type CaseDetailDto, type CaseSummaryDto, type FlowInfoDto, type PositionDto, type RoleKey, type StepViewDto, type TaskDto, holdLabel, laneName } from "@mofhr/contracts"
+import { type CaseDetailDto, type CaseSummaryDto, type FlowInfoDto, type PositionDto, type RoleKey, type StepViewDto, type TaskDto, holdLabel, laneName, postBlock } from "@mofhr/contracts"
 import { addDays, today } from "../../shared/dates"
 import { DomainError, notFound } from "../../shared/http/domain-error"
 import type { Tx } from "../../shared/prisma/prisma.service"
@@ -7,6 +7,7 @@ import { OrgService } from "../org"
 import { ProfileService, STATUS } from "../profile"
 import { FLOW, STAGES, stageOf } from "./flow/flow"
 import { type CaseState, type Effect, autoStep, choiceBlocked, choicesOf, complete, current, newCase, settle } from "./flow/machine"
+import { type TaskContext, cleanFields, fill, guideOf, labelled, nextText, taskOf } from "./flow/task-view"
 import { ExamService } from "./channels/exam.service"
 import { OpeningRepository } from "./channels/opening.repository"
 import { SpecialService } from "./channels/special.service"
@@ -43,7 +44,9 @@ export class RecruitmentService {
       cases: cases.flatMap((k) => (post(k) ? [summary(k, post(k)!)] : [])),
       events: cases.flatMap((k) => {
         const last = [...k.log].reverse().find((e) => e.by !== "auto")
-        return last && post(k) ? [{ no: k.no, title: post(k)!.fullTitle, at: last.at, text: FLOW.byId.get(last.box)!.text + (last.choice ? ` → ${last.choice}` : "") }] : []
+        if (!last || !post(k)) return []
+        const title = fill(guideOf(FLOW.byId.get(last.box)!).title, contextOf(k, post(k)!))
+        return [{ no: k.no, title: post(k)!.fullTitle, at: last.at, text: title + (last.choice ? ` → ${last.choice.replace(/<[^>]+>/g, "")}` : "") }]
       }),
     }
   }
@@ -53,7 +56,11 @@ export class RecruitmentService {
     return cases.flatMap((k) =>
       k.tokens.map((t) => {
         const s = FLOW.byId.get(t)!
-        return { caseNo: k.no, positionTitle: positions.find((p) => p.no === k.positionNo)!.fullTitle, step: { id: s.id, text: s.text, lane: s.lk, laneName: laneName(s.lk) }, mine: s.lk === role }
+        const position = positions.find((p) => p.no === k.positionNo)!
+        return {
+          kind: "recruit" as const, caseNo: k.no, title: fill(guideOf(s).title, contextOf(k, position)), href: `/recruitment/${k.no}`, screen: `งานสรรหา ${k.no}`,
+          positionTitle: position.fullTitle, step: { id: s.id, text: s.text, lane: s.lk, laneName: laneName(s.lk) }, mine: s.lk === role,
+        }
       }),
     )
   }
@@ -70,14 +77,17 @@ export class RecruitmentService {
     return {
       ...summary(k, position),
       stages: STAGES.map((s, i) => ({ ...s, state: now.includes(i) ? "now" : i <= reached ? "done" : "todo" })),
-      active: k.tokens.map((t) => stepView(k, t, role)),
+      active: k.tokens.map((t) => stepView(k, t, role, contextOf(k, position))),
       lists: k.lists,
       listIdx: k.listIdx,
       listsSearched: k.log.some((e) => e.box === "A07"),
       candidates: k.cands,
       currentRank: current(k)?.rank ?? null,
       appointee: k.personId ? (people.get(k.personId) ?? null) : null,
-      log: [...k.log].reverse().map((e) => ({ box: e.box, text: FLOW.byId.get(e.box)!.text, by: e.by, byName: laneName(e.by), at: e.at, choice: e.choice })),
+      log: [...k.log].reverse().map((e) => {
+        const s = FLOW.byId.get(e.box)!
+        return { box: e.box, text: s.text, title: fill(guideOf(s).title, contextOf(k, position)), by: e.by, byName: laneName(e.by), at: e.at, choice: e.choice, data: labelled(s, e.data) }
+      }),
     }
   }
 
@@ -91,6 +101,8 @@ export class RecruitmentService {
     const pos = await this.org.position(positionNo, tx)
     if (pos.occupant) throw new DomainError("position_filled", 409, "ตำแหน่งนี้มีผู้ครองแล้ว")
     if (pos.caseNo) throw new DomainError("case_exists", 409, `ตำแหน่งนี้มี${holdLabel(pos.caseNo)} เปิดอยู่แล้ว`)
+    const blocked = postBlock(pos)
+    if (blocked) throw new DomainError("post_blocked", 409, `ตำแหน่งนี้ยังสรรหาไม่ได้: ${blocked}`)
     const no = `R${String(await this.repo.nextNumber("recruit_case", tx)).padStart(3, "0")}`
     // [mock] Lists found in the OCSC system: invented agencies and figures.
     const k = newCase(no, positionNo, at, [
@@ -104,7 +116,7 @@ export class RecruitmentService {
   }
 
   /** Complete one waiting box. Only the lane that owns the box may do it; the system lane is open to all in the demo. */
-  async complete(no: string, box: string, choice: number | null, role: RoleKey): Promise<void> {
+  async complete(no: string, box: string, choice: number | null, role: RoleKey, fields?: Record<string, string>): Promise<void> {
     // Read and check before opening the transaction; the conditional write in save() catches a race.
     const k = await this.mustLoad(no)
     const s = FLOW.byId.get(box)
@@ -116,7 +128,9 @@ export class RecruitmentService {
       if (blocked) throw new DomainError("choice_blocked", 409, blocked)
     }
     const before = snapshot(k)
-    const effects = complete(FLOW, k, box, choice, today())
+    // what the person typed into the step's form is kept with the step, in the case's log
+    const data = fields ? cleanFields(s, contextOf(k, await this.org.position(k.positionNo)), fields) : null
+    const effects = complete(FLOW, k, box, choice, today(), data)
     // an appointment order names the post; read it before the transaction opens
     const title = effects.some((e) => e.type === "appoint") ? (await this.org.position(k.positionNo)).fullTitle : undefined
     await this.repo.transaction(async (tx) => {
@@ -150,6 +164,8 @@ export class RecruitmentService {
         await this.profile.createFromAppointment({ id, name: e.name, at: e.at, caseNo: k.no, orderText: `บรรจุและแต่งตั้ง ตำแหน่ง${title} ที่ สป.กค. จากการคัดเลือกจากบัญชี (งานสรรหา ${k.no})` }, tx)
         await this.org.setOccupant(k.positionNo, id, tx)
         k.personId = id
+      } else if (e.type === "block") {
+        await this.org.setBlock(k.positionNo, e.note, tx)
       } else if (k.personId) {
         await this.profile.changeStatus(k.personId, e.status === "active" ? STATUS.active : STATUS.left, { at: e.at, type: e.ledgerType, text: e.ledgerText }, tx)
         if (e.vacate) await this.org.setOccupant(k.positionNo, null, tx)
@@ -168,13 +184,16 @@ export class RecruitmentService {
     return k
   }
 
-  /** Demo data: two cases already under way, so the system opens mid-story. */
+  /** Demo data: three cases already under way, so the system opens mid-story. */
   async seed(tx: Tx): Promise<void> {
     const t = today()
     const a = await this.open("104", addDays(t, -41), tx)
     await this.run(a.no, (k) => k.tokens.includes("B05"), 300, addDays(t, -40), true, tx)
     const b = await this.open("412", addDays(t, -9), tx)
     await this.run(b.no, (k) => k.tokens.includes("A09"), 300, addDays(t, -8), true, tx)
+    // a third one past the appointment order: its three branches wait, and the appointee's e-record has begun (M1A box 02)
+    const c = await this.open("232", addDays(t, -24), tx)
+    await this.run(c.no, (k) => !!k.personId, 300, addDays(t, -23), true, tx)
     // channels (ข) and (ค): one exam taking applications, one selection of an expert, this year's scholars
     await this.exams.seed(tx)
     await this.special.seed(tx)
@@ -191,6 +210,7 @@ function summary(k: CaseState, position: PositionDto): CaseSummaryDto {
     no: k.no, position, status: k.status, openedAt: k.openedAt, tokens: k.tokens,
     stageName: k.tokens.length ? STAGES[stageOf(k.tokens[0]!)]!.name : "ปิดแล้ว",
     waitingFor: waiting,
+    nextTask: k.tokens.length ? fill(guideOf(FLOW.byId.get(k.tokens[0]!)!).title, contextOf(k, position)) : null,
     outcome: k.outcome && k.status === "closed" ? { box: k.outcome, text: FLOW.byId.get(k.outcome)!.text } : null,
     candidateCount: k.cands.length,
     stageAt: k.tokens.length ? stageOf(k.tokens[0]!) + 1 : STAGES.length,
@@ -198,7 +218,16 @@ function summary(k: CaseState, position: PositionDto): CaseSummaryDto {
   }
 }
 
-function stepView(k: CaseState, box: string, role: RoleKey): StepViewDto {
+/** The words a task's sentences are filled in with, from the case as it stands. */
+function contextOf(k: CaseState, position: PositionDto): TaskContext {
+  const cur = current(k)
+  return {
+    caseNo: k.no, position: position.fullTitle, no: position.no, unit: position.unitName, agency: k.listIdx !== null ? (k.lists[k.listIdx]?.agency ?? "ส่วนราชการเจ้าของบัญชี") : "ส่วนราชการเจ้าของบัญชี",
+    candidate: cur?.name ?? "ผู้ได้รับการคัดเลือก", rank: cur?.rank ? String(cur.rank) : "–", count: String(k.cands.length || 15), person: k.personId ?? "", today: today(),
+  }
+}
+
+function stepView(k: CaseState, box: string, role: RoleKey, ctx: TaskContext): StepViewDto {
   const s = FLOW.byId.get(box)!
   const options = choicesOf(FLOW, box)
   const system = s.lk === "sys"
@@ -210,8 +239,9 @@ function stepView(k: CaseState, box: string, role: RoleKey): StepViewDto {
       return o ? [{ id: o.id, text: o.text, lane: o.lk, laneName: laneName(o.lk) }] : []
     }),
     canAct: system || s.lk === role, system,
-    choices: options ? options.map((c) => ({ index: c.index, label: channelLabel(box, c.label) + (c.note ? ` · ${c.note}` : ""), blocked: choiceBlocked(FLOW, k, box, c.index) })) : null,
+    choices: options ? options.map((c) => ({ index: c.index, label: channelLabel(box, c.label) + (c.note ? ` · ${c.note}` : ""), blocked: choiceBlocked(FLOW, k, box, c.index), next: nextText(FLOW, box, c.index, ctx) })) : null,
     fork: options ? 0 : s.main.length,
+    task: taskOf(FLOW, s, ctx, !!options),
   }
 }
 

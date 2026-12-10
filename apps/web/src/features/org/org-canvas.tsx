@@ -10,7 +10,7 @@
 import type { UnitDto } from "@mofhr/contracts"
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react"
 import { cn } from "@/shared/lib/cn"
-import { UnitCard } from "./org-cards"
+import { UnitCard, cardSize } from "./org-cards"
 import { bounds, connector, layoutTree, type Box, type LayoutTree, type Orientation } from "./org-layout"
 import { lineOfCommand, type OrgIndex } from "./org-model"
 import { OrgMinimap } from "./org-minimap"
@@ -18,8 +18,6 @@ import { OrgBreadcrumb, OrgToolbar } from "./org-toolbar"
 import { clamp, TWEEN_MS, useTweenedLayout } from "./org-tween"
 import { MAX_ZOOM, MIN_ZOOM, useCamera, ZOOM_STEP, type View } from "./use-camera"
 
-const UNIT = { w: 252, h: 124 }
-const ROOT = { w: 300, h: 124 }
 // The connectors keep their width on the screen at every zoom (non-scaling strokes): plain lines 2px, the line of
 // command from the root to the lit card 3.5px in the brand colour.
 const LINE_PX = 2
@@ -51,7 +49,7 @@ export function OrgCanvas({ index, selectedId, onSelect, onOpenUnit }: { index: 
   const openTree = useMemo((): LayoutTree => {
     const build = (unit: UnitDto): LayoutTree => ({
       id: unit.id,
-      ...(unit.id === index.root.id ? ROOT : UNIT),
+      ...cardSize(unit, unit.id === index.root.id),
       children: openIds.has(unit.id) ? index.children(unit.id).map(build) : [],
     })
     return build(index.root)

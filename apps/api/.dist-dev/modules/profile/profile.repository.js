@@ -11,6 +11,7 @@ var __metadata = (this && this.__metadata) || function (k, v) {
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.ProfileRepository = void 0;
 const common_1 = require("@nestjs/common");
+const client_1 = require("../../generated/prisma/client");
 const prisma_service_1 = require("../../shared/prisma/prisma.service");
 /** The only place that queries profile_* tables. No rules here. */
 let ProfileRepository = class ProfileRepository {
@@ -18,30 +19,93 @@ let ProfileRepository = class ProfileRepository {
     constructor(prisma) {
         this.prisma = prisma;
     }
+    /** Every person, without the nine items of personal data: a list needs only how many of them are filled. */
     list(tx) {
-        return (tx ?? this.prisma).profilePerson.findMany({ orderBy: [{ sort: "asc" }, { id: "asc" }] });
+        return (tx ?? this.prisma).profilePerson.findMany({ omit: { personal: true }, orderBy: [{ sort: "asc" }, { id: "asc" }] });
     }
     find(id, tx) {
         return (tx ?? this.prisma).profilePerson.findUnique({ where: { id }, include: { ledger: { orderBy: { at: "desc" } } } });
     }
     findMany(ids, tx) {
-        return (tx ?? this.prisma).profilePerson.findMany({ where: { id: { in: ids } } });
+        return (tx ?? this.prisma).profilePerson.findMany({ where: { id: { in: ids } }, omit: { personal: true } });
+    }
+    /** People whose e-record is being made, or was made, in this system. */
+    withRecord(tx) {
+        return (tx ?? this.prisma).profilePerson.findMany({ where: { record: { not: client_1.Prisma.DbNull } }, omit: { personal: true }, orderBy: [{ sort: "asc" }, { id: "asc" }] });
     }
     count(tx) {
         return (tx ?? this.prisma).profilePerson.count();
     }
     create(data, tx) {
-        return (tx ?? this.prisma).profilePerson.create({ data });
+        return (tx ?? this.prisma).profilePerson.create({ data: toRow(data) });
+    }
+    /** Seed: every row in one statement, so a reset over a slow link stays short. */
+    createMany(rows, tx) {
+        return (tx ?? this.prisma).profilePerson.createMany({ data: rows.map(toRow) });
     }
     setStatus(id, status, tx) {
         return (tx ?? this.prisma).profilePerson.update({ where: { id }, data: { status } });
     }
+    setPersonal(id, data, tx) {
+        return (tx ?? this.prisma).profilePerson.update({ where: { id }, data: { ...data, personal: data.personal } });
+    }
+    /**
+     * Move a record on. The write is conditional on the step still being the one that was read: when someone else
+     * moved it meanwhile, nothing is written and false comes back.
+     */
+    async moveRecord(id, fromStep, record, tx) {
+        const done = await (tx ?? this.prisma).profilePerson.updateMany({ where: { id, record: { path: ["step"], equals: fromStep } }, data: { record: record } });
+        return done.count === 1;
+    }
     addLedger(personId, entry, tx) {
         return (tx ?? this.prisma).profileLedgerEntry.create({ data: { personId, ...entry } });
     }
+    addLedgerMany(rows, tx) {
+        return (tx ?? this.prisma).profileLedgerEntry.createMany({ data: rows });
+    }
+    // ── user accounts ──
+    accounts(tx) {
+        return (tx ?? this.prisma).profileAccount.findMany({ orderBy: [{ sort: "asc" }, { username: "asc" }] });
+    }
+    accountOf(personId, tx) {
+        return (tx ?? this.prisma).profileAccount.findUnique({ where: { personId } });
+    }
+    createAccount(data, tx) {
+        return (tx ?? this.prisma).profileAccount.create({ data });
+    }
+    createAccounts(rows, tx) {
+        return (tx ?? this.prisma).profileAccount.createMany({ data: rows });
+    }
+    setAccountStatus(personId, status, tx) {
+        return (tx ?? this.prisma).profileAccount.updateMany({ where: { personId }, data: { status } });
+    }
+    async setting(key, tx) {
+        const row = await (tx ?? this.prisma).profileSetting.findUnique({ where: { key } });
+        return row ? row.value : null;
+    }
+    setSetting(key, value, tx) {
+        return (tx ?? this.prisma).profileSetting.upsert({ where: { key }, create: { key, value: value }, update: { value: value } });
+    }
+    /** The next running number of a series, taken under a row lock so two requests never share one. */
+    async nextNumber(key, tx) {
+        await tx.$executeRaw `INSERT INTO number_series (key, next) VALUES (${key}, 1) ON CONFLICT (key) DO NOTHING`;
+        const rows = await tx.$queryRaw `SELECT next FROM number_series WHERE key = ${key} FOR UPDATE`;
+        const next = rows[0].next;
+        await tx.numberSeries.update({ where: { key }, data: { next: next + 1 } });
+        return next;
+    }
+    setNumber(key, next, tx) {
+        return tx.numberSeries.upsert({ where: { key }, create: { key, next }, update: { next } });
+    }
     async clear(tx) {
-        await (tx ?? this.prisma).profileLedgerEntry.deleteMany();
-        await (tx ?? this.prisma).profilePerson.deleteMany();
+        const db = tx ?? this.prisma;
+        await db.profileAccount.deleteMany();
+        await db.profileSetting.deleteMany();
+        await db.profileLedgerEntry.deleteMany();
+        await db.profilePerson.deleteMany();
+    }
+    transaction(work) {
+        return this.prisma.$transaction(work, { timeout: 60_000, maxWait: 20_000 });
     }
 };
 exports.ProfileRepository = ProfileRepository;
@@ -49,4 +113,9 @@ exports.ProfileRepository = ProfileRepository = __decorate([
     (0, common_1.Injectable)(),
     __metadata("design:paramtypes", [prisma_service_1.PrismaService])
 ], ProfileRepository);
+/** A JSON column left out is NULL in the database; an object is stored as it is. */
+function toRow(d) {
+    const { personal, record, ...rest } = d;
+    return { ...rest, ...(personal ? { personal: personal } : {}), ...(record ? { record: record } : {}) };
+}
 //# sourceMappingURL=profile.repository.js.map

@@ -2,10 +2,12 @@ import type { StageDto } from "@mofhr/contracts"
 import { Check } from "lucide-react"
 import { cn } from "@/shared/lib/cn"
 
-/** Six stages across the top of a case, as the stepper on the team's W15 screen. */
+const WIDE: Record<number, string> = { 3: "md:grid-cols-3", 4: "md:grid-cols-2 xl:grid-cols-4", 6: "md:grid-cols-3 xl:grid-cols-6" }
+
+/** The stages of a piece of work across the top of its page, as the stepper on the team's W15 screen: six for a recruitment case, three for an e-record, four for a change of a post. */
 export function StageStepper({ stages }: { stages: StageDto[] }) {
   return (
-    <ol className="glass border-glass-edge shadow-soft rounded-card grid grid-cols-2 gap-x-3 gap-y-4 border p-4 md:grid-cols-3 xl:grid-cols-6">
+    <ol className={cn("glass border-glass-edge shadow-soft rounded-card grid grid-cols-2 gap-x-3 gap-y-4 border p-4", WIDE[stages.length] ?? WIDE[6])}>
       {stages.map((s, i) => (
         <li key={s.name} className="min-w-0 cursor-default" data-tip={`${s.state === "done" ? "เสร็จแล้ว" : s.state === "now" ? "อยู่ที่ช่วงนี้" : "ยังไม่ถึง"} · ${s.name}\n${s.note}`}>
           <span className={cn("block h-1 overflow-hidden rounded-full", s.state === "done" ? "bg-ok-dot" : s.state === "now" ? "bg-primary" : "bg-line")} aria-current={s.state === "now" ? "step" : undefined} />

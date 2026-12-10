@@ -23,6 +23,13 @@ model OrgUnit {
   headTitle String  @map("head_title")
   /// Position number of the head's post, when the unit has one in the chart.
   headPosNo String? @map("head_pos_no")
+  /// สำนักงาน · สำนัก · ศูนย์ · กลุ่ม · ส่วน · ฝ่าย · กลุ่มงาน
+  kind      String  @default("")
+  /// Staff other than civil servants, as the office's chart counts them for the unit as a whole:
+  /// พนักงานราชการ, ลูกจ้างประจำ, ลูกจ้างชั่วคราว. Null on a unit the chart gives no figure for.
+  frameEmp  Int?    @map("frame_emp")
+  framePerm Int?    @map("frame_perm")
+  frameTemp Int?    @map("frame_temp")
   sort      Int
 
   @@map("org_unit")
@@ -38,10 +45,42 @@ model OrgPosition {
   occupantId String? @map("occupant_id")
   /// What holds this vacancy while recruitment is under way: recruit_case.no (R…) or recruit_opening.no (E…, S…).
   caseNo     String? @map("case_no")
+  /// Name of the post in the office's management, beside its line of work: "ผู้อำนวยการส่วน…", "ผู้เชี่ยวชาญด้าน…".
+  roleTitle  String? @map("role_title")
+  /// Why this vacant post cannot be recruited yet (no budget to hire, set aside by a resolution). Null when it can.
+  blockNote  String? @map("block_note")
+  /// org_change.no of the request to change this post that is under way (M2B). The post is not recruited meanwhile.
+  changeNo   String? @map("change_no")
   sort       Int
 
   @@index([unitId])
   @@map("org_position")
+}
+
+/// A change to the structure or to a post, with the resolution and the order that made it (the SA's M2B).
+/// Rows whose no starts with H are the changes noted on the office's chart; C… are requests made in this system.
+model OrgChange {
+  no          String    @id
+  /// improve (ปรับปรุงการกำหนดตำแหน่ง) · move (เกลี่ยอัตรากำลัง) · retitle (เปลี่ยนชื่อตำแหน่งในสายงาน) · restructure (จัดโครงสร้างแบ่งงานภายใน)
+  kind        String
+  /// The post the change is about, when it is about one.
+  positionNo  String?   @map("position_no")
+  /// The unit that asks, or that the change is about.
+  unitId      String    @map("unit_id")
+  /// open · done · rejected
+  status      String
+  /// Box of M2B that waits for someone now ("03" … "11"); null once the request is finished.
+  step        String?
+  /// What the request keeps: reason, the post before and after, answers of each step, resolution, order, log (JSON).
+  data        Json
+  /// The day the change takes effect: never before the day of the resolution (ว 2/2558 ข้อ 11).
+  effectiveAt DateTime? @map("effective_at") @db.Date
+  createdAt   DateTime  @map("created_at") @db.Date
+  /// Sort key: newest first without a count query.
+  sort        Int       @default(0)
+
+  @@index([positionNo])
+  @@map("org_change")
 }
 
 // ── profile ─────────────────────────────────────────────────────────────────────────────────────
@@ -62,11 +101,45 @@ model ProfilePerson {
   avatarUrl String?  @map("avatar_url")
   /// recruit_case.no when the profile was created by an appointment in this system.
   viaCaseNo String?  @map("via_case_no")
+  /// Date of birth. The retirement date is worked out from it. Null until the owner's record gives it.
+  bornAt    DateTime? @map("born_at") @db.Date
+  /// The nine items of personal data the owner records themselves (ว 8/2567 คู่มือ 2.2.1–2.2.9), as JSON.
+  personal  Json?
+  /// How many of the nine items hold a value (0–9): kept beside the JSON so a list of staff need not read it.
+  personalDone Int   @default(0) @map("personal_done")
+  /// Where the person's e-record (ทะเบียนประวัติ ส่วนที่ 1) stands in the SA's M1A: step, due date, log (JSON).
+  /// Null for staff whose record was made before this system.
+  record    Json?
   sort      Int      @default(0)
 
   ledger ProfileLedgerEntry[]
 
   @@map("profile_person")
+}
+
+/// The user account of a record owner (M1A step 02). One person, one account.
+model ProfileAccount {
+  id            String   @id @default(uuid(7))
+  personId      String   @unique @map("person_id")
+  username      String   @unique
+  /// invited (made, the owner has not proved who they are yet) · active · closed
+  status        String
+  /// Role key of who made the account, or "import" for accounts brought over with the old records.
+  createdBy     String   @map("created_by")
+  createdByName String   @map("created_by_name")
+  createdAt     DateTime @map("created_at") @db.Date
+  /// Sort key: newest first without a count query.
+  sort          Int      @default(0)
+
+  @@map("profile_account")
+}
+
+/// Settings the profile module keeps, one row per key. "user_creators": the roles that may make user accounts.
+model ProfileSetting {
+  key   String @id
+  value Json
+
+  @@map("profile_setting")
 }
 
 /// Career History Ledger: append-only, never edited.
@@ -135,6 +208,8 @@ model RecruitCaseLog {
   at     DateTime @db.Date
   choice String?
   side   String[]
+  /// What the person recorded on the step's form (letter number, dates …), as JSON. Null when the step has no form.
+  data   Json?
 
   case RecruitCase @relation(fields: [caseNo], references: [no], onDelete: Cascade)
 

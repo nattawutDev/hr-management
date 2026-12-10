@@ -1,0 +1,179 @@
+// The making of an e-record when someone is appointed, re-appointed or transferred in: the SA's M1A (12 boxes, 5 lanes)
+// as a small state machine. Pure: no database, no clock.
+//
+// Box text and lanes are read from the SA's drawing (m1a-flow.json, built by scripts/build-side-flows.py). The wording
+// of each task ("what to do") is this system's own, written from the box, because the SA asked the screens to say what
+// the person has to do (feedback of 9 Dec 2569). The boxes that are the systems' own (04, 11, 12) and the decision 07
+// are passed through with the box before them.
+import { RECORD_LANES, RECORD_STAGES, RECORD_STEPS, type RecordStep, type StageDto } from "@mofhr/contracts"
+import raw from "./m1a-flow.json"
+
+export type RecordLane = "hr" | "cand" | "head"
+export interface RecordLog {
+  step: string
+  by: RecordLane | "sys"
+  at: string
+  note: string | null
+}
+export interface RecordState {
+  /** The box that waits for a person; null once the record is complete. */
+  step: RecordStep | null
+  /** The day the waiting step began: time limits count from it. */
+  since: string
+  /** The day the order took effect (box 01). */
+  startedAt: string
+  /** The registrar's note when the data was sent back (box 07 "ไม่ – แจ้งแก้ไข"). */
+  returned: string | null
+  log: RecordLog[]
+}
+
+export const M1A = {
+  source: raw.source,
+  text: (id: string): string => raw.steps.find((s) => s.id === id)?.text ?? id,
+  laneOfBox: (id: string): string => raw.steps.find((s) => s.id === id)?.lane ?? "",
+}
+
+interface TaskDef {
+  title: string
+  todo: string[]
+  /** Working days the box allows, when it says so. */
+  days: number | null
+  choices: { label: string; tone: "primary" | "outline" | "danger" }[]
+}
+export const RECORD_TASKS: Record<RecordStep, TaskDef> = {
+  "02": {
+    title: "สร้างผู้ใช้งานให้เจ้าของประวัติ แล้วแจ้งให้จัดทำทะเบียนประวัติ ส่วนที่ 1",
+    todo: ["ตรวจว่าเจ้าของประวัติมารายงานตัวแล้ว และคำสั่งมีผลใช้บังคับ", "กดสร้างผู้ใช้งาน ระบบออกชื่อผู้ใช้ให้ 1 บัญชีต่อ 1 คน", "ระบบแจ้งเจ้าของประวัติให้ยืนยันตัวตน และบันทึกข้อมูลส่วนบุคคลภายใน 5 วันทำการ"],
+    days: null,
+    choices: [{ label: "สร้างผู้ใช้งานและแจ้งเจ้าของประวัติ", tone: "primary" }],
+  },
+  "03": {
+    title: "ยืนยันตัวตนด้วย Digital ID เพื่อเข้าทำทะเบียนประวัติของคุณ",
+    todo: ["เข้าระบบ SEIS ของสำนักงาน ก.พ. ด้วย Digital ID", "เมื่อยืนยันแล้ว ระบบดึงชื่อ เลขประจำตัวประชาชน วันเกิด และที่อยู่ตามทะเบียนบ้าน จากทะเบียนราษฎรมาให้"],
+    days: null,
+    choices: [{ label: "ยืนยันตัวตนด้วย Digital ID", tone: "primary" }],
+  },
+  "05": {
+    title: "บันทึกข้อมูลส่วนบุคคล 9 รายการของคุณ ภายใน 5 วันทำการ",
+    todo: ["กรอกให้ครบทั้ง 9 รายการในแบบด้านล่าง รายการที่ดึงจากทะเบียนราษฎรแก้ไขเองไม่ได้", "แนบรูปถ่ายสี ความละเอียดอย่างน้อย 300 DPI", "เมื่อครบทุกรายการ กดส่งให้ สบค. ตรวจสอบ"],
+    days: 5,
+    choices: [{ label: "ส่งให้ สบค. ตรวจสอบ", tone: "primary" }],
+  },
+  "06": {
+    title: "ตรวจข้อมูลกับหลักฐานราชการ แล้วบันทึกวันบรรจุและวันครบเกษียณ",
+    todo: ["เทียบข้อมูล 9 รายการกับหลักฐาน เช่น สำเนาทะเบียนบ้าน หลักฐานการศึกษา ใบรายงานตัว", "ตรวจวันบรรจุ และวันครบเกษียณที่ระบบคำนวณจากวันเกิด", "ถูกต้องครบถ้วน ส่งให้เจ้าของประวัติลงลายมือชื่อรับรอง ถ้าไม่ครบ ส่งกลับพร้อมระบุสิ่งที่ต้องแก้"],
+    days: null,
+    choices: [
+      { label: "ข้อมูลถูกต้องครบถ้วน", tone: "primary" },
+      { label: "ส่งกลับให้แก้ไข", tone: "outline" },
+    ],
+  },
+  "08": {
+    title: "ลงลายมือชื่ออิเล็กทรอนิกส์รับรองข้อมูลของคุณ ภายใน 5 วันทำการ",
+    todo: ["อ่านข้อมูลทั้ง 9 รายการที่ สบค. ตรวจแล้วอีกครั้ง", "ลงลายมือชื่ออิเล็กทรอนิกส์ เพื่อรับรองว่าข้อมูลถูกต้อง"],
+    days: 5,
+    choices: [{ label: "ลงลายมือชื่อรับรองข้อมูล", tone: "primary" }],
+  },
+  "09": {
+    title: "บันทึกคำสั่งบรรจุ (P0203) แล้วเสนอผู้ควบคุมทะเบียนประวัติ",
+    todo: ["บันทึกเลขที่และวันที่ของคำสั่งลงในทะเบียนประวัติ", "เสนอผู้ควบคุมทะเบียนประวัติของส่วนราชการลงลายมือชื่อรับรอง"],
+    days: null,
+    choices: [{ label: "บันทึกคำสั่งและเสนอผู้ควบคุม", tone: "primary" }],
+  },
+  "10": {
+    title: "ลงลายมือชื่ออิเล็กทรอนิกส์รับรองทะเบียนประวัติ",
+    todo: ["ตรวจว่าเจ้าของประวัติและผู้จัดทำทะเบียนประวัติลงนามครบแล้ว", "ลงลายมือชื่ออิเล็กทรอนิกส์ ทะเบียนประวัติ ส่วนที่ 1 จะสมบูรณ์ และระบบสร้าง Personal Profile ให้"],
+    days: null,
+    choices: [{ label: "ลงลายมือชื่อรับรองทะเบียนประวัติ", tone: "primary" }],
+  },
+}
+
+export const laneOf = (step: RecordStep): RecordLane => RECORD_STEPS.find((s) => s.step === step)!.lane
+export const laneLabel = (lane: RecordLane | "sys"): string => (lane === "sys" ? "ระบบ" : RECORD_LANES[lane])
+
+/** A rule of M1A was broken. The service turns it into a problem response. */
+export class RecordError extends Error {
+  constructor(
+    readonly code: string,
+    readonly status: number,
+    message: string,
+  ) {
+    super(message)
+  }
+}
+
+/** What a completed box asks the service to do. */
+export type RecordEffect = "account" | "activate" | "prefill" | "complete"
+
+/** A record begins the day the order takes effect (box 01); the registrar's box 02 waits from then. */
+export function newRecord(at: string): RecordState {
+  return { step: "02", since: at, startedAt: at, returned: null, log: [{ step: "01", by: "sys", at, note: null }] }
+}
+
+/**
+ * Complete the waiting box. `missing` names the items of personal data that still hold no value: box 05 cannot be
+ * sent with any, and the registrar cannot pass the data at 06 with any.
+ */
+export function act(k: RecordState, step: string, choice: number, note: string, at: string, missing: string[]): RecordEffect[] {
+  if (!k.step || k.step !== step) throw new RecordError("step_not_waiting", 409, "ขั้นตอนนี้ไม่ได้รออยู่ หรือมีผู้ดำเนินการไปแล้ว โหลดหน้าใหม่แล้วลองอีกครั้ง")
+  const def = RECORD_TASKS[k.step]
+  if (!def.choices[choice]) throw new RecordError("choice_required", 400, "ไม่มีตัวเลือกนี้ในขั้นตอนนี้")
+  const by = laneOf(k.step)
+  const done = (box: string, who: RecordLane | "sys" = by, text: string | null = null): void => void k.log.push({ step: box, by: who, at, note: text })
+  const go = (next: RecordStep | null): void => {
+    k.step = next
+    k.since = at
+  }
+  switch (k.step) {
+    case "02":
+      done("02")
+      go("03")
+      return ["account"]
+    case "03":
+      done("03")
+      done("04", "sys")
+      go("05")
+      return ["activate", "prefill"]
+    case "05":
+      if (missing.length) throw new RecordError("items_missing", 422, `ยังกรอกไม่ครบ: ${missing.join(", ")}`)
+      done("05")
+      k.returned = null
+      go("06")
+      return []
+    case "06":
+      if (choice === 1) {
+        if (!note.trim()) throw new RecordError("note_required", 422, "ระบุสิ่งที่ต้องแก้ไข เพื่อแจ้งเจ้าของประวัติ")
+        done("06")
+        done("07", "hr", `ไม่ – แจ้งแก้ไข: ${note.trim()}`)
+        k.returned = note.trim()
+        go("05")
+        return []
+      }
+      if (missing.length) throw new RecordError("items_missing", 422, `ข้อมูลยังไม่ครบ ผ่านไม่ได้: ${missing.join(", ")}`)
+      done("06")
+      done("07", "hr", "ใช่")
+      go("08")
+      return []
+    case "08":
+      done("08")
+      go("09")
+      return []
+    case "09":
+      done("09")
+      go("10")
+      return []
+    case "10":
+      done("10")
+      done("11", "sys")
+      done("12", "sys")
+      go(null)
+      return ["complete"]
+  }
+}
+
+/** The three columns of the SA's drawing as a progress bar. */
+export function stagesOf(k: RecordState): StageDto[] {
+  const now = k.step ? RECORD_STEPS.find((s) => s.step === k.step)!.stage : RECORD_STAGES.length
+  const notes = ["สร้างผู้ใช้งาน · ยืนยันตัวตน", "บันทึก 9 รายการ · สบค. ตรวจ", "ลงนามรับรอง 3 ฝ่าย"]
+  return RECORD_STAGES.map((name, i) => ({ name, note: notes[i]!, state: i < now ? "done" : i === now ? "now" : "todo" }))
+}

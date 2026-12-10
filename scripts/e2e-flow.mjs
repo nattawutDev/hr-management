@@ -8,6 +8,10 @@
 //   3. effects  — appointment fills the post and creates the profile; failed checks and failed probation undo it
 //   4. confirmed answers from สป.กค. — the branches marked ✔ in the SA's table 4 behave as answered
 //
+// Scenarios 7–9 cover what the SA team asked for on 9 Dec 2569: the e-record and user accounts (M1A), a request to
+// change a post (M2B), and the chart itself (the office's real structure, four kinds of staff, the three states of
+// a vacant post, the chart as it stood on an earlier day).
+//
 // It changes demo data, then asks the API to reset it.   Usage (from poc/, API running):  node scripts/e2e-flow.mjs
 import { readFileSync } from "node:fs"
 import { dirname, resolve } from "node:path"
@@ -162,7 +166,10 @@ await scenario("2. ไม่มีงบประมาณ (A03 → A04) : น�
   const run = await walk(no, { choose: once({ A03: 1 }) })
   check(run.detail.status === "closed" && run.detail.outcome?.box === "A04", "the case ends at A04")
   const post = await position("422")
-  check(!post.occupant && post.caseNo === null, "post 422 is vacant again and free for a new case")
+  check(!post.occupant && post.caseNo === null && post.vacancy === "blocked" && post.blockNote.includes(no), "post 422 is vacant, holds no case, and is closed to recruitment for want of budget")
+  check((await call("div", "POST", "/recruitment/cases", { positionNo: "422" })).status === 409, "a post without budget cannot be opened for recruitment")
+  check((await call("div", "POST", "/org/positions/422/fund")).status === 403, "only สบค. records that the post has its budget")
+  check((await call("hr", "POST", "/org/positions/422/fund")).status === 204 && (await position("422")).vacancy === "ready", "once the budget is there the post is ready to recruit again")
 })
 
 await scenario("3. ทางแยกที่ สป.กค. ยืนยันแล้ว: ไม่พบบัญชี · เจ้าของบัญชีไม่ให้ใช้ · หมดสิทธิ / ไม่มารายงานตัว · ตรวจคุณสมบัติไม่ผ่าน", async () => {
@@ -253,8 +260,138 @@ await scenario("6. ช่องทาง (ข) สอบแข่งขัน �
   check((await call("hr", "POST", "/recruitment/special/scholars/g2/place")).status === 409, "placing the same scholar twice is refused")
 
   const hub = (await call("hr", "GET", "/insight/recruiting")).json
-  check(hub.totals.vacant === hub.vacancies.length && hub.totals.recruiting + hub.totals.idle === hub.totals.vacant, "the hub's figures add up to its table of vacant posts")
+  check(hub.totals.vacant === hub.vacancies.length && hub.totals.recruiting + hub.totals.idle + hub.totals.blocked === hub.totals.vacant, "the hub's figures add up to its table of vacant posts: under way + free to start + not open yet")
+  check(hub.vacancies.filter((v) => v.blocked).every((v) => v.channel === null && v.position.vacancy === "blocked"), "a post that cannot be recruited yet carries its reason and no channel")
   check(hub.vacancies.every((v) => (v.channel === null) === (v.ref === null)) && !hub.vacancies.some((v) => ["202", "402", "502"].includes(v.position.no)), "posts filled through the channels have left the hub's table")
+})
+
+// ── what the SA team asked for on 9 Dec 2569 ───────────────────────────────────────────────────────
+await call("hr", "POST", "/demo/reset")
+
+await scenario("7. ทะเบียนประวัติ (M1A): สร้างผู้ใช้งาน · ข้อมูลส่วนบุคคล 9 รายการ · วันครบเกษียณ · สิทธิ์การสร้างผู้ใช้งาน", async () => {
+  // an appointment in this system begins the person's e-record at box 02
+  const no = await open("212")
+  await walk(no, { until: (d) => d.appointee })
+  const id = (await detail(no)).appointee.id
+  const record = async (role = "hr") => (await call(role, "GET", `/profile/records/${id}`)).json
+  const act = (role, step, body = {}) => call(role, "POST", `/profile/records/${id}/act`, { step, ...body })
+  let r = await record()
+  check(r.task.step === "02" && r.account === null && r.person.personalDone === 0, "a new appointee has no account and no personal data: the registrar's first task is box 02")
+  check((await act("div", "02")).status === 403, "by default only สบค. may make a user account (M1A box 02)")
+  check((await call("div", "PUT", "/profile/accounts/policy", { creators: ["hr", "div"] })).status === 403, "and only สบค. sets who may")
+  check((await call("hr", "PUT", "/profile/accounts/policy", { creators: ["div"] })).status === 204, "สบค. gives กอง / สำนัก the right")
+  const policy = (await call("hr", "GET", "/profile/accounts")).json
+  check(policy.creators.includes("hr") && policy.creators.includes("div"), "the registrar's own right cannot be taken away by the setting")
+  check((await act("div", "02")).status === 204, "now กอง / สำนัก makes the account")
+  r = await record()
+  check(r.account?.status === "invited" && /^sp\d{5}$/.test(r.account.username) && r.task.step === "03", "the account exists, waits for the owner to prove who they are, and the record moves to box 03")
+  check((await act("hr", "03")).status === 403, "only the owner proves their identity")
+  check((await act("cand", "03")).status === 204, "the owner signs in with Digital ID")
+  r = await record("cand")
+  check(r.account.status === "active" && r.task.step === "05" && r.items.name && r.items.nationalId && r.items.born && !r.items.address && !r.items.family, "box 04: name, national id and date of birth arrive from the civil registry; the rest is the owner's to fill")
+  check(/^\d{13}$/.test(r.personal.nationalId) && /X/.test((await record("head")).personal.nationalId), "the national id is whole for the owner and masked for a role with no need of it")
+  check((await act("cand", "05")).status === 422, "the nine items cannot be sent while some are empty")
+  const p = r.personal
+  const full = {
+    prefix: p.prefix, firstName: p.firstName, middleName: "", lastName: p.lastName, homeAddress: p.homeAddress,
+    currentAddress: { line: "99/9 ถนนพระรามที่ 6", subdistrict: "แขวงพญาไท", district: "เขตพญาไท", province: "กรุงเทพมหานคร", postcode: "10400" },
+    photo: { url: "/avatars/pool/it-m-3.jpg", dpi: 300 }, father: "นายทดสอบ ระบบ", mother: "นางทดสอบ ระบบ", spouse: "", children: [], disability: "ไม่มี",
+    education: [{ level: "ปริญญาตรี", from: "2018-06", to: "2022-03", degree: "ศิลปศาสตรบัณฑิต", major: "ภาษาไทย", school: "มหาวิทยาลัย ก (สมมติ)" }], licences: [],
+  }
+  check((await call("hr", "PUT", `/profile/records/${id}/personal`, full)).status === 403, "the registrar does not type the owner's personal data")
+  check((await call("cand", "PUT", `/profile/records/${id}/personal`, { ...full, firstName: "ปลอม" })).status === 204 && (await record("cand")).personal.firstName === p.firstName, "what came from the civil registry is not changed by the form")
+  r = await record("cand")
+  check(Object.values(r.items).every(Boolean) && r.person.personalDone === 9, "all nine items now hold a value")
+  check((await act("cand", "05")).status === 204 && (await record()).task.step === "06", "the owner sends the data to สบค.")
+  check((await act("hr", "06", { choice: 1 })).status === 422, "sending the data back needs a note saying what to fix")
+  check((await act("hr", "06", { choice: 1, note: "ที่อยู่ปัจจุบันไม่ตรงกับหลักฐาน" })).status === 204, "สบค. sends the data back")
+  r = await record("cand")
+  check(r.task.step === "05" && r.returned === "ที่อยู่ปัจจุบันไม่ตรงกับหลักฐาน" && r.canEdit, "the owner sees the note and may edit again")
+  for (const [role, step] of [["cand", "05"], ["hr", "06"], ["cand", "08"], ["hr", "09"]]) check((await act(role, step)).status === 204, `box ${step} done by ${role}`)
+  check((await act("hr", "10")).status === 403, "the registrar does not sign for the controller of records")
+  check((await act("head", "10")).status === 204, "the controller signs")
+  r = await record()
+  check(r.done && r.task === null && r.log.map((e) => e.step).includes("12"), "the record is complete: boxes 11 and 12 are the systems' own")
+  const done = await person(id)
+  check(done.ledger.some((e) => e.type === "ทะเบียนประวัติ") && done.completeness === 100 && done.bornAt && done.retireAt.endsWith("-09-30"), "the career ledger notes it, and the retirement day (30 September) is worked out from the date of birth")
+  const tasks = (await call("cand", "GET", "/profile/records/tasks")).json
+  check(!tasks.some((t) => t.caseNo === id), "a finished record leaves the task list")
+  await call("hr", "PUT", "/profile/accounts/policy", { creators: ["hr"] })
+  // the seeded staff: every record made before the system carries the nine items
+  const people = (await call("hr", "GET", "/profile/people")).json
+  const old = people.filter((x) => x.id.startsWith("p") || x.id.startsWith("s"))
+  check(old.length === 217 && old.every((x) => x.bornAt && x.personalDone >= 8), `217 seeded staff each have a date of birth and at least eight of the nine items (got ${old.length})`)
+  const seeded = (await call("hr", "GET", "/profile/records")).json.find((x) => x.person.id === "nR003")
+  check(seeded?.step === "02" && seeded.mine, "the seeded case that has appointed someone leaves their e-record waiting for สบค. at box 02")
+  const ret = (await person("p17")).retireAt
+  check(ret === "2028-09-30", `born 2 October 2510: leaves 30 September 2571, a year later than birth + 60 (got ${ret})`)
+})
+
+await scenario("8. ขอเปลี่ยนตำแหน่ง (M2B): คำขอ → ส่วนบริหารอัตรากำลัง → อ.ก.พ. → แจ้งมติ ปรับผัง → หน่วยงานกลาง", async () => {
+  const day = new Date().toISOString().slice(0, 10)
+  const change = async (no) => (await call("hr", "GET", `/org/changes/${no}`)).json
+  const act = (role, no, step, choice = 0, fields = {}) => call(role, "POST", `/org/changes/${no}/act`, { step, choice, fields })
+  const body = { kind: "improve", positionNo: "709", toLevel: "ชำนาญการ", reason: "ปริมาณงานตรวจสอบระบบสารสนเทศเพิ่มขึ้น ต้องใช้ผู้มีประสบการณ์" }
+  check((await call("hr", "POST", "/org/changes", body)).status === 403, "the request is made by the unit that owns the post (กอง / สำนัก)")
+  check((await call("div", "POST", "/org/changes", { ...body, positionNo: "104" })).status === 409, "a post being recruited cannot be changed")
+  check((await call("div", "POST", "/org/changes", { ...body, toLevel: "ปฏิบัติการ" })).status === 422, "a request that changes nothing is refused")
+  const made = await call("div", "POST", "/org/changes", body)
+  const no = made.json?.no
+  check((made.status === 201 || made.status === 200) && /^C\d{3}$/.test(no), `the unit files the request (got ${made.status})`)
+  let post = await position("709")
+  check(post.changeNo === no && post.vacancy === "blocked", "the post shows as not open to recruitment while its change is under way")
+  check((await call("div", "POST", "/recruitment/cases", { positionNo: "709" })).status === 409, "and no recruitment can start on it")
+  check((await act("div", no, "03", 0, { score: "x" })).status === 403, "box 03 belongs to ส่วนบริหารอัตรากำลัง")
+  check((await act("hr", no, "03")).status === 422, "the job evaluation must be recorded")
+  check((await act("hr", no, "03", 0, { score: "อยู่ในเกณฑ์ระดับชำนาญการ" })).status === 204, "box 03 done")
+  check((await act("hr", no, "04", 0)).status === 204 && (await change(no)).task.step === "05", "cost goes up → a vacant post must be given up (box 05)")
+  const offsets = (await change(no)).task.offsets.map((o) => o.no)
+  check(offsets.includes("136") && !offsets.includes("709") && !offsets.includes("104"), "only vacant posts with money that nothing is under way on are offered")
+  check((await act("hr", no, "05", 0, { offset: "104" })).status === 422, "a post under recruitment is not accepted")
+  check((await act("hr", no, "05", 0, { offset: "136" })).status === 204 && (await position("136")).vacancy === "blocked", "the post given up is held too")
+  check((await act("hr", no, "06", 0, { meeting: "6/2569", resolvedAt: day })).status === 403, "box 06 is the committee's")
+  check((await act("head", no, "06", 0, { meeting: "6/2569", resolvedAt: day })).status === 204 && (await act("head", no, "07", 0)).status === 204, "the committee meets and approves")
+  check((await act("hr", no, "09", 0, { order: "812/2569", effectiveAt: "2020-01-01" })).status === 422, "the change cannot take effect before the day of the resolution")
+  check((await act("hr", no, "09", 0, { order: "812/2569", effectiveAt: day })).status === 204, "สบค. tells the unit and sets the day it takes effect")
+  post = await position("709")
+  check(post.level === "ชำนาญการ" && post.changeNo === null && post.vacancy === "ready", "box 12: the post is changed at once and is open again")
+  check((await position("136")).vacancy === "blocked" && (await position("136")).blockNote.includes("ยุบเลิก"), "the post given up stays closed")
+  const chart = (await call("hr", "GET", "/org/chart")).json
+  check(chart.basis?.no === no && chart.orders[0].source === "request" && chart.orders[0].order.includes("812/2569"), "the chart now stands on this order")
+  const yesterday = new Date(Date.now() - 86_400_000).toISOString().slice(0, 10)
+  const before = (await call("hr", "GET", `/org/chart?at=${yesterday}`)).json
+  check(before.units.flatMap((u) => u.positions).find((x) => x.no === "709").level === "ปฏิบัติการ" && before.basis?.no === "H05", "drawn for yesterday, the post is as it was and the chart stands on the order before")
+  check((await act("hr", no, "11")).status === 403 && (await act("ocsc", no, "11")).status === 204 && (await change(no)).status === "done", "the central agencies take their copy and the request ends")
+  // a refused request gives the post back
+  const second = (await call("div", "POST", "/org/changes", { kind: "move", positionNo: "225", toUnitId: "sbk2c", reason: "งานงบประมาณเพิ่มขึ้นในปีงบประมาณ 2570 ต้องเสริมอัตรา" })).json.no
+  await act("hr", second, "03", 0, { score: "ไม่เปลี่ยนประเภทและระดับ" })
+  await act("hr", second, "04", 1)
+  await act("head", second, "06", 0, { meeting: "6/2569", resolvedAt: day })
+  check((await act("head", second, "07", 2)).status === 204 && (await change(second)).task.step === "10", "the committee refuses → the unit is told (box 10)")
+  check((await act("div", second, "10")).status === 204 && (await change(second)).status === "rejected" && (await position("225")).vacancy === "ready", "the request ends and the post is free again")
+  const seeded = (await call("head", "GET", "/org/changes/tasks")).json
+  check(seeded.some((t) => t.caseNo === "C001" && t.mine && t.href === "/org/changes/C001"), "the seeded request waits for the committee, and its task names the screen it is done on")
+})
+
+await scenario("9. ผังองค์กร: โครงสร้างจริงของ สป.กค. · บุคลากร 4 ประเภท · สถานะตำแหน่งว่าง · ข้อมูล ณ วันที่", async () => {
+  await call("hr", "POST", "/demo/reset")
+  const chart = (await call("div", "GET", "/org/chart")).json
+  const unit = (name) => chart.units.find((u) => u.name === name)
+  const top = chart.units.filter((u) => u.parentId === chart.units.find((x) => !x.parentId).id)
+  check(top.length === 10 && ["สำนักบริหารกลาง", "ศูนย์เทคโนโลยีสารสนเทศและการสื่อสาร", "สำนักตรวจสอบและประเมินผล", "สำนักนโยบายและยุทธศาสตร์", "สำนักบริหารทรัพยากรบุคคล"].every((n) => unit(n)), "the ten units under the permanent secretary are the chart's")
+  check(unit("สำนักบริหารกลาง").total === 51 && unit("ส่วนบริหารการคลัง").total === 17 && unit("ฝ่ายการเงิน").total === 7 && unit("สำนักบริหารทรัพยากรบุคคล").total === 41, "counts roll up as on the chart: สำนัก 51 · ส่วน 17 · ฝ่าย 7")
+  check(chart.totals.emp === 72 && chart.totals.perm === 11 && chart.totals.temp === 182 && unit("สำนักบริหารกลาง").staff.emp === 27 && unit("ฝ่ายการเงิน").staff === null, "the other three kinds of staff are counted where the chart counts them")
+  check(chart.units.every((u) => u.ready + u.recruiting + u.blocked === u.vacant) && chart.totals.ready + chart.totals.recruiting + chart.totals.blocked === chart.totals.vacant, "every vacant post is in exactly one of three states")
+  check(chart.frame.asOf === "2022-11-14" && chart.asOf === chart.today && chart.basis?.order.includes("447/2565"), "the chart says which day its frame is of and which order it stands on")
+  const then = (await call("div", "GET", "/org/chart?at=2019-01-01")).json
+  const find = (c, no) => c.units.find((u) => u.positions.some((p) => p.no === no))
+  check(find(chart, "151").id === "kpr" && find(then, "151").id === "stp" && then.basis?.no === "H01", "drawn for 1 Jan 2562, post 151 is still with สำนักตรวจสอบและประเมินผล (it moved by order 699/2562)")
+  const p200 = (c) => c.units.flatMap((u) => u.positions).find((p) => p.no === "200")
+  check(p200(chart).title === "นักวิชาการคอมพิวเตอร์" && p200(then).title === "เจ้าพนักงานเครื่องคอมพิวเตอร์", "and post 200 still has its old title (changed by order 1073/2564)")
+  const tasks = (await call("hr", "GET", "/recruitment/tasks")).json
+  check(tasks.length > 0 && tasks.every((t) => t.title && t.href.startsWith("/recruitment/R") && t.screen), "every waiting step is a task with a title and the screen it is done on")
+  const k = (await call("hr", "GET", "/recruitment/cases/R002")).json
+  check(k.active[0].task.title && k.active[0].task.todo.length > 0 && k.active[0].task.next, "a step says what to do and where the case goes next")
 })
 
 const reset = await call("hr", "POST", "/demo/reset")

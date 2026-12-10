@@ -157,6 +157,9 @@ birth) and the consent answer. Tests: `apps/api/src/modules/insight/matching/rul
 
 ## 8. The recruitment menu (`/recruitment…`, lead, 9 Dec 2026)
 
+> 10 Dec 2026: the chips on the channel cards that said which of the SA's channels a card was ("SA (ก)", "SANHA")
+> and the line explaining them were removed on the SA team's request (§9). The table below keeps that mapping for the team.
+
 The lead: "เมนูสรรหาและบรรจุ เอาตาม figma SANHA". The same rule as §7 holds: **our POC is the base** (shell, navy, tokens,
 components, the SA's flow for channel ก) and **SANHA is the guide** for which screens exist and what each asks the user to
 do. It also answers the 8 Dec review ("หน้าจอแสดงแค่ Process ต้องเห็นว่าผู้ใช้ทำอะไร ที่หน้าจอไหน"). SANHA screens read:
@@ -241,3 +244,37 @@ Tests: `apps/api/src/modules/recruitment/channels/exam.spec.ts` · scenario 6 of
 
 How the SANHA file was read on 9 Dec: the Figma connector had run out of calls (Starter plan), so the file was opened in
 the lead's Chrome and read through the page's own `figma` object, read-only (texts with positions, then screenshots).
+
+## 9. The SA team's feedback of 9 Dec 2569 (lead, 10 Dec 2026)
+
+The lead sent the SA team's written feedback and said "ลองดูและปรับตามนี้". Item by item, with what was done and what
+is still to be confirmed: `review-2026-12-09-sa.md`. What it changed in how screens are built:
+
+- **A step is a task.** The SA: the screens showed the flow's boxes ("A03 · มีงบประมาณจ้าง?", "ขั้น 1/6") and did not tell
+  the user what to do, nor on which screen. Every waiting step is now a card with the same five parts, in this order:
+  whose it is · the task as an instruction · what to do (numbered) · the paper that comes with it · what to record ·
+  the buttons, each saying where the work goes next. The same card serves a recruitment case (`step-card.tsx`), an
+  e-record (`record-task.tsx`) and a request to change a post (`change-task.tsx`). A row in "งานของฉัน", the bell and
+  the home hero names the task and "ทำที่หน้าจอ …". Box numbers live under "รายละเอียดขั้นตอนและหลักเกณฑ์".
+- **Paper is shown.** A step that receives paper shows a sample of it, and a step that sends a document out shows
+  its draft: `shared/ui/doc-sample.tsx`, one sheet in the form of a Thai official document (บันทึกข้อความ, หนังสือ, คำสั่ง,
+  ประกาศ, แบบ), with a "ตัวอย่าง" watermark and, on paper that came in, the registry's stamp. Labelled "ภาพตัวอย่าง".
+- **No "SA" on a page.** The chips "SA (ก)" … "SA (ง)" and "SANHA" on the hub's channel cards (§8) and every sentence
+  naming the SA are gone. Where a thing comes from is written in these docs and in code comments.
+- **The chart is the office's own** (§3 keeps the canvas). Units, their order, the posts by line and level and the
+  counts of the other three kinds of staff come from the chart of 14 Nov 2565. Cards differ in height by what the
+  chart gives a unit (a head's row, a line for พรก. · ลจป. · ลจช.); ten units under the root stand in a column, as the
+  ported layout does for a unit with many closed sub-units. A unit with no units below shows its staff's portraits;
+  one with units below shows how many.
+- **Three states of a vacant post, one colour each, everywhere**: พร้อมสรรหา amber (`warn`), อยู่ระหว่างสรรหา navy
+  (`info`), ยังสรรหาไม่ได้ grey with a lock (`neutral`). On the chart's cards, the strip under the figures, the table
+  by unit, the position rows, and the recruitment hub's status column (`features/org/vacancy.ts`).
+- **The day the data is of.** The chart page says which day it shows, which chart its frame is, and which resolution
+  and order the structure rests on; the history lists every change, and a change whose "before" is known offers the
+  chart as it stood until then (`/org?at=`), on a sand-coloured banner that says what such a view cannot show.
+- **New pages**: `/records`, `/records/[id]` (M1A) · `/users` (accounts and who may make them) · `/org/changes`,
+  `/org/changes/new`, `/org/changes/[no]` (M2B). They reuse the case page's shape: header, stage stepper, the task
+  card on the left, history on the right.
+
+Not from a design file: none of these pages has a frame in the team's Figma or in SANHA. They are built from the
+components and tokens already in use, in the shape of the recruitment case page (W15).

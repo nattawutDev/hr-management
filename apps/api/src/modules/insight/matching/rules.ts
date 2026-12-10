@@ -4,7 +4,7 @@ import type { CheckState, DevelopDto, Gender, LadderStepDto, MatchCandidateDto, 
 import { NEEDS, type Need, UNIT_NEEDS } from "./needs.mock"
 
 // ── levels ──────────────────────────────────────────────────────────────────────────────────────
-export type Kind = "วิชาการ" | "ทั่วไป" | "อำนวยการ"
+export type Kind = "วิชาการ" | "ทั่วไป" | "อำนวยการ" | "บริหาร"
 
 /** The ladders of the three kinds of post, lowest first, with the old C-grade band each level stands for. */
 export const LADDERS: Record<Kind, LadderStepDto[]> = {
@@ -25,14 +25,18 @@ export const LADDERS: Record<Kind, LadderStepDto[]> = {
     { level: "อำนวยการ ระดับต้น", band: "8" },
     { level: "อำนวยการ ระดับสูง", band: "9" },
   ],
+  บริหาร: [
+    { level: "บริหาร ระดับต้น", band: "9" },
+    { level: "บริหาร ระดับสูง", band: "10–11" },
+  ],
 }
 
 export function kindOf(level: string): { kind: Kind; rank: number } {
-  for (const kind of ["วิชาการ", "ทั่วไป", "อำนวยการ"] as const) {
+  for (const kind of ["วิชาการ", "ทั่วไป", "อำนวยการ", "บริหาร"] as const) {
     const rank = LADDERS[kind].findIndex((s) => s.level === level.trim())
     if (rank >= 0) return { kind, rank }
   }
-  return { kind: level.startsWith("อำนวยการ") ? "อำนวยการ" : "วิชาการ", rank: 0 }
+  return { kind: level.startsWith("อำนวยการ") ? "อำนวยการ" : level.startsWith("บริหาร") ? "บริหาร" : "วิชาการ", rank: 0 }
 }
 
 /** "นิติกรชำนาญการพิเศษ" → title "นิติกร", level "ชำนาญการพิเศษ". Longest level names are tried first. */
@@ -315,7 +319,7 @@ export function channels(candidates: MatchCandidateDto[], flowChannels: { name: 
   // A channel that is not picked says why not; the figures on its card say the rest.
   const notPicked = (best: number | null, none: string): string => (best === null ? none : `ยังไม่ถึงเกณฑ์เหมาะสมมาก (${STRONG}%)`)
   return [
-    { key: "move", name: "ย้ายภายใน สป.กค.", rule: "ไม่อยู่ใน flow สรรหาของ SA", inFlow: false, fits: fits(own), best: bestOwn, bestName: own[0]?.name ?? null, recommended: pick === "move", why: pick === "move" ? why.move : notPicked(bestOwn, "ไม่มีบุคลากรภายในที่เข้าเกณฑ์") },
+    { key: "move", name: "ย้ายภายใน สป.กค.", rule: "ย้ายภายในส่วนราชการ ไม่ใช่การสรรหาบุคคลเข้าใหม่", inFlow: false, fits: fits(own), best: bestOwn, bestName: own[0]?.name ?? null, recommended: pick === "move", why: pick === "move" ? why.move : notPicked(bestOwn, "ไม่มีบุคลากรภายในที่เข้าเกณฑ์") },
     { key: "transfer", name: transferCh?.name ?? "(ง) รับโอน / บรรจุกลับ", rule: transferCh?.rule ?? null, inFlow: Boolean(transferCh?.inScope), fits: fits(other), best: bestOther, bestName: topOther?.name ?? null, recommended: pick === "transfer", why: !crossDept ? "บทบาทนี้ไม่เห็นบุคลากรของกรมอื่น" : pick === "transfer" ? why.transfer : notPicked(bestOther, "ไม่มีบุคลากรกรมอื่นที่เข้าเกณฑ์") },
     { key: "list", name: listCh?.name ?? "(ก) คัดเลือกจากบัญชีผู้สอบแข่งขันได้", rule: listCh?.rule ?? null, inFlow: Boolean(listCh?.inScope), fits: 0, best: null, bestName: null, recommended: pick === "list", why: pick === "list" ? why.list : "ใช้ได้เสมอ ถ้าทางอื่นไม่สำเร็จ" },
   ]

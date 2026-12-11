@@ -140,6 +140,29 @@ export const CHANGE_TASKS: Record<OrgChangeStep, TaskDef> = {
   },
 }
 
+/**
+ * A line of a request's history, in this system's words and in the third person (as `record.ts` `logLine` does for the
+ * e-record): the reviewers read a history headed "มติ?" as a question, not as something that happened. The box's own
+ * text stays beside it for whoever wants the flow.
+ */
+const HISTORY: Record<string, string> = {
+  "01": "หน่วยงานที่ขอเริ่มคำขอเปลี่ยนตำแหน่ง",
+  "02": "หน่วยงานที่ขอจัดทำคำขอ พร้อมเหตุผลความจำเป็น",
+  "03": "ส่วนบริหารอัตรากำลังตรวจประเภท สายงาน และระดับ แล้วประเมินค่างาน",
+  "04": "ส่วนบริหารอัตรากำลังตรวจค่าใช้จ่ายด้านบุคคล",
+  "05": "ส่วนบริหารอัตรากำลังเลือกตำแหน่งว่างมายุบเลิกเพื่อชดเชยค่าใช้จ่าย",
+  "06": "อ.ก.พ. กระทรวง พิจารณาคำขอ",
+  "07": "อ.ก.พ. กระทรวง มีมติ",
+  "08": "ก.พ. พิจารณาคำขอเป็นรายกรณี",
+  "09": "ส่วนบริหารอัตรากำลังแจ้งมติ และกำหนดวันที่มีผล",
+  "10": "หน่วยงานที่ขอรับทราบมติไม่อนุมัติ",
+  "11": "หน่วยงานกลางรับสำเนามติ",
+  "12": "ระบบปรับข้อมูลตำแหน่งในผังตามมติ",
+}
+export function historyLine(step: string): string {
+  return HISTORY[step] ?? M2B.text(step)
+}
+
 export class ChangeError extends Error {
   constructor(
     readonly code: string,

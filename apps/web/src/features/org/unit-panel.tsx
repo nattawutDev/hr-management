@@ -119,6 +119,16 @@ function PositionRow({ p, role, canMatch, past }: { p: PositionDto; role: RoleKe
               <Link href={`/org/changes/${p.changeNo}`} className={LINK}>
                 อยู่ระหว่างขอเปลี่ยนตำแหน่ง {p.changeNo} ›
               </Link>
+            ) : p.blockKind === "abolished" ? (
+              // given up by a resolution, not for want of money: no "has budget now" button, only the request behind it
+              <>
+                <span className="text-ink-2 text-[13px]">{p.blockNote}</span>
+                {p.abolishedBy ? (
+                  <Link href={`/org/changes/${p.abolishedBy}`} className={LINK}>
+                    ดูคำขอ {p.abolishedBy} ›
+                  </Link>
+                ) : null}
+              </>
             ) : (
               <>
                 <span className="text-ink-2 text-[13px]">{p.blockNote}</span>

@@ -16,6 +16,11 @@ export interface TaskContext {
   /** profile_person.id of the appointee, once there is one. */
   person: string
   today: string
+  /** What the unit recorded when it reported the vacancy (box A01): the papers of the case are made from it. `memoDate` as a letter writes it. */
+  notice?: { cause: string; memoNo: string; memoDate: string } | null
+  /** The cause as box A02 words it (the SA's three), and the name of the file the unit attached. */
+  cause?: string
+  memofile?: string
 }
 
 const plain = (html: string): string => html.replace(/<[^>]+>/g, "")
@@ -39,6 +44,8 @@ export function fill(tpl: string, c: TaskContext, iso = false): string {
     if (key === "today") return iso ? shift(c.today, n) : longDate(shift(c.today, n))
     if (key === "year") return String(year + n)
     if (key === "case") return c.caseNo
+    if (key === "cause") return c.cause ?? "ลาออก"
+    if (key === "memofile") return c.memofile ?? `หนังสือแจ้งตำแหน่งว่าง-${c.no}.pdf`
     const v = (c as unknown as Record<string, string>)[key]
     return v === undefined ? whole : v
   })
@@ -77,11 +84,13 @@ export function taskOf(flow: Flow, s: Step, c: TaskContext, decision: boolean): 
   const doc = (t: string): string => fill(t, c)
   return {
     title: fill(g.title, c), todo: g.todo.map((t) => fill(t, c)),
-    docs: (g.docs ?? []).map((d) => dress({ ...d, no: doc(d.no), date: doc(d.date), from: doc(d.from), to: doc(d.to), subject: doc(d.subject), body: d.body.map(doc), signer: doc(d.signer), stamp: d.stamp ? doc(d.stamp) : null })),
+    docs: (typeof g.docs === "function" ? g.docs(c) : (g.docs ?? [])).map((d) =>
+      dress({ ...d, no: doc(d.no), date: doc(d.date), from: doc(d.from), to: doc(d.to), subject: doc(d.subject), body: d.body.map(doc), signer: doc(d.signer), stamp: d.stamp ? doc(d.stamp) : null, ...(d.table ? { table: { head: d.table.head.map(doc), rows: d.table.rows.map((r) => r.map(doc)) } } : {}) }),
+    ),
     fields: fieldsOf(s, c),
     done: g.done ?? "บันทึกว่าดำเนินการแล้ว",
     next: decision ? "" : nextText(flow, s.id, null, c),
-    link: g.link && (c.person || !g.link.href.includes("{person}")) ? { href: fill(g.link.href, c), label: g.link.label } : null,
+    link: g.link && (c.person || !g.link.href.includes("{person}")) ? { href: fill(g.link.href, c), label: g.link.label, aid: g.link.aid ?? false } : null,
   }
 }
 

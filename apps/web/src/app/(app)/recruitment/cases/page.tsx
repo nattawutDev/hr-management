@@ -1,6 +1,7 @@
-import type { CaseSummaryDto, FlowInfoDto } from "@mofhr/contracts"
-import { ArrowRight, ChevronRight, ListTodo, Plus } from "lucide-react"
+import type { CaseSummaryDto, FlowInfoDto, TaskDto } from "@mofhr/contracts"
+import { ChevronRight, ListTodo, Plus } from "lucide-react"
 import Link from "next/link"
+import { TaskList } from "@/features/recruitment/task-row"
 import { can } from "@/features/shell/role-views"
 import { api, currentRole } from "@/shared/lib/api"
 import { thDate } from "@/shared/lib/format"
@@ -13,8 +14,11 @@ import { Pill } from "@/shared/ui/pill"
 /** Channel (ก): the cases that walk the SA's flow. Reached from the hub's "คัดเลือกจากบัญชี" card. */
 export default async function CasesPage({ searchParams }: { searchParams: Promise<{ show?: string }> }) {
   const pending = (await searchParams).show === "pending"
-  const [cases, flow, role] = await Promise.all([api<CaseSummaryDto[]>("/recruitment/cases"), api<FlowInfoDto>("/recruitment/flow"), currentRole()])
+  const [cases, flow, role, tasks] = await Promise.all([api<CaseSummaryDto[]>("/recruitment/cases"), api<FlowInfoDto>("/recruitment/flow"), currentRole(), api<TaskDto[]>("/recruitment/tasks")])
   const open = cases.filter((c) => c.status === "open")
+  // Every step that waits, of every open case: the card's figure and the list under it count the same things.
+  const mine = tasks.filter((t) => t.mine)
+  const others = tasks.filter((t) => !t.mine)
   const sa = flow.channels.find((c) => c.name.startsWith("(ก)"))
   return (
     <>
@@ -37,7 +41,7 @@ export default async function CasesPage({ searchParams }: { searchParams: Promis
         <StatCard label="งานสรรหาทั้งหมด" value={cases.length} />
         <StatCard label="กำลังดำเนินการ" value={open.length}>{open.length ? <Pill tone="warn">รอดำเนินการ</Pill> : null}</StatCard>
         <StatCard label="ปิดแล้ว" value={cases.length - open.length} />
-        <StatCard label="งานที่รอดำเนินการ" value={open.reduce((sum, c) => sum + c.tokens.length, 0)} caption="รวมทุกงานสรรหาที่เปิดอยู่ · กดเพื่อดูรายการ" href="/recruitment/cases?show=pending#pending" tip="แสดงรายการงานที่รอดำเนินการของทุกงานสรรหาที่เปิดอยู่ ว่ารอใคร และเปิดไปทำได้ทันที" />
+        <StatCard label="งานที่รอดำเนินการ" value={tasks.length} caption="รวมทุกงานสรรหาที่เปิดอยู่ · กดเพื่อดูรายการ" href="/recruitment/cases?show=pending#pending" tip="แสดงรายการงานที่รอดำเนินการของทุกงานสรรหาที่เปิดอยู่ ว่ารอใคร และเปิดไปทำได้ทันที" />
       </div>
       {pending ? (
         <Card className="border-lavender-300 scroll-mt-24">
@@ -46,38 +50,31 @@ export default async function CasesPage({ searchParams }: { searchParams: Promis
             title={
               <span className="flex items-center gap-2">
                 <ListTodo className="text-primary size-5" aria-hidden />
-                งานที่รอดำเนินการ {open.reduce((sum, c) => sum + c.tokens.length, 0)} งาน
+                งานที่รอดำเนินการ {tasks.length} งาน
               </span>
             }
-            subtitle="งานที่รออยู่ของทุกงานสรรหาที่เปิดอยู่ กดเพื่อเปิดไปทำ"
+            subtitle="ทุกงานที่รออยู่ของงานสรรหาที่เปิดอยู่ แต่ละแถวคือหนึ่งงาน บอกว่ารอใครและทำที่หน้าจอใด"
             aside={
               <Link href="/recruitment/cases" scroll={false} className="text-primary text-[13px] font-semibold underline-offset-2 hover:underline">
                 ซ่อนรายการ
               </Link>
             }
           />
-          {open.length ? (
-            <ul className="divide-line flex flex-col divide-y">
-              {open.map((c) => (
-                <li key={c.no}>
-                  <Link href={`/recruitment/${c.no}`} className="group hover:bg-selected -mx-3 flex flex-wrap items-center gap-x-4 gap-y-1 rounded-control px-3 py-2.5 transition-colors">
-                    <span className="text-primary w-12 font-semibold">{c.no}</span>
-                    <span className="min-w-[200px] flex-1">
-                      <span className="block font-semibold">{c.nextTask ?? "—"}</span>
-                      <span className="text-muted block text-xs">
-                        {c.position.fullTitle} · {c.position.unitName}
-                        {c.tokens.length > 1 ? ` · และอีก ${c.tokens.length - 1} งานที่ทำพร้อมกัน` : ""}
-                      </span>
-                    </span>
-                    <Pill tone="warn">รอ {c.waitingFor.join(" · ")}</Pill>
-                    <span className="text-primary inline-flex items-center gap-1 text-[13px] font-semibold whitespace-nowrap">
-                      เปิดไปทำ
-                      <ArrowRight className="size-4 transition-transform group-hover:translate-x-0.5" aria-hidden />
-                    </span>
-                  </Link>
-                </li>
-              ))}
-            </ul>
+          {tasks.length ? (
+            <div className="flex flex-col gap-4">
+              {mine.length ? (
+                <section aria-label="งานที่รอคุณ">
+                  <h3 className="text-ink-2 mb-1 text-[13px] font-semibold">รอคุณ {mine.length} งาน</h3>
+                  <TaskList tasks={mine} empty="ไม่มี" />
+                </section>
+              ) : null}
+              {others.length ? (
+                <section aria-label="งานที่รอผู้รับผิดชอบอื่น">
+                  <h3 className="text-ink-2 mb-1 text-[13px] font-semibold">รอผู้รับผิดชอบอื่น {others.length} งาน</h3>
+                  <TaskList tasks={others} muted empty="ไม่มี" />
+                </section>
+              ) : null}
+            </div>
           ) : (
             <p className="text-muted text-[13.5px]">ไม่มีงานที่รอดำเนินการ</p>
           )}

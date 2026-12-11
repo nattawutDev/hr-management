@@ -120,7 +120,10 @@ export default async function ChangePage({ params }: { params: Promise<{ no: str
                   <span className="text-muted block text-xs">
                     {thDate(e.at)} · {e.byName}
                   </span>
-                  <span className="mt-0.5 block leading-[1.55]">{e.text}</span>
+                  {/* headed in the system's words; the box of the flow rides in the tooltip, as on the e-record */}
+                  <span className="mt-0.5 block leading-[1.55]" data-tip={`ขั้นตอนตามผังกระบวนการ: ${e.text}`}>
+                    {e.title}
+                  </span>
                   {e.note ? <span className="text-ink-2 mt-0.5 block text-xs">{e.note}</span> : null}
                 </span>
               </li>

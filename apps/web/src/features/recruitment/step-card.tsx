@@ -66,11 +66,12 @@ export function StepCard({ caseNo, step, channels, role }: { caseNo: string; ste
 
       {t.link && (!t.link.href.startsWith("/insight/matching") || can(role, "matching")) && (!t.link.href.startsWith("/records") || can(role, "record")) ? (
         <div className="bg-info-bg flex flex-wrap items-center gap-3 rounded-control px-4 py-3 text-[13px]">
-          <span className="text-primary font-semibold">งานนี้ทำที่อีกหน้าจอหนึ่ง</span>
+          <span className="text-primary font-semibold">{t.link.aid ? "ข้อมูลประกอบ" : "งานนี้ทำที่อีกหน้าจอหนึ่ง"}</span>
           <LinkButton href={t.link.href} variant="outline" size="sm">
             {t.link.label}
             <ArrowRight className="size-3.5" aria-hidden />
           </LinkButton>
+          {t.link.aid ? <span className="text-ink-2">เปิดดูแล้วกลับมากดปุ่มของงานนี้ที่หน้านี้</span> : null}
         </div>
       ) : null}
 

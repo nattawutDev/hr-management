@@ -82,6 +82,29 @@ export class ProfileRepository {
     return (tx ?? this.prisma).profileLedgerEntry.createMany({ data: rows })
   }
 
+  // ── work on a record after it was made (M1B) ──
+  /** People with the nine items of personal data, for a list that prints them (the retirement list). */
+  findManyFull(ids: string[], tx?: Tx) {
+    return (tx ?? this.prisma).profilePerson.findMany({ where: { id: { in: ids } } })
+  }
+  upkeeps(tx?: Tx) {
+    return (tx ?? this.prisma).profileUpkeep.findMany({ orderBy: [{ sort: "asc" }, { no: "asc" }] })
+  }
+  upkeepsOf(personId: string, tx?: Tx) {
+    return (tx ?? this.prisma).profileUpkeep.findMany({ where: { personId }, orderBy: [{ sort: "asc" }, { no: "asc" }] })
+  }
+  upkeep(no: string, tx?: Tx) {
+    return (tx ?? this.prisma).profileUpkeep.findUnique({ where: { no } })
+  }
+  createUpkeep(data: { no: string; kind: string; personId: string | null; status: string; step: string | null; data: object; createdAt: Date; sort: number }, tx?: Tx) {
+    return (tx ?? this.prisma).profileUpkeep.create({ data: { ...data, data: data.data as Prisma.InputJsonValue } })
+  }
+  /** Move an item on, only if it still waits at the step that was read: false when someone else moved it meanwhile. */
+  async moveUpkeep(no: string, fromStep: string, next: { status: string; step: string | null; data: object }, tx?: Tx): Promise<boolean> {
+    const done = await (tx ?? this.prisma).profileUpkeep.updateMany({ where: { no, step: fromStep }, data: { status: next.status, step: next.step, data: next.data as Prisma.InputJsonValue } })
+    return done.count === 1
+  }
+
   // ── user accounts ──
   accounts(tx?: Tx) {
     return (tx ?? this.prisma).profileAccount.findMany({ orderBy: [{ sort: "asc" }, { username: "asc" }] })
@@ -119,6 +142,7 @@ export class ProfileRepository {
 
   async clear(tx?: Tx) {
     const db = tx ?? this.prisma
+    await db.profileUpkeep.deleteMany()
     await db.profileAccount.deleteMany()
     await db.profileSetting.deleteMany()
     await db.profileLedgerEntry.deleteMany()

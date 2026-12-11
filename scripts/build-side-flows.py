@@ -1,12 +1,13 @@
 #!/usr/bin/env python3
-"""Read the SA's swimlane drawings of M1A (the e-record) and M2B (a change of a post) into JSON.
+"""Read the SA's swimlane drawings of M1A (the e-record), M1B (keeping it up to date) and M2B (a change of a post) into JSON.
 
 The SA's M3 flow comes as HTML with a table (build-flow.py). M1A and M2B exist only as drawings (../SA/draft1/*.svg),
 so this script reads the drawing itself: every box carries a two-digit number, its lines of text sit just under that
 number, and the lane is the band of the drawing the box lies in. Box text is copied as written; nothing is retyped.
 
 Usage (from poc/):  python3 -I scripts/build-side-flows.py
-Writes: apps/api/src/modules/profile/record/m1a-flow.json · apps/api/src/modules/org/change/m2b-flow.json
+Writes: apps/api/src/modules/profile/record/m1a-flow.json · apps/api/src/modules/profile/upkeep/m1b-flow.json ·
+        apps/api/src/modules/org/change/m2b-flow.json
 """
 import html
 import json
@@ -18,6 +19,7 @@ ROOT = Path(__file__).resolve().parent.parent
 JOBS = [
     ("../SA/draft1/MOF-HR-BPF-M1A.svg", "apps/api/src/modules/profile/record/m1a-flow.json", 12),
     ("../SA/draft1/MOF-HR-BPF-M2B.svg", "apps/api/src/modules/org/change/m2b-flow.json", 13),
+    ("../SA/draft1/MOF-HR-BPF-M1B.svg", "apps/api/src/modules/profile/upkeep/m1b-flow.json", 14),
 ]
 
 

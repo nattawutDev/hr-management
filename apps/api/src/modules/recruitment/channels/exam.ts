@@ -1,4 +1,7 @@
 // (ข) Competitive exam: the five steps of the SANHA guide's screens 02–02c as pure rules. No database, no clock.
+// WAITS FOR A FLOW (11 Dec 2026): the SA's drawing has this channel only as "Flow เดิม" (M3A A25–A34, M3B B38–B42) and
+// the office's own flow has not come. Whether to build those fifteen boxes meanwhile is asked of the SA (the report's
+// "คำถามถึง SA"); until they answer, these five steps stand and no box of the drawing is tied to them.
 // [mock] Applicants and their scores are generated: there is no application system and no feed of exam results yet.
 // The same exam always yields the same people, so a list can be paged, sorted and reopened.
 import type { ExamAction, ExamApplicantDto, ExamNextDto, ExamPartDto, ExamScheduleDto, ExamStatus, ExamTone } from "@mofhr/contracts"

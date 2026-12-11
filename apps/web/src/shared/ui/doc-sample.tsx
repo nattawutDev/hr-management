@@ -15,8 +15,8 @@ const gap = (n: number): CSSProperties => ({ marginTop: cm(n) })
 /**
  * The paper a step receives, or the document it sends out, drawn as the official document it would be: an A4 sheet
  * laid out by the Regulation on Correspondence (the Garuda, the reference, the address block, the signature at the
- * centre). [mock] A picture made from the case's own data: no file is read, nothing is sent, and every sheet says
- * "ตัวอย่าง".
+ * centre). Made from the case's own data, so the paper shown is this case's paper. [mock] No file is read and nothing
+ * is sent; signers' names and telephone numbers are invented, which the small tag beside the sheet says.
  */
 export function DocSamples({ docs }: { docs: DocSampleDto[] }) {
   const [at, setAt] = useState(0)
@@ -25,15 +25,15 @@ export function DocSamples({ docs }: { docs: DocSampleDto[] }) {
   const incoming = doc.dir === "in"
   const Icon = incoming ? FileInput : FileOutput
   return (
-    <section aria-label={incoming ? "ตัวอย่างเอกสารที่รับเข้า" : "ร่างเอกสารที่ส่งออก"} className="bg-surface-muted/70 border-line rounded-control border p-3 sm:p-4">
+    <section aria-label={incoming ? "หนังสือที่รับเข้า" : "เอกสารที่จัดทำในขั้นนี้"} className="bg-surface-muted/70 border-line rounded-control border p-3 sm:p-4">
       <div className="mb-3 flex flex-wrap items-center gap-x-3 gap-y-2">
         <span className="text-ink-2 inline-flex items-center gap-1.5 text-[13px] font-semibold">
           <Icon className="text-primary size-4" aria-hidden />
-          {incoming ? "ตัวอย่างเอกสารที่รับเข้า (กระดาษ)" : "ร่างเอกสารที่ระบบเตรียมให้"}
+          {incoming ? "หนังสือที่รับเข้า" : "เอกสารที่จัดทำในขั้นนี้"}
         </span>
-        <MockTag tip="ภาพตัวอย่างที่ระบบสร้างจากข้อมูลของงานนี้ จัดหน้าตามระเบียบงานสารบรรณ เพื่อให้เห็นหน้าตาเอกสารของขั้นนี้ ยังไม่ใช่ไฟล์จริง ชื่อผู้ลงนามและเลขโทรศัพท์เป็นข้อมูลสมมติ">ภาพตัวอย่าง</MockTag>
+        <MockTag tip="ระบบจัดทำเอกสารนี้จากข้อมูลของงานนี้ ตามระเบียบงานสารบรรณ ชื่อผู้ลงนามและเลขโทรศัพท์เป็นข้อมูลสมมติของต้นแบบ">ชื่อผู้ลงนามสมมติ</MockTag>
         {docs.length > 1 ? (
-          <span role="tablist" aria-label="เลือกตัวอย่างเอกสาร" className="bg-surface border-line ml-auto inline-flex rounded-full border p-0.5">
+          <span role="tablist" aria-label="เลือกเอกสาร" className="bg-surface border-line ml-auto inline-flex rounded-full border p-0.5">
             {docs.map((d, i) => (
               <button
                 key={d.label}
@@ -179,6 +179,26 @@ function Sheet({ doc }: { doc: DocSampleDto }) {
         </p>
         <p style={gap(0.2)}>เรียน&nbsp;&nbsp;{docText(doc.to)}</p>
         <Body doc={doc} />
+        {doc.table ? (
+          <table className="paper-table" style={gap(0.35)}>
+            <thead>
+              <tr>
+                {doc.table.head.map((h) => (
+                  <th key={h}>{docText(h)}</th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {doc.table.rows.map((row) => (
+                <tr key={row.join("|")}>
+                  {row.map((cell, i) => (
+                    <td key={`${i}-${cell}`}>{docText(cell)}</td>
+                  ))}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        ) : null}
         <Sign doc={doc} />
       </PaperPage>
     )

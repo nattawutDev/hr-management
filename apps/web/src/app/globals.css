@@ -444,7 +444,7 @@ tr:target {
    An A4 sheet drawn to scale: every length inside is in centimetres of the page (--cm), so a sheet reads the same
    whatever width it is given. Margins and the Garuda's sizes follow the Regulation of the Office of the Prime
    Minister on Correspondence B.E. 2526 (left 3 cm, right 2 cm, top 2.5 cm on plain paper; the Garuda 3 cm on an
-   external letter, an order and an announcement, 1.5 cm on a memorandum). Every sheet carries "ตัวอย่าง". */
+   external letter, an order and an announcement, 1.5 cm on a memorandum). */
 .paper {
   container-type: inline-size;
   width: 100%;
@@ -542,19 +542,21 @@ tr:target {
 .paper-stamp span {
   color: var(--sign-ink);
 }
-.paper-watermark {
-  position: absolute;
-  inset: 0;
-  display: grid;
-  place-items: center;
-  pointer-events: none;
-  font-size: calc(var(--cm) * 3.4);
+/* a ruled table on a paper, as on a report form */
+.paper-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+.paper-table th,
+.paper-table td {
+  border: 1px solid var(--paper-ink);
+  padding: calc(var(--cm) * 0.12) calc(var(--cm) * 0.2);
+  vertical-align: top;
+  text-align: left;
+}
+.paper-table th {
+  text-align: center;
   font-weight: 700;
-  letter-spacing: 0.06em;
-  color: var(--stamp-ink);
-  opacity: 0.07;
-  rotate: -32deg;
-  user-select: none;
 }
 /* the certified e-record form: numbered lines whose values sit on dots, and ruled tables */
 .paper-form dt {
@@ -593,6 +595,19 @@ tr:target {
   padding: calc(var(--cm) * 0.1) calc(var(--cm) * 0.2);
   width: fit-content;
   margin-inline: auto;
+}
+/* a list with many columns lies on its side: A4 landscape, 29.7 cm across (the retirement list of M1B) */
+.paper-landscape {
+  max-width: 1075px;
+}
+.paper-landscape .paper-page {
+  --cm: calc(100cqw / 29.7);
+  min-height: calc(var(--cm) * 21);
+  padding: calc(var(--cm) * 1.5) calc(var(--cm) * 2) calc(var(--cm) * 1.5) calc(var(--cm) * 2.5);
+  page: landscape;
+}
+@page landscape {
+  size: A4 landscape;
 }
 @media print {
   .paper {

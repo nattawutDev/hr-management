@@ -23,7 +23,7 @@ const CREATORS_KEY = "user_creators"
 /** Roles the right to make accounts may be given to: the office's own side. Outside agencies and applicants never. */
 const CREATOR_OPTIONS: RoleKey[] = ["hr", "div", "head"]
 /** Roles that see a national id in full: the registrar who checks it against the papers, and the owner. */
-const SEES_ID: RoleKey[] = ["hr", "cand"]
+export const SEES_ID: RoleKey[] = ["hr", "cand"]
 const ACCOUNT_STATUS: Record<string, string> = { invited: "รอยืนยันตัวตน", active: "ใช้งานอยู่", closed: "ปิดการใช้งาน" }
 const ITEM_LABEL = Object.fromEntries(PERSONAL_ITEMS.map((i) => [i.key, i.label])) as Record<string, string>
 /** The office the records of this prototype belong to, as the certified form prints it. */
@@ -328,7 +328,7 @@ export class ProfileService {
 }
 
 const min = (a: string, b: string): string => (a < b ? a : b)
-const count = (p: PersonalDto | null): number => Object.values(personalDone(p)).filter(Boolean).length
+export const count = (p: PersonalDto | null): number => Object.values(personalDone(p)).filter(Boolean).length
 /** [mock] A staff code as the user name; the real system signs people in with Digital ID. */
 const username = (n: number): string => `sp${String(n).padStart(5, "0")}`
 
@@ -366,16 +366,16 @@ function samples(row: FullRow, k: RecordState): Record<string, string> {
 
 /** [mock] A persona of the demo as a name is written under a signature: with its title. */
 const PERSONA_TITLE: Record<string, string> = { "อรุณี มีสุข": "นางสาว", "สมชาย ใจดี": "นาย", "ธนพล ศรีสุข": "นาย", "วิชัย ปัญญาดี": "นาย" }
-const signName = (persona: string): string => `${PERSONA_TITLE[persona] ?? ""}${persona}`
+export const signName = (persona: string): string => `${PERSONA_TITLE[persona] ?? ""}${persona}`
 
 /** "1103701234567" → "1-1037-01234-56-7", as a national id is written and read. */
 const dashed = (id: string): string => (/^\d{13}$/.test(id) ? `${id[0]}-${id.slice(1, 5)}-${id.slice(5, 10)}-${id.slice(10, 12)}-${id[12]}` : id)
 
 /** HH:MM in Thailand, for the time printed beside an electronic signature. */
-function clock(): string {
+export function clock(): string {
   return new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Bangkok", hour: "2-digit", minute: "2-digit", hour12: false }).format(new Date())
 }
-const stamp = (day: string, time?: string): string => (time ? `${day}T${time}` : day)
+export const stamp = (day: string, time?: string): string => (time ? `${day}T${time}` : day)
 
 /** Twelve characters that are hard to misread (no I, L, O or U), in three groups: "K7QF-2M9X-4TPA". */
 function verifyCode(): string {
@@ -414,11 +414,11 @@ function dataOf(e: RecordLog, seesId: boolean): { label: string; value: string }
 }
 
 /** "1-1037-0XXXX-XX-X": enough to tell two people apart, not enough to use. */
-function maskId(id: string): string {
+export function maskId(id: string): string {
   return /^\d{13}$/.test(id) ? `${id[0]}-${id.slice(1, 5)}-${id[5]}XXXX-XX-X` : id
 }
 
-function personalOf(row: { personal?: unknown }, seesId: boolean): PersonalDto | null {
+export function personalOf(row: { personal?: unknown }, seesId: boolean): PersonalDto | null {
   const p = (row.personal ?? null) as PersonalDto | null
   return p ? { ...p, nationalId: seesId ? p.nationalId : maskId(p.nationalId) } : null
 }
@@ -452,11 +452,11 @@ function newcomerAvatar(name: string, id: string): string {
 }
 
 /** Every person has a picture: their own, or the pool portrait an invented person stands for. [mock] */
-function pictureOf(r: { id: string; name: string; bornBe: number; avatarUrl: string | null }): string {
+export function pictureOf(r: { id: string; name: string; bornBe: number; avatarUrl: string | null }): string {
   return r.avatarUrl ?? `/avatars/pool/${portraitOf(r.id, r.name, r.bornBe)}.jpg`
 }
 
-function toDto(r: ListRow | FullRow): PersonDto {
+export function toDto(r: ListRow | FullRow): PersonDto {
   const bornAt = r.bornAt ? iso(r.bornAt) : null
   return {
     avatarUrl: pictureOf(r), id: r.id, name: r.name, bornBe: r.bornBe, bornAt,

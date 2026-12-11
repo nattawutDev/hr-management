@@ -9,7 +9,12 @@ var __metadata = (this && this.__metadata) || function (k, v) {
     if (typeof Reflect === "object" && typeof Reflect.metadata === "function") return Reflect.metadata(k, v);
 };
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.ProfileService = exports.STATUS = void 0;
+exports.stamp = exports.signName = exports.count = exports.ProfileService = exports.SEES_ID = exports.STATUS = void 0;
+exports.clock = clock;
+exports.maskId = maskId;
+exports.personalOf = personalOf;
+exports.pictureOf = pictureOf;
+exports.toDto = toDto;
 const node_crypto_1 = require("node:crypto");
 const common_1 = require("@nestjs/common");
 const contracts_1 = require("@mofhr/contracts");
@@ -25,7 +30,7 @@ const CREATORS_KEY = "user_creators";
 /** Roles the right to make accounts may be given to: the office's own side. Outside agencies and applicants never. */
 const CREATOR_OPTIONS = ["hr", "div", "head"];
 /** Roles that see a national id in full: the registrar who checks it against the papers, and the owner. */
-const SEES_ID = ["hr", "cand"];
+exports.SEES_ID = ["hr", "cand"];
 const ACCOUNT_STATUS = { invited: "รอยืนยันตัวตน", active: "ใช้งานอยู่", closed: "ปิดการใช้งาน" };
 const ITEM_LABEL = Object.fromEntries(contracts_1.PERSONAL_ITEMS.map((i) => [i.key, i.label]));
 /** The office the records of this prototype belong to, as the certified form prints it. */
@@ -43,7 +48,7 @@ let ProfileService = class ProfileService {
         const [row, account] = await Promise.all([this.repo.find(id), this.repo.accountOf(id)]);
         if (!row)
             throw (0, domain_error_1.notFound)("บุคลากร");
-        const seesId = !!role && SEES_ID.includes(role);
+        const seesId = !!role && exports.SEES_ID.includes(role);
         const personal = personalOf(row, seesId);
         const items = (0, contracts_1.personalDone)(personal);
         return {
@@ -108,7 +113,7 @@ let ProfileService = class ProfileService {
         if (!row.record)
             throw new domain_error_1.DomainError("no_record", 404, "ทะเบียนประวัติของบุคคลนี้จัดทำไว้ก่อนมีระบบนี้ ไม่มีขั้นตอนให้ดำเนินการ");
         const k = row.record;
-        const seesId = SEES_ID.includes(role);
+        const seesId = exports.SEES_ID.includes(role);
         const personal = personalOf(row, seesId);
         return {
             person: toDto(row), positionTitle: positions?.title ?? null, unitName: positions?.unit ?? null,
@@ -133,7 +138,7 @@ let ProfileService = class ProfileService {
         }
         return {
             valid: true, code: k.verify.code, docName: RECORD_DOC, ownerId: row.id, ownerName: row.name, agency: AGENCY.name, ministry: AGENCY.ministry,
-            appointedAt: (0, dates_1.iso)(row.startedAt), issuedAt: stamp(k.verify.at, k.verify.time), orderNo: orderOf(k)?.no ?? null, signatures: signaturesOf(k, row.name), mock: true,
+            appointedAt: (0, dates_1.iso)(row.startedAt), issuedAt: (0, exports.stamp)(k.verify.at, k.verify.time), orderNo: orderOf(k)?.no ?? null, signatures: signaturesOf(k, row.name), mock: true,
         };
     }
     /**
@@ -160,7 +165,7 @@ let ProfileService = class ProfileService {
         await this.oneAccountPerId(made.data.nationalId);
         const by = contracts_1.ROLES.find((r) => r.key === role);
         made.time = clock();
-        made.byName = signName(by.persona);
+        made.byName = (0, exports.signName)(by.persona);
         const name = `${input.prefix}${input.firstName} ${input.lastName}`;
         return this.repo.transaction(async (tx) => {
             const id = `nU${String(await this.repo.nextNumber("profile_new_record", tx)).padStart(3, "0")}`;
@@ -195,7 +200,7 @@ let ProfileService = class ProfileService {
             throw new domain_error_1.DomainError("not_verified", 409, "ต้องยืนยันตัวตนก่อน ระบบจึงจะดึงข้อมูลจากทะเบียนราษฎรมาให้");
         // items 1–3 and the registered address come from the civil registry; only a middle name may be added to them
         const next = { ...input, prefix: was.prefix, firstName: was.firstName, lastName: was.lastName, nationalId: was.nationalId, bornAt: was.bornAt, homeAddress: was.homeAddress };
-        await this.repo.setPersonal(id, { personal: next, personalDone: count(next), avatarUrl: next.photo?.url || row.avatarUrl });
+        await this.repo.setPersonal(id, { personal: next, personalDone: (0, exports.count)(next), avatarUrl: next.photo?.url || row.avatarUrl });
     }
     /** Complete the waiting box of someone's record. Each box belongs to one lane; box 02 to whoever may make accounts. */
     async recordAct(id, input, role) {
@@ -230,7 +235,7 @@ let ProfileService = class ProfileService {
         for (const e of k.log.slice(before)) {
             e.time = time;
             if (e.by !== "sys")
-                e.byName = e.by === "cand" ? row.name : signName(by.persona);
+                e.byName = e.by === "cand" ? row.name : (0, exports.signName)(by.persona);
         }
         // box 11: the finished record gets the code its QR carries
         if (effects.includes("complete"))
@@ -251,7 +256,7 @@ let ProfileService = class ProfileService {
                     const first = registryData(row);
                     // the registrar typed the national id when making the account (box 02): the registry is asked about that one
                     first.nationalId = k.log.find((e) => e.step === "02")?.data?.nationalId ?? first.nationalId;
-                    await this.repo.setPersonal(id, { personal: first, personalDone: count(first), bornAt: (0, dates_1.toDate)(first.bornAt), bornBe: Number(first.bornAt.slice(0, 4)) + 543 }, tx);
+                    await this.repo.setPersonal(id, { personal: first, personalDone: (0, exports.count)(first), bornAt: (0, dates_1.toDate)(first.bornAt), bornBe: Number(first.bornAt.slice(0, 4)) + 543 }, tx);
                 }
                 else {
                     await this.repo.addLedger(id, { at: (0, dates_1.toDate)(day), type: "ทะเบียนประวัติ", text: "ทะเบียนประวัติอิเล็กทรอนิกส์ ส่วนที่ 1 สมบูรณ์ เจ้าของประวัติ ผู้จัดทำ และผู้ควบคุมทะเบียนประวัติลงนามครบ" }, tx);
@@ -308,7 +313,7 @@ let ProfileService = class ProfileService {
             const personal = (0, profile_seed_1.mockPersonal)(p, i);
             rows.push({
                 id: p.id, name: p.name, bornBe: Number(p.bornAt.slice(0, 4)) + 543, bornAt: (0, dates_1.toDate)(p.bornAt), startedAt: (0, dates_1.toDate)(p.startedAt), education: p.education, skills: p.skills, otherDept: p.otherDept,
-                status: exports.STATUS.active, viaCaseNo: null, avatarUrl: p.avatar ? `/avatars/pool/${p.avatar}.jpg` : null, sort: i + 1, personal, personalDone: count(personal),
+                status: exports.STATUS.active, viaCaseNo: null, avatarUrl: p.avatar ? `/avatars/pool/${p.avatar}.jpg` : null, sort: i + 1, personal, personalDone: (0, exports.count)(personal),
             });
             const dept = p.otherDept ? contracts_1.OTHER_DEPTS[p.otherDept]?.name : null;
             ledger.push({ personId: p.id, at: (0, dates_1.toDate)(p.startedAt), type: "บรรจุ", text: `บรรจุและแต่งตั้งเข้ารับราชการ ที่${dept ?? " สป.กค."}` });
@@ -336,6 +341,7 @@ exports.ProfileService = ProfileService = __decorate([
 ], ProfileService);
 const min = (a, b) => (a < b ? a : b);
 const count = (p) => Object.values((0, contracts_1.personalDone)(p)).filter(Boolean).length;
+exports.count = count;
 /** [mock] A staff code as the user name; the real system signs people in with Digital ID. */
 const username = (n) => `sp${String(n).padStart(5, "0")}`;
 function mayAct(step, role, creators) {
@@ -369,6 +375,7 @@ function samples(row, k) {
 /** [mock] A persona of the demo as a name is written under a signature: with its title. */
 const PERSONA_TITLE = { "อรุณี มีสุข": "นางสาว", "สมชาย ใจดี": "นาย", "ธนพล ศรีสุข": "นาย", "วิชัย ปัญญาดี": "นาย" };
 const signName = (persona) => `${PERSONA_TITLE[persona] ?? ""}${persona}`;
+exports.signName = signName;
 /** "1103701234567" → "1-1037-01234-56-7", as a national id is written and read. */
 const dashed = (id) => (/^\d{13}$/.test(id) ? `${id[0]}-${id.slice(1, 5)}-${id.slice(5, 10)}-${id.slice(10, 12)}-${id[12]}` : id);
 /** HH:MM in Thailand, for the time printed beside an electronic signature. */
@@ -376,6 +383,7 @@ function clock() {
     return new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Bangkok", hour: "2-digit", minute: "2-digit", hour12: false }).format(new Date());
 }
 const stamp = (day, time) => (time ? `${day}T${time}` : day);
+exports.stamp = stamp;
 /** Twelve characters that are hard to misread (no I, L, O or U), in three groups: "K7QF-2M9X-4TPA". */
 function verifyCode() {
     const alphabet = "0123456789ABCDEFGHJKMNPQRSTVWXYZ";
@@ -383,7 +391,7 @@ function verifyCode() {
     return [chars.slice(0, 4), chars.slice(4, 8), chars.slice(8)].map((g) => g.join("")).join("-");
 }
 function verifyRef(k) {
-    return k?.verify ? { code: k.verify.code, issuedAt: stamp(k.verify.at, k.verify.time) } : null;
+    return k?.verify ? { code: k.verify.code, issuedAt: (0, exports.stamp)(k.verify.at, k.verify.time) } : null;
 }
 /** The order recorded at box 09, as the foot of the certified form prints it. */
 function orderOf(k) {
@@ -395,7 +403,7 @@ function signaturesOf(k, ownerName) {
     const roles = [["08", "เจ้าของประวัติ"], ["09", "ผู้จัดทำทะเบียนประวัติ"], ["10", "หัวหน้าส่วนราชการหรือผู้ที่ได้รับมอบหมาย"]];
     return roles.flatMap(([box, role]) => {
         const e = [...k.log].reverse().find((x) => x.step === box);
-        return e ? [{ box, role, name: e.byName ?? (box === "08" ? ownerName : (0, record_1.laneLabel)(e.by)), at: stamp(e.at, e.time) }] : [];
+        return e ? [{ box, role, name: e.byName ?? (box === "08" ? ownerName : (0, record_1.laneLabel)(e.by)), at: (0, exports.stamp)(e.at, e.time) }] : [];
     });
 }
 /** What was recorded at a box, labelled. A national id is masked for a caller who may not see it in full. */

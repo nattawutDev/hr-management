@@ -30,6 +30,8 @@ const NO_BATCH: ScholarData = { placed: {}, asked: {}, events: [] }
 /**
  * (ค) Special selection, on the SANHA guide's screens 03 (experts: must-have criteria, then weighted scores) and
  * 03b (government scholars matched to a vacant post of the unit their contract names). Not in the SA's flow.
+ * WAITS FOR A FLOW (11 Dec 2026): the SA's drawing only holds this channel's place (M3A A35–A36, "รอจาก สป.กค.");
+ * the steps here are the prototype's own until the office's flow comes.
  * [mock] The applicants, their scores and the scholars are invented (special.mock.ts); the posts are the chart's.
  */
 @Injectable()

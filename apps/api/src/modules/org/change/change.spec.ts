@@ -1,12 +1,22 @@
 import { describe, expect, it } from "vitest"
 import { POSTS_SEED, UNITS_SEED } from "../org.seed"
-import { ChangeError, M2B, act, newChange, stagesOf } from "./change"
+import { ChangeError, M2B, act, historyLine, newChange, stagesOf } from "./change"
 
 const D = "2026-12-10"
 const SHAPE = { title: "นักวิเคราะห์นโยบายและแผน", level: "ปฏิบัติการ", unitId: "stp3", unitName: "ส่วนแผนและประเมินผล" }
 const fresh = () => newChange("C999", { reason: "ภารกิจเปลี่ยน", duty: "", from: SHAPE, to: { ...SHAPE, unitId: "sny1", unitName: "ส่วนยุทธศาสตร์ระดับกรม" } }, D)
 
 describe("a request to change a post (M2B)", () => {
+  it("heads every line of a request's history in its own words, never with the box of the flow", () => {
+    // boxes 01–12 can each leave a line (13 is the half-yearly report, not a step of one request)
+    for (let n = 1; n <= 12; n++) {
+      const step = String(n).padStart(2, "0")
+      expect(historyLine(step)).not.toBe(M2B.text(step))
+      expect(historyLine(step)).not.toMatch(/\?$/)
+    }
+    expect(historyLine("07")).toBe("อ.ก.พ. กระทรวง มีมติ")
+  })
+
   it("reads all thirteen boxes and five lanes from the SA's drawing", () => {
     expect(M2B.source).toContain("MOF-HR-BPF-M2B")
     expect(M2B.text("05")).toContain("ยุบเลิก")

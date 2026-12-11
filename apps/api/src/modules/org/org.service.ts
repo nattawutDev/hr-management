@@ -7,7 +7,7 @@ import { addDays, iso, thDate, toDate, today } from "../../shared/dates"
 import { DomainError, notFound } from "../../shared/http/domain-error"
 import type { Tx } from "../../shared/prisma/prisma.service"
 import { ProfileService } from "../profile"
-import { CHANGE_TASKS, ChangeError, type ChangeData, type ChangeState, M2B, MAY_REQUEST, STAGE_COUNT, STEP_ROLE, act, newChange, stageAt, stagesOf } from "./change/change"
+import { CHANGE_TASKS, ChangeError, type ChangeData, type ChangeState, M2B, MAY_REQUEST, STAGE_COUNT, STEP_ROLE, act, historyLine, newChange, stageAt, stagesOf } from "./change/change"
 import { OrgRepository } from "./org.repository"
 import { CHANGES_SEED, CHART_SOURCE, POSTS_SEED, STAFF_SLOTS, UNITS_SEED } from "./org.seed"
 
@@ -39,9 +39,11 @@ export class OrgService {
   /** Every position with its unit and holder. The base of the chart and of every lookup below. */
   async positions(tx?: Tx): Promise<PositionDto[]> {
     // three reads side by side: one round trip to the database instead of two
-    const [units, rows, people] = await Promise.all([this.repo.units(tx), this.repo.positions(tx), this.profile.summaries("all", tx)])
+    // (the requests ride along: a post given up by one that went through is closed for good, see `givenUp`)
+    const [units, rows, people, changes] = await Promise.all([this.repo.units(tx), this.repo.positions(tx), this.profile.summaries("all", tx), this.repo.changes(tx)])
     const unitName = new Map(units.map((u) => [u.id, u.name]))
-    return rows.map((r) => toDto(r, unitName.get(r.unitId) ?? "", r.occupantId ? (people.get(r.occupantId) ?? null) : null))
+    const gone = givenUp(changes)
+    return rows.map((r) => toDto(r, unitName.get(r.unitId) ?? "", r.occupantId ? (people.get(r.occupantId) ?? null) : null, gone))
   }
 
   async position(no: string, tx?: Tx): Promise<PositionDto> {
@@ -61,6 +63,7 @@ export class OrgService {
     const unitName = new Map(units.map((u) => [u.id, u.name]))
     const inForce = changes.filter((c) => c.effectiveAt).sort((a, b) => iso(b.effectiveAt!).localeCompare(iso(a.effectiveAt!)) || b.no.localeCompare(a.no))
     const then = new Map(rows.map((r) => [r.no, { ...r }]))
+    const gone = givenUp(changes)
     for (const c of inForce) {
       const before = beforeOf(c)
       if (iso(c.effectiveAt!) <= asOf || !before || !c.positionNo) continue
@@ -69,7 +72,7 @@ export class OrgService {
     }
     const positions = rows.map((r) => {
       const p = then.get(r.no)!
-      return toDto(p, unitName.get(p.unitId) ?? "", p.occupantId ? (people.get(p.occupantId) ?? null) : null)
+      return toDto(p, unitName.get(p.unitId) ?? "", p.occupantId ? (people.get(p.occupantId) ?? null) : null, gone)
     })
     const own = new Map<string, PositionDto[]>()
     for (const p of positions) own.set(p.unitId, [...(own.get(p.unitId) ?? []), p])
@@ -120,6 +123,10 @@ export class OrgService {
     const p = await this.raw(no)
     if (p.occupantId) throw new DomainError("position_filled", 409, "ตำแหน่งนี้มีผู้ครองแล้ว")
     if (!p.blockNote) throw new DomainError("not_blocked", 409, "ตำแหน่งนี้ไม่ได้ติดเรื่องงบประมาณ")
+    // A post given up to pay for another post's change is closed by a resolution, not for want of money: recording a
+    // budget must not open it again (found on 11 Dec 2026: the button did).
+    const by = givenUp(await this.repo.changes()).get(no)
+    if (by) throw new DomainError("post_abolished", 409, `ตำแหน่งนี้ถูกนำไปยุบเลิกตามคำขอ ${by} แล้ว จึงเปิดสรรหาอีกไม่ได้`)
     await this.repo.update(no, { blockNote: null })
   }
   async raw(no: string, tx?: Tx): Promise<PositionRow> {
@@ -156,7 +163,7 @@ export class OrgService {
     return {
       ...summaryOf(k, row, positions), reason: d.reason, duty: d.duty, costMore: d.costMore, offsetNo: d.offsetNo, resolution: d.resolution, order: d.order,
       task: k.step ? taskOf(k.step, role, positions, row.positionNo) : null, stages: stagesOf(k),
-      log: [...d.log].reverse().map((e) => ({ step: e.step, text: M2B.text(e.step), by: e.by === "sys" ? "sys" : e.by, byName: e.by === "sys" ? "ระบบ" : M2B.laneOfBox(e.step), at: e.at, note: e.note })),
+      log: [...d.log].reverse().map((e) => ({ step: e.step, title: historyLine(e.step), text: M2B.text(e.step), by: e.by === "sys" ? "sys" : e.by, byName: e.by === "sys" ? "ระบบ" : M2B.laneOfBox(e.step), at: e.at, note: e.note })),
     }
   }
 
@@ -286,9 +293,26 @@ export class OrgService {
   }
 }
 
-function toDto(r: PositionRow, unitName: string, occupant: PositionDto["occupant"]): PositionDto {
-  const vacancy: VacancyState | null = occupant ? null : r.caseNo ? "recruiting" : r.changeNo || r.blockNote ? "blocked" : "ready"
-  return { no: r.no, title: r.title, level: r.level, fullTitle: fullTitle(r.title, r.level), roleTitle: r.roleTitle, unitId: r.unitId, unitName, occupant, caseNo: r.caseNo, blockNote: r.blockNote, changeNo: r.changeNo, vacancy }
+/**
+ * The posts given up for good, each with the request that gave it up: the offset (M2B box 05) of a request whose
+ * resolution has been carried out. That happens at box 09, when the day it takes effect is set, while the request
+ * still waits for the central agencies' copy; a refused request never gets that day. The request is the record of
+ * it; the post's `blockNote` only says so in words.
+ */
+function givenUp(changes: { no: string; status: string; effectiveAt: Date | null; data: unknown }[]): Map<string, string> {
+  const gone = new Map<string, string>()
+  for (const c of changes) {
+    const offset = (c.data as { offsetNo?: string | null } | null)?.offsetNo
+    if (c.status !== "rejected" && c.effectiveAt && offset) gone.set(offset, c.no)
+  }
+  return gone
+}
+
+function toDto(r: PositionRow, unitName: string, occupant: PositionDto["occupant"], gone: Map<string, string>): PositionDto {
+  const abolishedBy = gone.get(r.no) ?? null
+  const vacancy: VacancyState | null = occupant ? null : r.caseNo ? "recruiting" : r.changeNo || r.blockNote || abolishedBy ? "blocked" : "ready"
+  const blockKind = vacancy !== "blocked" ? null : r.changeNo ? "change" : abolishedBy ? "abolished" : "budget"
+  return { no: r.no, title: r.title, level: r.level, fullTitle: fullTitle(r.title, r.level), roleTitle: r.roleTitle, unitId: r.unitId, unitName, occupant, caseNo: r.caseNo, blockNote: r.blockNote, changeNo: r.changeNo, vacancy, blockKind, abolishedBy: blockKind === "abolished" ? abolishedBy : null }
 }
 
 function staffOf(u: UnitRow): UnitDto["staff"] {

@@ -143,6 +143,29 @@ model ProfileSetting {
 }
 
 /// Career History Ledger: append-only, never edited.
+/// Work on a record that already exists (the SA's M1B): a movement the registrar records, an owner's request to
+/// change personal data, a yearly retirement round. One row per item; its story is in `data`.
+model ProfileUpkeep {
+  /// MV001 (movement) · ED001 (request to change data) · RT2571 (the round for a fiscal year)
+  no        String   @id
+  /// movement · edit · retire
+  kind      String
+  /// The person the item is about; null for a retirement round, which is about the whole office.
+  personId  String?  @map("person_id")
+  /// open · done
+  status    String
+  /// Box of M1B that waits for someone now; null once the item is finished.
+  step      String?
+  /// What the item keeps: the day the waiting step began, what was asked and recorded, and the log (JSON).
+  data      Json
+  createdAt DateTime @map("created_at") @db.Date
+  /// Sort key: newest first without a count query.
+  sort      Int      @default(0)
+
+  @@index([personId])
+  @@map("profile_upkeep")
+}
+
 model ProfileLedgerEntry {
   id       String   @id @default(uuid(7))
   personId String   @map("person_id")

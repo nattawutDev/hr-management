@@ -1,5 +1,5 @@
 import { OTHER_DEPTS, PERSONAL_ITEMS, type PersonDetailDto, type PositionDto, holdLabel } from "@mofhr/contracts"
-import { Database, Lock, Pencil } from "lucide-react"
+import { Database, FileClock, Lock, Pencil } from "lucide-react"
 import Link from "next/link"
 import type { ReactNode } from "react"
 import { KnowledgeGraph } from "@/features/profile/knowledge-graph"
@@ -12,7 +12,7 @@ import { thDate } from "@/shared/lib/format"
 import { siteOrigin } from "@/shared/lib/origin"
 import { Avatar } from "@/shared/ui/avatar"
 import { Banner } from "@/shared/ui/banner"
-import { Button } from "@/shared/ui/button"
+import { LinkButton } from "@/shared/ui/button"
 import { Card, CardHeader } from "@/shared/ui/card"
 import { PageHeader } from "@/shared/ui/page-header"
 import { MockTag, Pill, Tag, type TagTone, statusTone } from "@/shared/ui/pill"
@@ -75,12 +75,19 @@ export default async function PersonPage({ params, searchParams }: { params: Pro
         actions={
           <span className="flex flex-wrap items-center gap-2 print:hidden">
             <PrintButton />
-            <span data-tip="ยังไม่เปิดให้แก้ไขข้อมูลในระบบต้นแบบ" tabIndex={0} className="rounded-control">
-              <Button disabled>
+            {/* the data is changed by a request of the owner's, or by a movement the registrar records (the SA's M1B) */}
+            {can(role, "upkeep") ? (
+              <LinkButton href={`/upkeep/person/${p.id}`} tip="ทะเบียนประวัติ ส่วนที่ 2: ประวัติการรับราชการ 29 หมวด และงานปรับปรุงทะเบียนประวัติของบุคคลนี้">
+                <FileClock className="size-4" aria-hidden />
+                ประวัติการรับราชการ
+              </LinkButton>
+            ) : null}
+            {role === "hr" && !p.recordStep ? (
+              <LinkButton href={`/upkeep/new/movement?person=${p.id}`} variant="primary" tip="เมื่อมีคำสั่งหรือประกาศเกี่ยวกับบุคคลนี้ บันทึกลงทะเบียนประวัติพร้อมแนบหลักฐาน ภายใน 5 วันทำการ">
                 <Pencil className="size-4" aria-hidden />
-                แก้ไขข้อมูล
-              </Button>
-            </span>
+                รับแจ้งคำสั่ง
+              </LinkButton>
+            ) : null}
           </span>
         }
       />

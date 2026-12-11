@@ -264,7 +264,11 @@ function summary(k, position) {
 /** The words a task's sentences are filled in with, from the case as it stands. */
 function contextOf(k, position) {
     const cur = (0, machine_1.current)(k);
+    // what the unit recorded when it reported the vacancy: the papers the office receives are made from it
+    const sent = k.log.find((e) => e.box === "A01")?.data ?? null;
+    const notice = sent?.cause && sent.memoNo && /^\d{4}-\d{2}-\d{2}$/.test(sent.memoDate ?? "") ? { cause: sent.cause, memoNo: sent.memoNo, memoDate: (0, task_view_1.longDate)(sent.memoDate) } : null;
     return {
+        notice, cause: notice ? (["ลาออก", "ขอโอน"].includes(notice.cause) ? notice.cause : "อื่น ๆ") : "ลาออก", memofile: sent?.memo ?? `หนังสือแจ้งตำแหน่งว่าง-${position.no}.pdf`,
         caseNo: k.no, position: position.fullTitle, no: position.no, unit: position.unitName, agency: k.listIdx !== null ? (k.lists[k.listIdx]?.agency ?? "ส่วนราชการเจ้าของบัญชี") : "ส่วนราชการเจ้าของบัญชี",
         candidate: cur?.name ?? "ผู้ได้รับการคัดเลือก", rank: cur?.rank ? String(cur.rank) : "–", count: String(k.cands.length || 15), person: k.personId ?? "", today: (0, dates_1.today)(),
     };

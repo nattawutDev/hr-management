@@ -2,9 +2,10 @@ import type { ReactNode } from "react"
 import { cn } from "@/shared/lib/cn"
 
 /**
- * An A4 sheet of official paper, drawn to scale (see `.paper` in globals.css). Used for the sample documents of a
- * step and for the certified e-record form. [mock] Every sheet is a picture made by this system, never a file, so it
- * always carries the "ตัวอย่าง" watermark.
+ * An A4 sheet of official paper, drawn to scale (see `.paper` in globals.css). Used for the documents of a step and
+ * for the certified e-record form. The sheet carries nothing a real paper would not (the lead, 11 Dec 2026: the
+ * documents are to look like the real ones; the "ตัวอย่าง" watermark went). What is invented on it is said beside
+ * the sheet, not on it.
  */
 export function Paper({ children, className }: { children: ReactNode; className?: string }) {
   return <div className={cn("paper", className)}>{children}</div>
@@ -13,9 +14,6 @@ export function Paper({ children, className }: { children: ReactNode; className?
 export function PaperPage({ children, className }: { children: ReactNode; className?: string }) {
   return (
     <div className={cn("paper-page", className)}>
-      <span className="paper-watermark" aria-hidden>
-        ตัวอย่าง
-      </span>
       {children}
     </div>
   )

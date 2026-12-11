@@ -7,7 +7,7 @@ import type { RoleKey } from "@mofhr/contracts"
  *
  * Kept in one place so the lead can move a page in or out of a role in one line.
  */
-export type PageKey = "home" | "tasks" | "people" | "profile" | "record" | "users" | "talent" | "org" | "changes" | "recruitment" | "channels" | "case" | "matching" | "transfer" | "dashboard"
+export type PageKey = "home" | "tasks" | "people" | "profile" | "record" | "upkeep" | "users" | "talent" | "org" | "changes" | "recruitment" | "channels" | "case" | "matching" | "transfer" | "dashboard"
 
 /** staff: the office's own side · exec: the head of the agency · partner: outside agencies · applicant: the person applying. */
 export type Space = "staff" | "exec" | "committee" | "partner" | "applicant"
@@ -25,19 +25,21 @@ export interface RoleView {
   seesOthersQueue: boolean
 }
 
-const ALL: PageKey[] = ["home", "tasks", "people", "profile", "record", "users", "talent", "org", "changes", "recruitment", "channels", "case", "matching", "transfer", "dashboard"]
+const ALL: PageKey[] = ["home", "tasks", "people", "profile", "record", "upkeep", "users", "talent", "org", "changes", "recruitment", "channels", "case", "matching", "transfer", "dashboard"]
 const FULL_CASE = { candidates: true, lists: true, history: true }
 
 export const ROLE_VIEWS: Record<RoleKey, RoleView> = {
   hr: { space: "staff", short: "สบค.", scope: "เห็นทุกส่วนของระบบ ในฐานะเจ้าของงานสรรหา", pages: ALL, caseView: FULL_CASE, seesOthersQueue: true },
-  div: { space: "staff", short: "กอง / สำนัก", scope: "เห็นโครงสร้าง ตำแหน่ง บุคลากร และงานสรรหาของหน่วยงาน", pages: ["home", "tasks", "people", "profile", "record", "talent", "org", "changes", "recruitment", "channels", "case"], caseView: FULL_CASE, seesOthersQueue: true },
+  div: { space: "staff", short: "กอง / สำนัก", scope: "เห็นโครงสร้าง ตำแหน่ง บุคลากร และงานสรรหาของหน่วยงาน", pages: ["home", "tasks", "people", "profile", "record", "upkeep", "talent", "org", "changes", "recruitment", "channels", "case"], caseView: FULL_CASE, seesOthersQueue: true },
   head: { space: "exec", short: "ผู้บริหาร", scope: "เห็นภาพรวมผู้บริหาร งานที่รออนุมัติ และข้อมูลทั้งหมดเพื่อตัดสินใจ", pages: ALL, caseView: FULL_CASE, seesOthersQueue: true },
   board: { space: "committee", short: "คณะกรรมการ", scope: "เห็นเฉพาะงานสรรหาที่ต้องประเมิน", pages: ["home", "tasks", "recruitment", "case"], caseView: FULL_CASE, seesOthersQueue: false },
   owner: { space: "partner", short: "เจ้าของบัญชี", scope: "หน่วยงานภายนอก เห็นเฉพาะคำขอใช้บัญชีที่ส่งถึงหน่วยงานของคุณ", pages: ["home", "tasks", "case"], caseView: { candidates: true, lists: true, history: false }, seesOthersQueue: false },
-  // ก.พ. also stands in the "หน่วยงานกลาง" lane of a request to change a post (M2B boxes 08 and 11)
-  ocsc: { space: "partner", short: "ก.พ.", scope: "หน่วยงานภายนอก เห็นเฉพาะรายงานผลการคัดเลือก และคำขอเปลี่ยนตำแหน่งที่ส่งถึง ก.พ.", pages: ["home", "tasks", "case", "changes"], caseView: { candidates: true, lists: false, history: false }, seesOthersQueue: false },
-  // once appointed, the applicant is the owner of an e-record (M1A): they prove who they are and enter their own data
-  cand: { space: "applicant", short: "ผู้สมัคร", scope: "เห็นเฉพาะขั้นตอนของตัวเอง ไม่เห็นข้อมูลของผู้สมัครคนอื่น", pages: ["home", "tasks", "case", "record"], caseView: { candidates: false, lists: false, history: false }, seesOthersQueue: false },
+  // ก.พ. also stands in the "หน่วยงานกลาง" lane of a request to change a post (M2B boxes 08 and 11), and changes a date
+  // of birth in the record for the agency, which cannot (M1B box 06)
+  ocsc: { space: "partner", short: "ก.พ.", scope: "หน่วยงานภายนอก เห็นเฉพาะรายงานผลการคัดเลือก คำขอเปลี่ยนตำแหน่ง และคำขอแก้ไขวัน เดือน ปีเกิดที่ส่งถึง ก.พ.", pages: ["home", "tasks", "case", "changes", "upkeep"], caseView: { candidates: true, lists: false, history: false }, seesOthersQueue: false },
+  // once appointed, the applicant is the owner of an e-record (M1A): they prove who they are and enter their own data;
+  // afterwards they ask for a change to it (M1B box 03)
+  cand: { space: "applicant", short: "ผู้สมัคร", scope: "เห็นเฉพาะขั้นตอนของตัวเอง ไม่เห็นข้อมูลของผู้สมัครคนอื่น", pages: ["home", "tasks", "case", "record", "upkeep"], caseView: { candidates: false, lists: false, history: false }, seesOthersQueue: false },
 }
 
 /** Which page an address is. Unknown addresses are left to the router (404). */
@@ -48,6 +50,7 @@ export function pageOf(path: string): PageKey | null {
   if (path.startsWith("/people/")) return "profile"
   if (path === "/talent") return "talent"
   if (path === "/records" || path.startsWith("/records/")) return "record"
+  if (path === "/upkeep" || path.startsWith("/upkeep/")) return "upkeep"
   if (path === "/users" || path.startsWith("/users/")) return "users"
   if (path === "/org/changes" || path.startsWith("/org/changes/")) return "changes"
   if (path === "/org") return "org"
@@ -71,6 +74,7 @@ export const PAGE_NAMES: Record<PageKey, string> = {
   people: "ทะเบียนประวัติ",
   profile: "โปรไฟล์บุคลากร",
   record: "จัดทำทะเบียนประวัติ",
+  upkeep: "ปรับปรุงทะเบียนประวัติ",
   users: "ผู้ใช้งานและสิทธิ์",
   changes: "คำขอเปลี่ยนตำแหน่ง",
   talent: "ค้นหาตามทักษะ",

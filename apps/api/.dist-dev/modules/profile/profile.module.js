@@ -11,10 +11,12 @@ const common_1 = require("@nestjs/common");
 const profile_controller_1 = require("./profile.controller");
 const profile_repository_1 = require("./profile.repository");
 const profile_service_1 = require("./profile.service");
+const upkeep_controller_1 = require("./upkeep/upkeep.controller");
+const upkeep_service_1 = require("./upkeep/upkeep.service");
 let ProfileModule = class ProfileModule {
 };
 exports.ProfileModule = ProfileModule;
 exports.ProfileModule = ProfileModule = __decorate([
-    (0, common_1.Module)({ controllers: [profile_controller_1.ProfileController], providers: [profile_repository_1.ProfileRepository, profile_service_1.ProfileService], exports: [profile_service_1.ProfileService] })
+    (0, common_1.Module)({ controllers: [upkeep_controller_1.UpkeepController, profile_controller_1.ProfileController], providers: [profile_repository_1.ProfileRepository, profile_service_1.ProfileService, upkeep_service_1.UpkeepService], exports: [profile_service_1.ProfileService] })
 ], ProfileModule);
 //# sourceMappingURL=profile.module.js.map

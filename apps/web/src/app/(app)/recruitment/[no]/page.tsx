@@ -1,6 +1,5 @@
 import type { CaseDetailDto, FlowInfoDto } from "@mofhr/contracts"
 import Link from "next/link"
-import { PresenterTools } from "@/features/recruitment/presenter-tools"
 import { StageStepper } from "@/features/recruitment/stage-stepper"
 import { StepCard } from "@/features/recruitment/step-card"
 import { ROLE_VIEWS, can } from "@/features/shell/role-views"
@@ -40,7 +39,6 @@ export default async function CasePage({ params }: { params: Promise<{ no: strin
             ) : null}
           </>
         }
-        actions={k.status === "open" ? <PresenterTools caseNo={k.no} /> : null}
       />
       <StageStepper stages={k.stages} />
 

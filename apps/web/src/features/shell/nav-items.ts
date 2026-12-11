@@ -1,5 +1,5 @@
 import type { RoleKey } from "@mofhr/contracts"
-import { ArrowLeftRight, Award, BriefcaseBusiness, ChartPie, FilePenLine, GitCompareArrows, House, IdCard, LayoutGrid, ListChecks, ListTodo, type LucideIcon, Network, Replace, Trophy, UserCog, UserSearch, Users } from "lucide-react"
+import { ArrowLeftRight, Award, BriefcaseBusiness, ChartPie, FileClock, FilePenLine, GitCompareArrows, House, IdCard, LayoutGrid, ListChecks, ListTodo, type LucideIcon, Network, Replace, Trophy, UserCog, UserSearch, Users } from "lucide-react"
 import { type PageKey, can } from "./role-views"
 
 export interface NavLeaf {
@@ -39,11 +39,12 @@ export const NAV: NavEntry[] = [
     kind: "group",
     id: "people",
     label: "บุคลากร",
-    hint: "ทะเบียนประวัติ ผู้ใช้งาน และค้นหาคนตามทักษะ",
+    hint: "ทะเบียนประวัติ การปรับปรุงทะเบียนประวัติ ผู้ใช้งาน และค้นหาคนตามทักษะ",
     icon: Users,
     children: [
       leaf("people", "/people", "ทะเบียนประวัติ", "รายชื่อและโปรไฟล์บุคลากรของ สป.กค.", IdCard),
       leaf("record", "/records", "จัดทำทะเบียนประวัติ", "ทะเบียนประวัติของผู้บรรจุใหม่: สร้างผู้ใช้งาน บันทึกข้อมูล 9 รายการ ลงนามรับรอง", FilePenLine),
+      leaf("upkeep", "/upkeep", "ปรับปรุงทะเบียนประวัติ", "บันทึกความเคลื่อนไหว คำขอแก้ไขข้อมูลส่วนตัว และควบคุมเกษียณอายุ", FileClock),
       leaf("users", "/users", "ผู้ใช้งานและสิทธิ์", "บัญชีผู้ใช้งาน และใครสร้างผู้ใช้งานได้", UserCog),
       leaf("talent", "/talent", "ค้นหาตามทักษะ", "หาคนจากทักษะ ใน สป.กค. หรือข้ามกรมในกระทรวง", UserSearch),
     ],

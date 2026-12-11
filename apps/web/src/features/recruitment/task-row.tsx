@@ -1,5 +1,5 @@
 import type { TaskDto } from "@mofhr/contracts"
-import { ArrowLeftRight, ChevronRight, ClipboardList, IdCard, type LucideIcon, MonitorSmartphone } from "lucide-react"
+import { ArrowLeftRight, ChevronRight, ClipboardList, FileClock, IdCard, type LucideIcon, MonitorSmartphone } from "lucide-react"
 import Link from "next/link"
 import type { ReactNode } from "react"
 import { cn } from "@/shared/lib/cn"
@@ -9,6 +9,7 @@ import { LinkPending } from "@/shared/ui/link-pending"
 const KIND: Record<TaskDto["kind"], { icon: LucideIcon; name: string }> = {
   recruit: { icon: ClipboardList, name: "สรรหาและบรรจุ" },
   record: { icon: IdCard, name: "ทะเบียนประวัติ" },
+  upkeep: { icon: FileClock, name: "ปรับปรุงทะเบียนประวัติ" },
   change: { icon: ArrowLeftRight, name: "โครงสร้างและอัตรากำลัง" },
 }
 

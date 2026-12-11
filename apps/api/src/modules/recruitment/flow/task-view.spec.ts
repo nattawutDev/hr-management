@@ -36,6 +36,16 @@ describe("the flow's boxes as tasks", () => {
     expect(t.fields.find((f) => f.key === "cause")!.options).toEqual(["ลาออก", "ขอโอน", "อื่น ๆ"])
   })
 
+  it("shows at A02 the notice the unit sent, when the case was opened from one: its memorandum and its report", () => {
+    const t = taskOf(FLOW, step("A02"), { ...CTX, notice: { cause: "ขอโอน", memoNo: "กค 0205/77", memoDate: "9 ธันวาคม 2569" }, cause: "ขอโอน", memofile: "หนังสือ-77.pdf" }, false)
+    expect(t.docs.map((d) => d.label)).toEqual(["หนังสือแจ้งตำแหน่งว่าง", "รายงานตำแหน่งว่าง"])
+    expect(t.docs[0]).toMatchObject({ form: "memo", dir: "in", no: "กค 0205/77", date: "9 ธันวาคม 2569" })
+    expect(t.docs[0]!.subject).toContain("โอนไปส่วนราชการอื่น")
+    expect(t.docs[1]!.table!.rows[0]).toEqual(["1", "นิติกรปฏิบัติการ", "502", CTX.unit, "โอนไปส่วนราชการอื่น"])
+    expect(t.fields.find((f) => f.key === "cause")!.sample).toBe("ขอโอน")
+    expect(t.fields.find((f) => f.key === "scan")!.sample).toBe("หนังสือ-77.pdf")
+  })
+
   it("says where the case goes next, in the words of the next task, reading the SA's routes", () => {
     expect(nextText(FLOW, "A02", null, CTX)).toContain("ตรวจว่ามีงบประมาณจ้าง")
     // A03 ไม่มี → A04, an end box with nowhere to go

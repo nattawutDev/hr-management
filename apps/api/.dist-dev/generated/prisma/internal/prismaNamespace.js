@@ -48,7 +48,7 @@ var __importStar = (this && this.__importStar) || (function () {
     };
 })();
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.defineExtension = exports.JsonNullValueFilter = exports.NullsOrder = exports.QueryMode = exports.NullableJsonNullValueInput = exports.JsonNullValueInput = exports.SortOrder = exports.NumberSeriesScalarFieldEnum = exports.InsightNominationScalarFieldEnum = exports.RecruitOpeningScalarFieldEnum = exports.RecruitCaseLogScalarFieldEnum = exports.RecruitCandidateScalarFieldEnum = exports.RecruitCaseScalarFieldEnum = exports.ProfileLedgerEntryScalarFieldEnum = exports.ProfileSettingScalarFieldEnum = exports.ProfileAccountScalarFieldEnum = exports.ProfilePersonScalarFieldEnum = exports.OrgChangeScalarFieldEnum = exports.OrgPositionScalarFieldEnum = exports.OrgUnitScalarFieldEnum = exports.TransactionIsolationLevel = exports.ModelName = exports.AnyNull = exports.JsonNull = exports.DbNull = exports.NullTypes = exports.prismaVersion = exports.getExtensionContext = exports.Decimal = exports.Sql = exports.raw = exports.join = exports.empty = exports.sql = exports.PrismaClientValidationError = exports.PrismaClientInitializationError = exports.PrismaClientRustPanicError = exports.PrismaClientUnknownRequestError = exports.PrismaClientKnownRequestError = void 0;
+exports.defineExtension = exports.JsonNullValueFilter = exports.NullsOrder = exports.QueryMode = exports.NullableJsonNullValueInput = exports.JsonNullValueInput = exports.SortOrder = exports.NumberSeriesScalarFieldEnum = exports.InsightNominationScalarFieldEnum = exports.RecruitOpeningScalarFieldEnum = exports.RecruitCaseLogScalarFieldEnum = exports.RecruitCandidateScalarFieldEnum = exports.RecruitCaseScalarFieldEnum = exports.ProfileLedgerEntryScalarFieldEnum = exports.ProfileUpkeepScalarFieldEnum = exports.ProfileSettingScalarFieldEnum = exports.ProfileAccountScalarFieldEnum = exports.ProfilePersonScalarFieldEnum = exports.OrgChangeScalarFieldEnum = exports.OrgPositionScalarFieldEnum = exports.OrgUnitScalarFieldEnum = exports.TransactionIsolationLevel = exports.ModelName = exports.AnyNull = exports.JsonNull = exports.DbNull = exports.NullTypes = exports.prismaVersion = exports.getExtensionContext = exports.Decimal = exports.Sql = exports.raw = exports.join = exports.empty = exports.sql = exports.PrismaClientValidationError = exports.PrismaClientInitializationError = exports.PrismaClientRustPanicError = exports.PrismaClientUnknownRequestError = exports.PrismaClientKnownRequestError = void 0;
 const runtime = __importStar(require("@prisma/client/runtime/client"));
 /**
  * Prisma Errors
@@ -109,6 +109,7 @@ exports.ModelName = {
     ProfilePerson: 'ProfilePerson',
     ProfileAccount: 'ProfileAccount',
     ProfileSetting: 'ProfileSetting',
+    ProfileUpkeep: 'ProfileUpkeep',
     ProfileLedgerEntry: 'ProfileLedgerEntry',
     RecruitCase: 'RecruitCase',
     RecruitCandidate: 'RecruitCandidate',
@@ -192,6 +193,16 @@ exports.ProfileAccountScalarFieldEnum = {
 exports.ProfileSettingScalarFieldEnum = {
     key: 'key',
     value: 'value'
+};
+exports.ProfileUpkeepScalarFieldEnum = {
+    no: 'no',
+    kind: 'kind',
+    personId: 'personId',
+    status: 'status',
+    step: 'step',
+    data: 'data',
+    createdAt: 'createdAt',
+    sort: 'sort'
 };
 exports.ProfileLedgerEntryScalarFieldEnum = {
     id: 'id',

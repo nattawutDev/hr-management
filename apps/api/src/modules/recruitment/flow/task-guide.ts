@@ -9,6 +9,7 @@
 // Words in braces are filled in from the case: {position} {no} {unit} {case} {agency} {candidate} {rank} {count}
 // {today} {today+7} {year}.
 import type { DocSampleDto, StepFieldDto } from "@mofhr/contracts"
+import type { TaskContext } from "./task-view"
 
 type Field = Omit<StepFieldDto, "options" | "hint"> & { options?: string[]; hint?: string }
 type Doc = DocSampleDto
@@ -16,11 +17,12 @@ export interface Guide {
   title: string
   todo: string[]
   fields?: Field[]
-  docs?: Doc[]
+  /** The papers of the step; a function when they depend on what the case has recorded so far. */
+  docs?: Doc[] | ((c: TaskContext) => Doc[])
   /** Button of a step with no choice. A decision's buttons are the SA's own branch labels. */
   done?: string
-  /** A screen the work itself is done on. */
-  link?: { href: string; label: string }
+  /** A screen the work itself is done on; with `aid`, a screen that only helps it (the step is finished here). */
+  link?: { href: string; label: string; aid?: boolean }
 }
 
 const OFFICE = "สำนักงานปลัดกระทรวงการคลัง"
@@ -29,6 +31,35 @@ const text = (key: string, label: string, sample: string, hint?: string): Field 
 const date = (key: string, label: string, sample = "{today}", hint?: string): Field => ({ key, label, kind: "date", sample, hint })
 const pick = (key: string, label: string, options: string[], sample = options[0]!): Field => ({ key, label, kind: "select", options, sample })
 const file = (key: string, label: string, sample: string): Field => ({ key, label, kind: "file", sample, hint: "ในต้นแบบไม่มีการอัปโหลดจริง ระบบบันทึกเฉพาะชื่อไฟล์" })
+
+/** The unit's own words for each cause it may give at box A01. */
+const CAUSES: Record<string, { cause: string; detail: string }> = {
+  "ลาออก": { cause: "ลาออกจากราชการ", detail: "ด้วยข้าราชการผู้ดำรงตำแหน่ง{position} ตำแหน่งเลขที่ {no} ได้ยื่นหนังสือขอลาออกจากราชการ และผู้มีอำนาจได้อนุญาตให้ลาออกแล้ว ทำให้ตำแหน่งดังกล่าวว่างลง" },
+  "ขอโอน": { cause: "โอนไปส่วนราชการอื่น", detail: "ด้วยข้าราชการผู้ดำรงตำแหน่ง{position} ตำแหน่งเลขที่ {no} ได้รับอนุมัติให้โอนไปรับราชการที่ส่วนราชการอื่นแล้ว ทำให้ตำแหน่งดังกล่าวว่างลง" },
+  "เกษียณอายุราชการ": { cause: "เกษียณอายุราชการ", detail: "ด้วยข้าราชการผู้ดำรงตำแหน่ง{position} ตำแหน่งเลขที่ {no} พ้นจากราชการเพราะเกษียณอายุ เมื่อสิ้นปีงบประมาณที่ผ่านมา ทำให้ตำแหน่งดังกล่าวว่างลง" },
+  "อื่น ๆ": { cause: "ตำแหน่งว่างด้วยเหตุอื่น", detail: "ด้วยตำแหน่ง{position} ตำแหน่งเลขที่ {no} ว่างลง ตามรายละเอียดในรายงานตำแหน่งว่างที่แนบ" },
+}
+/**
+ * The two papers the unit sent with its notice (box A01), as the office receives them at A02: the memorandum, with
+ * the number, the day and the cause the unit gave, and its report of the vacant post. The lead asked for the real
+ * papers of the case in place of samples (11 Dec 2026).
+ */
+function noticePapers(n: NonNullable<TaskContext["notice"]>): Doc[] {
+  const words = CAUSES[n.cause] ?? CAUSES["อื่น ๆ"]!
+  const memo: Doc = {
+    dir: "in", form: "memo", label: "หนังสือแจ้งตำแหน่งว่าง", no: n.memoNo, date: n.memoDate, from: "{unit}", to: "ผู้อำนวยการสำนักบริหารทรัพยากรบุคคล",
+    subject: `แจ้งตำแหน่งว่าง (${words.cause}) และขอให้ดำเนินการสรรหา`,
+    body: [words.detail, "จึงเรียนมาเพื่อโปรดดำเนินการสรรหาบุคคลมาดำรงตำแหน่ง{position} ตำแหน่งเลขที่ {no} ต่อไป พร้อมนี้ได้แนบรายงานตำแหน่งว่างมาด้วยแล้ว"],
+    signer: "ผู้อำนวยการ{unit}", stamp: "สบค. รับที่ ........ วันที่ {today}",
+  }
+  const report: Doc = {
+    dir: "in", form: "form", label: "รายงานตำแหน่งว่าง", no: `แนบท้ายหนังสือ ที่ ${n.memoNo}`, date: n.memoDate, from: "{unit}", to: "ผู้อำนวยการสำนักบริหารทรัพยากรบุคคล",
+    subject: "รายงานตำแหน่งว่าง", body: ["{unit} ขอรายงานตำแหน่งข้าราชการที่ว่าง จำนวน 1 ตำแหน่ง ดังนี้"],
+    table: { head: ["ลำดับ", "ตำแหน่ง", "ตำแหน่งเลขที่", "สังกัด", "เหตุที่ว่าง"], rows: [["1", "{position}", "{no}", "{unit}", words.cause]] },
+    signer: "ผู้อำนวยการ{unit}", stamp: null,
+  }
+  return [memo, report]
+}
 
 /** The paper a unit sends when a post falls vacant: one sample per cause the SA's box names. */
 const vacancyMemo = (label: string, cause: string, detail: string): Doc => ({
@@ -59,10 +90,11 @@ export const GUIDES: Record<string, Guide> = {
     fields: [
       text("receiveNo", "เลขรับหนังสือ", "สบค. 1482/{year}"),
       date("receivedAt", "วันที่รับ"),
-      pick("cause", "เหตุที่ตำแหน่งว่าง", ["ลาออก", "ขอโอน", "อื่น ๆ"]),
-      file("scan", "ไฟล์สแกนหนังสือ", "หนังสือแจ้งตำแหน่งว่าง-{no}.pdf"),
+      pick("cause", "เหตุที่ตำแหน่งว่าง", ["ลาออก", "ขอโอน", "อื่น ๆ"], "{cause}"),
+      file("scan", "ไฟล์สแกนหนังสือ", "{memofile}"),
     ],
-    docs: [
+    // a case opened from the unit's notice shows that notice; one opened without it (the seeded cases) shows a sample per cause
+    docs: (c) => c.notice ? noticePapers(c.notice) : [
       vacancyMemo("กรณีลาออก", "ลาออกจากราชการ", "ด้วยข้าราชการผู้ดำรงตำแหน่ง{position} ตำแหน่งเลขที่ {no} ได้ยื่นหนังสือขอลาออกจากราชการ และผู้มีอำนาจได้อนุญาตให้ลาออกแล้ว ทำให้ตำแหน่งดังกล่าวว่างลง"),
       vacancyMemo("กรณีขอโอน", "โอนไปส่วนราชการอื่น", "ด้วยข้าราชการผู้ดำรงตำแหน่ง{position} ตำแหน่งเลขที่ {no} ได้รับอนุมัติให้โอนไปรับราชการที่ส่วนราชการอื่นแล้ว ทำให้ตำแหน่งดังกล่าวว่างลง"),
       vacancyMemo("กรณีอื่น ๆ", "เกษียณอายุราชการ", "ด้วยข้าราชการผู้ดำรงตำแหน่ง{position} ตำแหน่งเลขที่ {no} พ้นจากราชการเพราะเกษียณอายุ เมื่อสิ้นปีงบประมาณที่ผ่านมา ทำให้ตำแหน่งดังกล่าวว่างลง"),
@@ -77,7 +109,8 @@ export const GUIDES: Record<string, Guide> = {
   A05: {
     title: "เสนอผู้บริหารเลือกช่องทางสรรหาสำหรับตำแหน่งนี้",
     todo: ["สรุปข้อมูลตำแหน่งว่าง และผู้ที่เหมาะสมจากระบบจับคู่ตำแหน่ง ประกอบการเสนอ", "ส่งเรื่องให้หัวหน้าส่วนราชการเลือก 1 ใน 4 ช่องทาง"],
-    link: { href: "/insight/matching?position={no}", label: "ดูผู้เหมาะสมกับตำแหน่งนี้" },
+    // The reviewers followed this to the matching screen and found nothing to press there (10 Dec 2569): it is an aid.
+    link: { href: "/insight/matching?position={no}", label: "ดูผู้เหมาะสมกับตำแหน่งนี้", aid: true },
     done: "ส่งเรื่องให้ผู้บริหารเลือกช่องทาง",
   },
   A06: {

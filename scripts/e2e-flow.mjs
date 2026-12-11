@@ -8,6 +8,9 @@
 //   3. effects  — appointment fills the post and creates the profile; failed checks and failed probation undo it
 //   4. confirmed answers from สป.กค. — the branches marked ✔ in the SA's table 4 behave as answered
 //
+// Scenario 11 covers the SA's M1B: keeping a record up to date (a movement, a request to change personal data, the
+// yearly retirement round), with every box of that drawing passed by one route or another.
+//
 // Scenarios 7–9 cover what the SA team asked for on 9 Dec 2569: the e-record and user accounts (M1A), a request to
 // change a post (M2B), and the chart itself (the office's real structure, four kinds of staff, the three states of
 // a vacant post, the chart as it stood on an earlier day).
@@ -373,6 +376,10 @@ await scenario("8. ขอเปลี่ยนตำแหน่ง (M2B): ค�
   post = await position("709")
   check(post.level === "ชำนาญการ" && post.changeNo === null && post.vacancy === "ready", "box 12: the post is changed at once and is open again")
   check((await position("136")).vacancy === "blocked" && (await position("136")).blockNote.includes("ยุบเลิก"), "the post given up stays closed")
+  check((await position("136")).blockKind === "abolished" && (await position("136")).abolishedBy === no, "and says why: given up by this request, not for want of money")
+  check((await call("hr", "POST", "/org/positions/136/fund")).status === 409 && (await position("136")).vacancy === "blocked", "recording a budget does not open a post that was given up")
+  const lines = (await change(no)).log
+  check(lines.every((e) => e.title && e.text) && lines.find((e) => e.step === "07").title === "อ.ก.พ. กระทรวง มีมติ" && lines.find((e) => e.step === "07").text === "มติ?", "the history is headed in the system's words, with the box of the flow beside it")
   const chart = (await call("hr", "GET", "/org/chart")).json
   check(chart.basis?.no === no && chart.orders[0].source === "request" && chart.orders[0].order.includes("812/2569"), "the chart now stands on this order")
   const yesterday = new Date(Date.now() - 86_400_000).toISOString().slice(0, 10)
@@ -396,6 +403,8 @@ await scenario("9. ผังองค์กร: โครงสร้างจ�
   const unit = (name) => chart.units.find((u) => u.name === name)
   const top = chart.units.filter((u) => u.parentId === chart.units.find((x) => !x.parentId).id)
   check(top.length === 10 && ["สำนักบริหารกลาง", "ศูนย์เทคโนโลยีสารสนเทศและการสื่อสาร", "สำนักตรวจสอบและประเมินผล", "สำนักนโยบายและยุทธศาสตร์", "สำนักบริหารทรัพยากรบุคคล"].every((n) => unit(n)), "the ten units under the permanent secretary are the chart's")
+  const why = Object.fromEntries(chart.units.flatMap((u) => u.positions).filter((p) => p.vacancy === "blocked").map((p) => [p.no, p.blockKind]))
+  check(why["808"] === "budget" && why["251"] === "budget" && why["615"] === "change", "each closed post says why it is closed: no budget yet, or a request under way")
   check(unit("สำนักบริหารกลาง").total === 51 && unit("ส่วนบริหารการคลัง").total === 17 && unit("ฝ่ายการเงิน").total === 7 && unit("สำนักบริหารทรัพยากรบุคคล").total === 41, "counts roll up as on the chart: สำนัก 51 · ส่วน 17 · ฝ่าย 7")
   check(chart.totals.emp === 72 && chart.totals.perm === 11 && chart.totals.temp === 182 && unit("สำนักบริหารกลาง").staff.emp === 27 && unit("ฝ่ายการเงิน").staff === null, "the other three kinds of staff are counted where the chart counts them")
   check(chart.units.every((u) => u.ready + u.recruiting + u.blocked === u.vacant) && chart.totals.ready + chart.totals.recruiting + chart.totals.blocked === chart.totals.vacant, "every vacant post is in exactly one of three states")
@@ -438,7 +447,134 @@ await scenario("10. ข้อเสนอของผู้ตรวจ 10 ธ.�
   check(speakers.length >= 40 && people.find((x) => x.id === "p07").skills.includes("ภาษาญี่ปุ่น") && new Set(speakers.flatMap((x) => x.skills.filter((k) => k.startsWith("ภาษา")))).size >= 3, `people carry language skills, of at least three languages (${speakers.length} people)`)
 })
 
+await call("hr", "POST", "/demo/reset")
+
+await scenario("11. ปรับปรุงทะเบียนประวัติ (M1B): บันทึกความเคลื่อนไหว · คำขอแก้ไขข้อมูลส่วนตัว · ควบคุมเกษียณอายุ", async () => {
+  const m1b = JSON.parse(readFileSync(resolve(root, "apps/api/src/modules/profile/upkeep/m1b-flow.json"), "utf8"))
+  check(m1b.steps.length === 14 && m1b.steps.map((x) => x.id).join() === "01,02,03,04,05,06,07,08,09,10,11,12,13,14", "the SA's M1B drawing gives fourteen boxes")
+  // worked out here, not asked of the API: today, working days, the fiscal year, the day of retirement
+  const now = new Date()
+  const day = new Date(now.getTime() - now.getTimezoneOffset() * 60_000).toISOString().slice(0, 10)
+  const addWork = (from, n) => {
+    const d = new Date(`${from}T00:00:00Z`)
+    for (let left = n; left > 0; ) {
+      d.setUTCDate(d.getUTCDate() + 1)
+      if (![0, 6].includes(d.getUTCDay())) left -= 1
+    }
+    return d.toISOString().slice(0, 10)
+  }
+  const back = (n) => new Date(new Date(`${day}T00:00:00Z`).getTime() - n * 86_400_000).toISOString().slice(0, 10)
+  const retireOn = (born) => {
+    const [y, m, d] = born.split("-").map(Number)
+    return `${y + 60 + (m > 10 || (m === 10 && d >= 2) ? 1 : 0)}-09-30`
+  }
+  const fiscal = Number(day.slice(0, 4)) + 543 + (Number(day.slice(5, 7)) >= 10 ? 1 : 0)
+  const item = async (no, role = "hr") => (await call(role, "GET", `/profile/upkeep/${no}`)).json
+  const steps = (k) => k.log.map((e) => e.step).reverse().join()
+  const act = (role, no, step, fields = {}) => call(role, "POST", `/profile/upkeep/${no}/act`, { step, fields })
+  const tasks = async (role) => (await call(role, "GET", "/profile/upkeep/tasks")).json
+  const people = (await call("hr", "GET", "/profile/people")).json
+  const settled = people.filter((x) => !x.recordStep && x.bornAt && x.personalDone === 9)
+  const [a, b] = settled
+
+  // who may start what
+  const mf = (await call("hr", "GET", "/profile/upkeep/form/movement")).json
+  check(mf.canCreate && mf.movementItems.length === 20 && mf.movementItems[2].label === "การย้าย" && mf.people.length >= 200, "the registrar is offered the twenty kinds of movement of the handbook, and everyone in service")
+  const refusedForm = (await call("div", "GET", "/profile/upkeep/form/movement")).json
+  check(refusedForm.canCreate === false && !!refusedForm.blocked && (await call("hr", "GET", "/profile/upkeep/form/edit")).json.canCreate === false && (await call("cand", "GET", "/profile/upkeep/form/edit")).json.canCreate === true, "each kind of work is started by its own lane: a movement by the registrar, a request by the owner")
+  check((await call("hr", "GET", "/profile/upkeep/form/salary")).status === 404 && (await call("hr", "GET", "/profile/upkeep/XX999")).status === 404, "an unknown kind of work, or an unknown item, is not found")
+
+  // ── a movement: 01 → 02 → 07 · 08
+  const order = { item: "3", orderNo: "812/2569", orderDate: back(3), receivedAt: back(2) }
+  check((await call("div", "POST", "/profile/upkeep", { kind: "movement", personId: a.id, fields: order })).status === 403, "only the registrar logs an order to record")
+  check((await call("hr", "POST", "/profile/upkeep", { kind: "movement", personId: a.id, fields: { ...order, item: "21" } })).status === 422 && (await call("hr", "POST", "/profile/upkeep", { kind: "movement", personId: a.id, fields: { ...order, receivedAt: back(9) } })).status === 422 && (await call("hr", "POST", "/profile/upkeep", { kind: "movement", personId: "nobody", fields: order })).status === 404, "a movement must be one of the twenty, about a known person, and learned of no earlier than its order")
+  const mv = (await call("hr", "POST", "/profile/upkeep", { kind: "movement", personId: a.id, fields: order })).json.no
+  let k = await item(mv)
+  check(/^MV\d{3}$/.test(mv) && k.status === "open" && k.task.step === "02" && k.task.lane === "hr" && k.task.canAct && k.task.dueAt === addWork(back(2), 5) && k.person.id === a.id, `the movement waits for the registrar at box 02, due five working days after the order was learned of (${k.task.dueAt})`)
+  check(k.task.fields.map((f) => f.key).join() === "effectiveAt,detail,evidence" && (await item(mv, "div")).task.canAct === false && (await item(mv, "div")).task.fields.every((f) => f.value === ""), "box 02 asks for the day in force, the line for the record and the paper; another role sees the task without the demo's values")
+  check((await tasks("hr")).some((t) => t.caseNo === mv && t.mine && t.href === `/upkeep/${mv}` && t.step.id === "M1B-02") && (await tasks("div")).some((t) => t.caseNo === mv && !t.mine), "the task is in the work list, with the screen it is done on")
+  check((await act("div", mv, "02", { effectiveAt: day, detail: "ย้าย", evidence: "x.pdf" })).status === 403 && (await act("hr", mv, "02", { effectiveAt: day, detail: "", evidence: "x.pdf" })).status === 422 && (await act("hr", mv, "05", {})).status === 409, "box 02 is the registrar's, needs its values, and is the only box that waits")
+  const ledgerBefore = (await person(a.id)).ledger.length
+  check((await act("hr", mv, "02", { effectiveAt: day, detail: "ย้ายไปดำรงตำแหน่งในกลุ่มงานบัญชี", evidence: "คำสั่ง-812-2569.pdf" })).status === 204, "the registrar records the movement")
+  k = await item(mv)
+  const moved = await person(a.id)
+  check(k.status === "done" && k.task === null && steps(k) === "01,02,07,08" && k.stages.every((x) => x.state === "done") && k.log.every((e) => e.title !== e.text), "the movement's history holds its four boxes, each headed in the system's words")
+  check(moved.ledger.length === ledgerBefore + 1 && moved.ledger.some((e) => e.type === "ย้าย" && e.text.includes("812/2569") && e.at === day), "the movement is written into the person's career history, with the order it rests on")
+  const part2 = (await call("hr", "GET", `/profile/upkeep/person/${a.id}`)).json
+  check(part2.categories.length === 29 && part2.categories[9].name === "ตำแหน่ง" && part2.categories[9].rows.some((r) => r.join(" ").includes("812/2569")) && part2.filled >= 5 && (await tasks("hr")).every((t) => t.caseNo !== mv), "part 2 of the record shows it under heading 10, and the task is gone from the work list")
+
+  // ── a request to change an address: 03 → 04 (no) → 05 → 07 · 08
+  const address = { item: "currentAddress", line: "9/41 ซอยอารีย์ 4", subdistrict: "สามเสนใน", district: "พญาไท", province: "กรุงเทพมหานคร", postcode: "10400", reason: "ย้ายที่อยู่", evidence: "สำเนาทะเบียนบ้าน.pdf" }
+  const underWay = people.find((x) => x.recordStep)
+  check((await call("hr", "POST", "/profile/upkeep", { kind: "edit", personId: a.id, fields: address })).status === 403, "only the owner asks for a change to their personal data")
+  check(!underWay || (await call("cand", "POST", "/profile/upkeep", { kind: "edit", personId: underWay.id, fields: address })).status === 409, "a record still being made is changed in its own step, not by a request")
+  const ef = (await call("cand", "GET", `/profile/upkeep/form/edit?person=${a.id}`)).json
+  const present = Object.fromEntries(ef.editItems.find((i) => i.key === "currentAddress").fields.map((f) => [f.key, f.value]))
+  check(ef.person.id === a.id && ef.editItems.length === 11 && ef.editItems.some((i) => i.key === "bornAt" && i.note) && present.postcode.length === 5, "the owner's form offers eleven items, each holding the present value")
+  check((await call("cand", "POST", "/profile/upkeep", { kind: "edit", personId: a.id, fields: { ...address, ...present } })).status === 422 && (await call("cand", "POST", "/profile/upkeep", { kind: "edit", personId: a.id, fields: { ...address, evidence: "" } })).status === 422 && (await call("cand", "POST", "/profile/upkeep", { kind: "edit", personId: a.id, fields: { ...address, postcode: "12" } })).status === 422, "a request must change something, carry a paper, and hold a real postcode")
+  const ed = (await call("cand", "POST", "/profile/upkeep", { kind: "edit", personId: a.id, fields: address })).json.no
+  k = await item(ed)
+  check(/^ED\d{3}$/.test(ed) && k.task.step === "05" && k.task.lane === "hr" && k.task.dueAt === addWork(day, 5) && steps(k) === "03,04" && k.change.before.includes(present.line) && k.change.after.includes("9/41") && k.change.category.startsWith("หมวด 7"), "the request goes to the registrar (box 04: not the date of birth), due in five working days, and shows the item as it is and as asked")
+  check((await call("cand", "POST", "/profile/upkeep", { kind: "edit", personId: a.id, fields: { ...address, line: "1" } })).status === 409 && (await act("cand", ed, "05")).status === 403, "one request per item at a time; the owner cannot confirm their own request")
+  check((await act("hr", ed, "05")).status === 204, "the registrar confirms the change")
+  k = await item(ed)
+  const changed = await person(a.id)
+  check(k.status === "done" && steps(k) === "03,04,05,07,08" && changed.personal.currentAddress.line === "9/41 ซอยอารีย์ 4" && changed.personal.homeAddress.line === moved.personal.homeAddress.line && changed.ledger.some((e) => e.type === "แก้ไขข้อมูล" && e.text.includes(ed)), "the address in the record is the new one, the registered address is untouched, and the change is in the history")
+
+  // ── a change of name reaches the name the whole system shows
+  const nameForm = (await call("cand", "GET", `/profile/upkeep/form/edit?person=${b.id}`)).json.editItems.find((i) => i.key === "name")
+  const names = Object.fromEntries(nameForm.fields.map((f) => [f.key, f.value]))
+  const nm = (await call("cand", "POST", "/profile/upkeep", { kind: "edit", personId: b.id, fields: { item: "name", ...names, lastName: "ทดสอบนามสกุลใหม่", reason: "เปลี่ยนนามสกุลหลังสมรส", evidence: "หนังสือสำคัญการเปลี่ยนชื่อสกุล.pdf" } })).json.no
+  await act("hr", nm, "05")
+  const renamed = await person(b.id)
+  const b2 = (await call("hr", "GET", `/profile/upkeep/person/${b.id}`)).json
+  check(renamed.name.endsWith("ทดสอบนามสกุลใหม่") && renamed.personal.lastName === "ทดสอบนามสกุลใหม่" && b2.categories[2].rows.length === 1 && b2.categories[2].rows[0][1] === b.name, "a confirmed change of surname is the person's name everywhere, and heading 3 keeps the name before it")
+
+  // ── a change of the date of birth: 03 → 04 (yes) → 06 → 07 · 08
+  // a day in the other half of the fiscal year, so that the day of retirement has to move
+  const born = `${a.bornAt.slice(0, 5)}${retireOn(a.bornAt) === retireOn(`${a.bornAt.slice(0, 5)}03-15`) ? "11-15" : "03-15"}`
+  const dob = (await call("cand", "POST", "/profile/upkeep", { kind: "edit", personId: a.id, fields: { item: "bornAt", value: born, reason: "วันเกิดไม่ตรงกับสูติบัตร", evidence: "สูติบัตร.pdf" } })).json.no
+  k = await item(dob)
+  check(k.task.step === "06" && k.task.lane === "ocsc" && k.task.dueAt === null && !!k.task.mock && steps(k) === "03,04" && k.log[0].title.includes("แก้ไขเองไม่ได้"), "a change of the date of birth goes to the OCSC (box 04: yes): the agency cannot make it itself")
+  check((await act("hr", dob, "06", { approvalNo: "นร 1006/1234", approvalDate: day })).status === 403 && (await act("ocsc", dob, "06", { approvalNo: "", approvalDate: day })).status === 422 && (await person(a.id)).bornAt === a.bornAt, "the registrar cannot change a date of birth, and the OCSC needs the approval's number")
+  check((await act("ocsc", dob, "06", { approvalNo: "นร 1006/1234", approvalDate: day })).status === 204, "the OCSC changes the date of birth")
+  const reborn = await person(a.id)
+  const a2 = (await call("div", "GET", `/profile/upkeep/person/${a.id}`)).json
+  check(reborn.bornAt === born && reborn.retireAt === retireOn(born) && reborn.retireAt !== a.retireAt && steps(await item(dob)) === "03,04,06,07,08" && a2.categories[3].rows.length === 1 && a2.categories[3].rows[0][2].includes("นร 1006/1234"), `the new date of birth moves the day of retirement (${a.retireAt} → ${reborn.retireAt}), and heading 4 keeps the approval`)
+  check(a2.seesId === false && /X{4}/.test(a2.personal.nationalId) && part2.seesId && /^\d{13}$/.test(part2.personal.nationalId), "part 2 masks the national id for a role that has no need of it")
+
+  // ── the yearly retirement round: 09 → 10 → 11 → 12 → 13 · 14
+  const rf = (await call("hr", "GET", "/profile/upkeep/form/retire")).json
+  const now2 = (await call("hr", "GET", "/profile/people")).json
+  const due = (be) => now2.filter((x) => x.status !== "ออกจากราชการ" && x.retireAt === `${be - 543}-09-30`)
+  check(rf.fiscalYears.map((y) => y.be).join() === `${fiscal + 1},${fiscal + 2}` && rf.fiscalYears.every((y) => y.count === due(y.be).length && y.taken === null && y.sendBy === `${y.be - 544}-07-31`) && rf.fiscalYears[0].count > 0, `the round is offered for the next fiscal year (${fiscal + 1}: ${rf.fiscalYears[0].count} people), to be sent by the July before it begins`)
+  check((await call("head", "POST", "/profile/upkeep", { kind: "retire", fields: { fiscalBe: String(fiscal + 1) } })).status === 403 && (await call("hr", "POST", "/profile/upkeep", { kind: "retire", fields: { fiscalBe: String(fiscal) } })).status === 422, "only the registrar opens a round, and only for a year that is offered")
+  const rt = (await call("hr", "POST", "/profile/upkeep", { kind: "retire", fields: { fiscalBe: String(fiscal + 1) } })).json.no
+  k = await item(rt)
+  const names2 = due(fiscal + 1).map((x) => x.id).sort().join()
+  check(rt === `RT${fiscal + 1}` && k.task.step === "10" && k.person === null && k.retire.rows.map((r) => r.id).sort().join() === names2 && k.retire.rows.every((r, i, all) => i === 0 || all[i - 1].bornAt <= r.bornAt) && k.retire.rows.every((r) => /^\d{13}$/.test(r.nationalId)), "the list holds exactly those who complete sixty in that fiscal year, eldest first, with their national ids for the registrar")
+  check((await call("hr", "POST", "/profile/upkeep", { kind: "retire", fields: { fiscalBe: String(fiscal + 1) } })).status === 409 && (await call("hr", "GET", "/profile/upkeep/form/retire")).json.fiscalYears[0].taken === rt, "one round per fiscal year")
+  const second = k.retire.rows[1] ?? k.retire.rows[0]
+  check((await act("head", rt, "10")).status === 403 && (await act("hr", rt, "10", { [`note.${second.id}`]: "ให้รับราชการต่อไป 4 ปี" })).status === 204, "the registrar proposes the list, with a remark on one name")
+  k = await item(rt, "head")
+  check(k.task.step === "11" && k.task.lane === "head" && k.task.canAct && !!k.task.sign && k.retire.rows.find((r) => r.id === second.id).note === "ให้รับราชการต่อไป 4 ปี" && k.retire.rows.every((r) => /X{4}/.test(r.nationalId)) && k.retire.preparedBy !== null && k.retire.signedBy === null, "the list waits for the committee and the controller's signature; the controller sees the ids masked")
+  check((await act("hr", rt, "11", { meeting: "5/2570", resolvedAt: day })).status === 403 && (await act("head", rt, "11", { meeting: "", resolvedAt: day })).status === 422 && (await act("head", rt, "11", { meeting: "5/2570", resolvedAt: "2099-01-01" })).status === 422, "the signature is the controller's, and needs the meeting and a day that has come")
+  check((await act("head", rt, "11", { meeting: "5/2570", resolvedAt: day })).status === 204, "the controller records the resolution and signs")
+  k = await item(rt)
+  check(k.task.step === "12" && k.task.lane === "hr" && k.task.dueAt === `${fiscal + 1 - 544}-07-31` && k.retire.signedBy.name.length > 3 && k.retire.meeting === "5/2570", `the signed list is to be sent by the end of July (${k.task.dueAt})`)
+  check((await act("hr", rt, "12", { sentNo: "กค 0201.3/1245", sentAt: back(1) })).status === 422 && (await act("hr", rt, "12", { sentNo: "กค 0201.3/1245", sentAt: day })).status === 204, "the list cannot be sent before it was agreed; then the registrar records that it went")
+  k = await item(rt)
+  check(k.status === "done" && steps(k) === "09,10,11,12,13,14" && k.retire.sentNo === "กค 0201.3/1245" && k.facts.some((f) => f.value.includes("5/2570")), "the round's history holds its six boxes")
+
+  // every box of the drawing was passed by one route or another, and the list knows what is finished
+  const all = (await call("hr", "GET", "/profile/upkeep")).json
+  const seen = new Set()
+  for (const x of all) for (const st of steps(await item(x.no)).split(",")) seen.add(st)
+  check(all.length === 5 && all.every((x) => x.status === "done" && x.taskTitle === null) && m1b.steps.every((x) => seen.has(x.id)) && (await tasks("hr")).length === 0, `the five items are finished, and between them every box of M1B was passed (${[...seen].sort().join(" ")})`)
+})
+
 const reset = await call("hr", "POST", "/demo/reset")
 console.log(`\ndemo data reset: ${reset.status === 204 ? "done" : `failed (${reset.status})`}`)
+check((await call("hr", "GET", "/profile/upkeep")).json.length === 0, "a reset clears the upkeep items too")
 console.log(`${failed ? `${failed} CHECK(S) FAILED` : "ALL CHECKS PASSED"} · ${checks} checks`)
 process.exit(failed ? 1 : 0)

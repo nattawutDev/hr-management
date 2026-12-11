@@ -41,15 +41,6 @@ export async function submitStep(caseNo: string, box: string, form: FormData): P
   revalidatePath("/", "layout")
 }
 
-/**
- * [mock] Presenter's shortcut: move the case along. The role stays as it is; the only place to change it is the
- * account menu (lead, 8 Dec 2026).
- */
-export async function autoRun(caseNo: string, until: "one" | "appoint" | "end"): Promise<void> {
-  await api(`/recruitment/cases/${caseNo}/auto`, { method: "POST", body: { until } })
-  revalidatePath("/", "layout")
-}
-
 // ── (ข) competitive exam ────────────────────────────────────────────────────────────────────────
 
 /**

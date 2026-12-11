@@ -80,7 +80,16 @@ export interface PositionDto {
   /** The request to change this post that is under way (C…). */
   changeNo: string | null
   vacancy: VacancyState | null
+  /** Why a post that is `blocked` is closed. Only `budget` can be lifted by hand (สบค. records that the money has come). */
+  blockKind: PostBlockKind | null
+  /** For `abolished`: the request that gave the post up to pay for another post's change (M2B box 05). */
+  abolishedBy: string | null
 }
+/**
+ * Why a vacant post is closed to recruitment: no budget yet, a request to change it under way, or given up for good
+ * as the offset of a request that went through.
+ */
+export type PostBlockKind = "budget" | "change" | "abolished"
 /** Why nothing can be started on this vacant post now, or null. */
 export function postBlock(p: Pick<PositionDto, "blockNote" | "changeNo">): string | null {
   if (p.changeNo) return `อยู่ระหว่างขอเปลี่ยนตำแหน่ง (คำขอ ${p.changeNo})`
@@ -184,6 +193,8 @@ export interface PostShape {
 }
 export interface OrgChangeLogDto {
   step: string
+  /** What happened, in this system's words. `text` is the box of the flow as drawn. */
+  title: string
   text: string
   by: LaneKey
   byName: string
@@ -562,6 +573,215 @@ export interface AccountListDto {
 export const AccountPolicyInput = z.object({ creators: z.array(RoleKey).max(7) })
 export type AccountPolicyInput = z.infer<typeof AccountPolicyInput>
 
+// ── keeping a record up to date (the SA's M1B: 14 boxes, 5 lanes; ว 8/2567 คู่มือ 3.4, 3.5, 4.1) ──────
+// Three kinds of work on a record that already exists: a movement the registrar records when an order is signed,
+// a request by the owner to change personal data, and the yearly round that lists who retires next fiscal year.
+export type UpkeepKind = "movement" | "edit" | "retire"
+export const UPKEEP_KINDS: { key: UpkeepKind; label: string; hint: string }[] = [
+  { key: "movement", label: "บันทึกความเคลื่อนไหว", hint: "เมื่อมีคำสั่งหรือประกาศ ผู้จัดทำทะเบียนประวัติบันทึกลงทะเบียนประวัติพร้อมแนบหลักฐาน ภายใน 5 วันทำการ" },
+  { key: "edit", label: "คำขอแก้ไขข้อมูลส่วนตัว", hint: "เจ้าของประวัติยื่นคำขอพร้อมหลักฐาน ผู้จัดทำทะเบียนประวัติตรวจและยืนยัน ภายใน 5 วันทำการ" },
+  { key: "retire", label: "ควบคุมเกษียณอายุ", hint: "รอบประจำปี: บัญชีผู้มีสิทธิได้รับบำเหน็จบำนาญที่จะอายุครบ 60 ปีในปีงบประมาณถัดไป" },
+]
+export function upkeepLabel(kind: string): string {
+  return UPKEEP_KINDS.find((k) => k.key === kind)?.label ?? kind
+}
+/**
+ * Boxes of M1B that wait for a person. 01, 03 and 09 are the starts (the item is made there); 04 is answered by
+ * what the owner asks to change; 07, 08, 13 and 14 are the systems' own.
+ */
+export type UpkeepStep = "02" | "05" | "06" | "10" | "11" | "12"
+/**
+ * The twenty kinds of movement a registrar records, in the order and the words of the OCSC's handbook
+ * (ว 8/2567 สิ่งที่ส่งมาด้วย 3 ข้อ 3.5.1 (1)–(20)), which the SA's box 02 points at.
+ */
+export const MOVEMENT_ITEMS: string[] = [
+  "การบรรจุผู้สอบแข่งขันได้ ผู้ได้รับคัดเลือก และผู้มีความรู้ความสามารถและความชำนาญสูง",
+  "การพ้นทดลองปฏิบัติหน้าที่ราชการ",
+  "การย้าย",
+  "การเลื่อน",
+  "การโอน",
+  "การบรรจุกลับ",
+  "การแต่งตั้งผู้ขาดคุณสมบัติเฉพาะสำหรับตำแหน่ง",
+  "การยกเว้นคุณสมบัติ",
+  "การรักษาราชการแทน การรักษาการในตำแหน่ง",
+  "การประจำส่วนราชการ",
+  "การช่วยราชการ",
+  "การให้ปฏิบัติหน้าที่",
+  "การให้รับราชการต่อไป",
+  "การเลื่อนเงินเดือน",
+  "การได้รับเงินเดือน",
+  "การได้รับเงินนอกเหนือจากเงินเดือน",
+  "การลาตามระเบียบสำนักนายกรัฐมนตรีว่าด้วยการลาของข้าราชการ",
+  "การพักราชการ การให้ออกจากราชการไว้ก่อน",
+  "การพ้นจากราชการ",
+  "การแก้ไขหรือยกเลิกคำสั่งหรือประกาศ",
+]
+/**
+ * The twenty-nine headings of part 2 of the e-record ("ข้อมูลประวัติ" of แบบทะเบียนประวัติอิเล็กทรอนิกส์ ส่วนที่ 2/2,
+ * at the end of the same handbook), in the form's order and words: where box 07 says a change is written.
+ */
+export const RECORD_CATEGORIES: string[] = [
+  "รูปถ่าย",
+  "ความพิการ",
+  "การเปลี่ยนชื่อ-สกุล",
+  "การแก้ไขวัน เดือน ปีเกิด",
+  "ครอบครัว",
+  "ผู้รับผลประโยชน์",
+  "ที่อยู่",
+  "ประวัติการศึกษา",
+  "ใบอนุญาตประกอบวิชาชีพ",
+  "ตำแหน่ง",
+  "รักษาการในตำแหน่ง/รักษาราชการแทน/มอบหมายให้ปฏิบัติราชการ/ช่วยราชการ",
+  "เงินเดือน/ค่าตอบแทนพิเศษ",
+  "เงินค่าตอบแทนรายเดือน/เงินอื่นๆ",
+  "การปฏิบัติราชการพิเศษ",
+  "การประเมินผลการปฏิบัติราชการ",
+  "เครื่องราชอิสริยาภรณ์",
+  "ความผิดทางวินัยและการล้างมลทิน",
+  "การฝ่าฝืนจริยธรรม",
+  "ความดีความชอบ",
+  "ผลงาน",
+  "จำนวนวันลาหยุดราชการ ขาดราชการ มาสาย",
+  "การลาไปศึกษา ฝึกอบรม ปฏิบัติการวิจัย หรือดูงาน/ลาไปปฏิบัติงานในองค์การระหว่างประเทศ/ลาติดตามคู่สมรส",
+  "ประวัติการฝึกอบรม",
+  "ความสามารถพิเศษ",
+  "ความเชี่ยวชาญ",
+  "กำลังคนคุณภาพ",
+  "เวลาทวีคูณ",
+  "ประวัติการออกจากราชการ",
+  "ผลการสอบ",
+]
+export interface UpkeepPersonRef {
+  id: string
+  name: string
+  avatarUrl: string | null
+}
+/** A value a form or a box of M1B asks for. `value` is what it starts with: the present value, or the demo's sample. */
+export interface UpkeepFieldDto {
+  key: string
+  label: string
+  kind: "text" | "date" | "select" | "area" | "file"
+  options: string[]
+  required: boolean
+  hint: string | null
+  value: string
+}
+export interface UpkeepSummaryDto {
+  no: string
+  kind: UpkeepKind
+  kindLabel: string
+  status: "open" | "done"
+  /** What it is about, in one line: the movement and its order, the item asked to change, the fiscal year. */
+  subject: string
+  /** Null for a retirement round, which is about the whole office. */
+  person: UpkeepPersonRef | null
+  createdAt: string
+  /** The task that waits and whom it waits for; null once finished. */
+  taskTitle: string | null
+  waitingFor: string | null
+  mine: boolean
+  /** The day the waiting task is due, when the box sets a limit; `late` once that day has passed. */
+  dueAt: string | null
+  late: boolean
+}
+export interface UpkeepTaskDto {
+  step: UpkeepStep
+  title: string
+  todo: string[]
+  lane: RoleKey
+  laneName: string
+  canAct: boolean
+  dueAt: string | null
+  /** What the limit counts from, said for the tooltip. */
+  dueNote: string | null
+  choices: { index: number; label: string; tone: "primary" | "outline" | "danger" }[]
+  fields: UpkeepFieldDto[]
+  /** Set when the button is a signature: what it certifies, said in the dialog that asks for it. */
+  sign: string | null
+  /** Set when the step stands for another system or agency: what is simulated. */
+  mock: string | null
+}
+export interface UpkeepLogDto {
+  step: string
+  /** What happened, in this system's words. `text` is the box of the flow as drawn. */
+  title: string
+  text: string
+  byName: string
+  at: string
+  note: string | null
+}
+export interface RetireRowDto {
+  id: string
+  name: string
+  /** Masked for a caller who may not see it in full. */
+  nationalId: string
+  bornAt: string
+  retireAt: string
+  /** The registrar's remark, e.g. an extension of service. */
+  note: string
+}
+export interface UpkeepDetailDto extends UpkeepSummaryDto {
+  task: UpkeepTaskDto | null
+  stages: StageDto[]
+  log: UpkeepLogDto[]
+  /** What the item holds, labelled for the screen. */
+  facts: { label: string; value: string }[]
+  /** A request to change personal data: the item, as it is and as asked, and the heading of part 2 it is written under. */
+  change: { item: string; before: string; after: string; category: string } | null
+  /** A retirement round: the list and what was decided about it. */
+  retire: {
+    fiscalBe: number
+    rows: RetireRowDto[]
+    meeting: string | null
+    resolvedAt: string | null
+    preparedBy: { name: string; at: string } | null
+    signedBy: { name: string; at: string } | null
+    sentNo: string | null
+    sentAt: string | null
+    /** The day the list must have gone out: the end of July before the fiscal year begins. */
+    sendBy: string
+  } | null
+  seesId: boolean
+}
+/** What a "new" form needs: who may start the work, and the choices it offers. */
+export interface UpkeepFormDto {
+  canCreate: boolean
+  /** Why the caller cannot start this work, said to them. */
+  blocked: string | null
+  people: UpkeepPersonRef[]
+  /** The person named in the address, when there is one and the work can be about them. */
+  person: UpkeepPersonRef | null
+  movementItems: { no: number; label: string }[]
+  /** What an owner may ask to change, each with its fields holding the present values. */
+  editItems: { key: string; label: string; note: string | null; before: string; fields: UpkeepFieldDto[] }[]
+  fiscalYears: { be: number; count: number; taken: string | null; sendBy: string }[]
+  today: string
+}
+export const NewUpkeepInput = z.object({
+  kind: z.enum(["movement", "edit", "retire"]),
+  personId: z.string().max(24).optional(),
+  fields: z.record(z.string().max(40), z.string().trim().max(600)).default({}),
+})
+export type NewUpkeepInput = z.infer<typeof NewUpkeepInput>
+export const UpkeepActInput = z.object({
+  step: z.string().regex(/^\d{2}$/),
+  choice: z.number().int().min(0).max(2).default(0),
+  fields: z.record(z.string().max(60), z.string().trim().max(600)).default({}),
+})
+export type UpkeepActInput = z.infer<typeof UpkeepActInput>
+/** Part 2 of someone's e-record as this system holds it: the form's twenty-nine headings, each with its rows. */
+export interface ServiceRecordDto {
+  person: PersonDto
+  personal: PersonalDto | null
+  seesId: boolean
+  asOf: string
+  categories: { no: number; name: string; head: string[]; rows: string[][] }[]
+  /** How many of the headings hold at least one row. */
+  filled: number
+  /** Work under way on this record (M1B), newest first. */
+  open: UpkeepSummaryDto[]
+}
+
 export interface PersonDetailDto extends PersonDto {
   ledger: LedgerEntryDto[]
   /** Share of the nine items of personal data that hold a value, 0–100. */
@@ -594,7 +814,7 @@ export interface StepChoiceDto {
   /** Where the case goes when this is chosen: "ส่งต่อให้ …" or how it ends. */
   next: string
 }
-/** A paper the step receives, or a document it sends out, drawn as a sample sheet. [mock] No file is read or made. */
+/** A paper the step receives, or a document it sends out, drawn as the official paper it is. [mock] No file is read or made. */
 export interface DocSampleDto {
   dir: "in" | "out"
   /** memo บันทึกข้อความ · letter หนังสือภายนอก · order คำสั่ง · notice ประกาศ · form แบบ */
@@ -611,6 +831,8 @@ export interface DocSampleDto {
   signer: string
   /** The registry's stamp on a paper that came in. */
   stamp: string | null
+  /** A ruled table under the text, as on a report form. */
+  table?: { head: string[]; rows: string[][] }
   /** The signer's name, in brackets under the signature. [mock] An invented name. */
   signerName?: string
   /** The lines under the office's name at the top right of an external letter: its address. */
@@ -659,7 +881,8 @@ export interface StepTaskDto {
   /** Where the case goes once a plain step is recorded. */
   next: string
   /** The screen the work itself is done on, when it is not the case's. */
-  link: { href: string; label: string } | null
+  /** `aid`: the screen only helps the work (figures to look at); the step is still finished on this page. */
+  link: { href: string; label: string; aid?: boolean } | null
 }
 export interface StepViewDto {
   id: string
@@ -740,10 +963,10 @@ export interface CaseDetailDto extends CaseSummaryDto {
   appointee: PersonRef | null
   log: CaseLogDto[]
 }
-/** One thing that waits for someone: a step of a recruitment case, of an e-record (M1A) or of a change of a post (M2B). */
+/** One thing that waits for someone: a step of a recruitment case, of an e-record (M1A), of its upkeep (M1B) or of a change of a post (M2B). */
 export interface TaskDto {
-  kind: "recruit" | "record" | "change"
-  /** R001 · the person's id · C001 */
+  kind: "recruit" | "record" | "change" | "upkeep"
+  /** R001 · the person's id · C001 · MV001 */
   caseNo: string
   /** The task, said to the person who does it. */
   title: string

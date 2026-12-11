@@ -76,6 +76,28 @@ let ProfileRepository = class ProfileRepository {
     addLedgerMany(rows, tx) {
         return (tx ?? this.prisma).profileLedgerEntry.createMany({ data: rows });
     }
+    // ── work on a record after it was made (M1B) ──
+    /** People with the nine items of personal data, for a list that prints them (the retirement list). */
+    findManyFull(ids, tx) {
+        return (tx ?? this.prisma).profilePerson.findMany({ where: { id: { in: ids } } });
+    }
+    upkeeps(tx) {
+        return (tx ?? this.prisma).profileUpkeep.findMany({ orderBy: [{ sort: "asc" }, { no: "asc" }] });
+    }
+    upkeepsOf(personId, tx) {
+        return (tx ?? this.prisma).profileUpkeep.findMany({ where: { personId }, orderBy: [{ sort: "asc" }, { no: "asc" }] });
+    }
+    upkeep(no, tx) {
+        return (tx ?? this.prisma).profileUpkeep.findUnique({ where: { no } });
+    }
+    createUpkeep(data, tx) {
+        return (tx ?? this.prisma).profileUpkeep.create({ data: { ...data, data: data.data } });
+    }
+    /** Move an item on, only if it still waits at the step that was read: false when someone else moved it meanwhile. */
+    async moveUpkeep(no, fromStep, next, tx) {
+        const done = await (tx ?? this.prisma).profileUpkeep.updateMany({ where: { no, step: fromStep }, data: { status: next.status, step: next.step, data: next.data } });
+        return done.count === 1;
+    }
     // ── user accounts ──
     accounts(tx) {
         return (tx ?? this.prisma).profileAccount.findMany({ orderBy: [{ sort: "asc" }, { username: "asc" }] });
@@ -112,6 +134,7 @@ let ProfileRepository = class ProfileRepository {
     }
     async clear(tx) {
         const db = tx ?? this.prisma;
+        await db.profileUpkeep.deleteMany();
         await db.profileAccount.deleteMany();
         await db.profileSetting.deleteMany();
         await db.profileLedgerEntry.deleteMany();

@@ -41,9 +41,11 @@ let OrgService = class OrgService {
     /** Every position with its unit and holder. The base of the chart and of every lookup below. */
     async positions(tx) {
         // three reads side by side: one round trip to the database instead of two
-        const [units, rows, people] = await Promise.all([this.repo.units(tx), this.repo.positions(tx), this.profile.summaries("all", tx)]);
+        // (the requests ride along: a post given up by one that went through is closed for good, see `givenUp`)
+        const [units, rows, people, changes] = await Promise.all([this.repo.units(tx), this.repo.positions(tx), this.profile.summaries("all", tx), this.repo.changes(tx)]);
         const unitName = new Map(units.map((u) => [u.id, u.name]));
-        return rows.map((r) => toDto(r, unitName.get(r.unitId) ?? "", r.occupantId ? (people.get(r.occupantId) ?? null) : null));
+        const gone = givenUp(changes);
+        return rows.map((r) => toDto(r, unitName.get(r.unitId) ?? "", r.occupantId ? (people.get(r.occupantId) ?? null) : null, gone));
     }
     async position(no, tx) {
         const found = (await this.positions(tx)).find((p) => p.no === no);
@@ -62,6 +64,7 @@ let OrgService = class OrgService {
         const unitName = new Map(units.map((u) => [u.id, u.name]));
         const inForce = changes.filter((c) => c.effectiveAt).sort((a, b) => (0, dates_1.iso)(b.effectiveAt).localeCompare((0, dates_1.iso)(a.effectiveAt)) || b.no.localeCompare(a.no));
         const then = new Map(rows.map((r) => [r.no, { ...r }]));
+        const gone = givenUp(changes);
         for (const c of inForce) {
             const before = beforeOf(c);
             if ((0, dates_1.iso)(c.effectiveAt) <= asOf || !before || !c.positionNo)
@@ -72,7 +75,7 @@ let OrgService = class OrgService {
         }
         const positions = rows.map((r) => {
             const p = then.get(r.no);
-            return toDto(p, unitName.get(p.unitId) ?? "", p.occupantId ? (people.get(p.occupantId) ?? null) : null);
+            return toDto(p, unitName.get(p.unitId) ?? "", p.occupantId ? (people.get(p.occupantId) ?? null) : null, gone);
         });
         const own = new Map();
         for (const p of positions)
@@ -128,6 +131,11 @@ let OrgService = class OrgService {
             throw new domain_error_1.DomainError("position_filled", 409, "ตำแหน่งนี้มีผู้ครองแล้ว");
         if (!p.blockNote)
             throw new domain_error_1.DomainError("not_blocked", 409, "ตำแหน่งนี้ไม่ได้ติดเรื่องงบประมาณ");
+        // A post given up to pay for another post's change is closed by a resolution, not for want of money: recording a
+        // budget must not open it again (found on 11 Dec 2026: the button did).
+        const by = givenUp(await this.repo.changes()).get(no);
+        if (by)
+            throw new domain_error_1.DomainError("post_abolished", 409, `ตำแหน่งนี้ถูกนำไปยุบเลิกตามคำขอ ${by} แล้ว จึงเปิดสรรหาอีกไม่ได้`);
         await this.repo.update(no, { blockNote: null });
     }
     async raw(no, tx) {
@@ -163,7 +171,7 @@ let OrgService = class OrgService {
         return {
             ...summaryOf(k, row, positions), reason: d.reason, duty: d.duty, costMore: d.costMore, offsetNo: d.offsetNo, resolution: d.resolution, order: d.order,
             task: k.step ? taskOf(k.step, role, positions, row.positionNo) : null, stages: (0, change_1.stagesOf)(k),
-            log: [...d.log].reverse().map((e) => ({ step: e.step, text: change_1.M2B.text(e.step), by: e.by === "sys" ? "sys" : e.by, byName: e.by === "sys" ? "ระบบ" : change_1.M2B.laneOfBox(e.step), at: e.at, note: e.note })),
+            log: [...d.log].reverse().map((e) => ({ step: e.step, title: (0, change_1.historyLine)(e.step), text: change_1.M2B.text(e.step), by: e.by === "sys" ? "sys" : e.by, byName: e.by === "sys" ? "ระบบ" : change_1.M2B.laneOfBox(e.step), at: e.at, note: e.note })),
         };
     }
     /** Boxes 01–02: the unit writes the request. The post is held from now on: it is not recruited while it may change. */
@@ -313,9 +321,26 @@ exports.OrgService = OrgService = __decorate([
     __metadata("design:paramtypes", [org_repository_1.OrgRepository,
         profile_1.ProfileService])
 ], OrgService);
-function toDto(r, unitName, occupant) {
-    const vacancy = occupant ? null : r.caseNo ? "recruiting" : r.changeNo || r.blockNote ? "blocked" : "ready";
-    return { no: r.no, title: r.title, level: r.level, fullTitle: fullTitle(r.title, r.level), roleTitle: r.roleTitle, unitId: r.unitId, unitName, occupant, caseNo: r.caseNo, blockNote: r.blockNote, changeNo: r.changeNo, vacancy };
+/**
+ * The posts given up for good, each with the request that gave it up: the offset (M2B box 05) of a request whose
+ * resolution has been carried out. That happens at box 09, when the day it takes effect is set, while the request
+ * still waits for the central agencies' copy; a refused request never gets that day. The request is the record of
+ * it; the post's `blockNote` only says so in words.
+ */
+function givenUp(changes) {
+    const gone = new Map();
+    for (const c of changes) {
+        const offset = c.data?.offsetNo;
+        if (c.status !== "rejected" && c.effectiveAt && offset)
+            gone.set(offset, c.no);
+    }
+    return gone;
+}
+function toDto(r, unitName, occupant, gone) {
+    const abolishedBy = gone.get(r.no) ?? null;
+    const vacancy = occupant ? null : r.caseNo ? "recruiting" : r.changeNo || r.blockNote || abolishedBy ? "blocked" : "ready";
+    const blockKind = vacancy !== "blocked" ? null : r.changeNo ? "change" : abolishedBy ? "abolished" : "budget";
+    return { no: r.no, title: r.title, level: r.level, fullTitle: fullTitle(r.title, r.level), roleTitle: r.roleTitle, unitId: r.unitId, unitName, occupant, caseNo: r.caseNo, blockNote: r.blockNote, changeNo: r.changeNo, vacancy, blockKind, abolishedBy: blockKind === "abolished" ? abolishedBy : null };
 }
 function staffOf(u) {
     return u.frameEmp === null && u.framePerm === null && u.frameTemp === null ? null : { emp: u.frameEmp ?? 0, perm: u.framePerm ?? 0, temp: u.frameTemp ?? 0 };

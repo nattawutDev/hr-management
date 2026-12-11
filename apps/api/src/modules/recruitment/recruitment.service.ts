@@ -7,7 +7,7 @@ import { OrgService } from "../org"
 import { ProfileService, STATUS } from "../profile"
 import { FLOW, STAGES, stageOf } from "./flow/flow"
 import { type CaseState, type Effect, autoStep, choiceBlocked, choicesOf, complete, current, newCase, settle } from "./flow/machine"
-import { type TaskContext, cleanFields, fieldsOf, fill, guideOf, labelled, nextText, taskOf } from "./flow/task-view"
+import { type TaskContext, cleanFields, fieldsOf, fill, guideOf, labelled, longDate, nextText, taskOf } from "./flow/task-view"
 import { ExamService } from "./channels/exam.service"
 import { OpeningRepository } from "./channels/opening.repository"
 import { SpecialService } from "./channels/special.service"
@@ -241,7 +241,11 @@ function summary(k: CaseState, position: PositionDto): CaseSummaryDto {
 /** The words a task's sentences are filled in with, from the case as it stands. */
 function contextOf(k: CaseState, position: PositionDto): TaskContext {
   const cur = current(k)
+  // what the unit recorded when it reported the vacancy: the papers the office receives are made from it
+  const sent = k.log.find((e) => e.box === "A01")?.data ?? null
+  const notice = sent?.cause && sent.memoNo && /^\d{4}-\d{2}-\d{2}$/.test(sent.memoDate ?? "") ? { cause: sent.cause, memoNo: sent.memoNo, memoDate: longDate(sent.memoDate!) } : null
   return {
+    notice, cause: notice ? (["ลาออก", "ขอโอน"].includes(notice.cause) ? notice.cause : "อื่น ๆ") : "ลาออก", memofile: sent?.memo ?? `หนังสือแจ้งตำแหน่งว่าง-${position.no}.pdf`,
     caseNo: k.no, position: position.fullTitle, no: position.no, unit: position.unitName, agency: k.listIdx !== null ? (k.lists[k.listIdx]?.agency ?? "ส่วนราชการเจ้าของบัญชี") : "ส่วนราชการเจ้าของบัญชี",
     candidate: cur?.name ?? "ผู้ได้รับการคัดเลือก", rank: cur?.rank ? String(cur.rank) : "–", count: String(k.cands.length || 15), person: k.personId ?? "", today: today(),
   }

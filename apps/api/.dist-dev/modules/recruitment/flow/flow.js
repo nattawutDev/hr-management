@@ -63,9 +63,10 @@ exports.STAGES = [
 ];
 function stageOf(box) {
     const n = Number(box.slice(1));
-    // the competitive exam: committee, applications and the exam, then the list and the call to report
+    // the competitive exam: committee, applications and the exam, then the list and the call to report. A31, the end
+    // for those who are not listed, belongs to the exam: a case that ends there never reached the stage of the list
     if ((0, exports.isExamBox)(box))
-        return box.startsWith("A") && n <= 29 ? 2 : 3;
+        return box.startsWith("A") && (n <= 29 || n === 31) ? 2 : 3;
     if (box.startsWith("A"))
         return n <= 4 ? 0 : n <= 6 ? 1 : 2;
     if (n === 21)

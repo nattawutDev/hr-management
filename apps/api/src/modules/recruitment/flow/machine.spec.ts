@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
-import { FLOW } from "./flow"
-import { type CaseState, autoStep, channelOf, choiceBlocked, complete, current, examPassed, hasNext, newCase, partsOf, settle } from "./machine"
+import { FLOW, stageOf } from "./flow"
+import { type CaseState, MARK_SETS, autoStep, channelOf, choiceBlocked, complete, current, examPassed, hasNext, newCase, partsOf, settle } from "./machine"
 
 const D = "2026-12-03"
 const LISTS = [
@@ -144,14 +144,14 @@ describe("SA flow, channel (ข): the competitive exam, by the boxes the SA mark
     expect(k.tokens).toEqual(["A27"])
     complete(FLOW, k, "A27", null, D)
     expect(k.cands).toHaveLength(12)
-    expect(k.cands.every((c) => c.status === "สมัครแล้ว" && c.score === null && partsOf(c) === null)).toBe(true)
+    expect(k.cands.every((c) => c.status === "สมัครแล้ว" && c.score === null && partsOf(c, k) === null)).toBe(true)
     // a candidate's row keeps only what the table has columns for
     expect(Object.keys(k.cands[0]!).sort()).toEqual(["name", "no", "rank", "score", "status"])
     // the system's side box A26 is noted beside the application, never waited for
     expect(k.log.at(-1)).toMatchObject({ box: "A27", side: ["A26"] })
     complete(FLOW, k, "A28", null, D)
-    expect(k.cands.every((c) => partsOf(c)!.b <= 200 && partsOf(c)!.c <= 100 && c.score === partsOf(c)!.b + partsOf(c)!.c)).toBe(true)
-    expect(k.cands.filter(examPassed)).toHaveLength(9)
+    expect(k.cands.every((c) => partsOf(c, k)!.b <= 200 && partsOf(c, k)!.c <= 100 && c.score === partsOf(c, k)!.b + partsOf(c, k)!.c)).toBe(true)
+    expect(k.cands.filter((c) => examPassed(c, k))).toHaveLength(9)
     // A29 is answered once for the case: someone passed, so "ไม่ผ่าน" cannot be taken
     expect(choiceBlocked(FLOW, k, "A29", 0)).toBeNull()
     expect(choiceBlocked(FLOW, k, "A29", 1)).toBe("มีผู้ผ่านเกณฑ์")
@@ -208,6 +208,42 @@ describe("SA flow, channel (ข): the competitive exam, by the boxes the SA mark
     expect(k.tokens).toEqual(["A25"])
     expect(k.cands).toEqual([])
     expect(channelOf(k)).toBe("exam")
+  })
+
+  it("ends at A31 when nobody reaches 60% of both parts: nothing is listed, nobody is called, and the post is free again", () => {
+    const k = exam()
+    runTo(k, "A28")
+    // the board records the set of invented marks in which nobody passes
+    complete(FLOW, k, "A28", null, D, { marks: MARK_SETS[1]! })
+    expect(k.cands).toHaveLength(12)
+    expect(k.cands.every((c) => partsOf(c, k)!.b <= 200 && partsOf(c, k)!.c <= 100 && c.score === partsOf(c, k)!.b + partsOf(c, k)!.c)).toBe(true)
+    // some reach the mark of one part, nobody that of both
+    expect(k.cands.some((c) => partsOf(c, k)!.b >= 120)).toBe(true)
+    expect(k.cands.some((c) => partsOf(c, k)!.c >= 60)).toBe(true)
+    expect(k.cands.filter((c) => examPassed(c, k))).toHaveLength(0)
+    // A29 now allows only "ไม่ผ่าน"
+    expect(choiceBlocked(FLOW, k, "A29", 0)).toBe("ไม่มีผู้ผ่านเกณฑ์")
+    expect(choiceBlocked(FLOW, k, "A29", 1)).toBeNull()
+    expect(() => complete(FLOW, k, "A29", 0, D)).toThrow()
+    expect(complete(FLOW, k, "A29", 1, D)).toEqual([])
+    expect(k.status).toBe("closed")
+    expect(k.outcome).toBe("A31")
+    expect(k.tokens).toEqual([])
+    expect(k.cands.every((c) => c.status === "ไม่ผ่านเกณฑ์" && c.rank === null)).toBe(true)
+    // the boxes after the pass mark were never reached
+    const passed = new Set(k.log.map((e) => e.box))
+    expect(["A30", "A32", "A33", "A34", "B38", "B39"].some((box) => passed.has(box))).toBe(false)
+    expect(k.log.map((e) => e.box).slice(-2)).toEqual(["A29", "A31"])
+    // the progress bar stops at the exam: the stage of the list was never reached
+    expect(Math.max(...k.log.map((e) => stageOf(e.box)))).toBe(2)
+    expect(stageOf("A30")).toBe(3)
+  })
+
+  it("marks with the first set when box A28 recorded none, as cases marked before 13 Dec 2026 did", () => {
+    const k = exam()
+    runTo(k, "A28")
+    complete(FLOW, k, "A28", null, D, { maker: "จ้างหน่วยงานภายนอก" })
+    expect(k.cands.filter((c) => examPassed(c, k))).toHaveLength(9)
   })
 
   it("ends at B41 when the one called does not report: they are no longer in line for the appointment", () => {

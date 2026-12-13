@@ -55,6 +55,7 @@ export function TaskBell({ mine, elsewhere }: { mine: TaskDto[]; elsewhere: Lane
                       <span className="text-muted block text-xs">
                         {t.positionTitle} · ทำที่หน้าจอ {t.screen}
                       </span>
+                      {t.due && t.due.state !== "ok" ? <span className={cn("mt-0.5 block text-xs font-semibold", t.due.state === "late" ? "text-danger" : "text-warn")}>{t.due.text}</span> : null}
                     </span>
                     <ChevronRight className="text-faint group-hover:text-primary mt-0.5 size-4 shrink-0 transition-transform group-hover:translate-x-0.5" aria-hidden />
                   </Link>

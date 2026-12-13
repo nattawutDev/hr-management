@@ -1,4 +1,4 @@
-import type { AddressDto, RecordDto } from "@mofhr/contracts"
+import { type AddressDto, type RecordDto, nameText } from "@mofhr/contracts"
 import type { CSSProperties, ReactNode } from "react"
 import { docDate, docDateTime, docText, thaiDigits } from "@/shared/lib/thai-doc"
 import { Paper, PaperPage } from "@/shared/ui/paper"
@@ -67,12 +67,12 @@ export function RecordDocument({ r, verifyUrl }: { r: RecordDto; verifyUrl: stri
             <Line items={[["๘.๑ ทะเบียนบ้าน", p ? docText(address(p.homeAddress)) : ""]]} />
             <Line items={[["๘.๒ ปัจจุบัน", p ? docText(address(p.currentAddress)) : ""]]} />
           </div>
-          <Line items={[["๙. ชื่อ-นามสกุลบิดา", p?.father ?? ""]]} />
-          <Line items={[["๑๐. ชื่อ-นามสกุลมารดา", p?.mother ?? ""]]} />
-          <Line items={[["๑๑. ชื่อ-นามสกุลคู่สมรส", p?.spouse || "-"]]} />
+          <Line items={[["๙. ชื่อ-นามสกุลบิดา", nameText(p?.father)]]} />
+          <Line items={[["๑๐. ชื่อ-นามสกุลมารดา", nameText(p?.mother)]]} />
+          <Line items={[["๑๑. ชื่อ-นามสกุลคู่สมรส", nameText(p?.spouse) || "-"]]} />
           <p>๑๒. ชื่อ-นามสกุลบุตร :</p>
           <div style={{ paddingLeft: cm(0.6) }}>
-            {(p?.children.length ? p.children : ["-"]).map((child, i) => (
+            {(p?.children.length ? p.children.map(nameText) : ["-"]).map((child, i) => (
               <Line key={`${child}-${i}`} items={[[thaiDigits(`12.${i + 1}`), child]]} />
             ))}
           </div>

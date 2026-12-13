@@ -2,7 +2,10 @@
 // case, and a plain sentence on where the case goes next, read from the SA's routes. Pure.
 import { type DocSampleDto, type StepFieldDto, type StepTaskDto, laneName } from "@mofhr/contracts"
 import type { Flow, Step } from "./flow"
-import { GUIDES, type Guide } from "./task-guide"
+import { END_NOTES, GUIDES, type Guide } from "./task-guide"
+
+/** What a case's ending means, where this system has written it (see `END_NOTES`). */
+export const endNote = (box: string): string | undefined => END_NOTES[box]
 
 export interface TaskContext {
   caseNo: string

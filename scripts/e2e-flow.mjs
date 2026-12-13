@@ -36,6 +36,8 @@ const ROLES = ["div", "hr", "head", "owner", "board", "cand", "ocsc"]
 
 let failed = 0
 let checks = 0
+/** A name in the four parts the e-record keeps. */
+const nameOf = (prefix, firstName, lastName, middleName = "") => ({ prefix, firstName, middleName, lastName })
 function check(ok, what) {
   checks += 1
   if (!ok) {
@@ -320,10 +322,20 @@ await scenario("7. ทะเบียนประวัติ (M1A): สร้�
   const full = {
     prefix: p.prefix, firstName: p.firstName, middleName: "", lastName: p.lastName, homeAddress: p.homeAddress,
     currentAddress: { line: "99/9 ถนนพระรามที่ 6", subdistrict: "แขวงพญาไท", district: "เขตพญาไท", province: "กรุงเทพมหานคร", postcode: "10400" },
-    photo: { url: "/avatars/pool/it-m-3.jpg", dpi: 300 }, father: "นายทดสอบ ระบบ", mother: "นางทดสอบ ระบบ", spouse: "", children: [], disability: "ไม่มี",
+    photo: { url: "/avatars/pool/it-m-3.jpg", dpi: 300 }, father: nameOf("นาย", "ทดสอบ", "ระบบ"), mother: nameOf("นาง", "ทดสอบ", "ระบบ"), spouse: nameOf("", "", ""), children: [], disability: "ไม่มี",
     education: [{ level: "ปริญญาตรี", from: "2018-06", to: "2022-03", degree: "ศิลปศาสตรบัณฑิต", major: "ภาษาไทย", school: "มหาวิทยาลัย ก (สมมติ)" }], licences: [],
   }
   check((await call("hr", "PUT", `/profile/records/${id}/personal`, full)).status === 403, "the registrar does not type the owner's personal data")
+  // the SA team, 11 Dec 2569: father, mother, spouse and each child are asked in four parts, as the owner's name is
+  check((await call("cand", "PUT", `/profile/records/${id}/personal`, { ...full, father: "นายทดสอบ ระบบ" })).status === 400, "a family member's name is no longer taken as one string")
+  check((await call("cand", "PUT", `/profile/records/${id}/personal`, { ...full, children: [nameOf("เด็กชาย", "ทดลอง", "")] })).status === 204, "a draft is kept even with a child's name half typed")
+  r = await record("cand")
+  const half = await act("cand", "05")
+  check(!r.items.family && half.status === 422 && half.json.title.includes("บุตรคนที่ 1"), "it cannot be sent so, and the refusal says which name is wanting")
+  check((await call("cand", "PUT", `/profile/records/${id}/personal`, { ...full, spouse: nameOf("นาง", "", "ระบบ") })).status === 204 && (await act("cand", "05")).json.title.includes("คู่สมรส"), "a spouse's name begun must be whole; left empty it means there is none")
+  check((await call("cand", "PUT", `/profile/records/${id}/personal`, { ...full, spouse: nameOf("นาง", "ทดลอง", "ระบบ", "กลาง"), children: [nameOf("เด็กชาย", "ทดลอง", "ระบบ"), nameOf("เด็กหญิง", "ทดลอง", "ระบบ", "สอง")] })).status === 204, "spouse and two children saved in four parts")
+  r = await record("cand")
+  check(r.items.family && r.personal.father.prefix === "นาย" && r.personal.father.lastName === "ระบบ" && r.personal.spouse.middleName === "กลาง" && r.personal.children.length === 2 && r.personal.children[1].middleName === "สอง", "the record gives each family name back in its four parts")
   check((await call("cand", "PUT", `/profile/records/${id}/personal`, { ...full, firstName: "ปลอม" })).status === 204 && (await record("cand")).personal.firstName === p.firstName, "what came from the civil registry is not changed by the form")
   r = await record("cand")
   check(Object.values(r.items).every(Boolean) && r.person.personalDone === 9, "all nine items now hold a value")
@@ -603,6 +615,25 @@ await scenario("11. ปรับปรุงทะเบียนประวั
   // ── a change of name reaches the name the whole system shows
   const nameForm = (await call("cand", "GET", `/profile/upkeep/form/edit?person=${b.id}`)).json.editItems.find((i) => i.key === "name")
   const names = Object.fromEntries(nameForm.fields.map((f) => [f.key, f.value]))
+  // ── the family's names are asked in four parts in a request too (the SA team, 11 Dec 2569)
+  const famForm = (await call("cand", "GET", `/profile/upkeep/form/edit?person=${b.id}`)).json.editItems
+  const partsOf = (key) => famForm.find((i) => i.key === key).fields
+  const dad = Object.fromEntries(partsOf("father").map((f) => [f.key, f.value]))
+  check(["father", "mother", "spouse"].every((key) => partsOf(key).map((f) => f.key).join() === "prefix,firstName,middleName,lastName") && dad.prefix && dad.firstName && dad.lastName && partsOf("children")[0].kind === "names", "the request form asks father, mother and spouse in four parts each, filled with the present name, and the children as a list of such names")
+  const paper = { reason: "แก้ไขให้ตรงกับทะเบียนบ้าน", evidence: "สำเนาทะเบียนบ้าน.pdf" }
+  check((await call("cand", "POST", "/profile/upkeep", { kind: "edit", personId: b.id, fields: { item: "father", ...dad, lastName: "", ...paper } })).status === 422 && (await call("cand", "POST", "/profile/upkeep", { kind: "edit", personId: b.id, fields: { item: "father", ...dad, ...paper } })).status === 422, "a father's name without a surname, or one that changes nothing, is refused")
+  const fa = (await call("cand", "POST", "/profile/upkeep", { kind: "edit", personId: b.id, fields: { item: "father", ...dad, middleName: "ทดสอบกลาง", ...paper } })).json.no
+  const kidsText = "เด็กชาย|ทดสอบหนึ่ง||ระบบ\nเด็กหญิง|ทดสอบสอง|กลาง|ระบบ"
+  check((await call("cand", "POST", "/profile/upkeep", { kind: "edit", personId: b.id, fields: { item: "children", value: "เด็กชาย|ทดสอบหนึ่ง||", ...paper } })).status === 422, "a child's name without a surname is refused")
+  const ch = (await call("cand", "POST", "/profile/upkeep", { kind: "edit", personId: b.id, fields: { item: "children", value: kidsText, ...paper } })).json.no
+  const sp = (await call("cand", "POST", "/profile/upkeep", { kind: "edit", personId: b.id, fields: { item: "spouse", prefix: "นาย", firstName: "ทดสอบคู่", middleName: "", lastName: "ระบบ", reason: "จดทะเบียนสมรส", evidence: "ทะเบียนสมรส.pdf" } })).json.no
+  k = await item(fa)
+  check(k.change.after === `${dad.prefix}${dad.firstName} ทดสอบกลาง ${dad.lastName}` && (await item(ch)).change.after === "เด็กชายทดสอบหนึ่ง ระบบ, เด็กหญิงทดสอบสอง กลาง ระบบ", "each request shows the name whole, as it will be printed")
+  for (const no of [fa, ch, sp]) check((await act("hr", no, "05")).status === 204, `the registrar confirms ${no}`)
+  const fam = (await person(b.id)).personal
+  const famRows = (await call("hr", "GET", `/profile/upkeep/person/${b.id}`)).json.categories[4].rows
+  check(fam.father.middleName === "ทดสอบกลาง" && fam.father.firstName === dad.firstName && fam.children.length === 2 && fam.children[1].prefix === "เด็กหญิง" && fam.children[1].middleName === "กลาง" && fam.spouse.firstName === "ทดสอบคู่", "confirmed, the record keeps every family name in its four parts")
+  check(famRows.some((row) => row[0] === "บิดา" && row[1].includes("ทดสอบกลาง")) && famRows.filter((row) => row[0] === "บุตร").length === 2 && famRows.some((row) => row[0] === "คู่สมรส" && row[1] === "นายทดสอบคู่ ระบบ"), "and heading 5 of part 2 lists them, each name whole")
   const nm = (await call("cand", "POST", "/profile/upkeep", { kind: "edit", personId: b.id, fields: { item: "name", ...names, lastName: "ทดสอบนามสกุลใหม่", reason: "เปลี่ยนนามสกุลหลังสมรส", evidence: "หนังสือสำคัญการเปลี่ยนชื่อสกุล.pdf" } })).json.no
   await act("hr", nm, "05")
   const renamed = await person(b.id)
@@ -649,7 +680,7 @@ await scenario("11. ปรับปรุงทะเบียนประวั
   const all = (await call("hr", "GET", "/profile/upkeep")).json
   const seen = new Set()
   for (const x of all) for (const st of steps(await item(x.no)).split(",")) seen.add(st)
-  check(all.length === 5 && all.every((x) => x.status === "done" && x.taskTitle === null) && m1b.steps.every((x) => seen.has(x.id)) && (await tasks("hr")).length === 0, `the five items are finished, and between them every box of M1B was passed (${[...seen].sort().join(" ")})`)
+  check(all.length === 8 && all.every((x) => x.status === "done" && x.taskTitle === null) && m1b.steps.every((x) => seen.has(x.id)) && (await tasks("hr")).length === 0, `the eight items are finished, and between them every box of M1B was passed (${[...seen].sort().join(" ")})`)
 })
 
 await call("hr", "POST", "/demo/reset")
@@ -752,6 +783,111 @@ await scenario("13. คำตอบของ 11 ธ.ค. 2569: คำขอถ�
   check(linked.status === "รับราชการ" && linked.name === "นายทดสอบ กลับเข้ารับราชการ" && linked.ledger.length === gone.ledger.length + 1 && gone.ledger.every((e) => linked.ledger.some((x) => x.text === e.text)) && linked.ledger.some((e) => e.text.includes("โปรไฟล์เดิม")), "the person is in service again under the name on the new order, and the history they had is all still there")
   const r = (await call("hr", "GET", `/profile/records/${id}`)).json
   check(r.task.step === "03" && r.account.status === "invited", "the new record waits for its owner at box 03, with the account they had, invited again")
+})
+
+await call("hr", "POST", "/demo/reset")
+
+await scenario("14. กำหนดเวลาของขั้นตอน (M3B กล่อง B34: ≥5 วัน · ≥3 วันทำการ · ≤5 วันทำการ · ≥5 วัน) · สอบแข่งขันที่ไม่มีผู้ผ่านเกณฑ์ (A29 ไม่ผ่าน → A31)", async () => {
+  const now = new Date()
+  const day = new Date(now.getTime() - now.getTimezoneOffset() * 60_000).toISOString().slice(0, 10)
+  const plus = (from, n) => new Date(new Date(`${from}T00:00:00Z`).getTime() + n * 86_400_000).toISOString().slice(0, 10)
+  const addWork = (from, n) => {
+    let d = from
+    for (let left = n; left > 0; ) {
+      d = plus(d, 1)
+      const wd = new Date(`${d}T00:00:00Z`).getUTCDay()
+      if (wd !== 0 && wd !== 6) left -= 1
+    }
+    return d
+  }
+  const step = (role, no, box, fields, choice = null) => call(role, "POST", `/recruitment/cases/${no}/steps/${box}/complete`, { choice, fields })
+  const ready = async () => (await call("hr", "GET", "/org/positions")).json.find((p) => p.vacancy === "ready").no
+  const tasksOf = async (role) => (await call(role, "GET", "/recruitment/tasks")).json
+
+  // ── what the box asks for, as the SA wrote it
+  const b34 = byId.get("B34")
+  check(b34.lk === "sys" && b34.text.includes("แจ้งเตือนกำหนดเวลา (≥5 วัน · ≥3 วันทำการ · ≤5 วันทำการ · ≥5 วัน)") && byId.get("B02").text.includes("ไม่น้อยกว่า 5 วัน") && byId.get("B03").text.includes("≥ 3 วันทำการ") && byId.get("B07").text.includes("ภายใน 5 วันทำการ") && byId.get("B12").text.includes("ไม่น้อยกว่า 5 วัน"), "box B34 asks the system to remind of four time limits, and boxes B02, B03, B07 and B12 state them")
+
+  // ── the demo opens with one step past its limit: the first case announced its list and has not sent it on (B07)
+  const seeded = await detail("R001")
+  const late = seeded.active[0]
+  check(seeded.tokens.join() === "B07" && late.due?.kind === "due" && late.due.state === "late" && late.due.left <= -1 && late.due.left >= -4 && late.due.date < day && late.due.text.startsWith("เกินกำหนด") && late.due.basis.includes("ภายใน 5 วันทำการนับแต่วันประกาศขึ้นบัญชี"), `the seeded case R001 waits at B07 past its five working days (${late.due?.text})`)
+  const hrTasks = await tasksOf("hr")
+  const lateTask = hrTasks.find((t) => t.caseNo === "R001")
+  check(lateTask?.mine && lateTask.due?.state === "late" && lateTask.due.text === late.due.text && hrTasks.filter((t) => t.due?.state === "late").length === 1 && hrTasks.some((t) => t.due === null), "the task list of สบค. carries that limit, says it is late, and says nothing of a step that has no limit")
+  check((await tasksOf("owner")).find((t) => t.caseNo === "R001")?.due?.state === "late" && !(await tasksOf("owner")).find((t) => t.caseNo === "R001").mine, "another role sees the same late step among the work it waits on")
+
+  // ── B02 (≥5 วัน) and B03 (≥3 วันทำการ): the dates of the notice
+  const no = await open(await ready())
+  let d = (await walk(no, { until: (x) => x.tokens.includes("B02") })).detail
+  const b02 = d.active[0]
+  check(b02.id === "B02" && b02.due === null && b02.task.fields.map((f) => f.key).join() === "sentAt,applyFrom,applyTo", "box B02 asks for the day the notice went out and the period of applications; it has no limit of its own to wait for")
+  const soon = await step("hr", no, "B02", { sentAt: day, applyFrom: plus(day, 4), applyTo: plus(day, 11) })
+  check(soon.status === 422 && soon.json.code === "date_rule" && soon.json.title.includes("อย่างน้อย 5 วัน"), `applications that open 4 days after the notice are refused (${soon.json.title})`)
+  // from a Friday to the next Monday there are two working days
+  const fri = [5, 6, 7, 8, 9, 10, 11].map((n) => plus(day, n)).find((x) => new Date(`${x}T00:00:00Z`).getUTCDay() === 5)
+  const short = await step("hr", no, "B02", { sentAt: day, applyFrom: fri, applyTo: plus(fri, 3) })
+  check(short.status === 422 && short.json.title.includes("ไม่น้อยกว่า 3 วันทำการ") && (await detail(no)).tokens.join() === "B02", `a period of two working days is refused, and the case has not moved (${short.json.title})`)
+  check((await step("hr", no, "B02", { sentAt: day, applyFrom: plus(day, 7), applyTo: plus(day, 11) })).status === 204, "the dates the form opens with are accepted")
+  d = await detail(no)
+  const b03 = d.active[0]
+  check(b03.id === "B03" && b03.due?.kind === "due" && b03.due.date === plus(day, 11) && b03.due.state === "ok" && b03.due.left === 11 && (await tasksOf("cand")).find((t) => t.caseNo === no)?.due?.date === plus(day, 11), "box B03: the applicant's task carries the last day of applications the notice gave")
+  check(d.log.find((e) => e.box === "B02").data.some((x) => x.label === "วันสุดท้ายของการรับสมัคร"), "the period is kept in the history of the case")
+
+  // ── B07 (≤5 วันทำการ): due five working days after the list is announced
+  d = (await walk(no, { until: (x) => x.tokens.includes("B07") })).detail
+  const b07 = d.active[0]
+  check(b07.id === "B07" && b07.due?.date === addWork(day, 5) && b07.due.state === "ok" && b07.due.left === 5 && b07.due.text.includes("เหลือ 5 วันทำการ"), `box B07 is due on ${addWork(day, 5)}, five working days after the list was announced today (${b07.due?.text})`)
+
+  // ── B12 (≥5 วัน): the call letter, and the day to report that B13 and B14 then look to
+  d = (await walk(no, { until: (x) => x.tokens.includes("B12") })).detail
+  const early = await step("hr", no, "B12", { sentAt: day, reportAt: plus(day, 3) })
+  check(early.status === 422 && early.json.code === "date_rule" && early.json.title.includes("วันรายงานตัว") && early.json.title.includes("อย่างน้อย 5 วัน"), `a day to report 3 days after the call letter is refused (${early.json.title})`)
+  check((await step("hr", no, "B12", { sentAt: day, reportAt: plus(day, 7) })).status === 204, "seven days ahead is accepted")
+  d = await detail(no)
+  check(d.active[0].id === "B13" && d.active[0].due?.kind === "event" && d.active[0].due.date === plus(day, 7) && d.active[0].due.text.includes("อีก 7 วัน"), "box B13 shows the day to report the letter set")
+  check((await step("hr", no, "B13", undefined, 0)).status === 204 && (await detail(no)).active[0].due?.date === plus(day, 7), "and so does box B14, done on that day")
+
+  // ── the competitive exam: the limits its boxes state, then the route on which nobody passes
+  const ex = await open(await ready())
+  d = (await walk(ex, { choose: once({ A06: 1 }), until: (x) => x.tokens.includes("A25") })).detail
+  const a25 = await step("board", ex, "A25", { orderNo: "สป.กค. ที่ 1/2569", announceAt: day, applyFrom: plus(day, 2), applyTo: plus(day, 30) })
+  check(a25.status === 422 && a25.json.title.includes("อย่างน้อย 5 วันทำการ"), `box A25: applications that open 2 days after the announcement are refused (${a25.json.title})`)
+  const a25b = await step("board", ex, "A25", { announceAt: day, applyFrom: plus(day, 8), applyTo: plus(day, 14) })
+  check(a25b.status === 422 && a25b.json.title.includes("ไม่น้อยกว่า 15 วันทำการ"), `and a period of a week is refused (${a25b.json.title})`)
+  check((await step("board", ex, "A25", { announceAt: day, applyFrom: plus(day, 8), applyTo: plus(day, 30) })).status === 204 && (await detail(ex)).active[0].due?.date === plus(day, 30), "accepted with the form's own dates; the applicants' step A27 then carries the last day of applications")
+  d = (await walk(ex, { until: (x) => x.tokens.includes("A28") })).detail
+  const a28 = d.active[0]
+  const sets = a28.task.fields.find((f) => f.key === "marks")
+  check(a28.id === "A28" && sets?.kind === "select" && sets.options.length === 2 && sets.label.includes("จำลอง") && sets.sample === sets.options[0], "box A28: the board picks which set of invented marks is recorded, and the field says the marks are mock data")
+  check((await step("board", ex, "A28", { marks: sets.options[1] })).status === 204, "the board records the set in which nobody passes")
+  d = await detail(ex)
+  const a29 = d.active[0]
+  check(d.candidates.length === 12 && d.candidates.every((c) => c.score === c.b + c.c && !(c.b >= 120 && c.c >= 60)) && d.candidates.some((c) => c.b >= 120) && d.candidates.some((c) => c.c >= 60), "twelve applicants have marks, some reach the mark of one part, nobody that of both")
+  check(a29.id === "A29" && a29.choices[0].blocked === "ไม่มีผู้ผ่านเกณฑ์" && a29.choices[1].blocked === null && a29.task.todo.some((t) => t.includes(" 0 คน")), "box A29 now allows only ไม่ผ่าน, and its task says nobody reached the mark")
+  check((await step("board", ex, "A29", undefined, 0)).status === 409, "the API refuses to pass a case in which nobody passed")
+  const exPost = d.position.no
+  check((await step("hr", ex, "A29", undefined, 1)).status === 403 && (await step("board", ex, "A29", undefined, 1)).status === 204, "only the committee ends it")
+  d = await detail(ex)
+  const expected = expectedAfter("A29", 1, ["A29"])
+  check(d.status === "closed" && d.tokens.length === 0 && sameSet(d.tokens, expected) && d.outcome?.box === "A31" && d.outcome.text === byId.get("A31").text && d.outcome.note.includes("พร้อมสรรหา"), "A29 ไม่ผ่าน → A31: the case ends there as drawn, and says in plain words what that means")
+  check(d.stages[2].state === "done" && d.stages.slice(3).every((x) => x.state === "todo"), "the progress bar stops at the exam: the stage of the list was never reached")
+  const passedBoxes = d.log.map((e) => e.box)
+  check(d.candidates.every((c) => c.status === "ไม่ผ่านเกณฑ์" && c.rank === null) && !d.appointee && ["A30", "A32", "A33", "A34", "B38", "B39"].every((b) => !passedBoxes.includes(b)), "nobody is listed or called, and no box after the pass mark was reached")
+  const freed = await position(exPost)
+  check(freed.vacancy === "ready" && freed.caseNo === null && !freed.occupant && (await tasksOf("hr")).every((t) => t.caseNo !== ex), `post ${exPost} is ready to be recruited for again, and the case leaves no task behind`)
+
+  // ── an exam that people pass: the report to the OCSC is due in five working days, and registered post needs ten days
+  const ok = await open(await ready())
+  d = (await walk(ok, { choose: once({ A06: 1 }), until: (x) => x.tokens.includes("A30") })).detail
+  check((await step("hr", ok, "A30", { listedAt: day, expiresAt: plus(day, 730) })).status === 204, "the list is announced today")
+  d = await detail(ok)
+  const a32 = d.active.find((x) => x.id === "A32")
+  check(a32?.due?.kind === "due" && a32.due.date === addWork(day, 5) && a32.due.basis.includes("ภายใน 5 วันทำการนับแต่วันประกาศขึ้นบัญชี"), `box A32 is due on ${addWork(day, 5)}`)
+  d = (await walk(ok, { until: (x) => x.tokens.includes("B39") && !x.tokens.includes("A32") })).detail
+  const reg = await step("hr", ok, "B39", { by: "ไปรษณีย์ลงทะเบียน", sentAt: day, reportAt: plus(day, 7) })
+  check(reg.status === 422 && reg.json.title.includes("อย่างน้อย 10 วัน"), `box B39: by registered post the day to report must be 10 days off (${reg.json.title})`)
+  check((await step("hr", ok, "B39", { by: "EMS", sentAt: day, reportAt: plus(day, 7) })).status === 204 && (await detail(ok)).active.find((x) => x.id === "B40")?.due?.date === plus(day, 7), "by EMS seven days is accepted, and box B40 shows the day to report")
 })
 
 const reset = await call("hr", "POST", "/demo/reset")

@@ -439,6 +439,77 @@ export interface LicenceDto {
   issuedAt: string
   expiresAt: string
 }
+/**
+ * A person's name in its four parts: how the e-record keeps its owner's name and, since the SA team asked for it
+ * (their feedback of 11 Dec 2569), the name of each family member: "คำนำหน้าชื่อ · ชื่อ · ชื่อกลาง (ถ้ามี) · สกุล".
+ */
+export interface PersonNameDto {
+  prefix: string
+  firstName: string
+  middleName: string
+  lastName: string
+}
+export const EMPTY_NAME: PersonNameDto = { prefix: "", firstName: "", middleName: "", lastName: "" }
+/** Prefixes offered when a name is typed; any other (a rank, a title) may be typed in. Longest first, for reading a name back. */
+export const NAME_PREFIXES = ["เด็กหญิง", "เด็กชาย", "นางสาว", "นาง", "นาย"]
+/** "นายสมศักดิ์ ใจงาม"; empty for a name with neither a first nor a last name. */
+export function nameText(n: PersonNameDto | null | undefined): string {
+  if (!n || (!n.firstName.trim() && !n.lastName.trim())) return ""
+  return [`${n.prefix.trim()}${n.firstName.trim()}`, n.middleName.trim(), n.lastName.trim()].filter(Boolean).join(" ")
+}
+/**
+ * A name read into its parts, whatever it was kept as: the four parts, or one string ("นายสมศักดิ์ ใจงาม"), which is
+ * how family names were kept before 13 Dec 2026 and how a line typed by hand comes in.
+ */
+export function nameParts(x: unknown): PersonNameDto {
+  if (x && typeof x === "object") {
+    const o = x as Partial<Record<keyof PersonNameDto, unknown>>
+    const part = (v: unknown): string => (typeof v === "string" ? v.trim() : "")
+    return { prefix: part(o.prefix), firstName: part(o.firstName), middleName: part(o.middleName), lastName: part(o.lastName) }
+  }
+  const text = typeof x === "string" ? x.trim().replace(/\s+/g, " ") : ""
+  if (!text) return { ...EMPTY_NAME }
+  const prefix = NAME_PREFIXES.find((p) => text.startsWith(p)) ?? ""
+  const words = text.slice(prefix.length).trim().split(" ")
+  return { prefix, firstName: words[0] ?? "", middleName: words.slice(1, -1).join(" "), lastName: words.length > 1 ? words[words.length - 1]! : "" }
+}
+/**
+ * Several names as one string, a name a line, its four parts separated by "|": how one field of a form carries a
+ * list of names (the children, in a request to change personal data). A line without "|" is read as a typed name.
+ */
+export const namesText = (names: PersonNameDto[]): string => names.map((n) => [n.prefix, n.firstName, n.middleName, n.lastName].map((x) => x.trim()).join("|")).join("\n")
+export function namesOf(text: string): PersonNameDto[] {
+  return text
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+    .filter(Boolean)
+    .map((line) => {
+      if (!line.includes("|")) return nameParts(line)
+      const [prefix = "", firstName = "", middleName = "", lastName = ""] = line.split("|").map((x) => x.trim())
+      return { prefix, firstName, middleName, lastName }
+    })
+    .filter((n) => n.prefix || n.firstName || n.middleName || n.lastName)
+}
+const nameBegun = (n: PersonNameDto): boolean => !!(n.prefix.trim() || n.firstName.trim() || n.middleName.trim() || n.lastName.trim())
+/** A name with the three parts every name has: prefix, first name, last name. The middle name is "ถ้ามี". */
+export const nameWhole = (n: PersonNameDto): boolean => !!n.prefix.trim() && !!n.firstName.trim() && !!n.lastName.trim()
+/**
+ * What the family's names still lack, in words for the person typing; null when item 6 is complete. Father and mother
+ * are always asked; the spouse and each child are "ถ้ามี", but a name begun must be whole.
+ */
+export function familyProblem(p: Pick<PersonalDto, "father" | "mother" | "spouse" | "children">): string | null {
+  if (!nameWhole(p.father)) return "ระบุคำนำหน้าชื่อ ชื่อ และนามสกุลของบิดา"
+  if (!nameWhole(p.mother)) return "ระบุคำนำหน้าชื่อ ชื่อ และนามสกุลของมารดา"
+  if (nameBegun(p.spouse) && !nameWhole(p.spouse)) return "ระบุคำนำหน้าชื่อ ชื่อ และนามสกุลของคู่สมรสให้ครบ หรือเว้นว่างทุกช่องเมื่อไม่มีคู่สมรส"
+  const i = p.children.findIndex((c) => !nameWhole(c))
+  return i < 0 ? null : `ระบุคำนำหน้าชื่อ ชื่อ และนามสกุลของบุตรคนที่ ${i + 1} ให้ครบ หรือลบแถวนั้น`
+}
+/** Personal data as stored, with the family's names in four parts whichever way they were kept. Null stays null. */
+export function readPersonal(raw: unknown): PersonalDto | null {
+  if (!raw || typeof raw !== "object") return null
+  const p = raw as PersonalDto & { father?: unknown; mother?: unknown; spouse?: unknown; children?: unknown }
+  return { ...p, father: nameParts(p.father), mother: nameParts(p.mother), spouse: nameParts(p.spouse), children: Array.isArray(p.children) ? p.children.map(nameParts).filter((c) => nameText(c)) : [] }
+}
 export interface PersonalDto {
   prefix: string
   firstName: string
@@ -451,10 +522,11 @@ export interface PersonalDto {
   currentAddress: AddressDto
   /** A colour picture of at least 300 DPI. */
   photo: { url: string; dpi: number } | null
-  father: string
-  mother: string
-  spouse: string
-  children: string[]
+  /** Father and mother (not adoptive), the lawful spouse (an empty name when there is none) and the children, each in four parts. */
+  father: PersonNameDto
+  mother: PersonNameDto
+  spouse: PersonNameDto
+  children: PersonNameDto[]
   /** Kind of disability, or "ไม่มี". Empty until the owner answers. */
   disability: string
   education: EducationRowDto[]
@@ -485,13 +557,14 @@ export function personalDone(p: PersonalDto | null): Record<PersonalItemKey, boo
     born: /^\d{4}-\d{2}-\d{2}$/.test(p.bornAt),
     address: filledAddress(p.homeAddress) && filledAddress(p.currentAddress),
     photo: !!p.photo && p.photo.dpi >= 300,
-    family: !!p.father.trim() && !!p.mother.trim(),
+    family: familyProblem(p) === null,
     disability: !!p.disability.trim(),
     education: p.education.length > 0 && p.education.every((e) => !!e.level && !!e.school.trim()),
     licence: true,
   }
 }
 const Address = z.object({ line: z.string().trim().max(160), subdistrict: z.string().trim().max(60), district: z.string().trim().max(60), province: z.string().trim().max(60), postcode: z.string().trim().max(5) })
+const Name = z.object({ prefix: z.string().trim().max(40), firstName: z.string().trim().max(60), middleName: z.string().trim().max(60), lastName: z.string().trim().max(80) })
 export const PersonalInput = z.object({
   prefix: z.string().trim().max(40),
   firstName: z.string().trim().max(60),
@@ -500,10 +573,11 @@ export const PersonalInput = z.object({
   homeAddress: Address,
   currentAddress: Address,
   photo: z.object({ url: z.string().max(200), dpi: z.number().int().min(0).max(2400) }).nullable(),
-  father: z.string().trim().max(120),
-  mother: z.string().trim().max(120),
-  spouse: z.string().trim().max(120),
-  children: z.array(z.string().trim().min(1).max(120)).max(12),
+  father: Name,
+  mother: Name,
+  spouse: Name,
+  // a draft may be saved with a name half typed: what is still missing is said when the data is sent (`familyProblem`)
+  children: z.array(Name).max(12),
   disability: z.string().trim().max(120),
   education: z.array(z.object({ level: z.string().trim().max(40), from: z.string().trim().max(7), to: z.string().trim().max(7), degree: z.string().trim().max(120), major: z.string().trim().max(120), school: z.string().trim().max(160) })).max(12),
   licences: z.array(z.object({ name: z.string().trim().min(1).max(120), no: z.string().trim().max(40), issuedAt: z.string().trim().max(10), expiresAt: z.string().trim().max(10) })).max(8),
@@ -796,7 +870,8 @@ export interface UpkeepPersonRef {
 export interface UpkeepFieldDto {
   key: string
   label: string
-  kind: "text" | "date" | "select" | "area" | "file"
+  /** `names`: a list of names, each asked in four parts; its value travels as `namesText` writes it. */
+  kind: "text" | "date" | "select" | "area" | "file" | "names"
   options: string[]
   required: boolean
   hint: string | null
@@ -1014,6 +1089,23 @@ export interface StartFormDto {
  * A box of the flow as a task: what to do, on which screen, with what. The wording is this system's own, written from
  * the box; the SA's text stays beside it untouched (StepViewDto.text).
  */
+/**
+ * The time limit a waiting step stands under, worked out from what its case recorded. The flow asks the system to
+ * remind of these (the SA's M3B box B34); nothing is sent by e-mail here, the task itself says it.
+ */
+export interface StepDueDto {
+  /** due: the work is to be finished by `date` · event: something is set for `date` (the day to report). */
+  kind: "due" | "event"
+  date: string
+  /** The rule in words, with the day it counts from. */
+  basis: string
+  /** late: `date` has passed · soon: today or tomorrow · ok: further off. */
+  state: "ok" | "soon" | "late"
+  /** Days from today to `date`, in working days when the rule counts those; negative once it has passed. */
+  left: number
+  /** "ครบกำหนด 18 ธ.ค. 2569 · เหลือ 3 วันทำการ" */
+  text: string
+}
 export interface StepTaskDto {
   title: string
   todo: string[]
@@ -1047,6 +1139,8 @@ export interface StepViewDto {
   choices: StepChoiceDto[] | null
   fork: number
   task: StepTaskDto
+  /** The step's time limit, when its box states one and the case has recorded what it counts from. */
+  due: StepDueDto | null
 }
 export interface CandidateDto {
   no: number
@@ -1093,7 +1187,8 @@ export interface CaseSummaryDto {
   waitingFor: string[]
   /** The first task that waits, said to whoever does it; null once the case is closed. */
   nextTask: string | null
-  outcome: { box: string; text: string } | null
+  /** `note`: what the ending means for the post and what can be done next, in this system's words, where one is written. */
+  outcome: { box: string; text: string; note?: string } | null
   /** Names on the list the owning agency sent, once it has. */
   candidateCount: number
   /** The stage under way, counted from 1, of `stageCount` stages. */
@@ -1125,6 +1220,8 @@ export interface TaskDto {
   positionTitle: string
   step: { id: string; text: string; lane: LaneKey; laneName: string }
   mine: boolean
+  /** The step's time limit, when it has one (recruitment steps, since 13 Dec 2026). */
+  due?: StepDueDto | null
 }
 export interface ChannelDto {
   name: string

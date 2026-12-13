@@ -1,4 +1,4 @@
-import { PERSONAL_ITEMS, type PersonalDto, type PersonalItemKey } from "@mofhr/contracts"
+import { PERSONAL_ITEMS, type PersonalDto, type PersonalItemKey, nameText } from "@mofhr/contracts"
 import { Check, CircleAlert } from "lucide-react"
 import type { ReactNode } from "react"
 import { cn } from "@/shared/lib/cn"
@@ -51,17 +51,17 @@ export function PersonalItems({ personal: p, items, name, seesId }: { personal: 
     ) : (
       <span className="text-muted">ยังไม่มีรูปถ่ายในทะเบียน</span>
     ),
-    family: p && (p.father || p.mother) ? (
+    family: p && (nameText(p.father) || nameText(p.mother)) ? (
       <span className="flex flex-col gap-0.5">
         <span>
           <span className="text-muted">บิดา: </span>
-          {p.father || "—"} <span className="text-muted">· มารดา: </span>
-          {p.mother || "—"}
+          {nameText(p.father) || "—"} <span className="text-muted">· มารดา: </span>
+          {nameText(p.mother) || "—"}
         </span>
         <span>
           <span className="text-muted">คู่สมรส: </span>
-          {p.spouse || "ไม่มี"} <span className="text-muted">· บุตร: </span>
-          {p.children.length ? p.children.join(", ") : "ไม่มี"}
+          {nameText(p.spouse) || "ไม่มี"} <span className="text-muted">· บุตร: </span>
+          {p.children.length ? p.children.map(nameText).join(", ") : "ไม่มี"}
         </span>
       </span>
     ) : NONE,

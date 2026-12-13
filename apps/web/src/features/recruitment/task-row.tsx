@@ -4,6 +4,7 @@ import Link from "next/link"
 import type { ReactNode } from "react"
 import { cn } from "@/shared/lib/cn"
 import { LaneTag } from "@/shared/ui/lane"
+import { DueLine } from "./due-note"
 import { LinkPending } from "@/shared/ui/link-pending"
 
 const KIND: Record<TaskDto["kind"], { icon: LucideIcon; name: string }> = {
@@ -33,6 +34,7 @@ export function TaskRow({ task: t, muted }: { task: TaskDto; muted?: boolean }) 
               <MonitorSmartphone className="size-3.5" aria-hidden />
               ทำที่หน้าจอ {t.screen}
             </span>
+            {t.due ? <DueLine due={t.due} /> : null}
           </span>
         </span>
         <span className="mt-1 hidden shrink-0 sm:block">

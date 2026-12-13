@@ -4,6 +4,10 @@ exports.isLanguage = exports.PEOPLE_SEED = void 0;
 exports.portraitOf = portraitOf;
 exports.generatedStaff = generatedStaff;
 exports.mockPersonal = mockPersonal;
+// Fictional staff for the demo. No name here belongs to a real person.
+// Seventeen people are written by hand (the ones the demo's stories turn on); the rest of the establishment is
+// generated from the posts of the office's chart, one person per post that is not vacant.
+const contracts_1 = require("@mofhr/contracts");
 exports.PEOPLE_SEED = [
     { id: "p01", name: "นางกัลยา บุญเรืองรัตน์", bornAt: "1967-11-08", startedAt: "1995-06-01", education: "รัฐประศาสนศาสตรมหาบัณฑิต", skills: ["บริหารงานบุคคล", "กฎหมายข้าราชการพลเรือน", "วางแผนอัตรากำลัง", "ภาษาอังกฤษ"], otherDept: "cgd", promotedTo: "อำนวยการ", avatar: "exec-f-2" },
     { id: "p02", name: "นายวรเมธ จันทร์ประเสริฐ", bornAt: "1975-03-21", startedAt: "2003-10-01", education: "รัฐศาสตรบัณฑิต", skills: ["สรรหาและบรรจุ", "ทะเบียนประวัติ"], otherDept: null, promotedTo: "ชำนาญการพิเศษ", avatar: "dir-m-1" },
@@ -194,7 +198,9 @@ function mockPersonal(p, index) {
     const now = pick(rnd, NOW_HOMES);
     const married = prefix === "นาง" || (prefix === "นาย" && bornBe < 2530 && rnd() < 0.6);
     const maiden = `${pick(rnd, LAST_A)}${pick(rnd, LAST_B)}`;
-    const children = married ? Array.from({ length: between(rnd, 0, 2) }, (_, i) => `${i % 2 ? "เด็กหญิง" : "เด็กชาย"}${pick(rnd, i % 2 ? FIRST_F : FIRST_M)} ${prefix === "นาง" ? maiden : lastName}`) : [];
+    const family = prefix === "นาง" ? maiden : lastName;
+    const named = (pre, first, last) => ({ prefix: pre, firstName: first, middleName: "", lastName: last });
+    const children = married ? Array.from({ length: between(rnd, 0, 2) }, (_, i) => named(i % 2 ? "เด็กหญิง" : "เด็กชาย", pick(rnd, i % 2 ? FIRST_F : FIRST_M), family)) : [];
     const ym = (be, month) => `${be - 543}-${two(month)}`;
     const master = p.education.includes("มหาบัณฑิต");
     const vocational = p.education.startsWith("ประกาศนียบัตร");
@@ -223,9 +229,9 @@ function mockPersonal(p, index) {
         // every invented person has a portrait (the hand-written staff their own, the others one from the pool), and it is
         // the photo of their record too
         photo: p.avatar ? { url: `/avatars/pool/${p.avatar}.jpg`, dpi: 300 } : null,
-        father: `นาย${pick(rnd, FIRST_M)} ${prefix === "นาง" ? maiden : lastName}`,
-        mother: `นาง${pick(rnd, FIRST_F)} ${prefix === "นาง" ? maiden : lastName}`,
-        spouse: married ? `${prefix === "นาย" ? "นาง" : "นาย"}${pick(rnd, prefix === "นาย" ? FIRST_F : FIRST_M)} ${lastName}` : "",
+        father: named("นาย", pick(rnd, FIRST_M), family),
+        mother: named("นาง", pick(rnd, FIRST_F), family),
+        spouse: married ? named(prefix === "นาย" ? "นาง" : "นาย", pick(rnd, prefix === "นาย" ? FIRST_F : FIRST_M), lastName) : { ...contracts_1.EMPTY_NAME },
         children,
         disability: "ไม่มี",
         education,

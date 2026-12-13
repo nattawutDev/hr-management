@@ -220,7 +220,7 @@ let ProfileService = class ProfileService {
             throw new domain_error_1.DomainError("not_editable", 409, "แก้ไขข้อมูลส่วนบุคคลได้เฉพาะในขั้นบันทึกข้อมูล 9 รายการ");
         if (role !== "cand")
             throw new domain_error_1.DomainError("role_mismatch", 403, "ข้อมูลส่วนบุคคล 9 รายการ เจ้าของประวัติเป็นผู้บันทึกเอง");
-        const was = row.personal;
+        const was = (0, contracts_1.readPersonal)(row.personal);
         if (!was)
             throw new domain_error_1.DomainError("not_verified", 409, "ต้องยืนยันตัวตนก่อน ระบบจึงจะดึงข้อมูลจากทะเบียนราษฎรมาให้");
         // items 1–3 and the registered address come from the civil registry; only a middle name may be added to them
@@ -238,9 +238,11 @@ let ProfileService = class ProfileService {
         const from = k.step;
         if (!mayAct(from, role, creators))
             throw new domain_error_1.DomainError("role_mismatch", 403, from === "02" ? "บทบาทนี้ไม่มีสิทธิ์สร้างผู้ใช้งาน" : `ขั้นตอนนี้เป็นงานของ${(0, record_1.laneLabel)((0, record_1.laneOf)(from))}`);
-        const personal = row.personal;
+        const personal = (0, contracts_1.readPersonal)(row.personal);
         const items = (0, contracts_1.personalDone)(personal);
-        const missing = Object.entries(items).filter(([, ok]) => !ok).map(([key]) => ITEM_LABEL[key]);
+        // item 6 says which name is still wanting, since it now asks four parts of each
+        const family = personal ? (0, contracts_1.familyProblem)(personal) : null;
+        const missing = Object.entries(items).filter(([, ok]) => !ok).map(([key]) => (key === "family" && family ? `${ITEM_LABEL[key]} (${family})` : ITEM_LABEL[key]));
         const day = (0, dates_1.today)();
         const before = k.log.length;
         let effects;
@@ -505,7 +507,8 @@ function maskId(id) {
     return /^\d{13}$/.test(id) ? `${id[0]}-${id.slice(1, 5)}-${id[5]}XXXX-XX-X` : id;
 }
 function personalOf(row, seesId) {
-    const p = (row.personal ?? null);
+    // read through `readPersonal`: a record saved before 13 Dec 2026 keeps its family's names as one string each
+    const p = (0, contracts_1.readPersonal)(row.personal);
     return p ? { ...p, nationalId: seesId ? p.nationalId : maskId(p.nationalId) } : null;
 }
 /** [mock] Box 04: name, national id, date of birth and registered address as the civil registry would give them. */
@@ -513,7 +516,7 @@ function registryData(row) {
     const seed = { id: row.id, name: row.name, bornAt: row.bornAt ? (0, dates_1.iso)(row.bornAt) : `${row.bornBe - 543}-06-15`, startedAt: (0, dates_1.iso)(row.startedAt), education: row.education, skills: row.skills, otherDept: null, promotedTo: null, avatar: null };
     const full = (0, profile_seed_1.mockPersonal)(seed, [...row.id].reduce((sum, ch) => sum + ch.charCodeAt(0), 0));
     const blank = { line: "", subdistrict: "", district: "", province: "", postcode: "" };
-    return { ...full, currentAddress: blank, photo: null, father: "", mother: "", spouse: "", children: [], disability: "", education: [], licences: [] };
+    return { ...full, currentAddress: blank, photo: null, father: { ...contracts_1.EMPTY_NAME }, mother: { ...contracts_1.EMPTY_NAME }, spouse: { ...contracts_1.EMPTY_NAME }, children: [], disability: "", education: [], licences: [] };
 }
 /**
  * An account with what its owner signs in with. An account made in this system (box 02) carries what the registrar

@@ -6,11 +6,12 @@ import type { Tx } from "../../shared/prisma/prisma.service"
 import { OrgService } from "../org"
 import { ProfileService, STATUS } from "../profile"
 import { EXAM_STAGES, FLOW, STAGES, stageOf } from "./flow/flow"
+import { dateProblem, dueOf } from "./flow/deadlines"
 import { type CaseState, type Effect, autoStep, channelOf, choiceBlocked, choicesOf, complete, current, examPassed, newCase, partsOf, settle } from "./flow/machine"
 
 /** The stages of a case, in the words of the channel it runs through. */
 const stagesFor = (k: CaseState): { name: string; note: string }[] => (channelOf(k) === "exam" ? EXAM_STAGES : STAGES)
-import { type TaskContext, cleanFields, fieldsOf, fill, guideOf, labelled, longDate, nextText, taskOf } from "./flow/task-view"
+import { type TaskContext, cleanFields, endNote, fieldsOf, fill, guideOf, labelled, longDate, nextText, taskOf } from "./flow/task-view"
 import { ExamService } from "./channels/exam.service"
 import { OpeningRepository } from "./channels/opening.repository"
 import { SpecialService } from "./channels/special.service"
@@ -63,6 +64,8 @@ export class RecruitmentService {
         return {
           kind: "recruit" as const, caseNo: k.no, title: fill(guideOf(s).title, contextOf(k, position)), href: `/recruitment/${k.no}`, screen: `งานสรรหา ${k.no}`,
           positionTitle: position.fullTitle, step: { id: s.id, text: s.text, lane: s.lk, laneName: laneName(s.lk) }, mine: s.lk === role,
+          // the step's time limit rides with the task, so the list and the bell can say what is late (the SA's box B34)
+          due: dueOf(k, t, today()),
         }
       }),
     )
@@ -85,7 +88,7 @@ export class RecruitmentService {
       listIdx: k.listIdx,
       listsSearched: k.log.some((e) => e.box === "A07"),
       // a case of the competitive exam shows each applicant's two parts beside their sum
-      candidates: channelOf(k) === "exam" ? k.cands.map((c) => ({ ...c, b: partsOf(c)?.b ?? null, c: partsOf(c)?.c ?? null })) : k.cands,
+      candidates: channelOf(k) === "exam" ? k.cands.map((c) => ({ ...c, b: partsOf(c, k)?.b ?? null, c: partsOf(c, k)?.c ?? null })) : k.cands,
       currentRank: current(k)?.rank ?? null,
       appointee: k.personId ? (people.get(k.personId) ?? null) : null,
       log: [...k.log].reverse().map((e) => {
@@ -154,6 +157,9 @@ export class RecruitmentService {
     const before = snapshot(k)
     // what the person typed into the step's form is kept with the step, in the case's log
     const data = fields ? cleanFields(s, contextOf(k, await this.org.position(k.positionNo)), fields) : null
+    // the limits the box states for the dates on its form (at least 5 days before, open for 3 working days, …)
+    const wrong = dateProblem(box, data)
+    if (wrong) throw new DomainError("date_rule", 422, wrong)
     const effects = complete(FLOW, k, box, choice, today(), data)
     // an appointment order names the post; read it before the transaction opens
     const title = effects.some((e) => e.type === "appoint") ? (await this.org.position(k.positionNo)).fullTitle : undefined
@@ -211,8 +217,11 @@ export class RecruitmentService {
   /** Demo data: three cases already under way, so the system opens mid-story. */
   async seed(tx: Tx): Promise<void> {
     const t = today()
-    const a = await this.open("104", addDays(t, -41), tx)
-    await this.run(a.no, (k) => k.tokens.includes("B05"), 300, addDays(t, -40), true, tx)
+    // the first one has announced its list (ten days ago) and not yet sent the announcement to the list's owner: the
+    // five working days of box B07 ran out one to four working days ago, whatever the weekday, so the demo opens with
+    // one task past its limit (the SA's box B34; `deadlines.spec.ts` holds the arithmetic)
+    const a = await this.open("104", addDays(t, -22), tx)
+    await this.run(a.no, (k) => k.tokens.includes("B07"), 300, addDays(t, -21), true, tx)
     const b = await this.open("412", addDays(t, -9), tx)
     await this.run(b.no, (k) => k.tokens.includes("A09"), 300, addDays(t, -8), true, tx)
     // a third one past the appointment order: its three branches wait, and the appointee's e-record has begun (M1A box 02)
@@ -235,7 +244,7 @@ function summary(k: CaseState, position: PositionDto): CaseSummaryDto {
     stageName: k.tokens.length ? stagesFor(k)[stageOf(k.tokens[0]!)]!.name : "ปิดแล้ว",
     waitingFor: waiting,
     nextTask: k.tokens.length ? fill(guideOf(FLOW.byId.get(k.tokens[0]!)!).title, contextOf(k, position)) : null,
-    outcome: k.outcome && k.status === "closed" ? { box: k.outcome, text: FLOW.byId.get(k.outcome)!.text } : null,
+    outcome: k.outcome && k.status === "closed" ? { box: k.outcome, text: FLOW.byId.get(k.outcome)!.text, ...(endNote(k.outcome) ? { note: endNote(k.outcome) } : {}) } : null,
     candidateCount: k.cands.length,
     stageAt: k.tokens.length ? stageOf(k.tokens[0]!) + 1 : STAGES.length,
     stageCount: STAGES.length,
@@ -253,7 +262,7 @@ function contextOf(k: CaseState, position: PositionDto): TaskContext {
     notice, cause: notice ? (["ลาออก", "ขอโอน"].includes(notice.cause) ? notice.cause : "อื่น ๆ") : "ลาออก", memofile: sent?.memo ?? `หนังสือแจ้งตำแหน่งว่าง-${position.no}.pdf`,
     caseNo: k.no, position: position.fullTitle, no: position.no, unit: position.unitName, agency: k.listIdx !== null ? (k.lists[k.listIdx]?.agency ?? "ส่วนราชการเจ้าของบัญชี") : "ส่วนราชการเจ้าของบัญชี",
     candidate: cur?.name ?? (exam ? "ผู้สอบแข่งขันได้" : "ผู้ได้รับการคัดเลือก"), rank: cur?.rank ? String(cur.rank) : "–", count: String(k.cands.length || (exam ? 12 : 15)), person: k.personId ?? "", today: today(),
-    passed: exam ? String(k.cands.filter(examPassed).length) : "–", chosen: exam ? "ผู้สอบแข่งขันได้" : "ผู้ได้รับการคัดเลือก",
+    passed: exam ? String(k.cands.filter((c) => examPassed(c, k)).length) : "–", chosen: exam ? "ผู้สอบแข่งขันได้" : "ผู้ได้รับการคัดเลือก",
   }
 }
 
@@ -272,6 +281,7 @@ function stepView(k: CaseState, box: string, role: RoleKey, ctx: TaskContext): S
     choices: options ? options.map((c) => ({ index: c.index, label: channelLabel(box, c.label) + (c.note ? ` · ${c.note}` : ""), blocked: choiceBlocked(FLOW, k, box, c.index), next: nextText(FLOW, box, c.index, ctx) })) : null,
     fork: options ? 0 : s.main.length,
     task: taskOf(FLOW, s, ctx, !!options),
+    due: dueOf(k, box, ctx.today),
   }
 }
 

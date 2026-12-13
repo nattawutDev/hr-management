@@ -4,6 +4,7 @@ import type { ExamAction, ExamInput, ExamStatus } from "@mofhr/contracts"
 import { revalidatePath } from "next/cache"
 import { redirect } from "next/navigation"
 import { ApiError, api } from "@/shared/lib/api"
+import type { ActionResult } from "@/shared/ui/action-form"
 
 /** Open a recruitment case from a vacant post, then go to it. */
 export async function startCase(positionNo: string): Promise<void> {
@@ -33,12 +34,23 @@ export async function completeStep(caseNo: string, box: string, choice: number |
  * A step's form: the fields the task asks for (inputs named "f.<key>") and, at a decision, the button that was
  * pressed (named "choice"). What was typed is kept with the step in the case's history.
  */
-export async function submitStep(caseNo: string, box: string, form: FormData): Promise<void> {
+export async function submitStep(caseNo: string, box: string, form: FormData): Promise<ActionResult> {
   const picked = form.get("choice")
   const fields: Record<string, string> = {}
   for (const [key, value] of form.entries()) if (key.startsWith("f.") && typeof value === "string" && value.trim()) fields[key.slice(2)] = value.trim().slice(0, 240)
-  await api(`/recruitment/cases/${caseNo}/steps/${box}/complete`, { method: "POST", body: { choice: typeof picked === "string" && picked !== "" ? Number(picked) : null, fields } })
+  try {
+    await api(`/recruitment/cases/${caseNo}/steps/${box}/complete`, { method: "POST", body: { choice: typeof picked === "string" && picked !== "" ? Number(picked) : null, fields } })
+  } catch (e) {
+    // a refusal the person can put right (a date that breaks the step's time limit, a step someone else took) is
+    // shown under the form; what was typed stays
+    if (e instanceof ApiError && [403, 409, 422].includes(e.problem.status)) {
+      if (e.problem.status === 409) revalidatePath("/", "layout")
+      return { error: e.problem.title }
+    }
+    throw e
+  }
   revalidatePath("/", "layout")
+  return null
 }
 
 // ── (ข) competitive exam ────────────────────────────────────────────────────────────────────────

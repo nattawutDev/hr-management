@@ -1,8 +1,8 @@
 import { randomBytes } from "node:crypto"
 import { Injectable } from "@nestjs/common"
 import {
-  type AccountDto, type AccountListDto, type AccountPolicyInput, type NewRecordInput, OTHER_DEPTS, PERSONAL_ITEMS, type PersonDetailDto, type PersonDto, type PersonRef, type PersonalDto, type PersonalInput, type ProfileActInput, type ProfileSetupDto, ROLES,
-  type RecordActInput, type RecordDto, type RecordSignatureDto, type RecordStep, type RecordSummaryDto, type RecordTaskDto, type RecordVerifyDto, type RoleKey, type TaskDto, personalDone, retireDate,
+  type AccountDto, type AccountListDto, EMPTY_NAME, familyProblem, type AccountPolicyInput, type NewRecordInput, OTHER_DEPTS, PERSONAL_ITEMS, type PersonDetailDto, type PersonDto, type PersonRef, type PersonalDto, type PersonalInput, type ProfileActInput, type ProfileSetupDto, ROLES,
+  type RecordActInput, type RecordDto, type RecordSignatureDto, type RecordStep, type RecordSummaryDto, type RecordTaskDto, type RecordVerifyDto, type RoleKey, type TaskDto, personalDone, readPersonal, retireDate,
 } from "@mofhr/contracts"
 import { addDays, addWorkingDays, beYear, iso, thDate, toDate, today } from "../../shared/dates"
 import { DomainError, notFound } from "../../shared/http/domain-error"
@@ -221,7 +221,7 @@ export class ProfileService {
     const k = row.record as unknown as RecordState | null
     if (!k || k.step !== "05") throw new DomainError("not_editable", 409, "แก้ไขข้อมูลส่วนบุคคลได้เฉพาะในขั้นบันทึกข้อมูล 9 รายการ")
     if (role !== "cand") throw new DomainError("role_mismatch", 403, "ข้อมูลส่วนบุคคล 9 รายการ เจ้าของประวัติเป็นผู้บันทึกเอง")
-    const was = row.personal as unknown as PersonalDto | null
+    const was = readPersonal(row.personal)
     if (!was) throw new DomainError("not_verified", 409, "ต้องยืนยันตัวตนก่อน ระบบจึงจะดึงข้อมูลจากทะเบียนราษฎรมาให้")
     // items 1–3 and the registered address come from the civil registry; only a middle name may be added to them
     const next: PersonalDto = { ...input, prefix: was.prefix, firstName: was.firstName, lastName: was.lastName, nationalId: was.nationalId, bornAt: was.bornAt, homeAddress: was.homeAddress }
@@ -236,9 +236,11 @@ export class ProfileService {
     if (!k?.step) throw new DomainError("step_not_waiting", 409, "ทะเบียนประวัตินี้ไม่มีขั้นตอนที่รออยู่")
     const from = k.step
     if (!mayAct(from, role, creators)) throw new DomainError("role_mismatch", 403, from === "02" ? "บทบาทนี้ไม่มีสิทธิ์สร้างผู้ใช้งาน" : `ขั้นตอนนี้เป็นงานของ${laneLabel(laneOf(from))}`)
-    const personal = row.personal as unknown as PersonalDto | null
+    const personal = readPersonal(row.personal)
     const items = personalDone(personal)
-    const missing = Object.entries(items).filter(([, ok]) => !ok).map(([key]) => ITEM_LABEL[key]!)
+    // item 6 says which name is still wanting, since it now asks four parts of each
+    const family = personal ? familyProblem(personal) : null
+    const missing = Object.entries(items).filter(([, ok]) => !ok).map(([key]) => (key === "family" && family ? `${ITEM_LABEL[key]!} (${family})` : ITEM_LABEL[key]!))
     const day = today()
     const before = k.log.length
     let effects: ReturnType<typeof act>
@@ -494,7 +496,8 @@ export function maskId(id: string): string {
 }
 
 export function personalOf(row: { personal?: unknown }, seesId: boolean): PersonalDto | null {
-  const p = (row.personal ?? null) as PersonalDto | null
+  // read through `readPersonal`: a record saved before 13 Dec 2026 keeps its family's names as one string each
+  const p = readPersonal(row.personal)
   return p ? { ...p, nationalId: seesId ? p.nationalId : maskId(p.nationalId) } : null
 }
 
@@ -503,7 +506,7 @@ function registryData(row: FullRow): PersonalDto {
   const seed: PersonSeed = { id: row.id, name: row.name, bornAt: row.bornAt ? iso(row.bornAt) : `${row.bornBe - 543}-06-15`, startedAt: iso(row.startedAt), education: row.education, skills: row.skills, otherDept: null, promotedTo: null, avatar: null }
   const full = mockPersonal(seed, [...row.id].reduce((sum, ch) => sum + ch.charCodeAt(0), 0))
   const blank = { line: "", subdistrict: "", district: "", province: "", postcode: "" }
-  return { ...full, currentAddress: blank, photo: null, father: "", mother: "", spouse: "", children: [], disability: "", education: [], licences: [] }
+  return { ...full, currentAddress: blank, photo: null, father: { ...EMPTY_NAME }, mother: { ...EMPTY_NAME }, spouse: { ...EMPTY_NAME }, children: [], disability: "", education: [], licences: [] }
 }
 
 /**

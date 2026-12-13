@@ -1,6 +1,6 @@
 "use client"
 
-import type { AddressDto, EducationRowDto, LicenceDto, PersonalDto, PersonalInput } from "@mofhr/contracts"
+import { type AddressDto, EMPTY_NAME, type EducationRowDto, type LicenceDto, type PersonNameDto, type PersonalDto, type PersonalInput } from "@mofhr/contracts"
 import { Camera, Lock, Plus, Save, Send, Trash2, Wand2 } from "lucide-react"
 import { type ReactNode, useState, useTransition } from "react"
 import { cn } from "@/shared/lib/cn"
@@ -9,6 +9,7 @@ import { Avatar } from "@/shared/ui/avatar"
 import { Button } from "@/shared/ui/button"
 import { MockTag } from "@/shared/ui/pill"
 import { saveAndSendPersonal, savePersonal } from "./actions"
+import { ChildRows, NameInputs } from "./name-inputs"
 
 const INPUT = "border-line-strong bg-surface focus:border-accent focus:ring-selected h-10 w-full min-w-0 rounded-control border px-3 text-sm outline-none transition-shadow focus:ring-4"
 const LEVELS = ["ประถมศึกษา", "มัธยมศึกษาตอนต้น", "มัธยมศึกษาตอนปลาย", "ประกาศนียบัตรวิชาชีพ", "ประกาศนียบัตรวิชาชีพชั้นสูง", "ปริญญาตรี", "ปริญญาโท", "ปริญญาเอก"]
@@ -53,6 +54,8 @@ function Text({ label, value, onChange, placeholder, className, type = "text" }:
   )
 }
 
+const trimmed = (n: PersonNameDto): PersonNameDto => ({ prefix: n.prefix.trim(), firstName: n.firstName.trim(), middleName: n.middleName.trim(), lastName: n.lastName.trim() })
+
 /**
  * The owner's form for the nine items of personal data (the SA's M1A box 05; ว 8/2567 คู่มือ 2.2.1–2.2.9). What the
  * civil registry gave is locked. [mock] The photo is not uploaded: a portrait of the demo stands in for it.
@@ -78,9 +81,9 @@ export function PersonalForm({ id, personal, name, portrait }: { id: string; per
       ...was,
       currentAddress: { line: "88/12 ถนนพระรามที่ 6", subdistrict: "แขวงพญาไท", district: "เขตพญาไท", province: "กรุงเทพมหานคร", postcode: "10400" },
       photo: { url: portrait ?? "/avatars/pool/prof-m-1.jpg", dpi: 300 },
-      father: `นายสมศักดิ์ ${was.lastName}`,
-      mother: `นางสมใจ ${was.lastName}`,
-      spouse: "",
+      father: { prefix: "นาย", firstName: "สมศักดิ์", middleName: "", lastName: was.lastName },
+      mother: { prefix: "นาง", firstName: "สมใจ", middleName: "", lastName: was.lastName },
+      spouse: { ...EMPTY_NAME },
       children: [],
       disability: "ไม่มี",
       education: [
@@ -97,7 +100,8 @@ export function PersonalForm({ id, personal, name, portrait }: { id: string; per
   const toInput = (): PersonalInput => {
     const input: PersonalInput = {
       prefix: p.prefix, firstName: p.firstName, middleName: p.middleName, lastName: p.lastName, homeAddress: p.homeAddress, currentAddress: p.currentAddress, photo: p.photo,
-      father: p.father, mother: p.mother, spouse: p.spouse, children: p.children.map((c) => c.trim()).filter(Boolean), disability: none === null ? "" : none ? "ไม่มี" : p.disability === "ไม่มี" ? "" : p.disability,
+      // a row of a child left wholly empty is not sent
+      father: trimmed(p.father), mother: trimmed(p.mother), spouse: trimmed(p.spouse), children: p.children.map(trimmed).filter((c) => c.prefix || c.firstName || c.middleName || c.lastName), disability: none === null ? "" : none ? "ไม่มี" : p.disability === "ไม่มี" ? "" : p.disability,
       education: p.education, licences: p.licences.filter((l) => l.name.trim()),
     }
     return input
@@ -183,25 +187,28 @@ export function PersonalForm({ id, personal, name, portrait }: { id: string; per
         </div>
       </Item>
       <Item no={6} title="ครอบครัว" hint="บิดา มารดา (ไม่นับบุญธรรม) คู่สมรสที่ชอบด้วยกฎหมาย และบุตร (ไม่นับบุตรบุญธรรม)">
-        <div className="grid gap-3 sm:grid-cols-3">
-          <Text label="ชื่อ–นามสกุลบิดา" value={p.father} onChange={(v) => set("father", v)} />
-          <Text label="ชื่อ–นามสกุลมารดา" value={p.mother} onChange={(v) => set("mother", v)} />
-          <Text label="คู่สมรส (ถ้ามี)" value={p.spouse} onChange={(v) => set("spouse", v)} />
-        </div>
-        <div className="mt-3 flex flex-col gap-2">
-          <span className="text-ink-2 text-xs font-medium">บุตร (ถ้ามี)</span>
-          {p.children.map((c, i) => (
-            <span key={i} className="flex items-center gap-2">
-              <input value={c} onChange={(e) => set("children", p.children.map((x, j) => (j === i ? e.target.value : x)))} aria-label={`บุตรคนที่ ${i + 1}`} placeholder="ชื่อ–นามสกุล" className={INPUT} />
-              <button type="button" onClick={() => set("children", p.children.filter((_, j) => j !== i))} aria-label={`ลบบุตรคนที่ ${i + 1}`} className="text-muted hover:bg-danger-bg hover:text-danger grid size-9 shrink-0 place-items-center rounded-control">
-                <Trash2 className="size-4" aria-hidden />
-              </button>
+        {/* each name in four inputs, as the owner's own name is asked in item 1 */}
+        <div className="flex flex-col gap-4">
+          <div className="flex flex-col gap-1.5">
+            <span className="text-[13px] font-semibold">ชื่อ–นามสกุลบิดา</span>
+            <NameInputs who="บิดา" value={p.father} onChange={(v) => set("father", v)} />
+          </div>
+          <div className="flex flex-col gap-1.5">
+            <span className="text-[13px] font-semibold">ชื่อ–นามสกุลมารดา</span>
+            <NameInputs who="มารดา" value={p.mother} onChange={(v) => set("mother", v)} />
+          </div>
+          <div className="flex flex-col gap-1.5">
+            <span className="text-[13px] font-semibold">
+              ชื่อ–นามสกุลคู่สมรส <span className="text-muted font-normal">(ถ้ามี เว้นว่างทุกช่องเมื่อไม่มี)</span>
             </span>
-          ))}
-          <Button variant="quiet" size="sm" className="self-start" onClick={() => set("children", [...p.children, ""])}>
-            <Plus className="size-3.5" aria-hidden />
-            เพิ่มบุตร
-          </Button>
+            <NameInputs who="คู่สมรส" value={p.spouse} onChange={(v) => set("spouse", v)} optional />
+          </div>
+          <div className="flex flex-col gap-1.5">
+            <span className="text-[13px] font-semibold">
+              ชื่อ–นามสกุลบุตร <span className="text-muted font-normal">(ถ้ามี)</span>
+            </span>
+            <ChildRows value={p.children} onChange={(v) => set("children", v)} />
+          </div>
         </div>
       </Item>
       <Item no={7} title="ความพิการ" hint="ระบุประเภทความพิการ หรือระบุว่าไม่มี">

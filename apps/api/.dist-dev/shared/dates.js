@@ -7,6 +7,8 @@ exports.today = today;
 exports.daysBetween = daysBetween;
 exports.thDate = thDate;
 exports.beYear = beYear;
+exports.workingDaysBetween = workingDaysBetween;
+exports.workingDaysIn = workingDaysIn;
 exports.addWorkingDays = addWorkingDays;
 // Dates travel as ISO strings (YYYY-MM-DD) in the domain and the DTOs, and as DATE columns in the database.
 function iso(d) {
@@ -38,6 +40,30 @@ function thDate(s) {
 /** Buddhist-era year of an ISO date. */
 function beYear(s) {
     return Number(s.slice(0, 4)) + 543;
+}
+/** Working days from `a` to `b`, `a` itself not counted: 0 on the same day, negative when `b` is the earlier. [mock] Public holidays are not known here. */
+function workingDaysBetween(a, b) {
+    if (a === b)
+        return 0;
+    const [from, to, sign] = b > a ? [a, b, 1] : [b, a, -1];
+    const d = toDate(from);
+    const end = toDate(to).getTime();
+    let n = 0;
+    while (d.getTime() < end) {
+        d.setUTCDate(d.getUTCDate() + 1);
+        const day = d.getUTCDay();
+        if (day !== 0 && day !== 6)
+            n += 1;
+    }
+    // never a negative zero: a weekend apart is plain 0
+    return n === 0 ? 0 : sign * n;
+}
+/** Working days in a period, both of its ends counted: how long applications stay open. */
+function workingDaysIn(from, to) {
+    if (to < from)
+        return 0;
+    const first = toDate(from).getUTCDay();
+    return workingDaysBetween(from, to) + (first !== 0 && first !== 6 ? 1 : 0);
 }
 /** `n` working days after `s`: Saturdays and Sundays are stepped over. [mock] Public holidays are not known here. */
 function addWorkingDays(s, n) {

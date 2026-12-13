@@ -59,7 +59,8 @@ export default async function CasePage({ params }: { params: Promise<{ no: strin
           {k.outcome ? (
             <Card>
               <CardHeader title="งานสรรหานี้ปิดแล้ว" />
-              <p className="flow-text" dangerouslySetInnerHTML={{ __html: k.outcome.text }} />
+              {k.outcome.note ? <p className="text-[14px] leading-[1.7]">{k.outcome.note}</p> : null}
+              <p className={k.outcome.note ? "flow-text text-muted text-[13px]" : "flow-text"} dangerouslySetInnerHTML={{ __html: k.outcome.text }} />
             </Card>
           ) : null}
 

@@ -19,7 +19,7 @@
 // Two ways out that the drawing does not show, given by the SA on 11 Dec 2569 (their answer in the report): at box 05
 // a request whose papers are not complete is sent back to the owner and, once put right, passes box 04 again; at box
 // 11 a list the committee does not agree with ends the round there.
-import { MOVEMENT_ITEMS, RECORD_CATEGORIES, type AddressDto, type PersonalDto, type RoleKey, type StageDto, type UpkeepKind, type UpkeepStep } from "@mofhr/contracts"
+import { MOVEMENT_ITEMS, RECORD_CATEGORIES, nameParts, nameText, nameWhole, namesOf, namesText, type AddressDto, type PersonalDto, type RoleKey, type StageDto, type UpkeepKind, type UpkeepStep } from "@mofhr/contracts"
 import raw from "./m1b-flow.json"
 
 export interface UpkeepLog {
@@ -111,7 +111,8 @@ const HEADINGS_FOR_20 = [10, 11, 12, 13, 22]
 export interface FieldDef {
   key: string
   label: string
-  kind: "text" | "date" | "select" | "area" | "file"
+  /** `names`: a list of names in four parts each, kept as `namesText` writes it (the children of a record's owner). */
+  kind: "text" | "date" | "select" | "area" | "file" | "names"
   required: boolean
   hint?: string
   options?: string[]
@@ -279,14 +280,30 @@ const addressText = (a: AddressDto): string => [a.line, a.subdistrict && `ตำ
 const addressOf = (v: Record<string, string>): AddressDto => ({ line: v.line ?? "", subdistrict: v.subdistrict ?? "", district: v.district ?? "", province: v.province ?? "", postcode: v.postcode ?? "" })
 const flat = (a: AddressDto): Record<string, string> => ({ line: a.line, subdistrict: a.subdistrict, district: a.district, province: a.province, postcode: a.postcode })
 const fullName = (v: Record<string, string>): string => [`${v.prefix ?? ""}${v.firstName ?? ""}`, v.middleName, v.lastName].filter(Boolean).join(" ")
-const lines = (text: string): string[] => text.split(/\r?\n/).map((x) => x.trim()).filter(Boolean)
 const EDU_LEVELS = ["ประถมศึกษา", "มัธยมศึกษาตอนต้น", "มัธยมศึกษาตอนปลาย", "ประกาศนียบัตรวิชาชีพ", "ประกาศนียบัตรวิชาชีพชั้นสูง", "ปริญญาตรี", "ปริญญาโท", "ปริญญาเอก"]
-const single = (key: "father" | "mother" | "spouse" | "disability", label: string, category: number, fieldLabel: string, hint?: string): EditItem => ({
+const single = (key: "disability", label: string, category: number, fieldLabel: string, hint?: string): EditItem => ({
   key, label, category,
-  fields: [{ key: "value", label: fieldLabel, kind: "text", required: key !== "spouse", ...(hint ? { hint } : {}) }],
+  fields: [{ key: "value", label: fieldLabel, kind: "text", required: true, ...(hint ? { hint } : {}) }],
   read: (p) => ({ value: p[key] }),
   show: (v) => v.value || "-",
   write: (p, v) => ({ ...p, [key]: v.value ?? "" }),
+})
+/**
+ * A family member's name, asked in four parts as the owner's own is (the SA team's feedback of 11 Dec 2569): prefix,
+ * first name, middle name if any, last name. The spouse is "ถ้ามี": every part left empty means there is none.
+ */
+const relative = (key: "father" | "mother" | "spouse", label: string, hint?: string): EditItem => ({
+  key, label, category: 5,
+  ...(hint ? { note: hint } : {}),
+  fields: [
+    { key: "prefix", label: "คำนำหน้าชื่อ", kind: "text", required: key !== "spouse", hint: "เช่น นาย นาง นางสาว หรือยศ" },
+    { key: "firstName", label: "ชื่อ", kind: "text", required: key !== "spouse" },
+    { key: "middleName", label: "ชื่อกลาง (ถ้ามี)", kind: "text", required: false },
+    { key: "lastName", label: "นามสกุล", kind: "text", required: key !== "spouse" },
+  ],
+  read: (p) => ({ ...p[key] }),
+  show: (v) => nameText(nameParts(v)) || "-",
+  write: (p, v) => ({ ...p, [key]: nameParts(v) }),
 })
 
 /**
@@ -321,15 +338,16 @@ export const EDIT_ITEMS: EditItem[] = [
   },
   { key: "currentAddress", label: "ที่อยู่ปัจจุบัน", category: 7, fields: ADDRESS_FIELDS, read: (p) => flat(p.currentAddress), show: (v) => addressText(addressOf(v)), write: (p, v) => ({ ...p, currentAddress: addressOf(v) }) },
   { key: "homeAddress", label: "ที่อยู่ตามทะเบียนบ้าน", category: 7, fields: ADDRESS_FIELDS, read: (p) => flat(p.homeAddress), show: (v) => addressText(addressOf(v)), write: (p, v) => ({ ...p, homeAddress: addressOf(v) }) },
-  single("father", "ชื่อ-นามสกุลบิดา", 5, "ชื่อ-นามสกุลบิดา"),
-  single("mother", "ชื่อ-นามสกุลมารดา", 5, "ชื่อ-นามสกุลมารดา"),
-  single("spouse", "ชื่อ-นามสกุลคู่สมรส", 5, "ชื่อ-นามสกุลคู่สมรส", "เฉพาะสามีหรือภรรยาโดยชอบด้วยกฎหมาย เว้นว่างเมื่อไม่มี"),
+  relative("father", "ชื่อ-นามสกุลบิดา"),
+  relative("mother", "ชื่อ-นามสกุลมารดา"),
+  relative("spouse", "ชื่อ-นามสกุลคู่สมรส", "เฉพาะสามีหรือภรรยาโดยชอบด้วยกฎหมาย เว้นว่างทุกช่องเมื่อไม่มี"),
   {
+    // every child in the same four parts; the whole list travels in one field (`names`)
     key: "children", label: "ชื่อ-นามสกุลบุตร", category: 5,
-    fields: [{ key: "value", label: "ชื่อ-นามสกุลบุตร บรรทัดละ 1 คน", kind: "area", required: false, hint: "ไม่นับบุตรบุญธรรม เว้นว่างเมื่อไม่มี" }],
-    read: (p) => ({ value: p.children.join("\n") }),
-    show: (v) => lines(v.value ?? "").join(", ") || "-",
-    write: (p, v) => ({ ...p, children: lines(v.value ?? "").slice(0, 12) }),
+    fields: [{ key: "value", label: "ชื่อ-นามสกุลบุตร", kind: "names", required: false, hint: "ไม่นับบุตรบุญธรรม ลบทุกแถวเมื่อไม่มีบุตร" }],
+    read: (p) => ({ value: namesText(p.children) }),
+    show: (v) => namesOf(v.value ?? "").map(nameText).join(", ") || "-",
+    write: (p, v) => ({ ...p, children: namesOf(v.value ?? "").slice(0, 12) }),
   },
   {
     key: "education", label: "ประวัติการศึกษา (เพิ่มวุฒิ)", category: 8, adds: true,
@@ -384,6 +402,14 @@ function recorded(defs: FieldDef[], given: Record<string, string>): Record<strin
     }
     if (f.kind === "date" && !ISO.test(v)) throw new UpkeepError("date_invalid", 422, `"${f.label}" ต้องเป็นวันที่`)
     if (f.kind === "select" && !(f.options ?? []).includes(v)) throw new UpkeepError("option_invalid", 422, `เลือก "${f.label}" จากรายการ`)
+    if (f.kind === "names") {
+      // kept in one spelling, so that an unchanged list compares equal to what the record holds
+      const names = namesOf(v)
+      if (!names.every(nameWhole)) throw new UpkeepError("field_required", 422, `"${f.label}" ระบุคำนำหน้าชื่อ ชื่อ และนามสกุลให้ครบทุกคน หรือลบแถวที่ไม่ใช้`)
+      if (names.length > 12) throw new UpkeepError("option_invalid", 422, `"${f.label}" ระบุได้ไม่เกิน 12 คน`)
+      out[f.key] = namesText(names)
+      continue
+    }
     out[f.key] = v
   }
   return out
@@ -444,6 +470,8 @@ function asked(item: EditItem, given: Record<string, string>, personal: Personal
   if (item.key === "currentAddress" || item.key === "homeAddress") {
     if (!/^\d{5}$/.test(values.postcode ?? "")) throw new UpkeepError("postcode_invalid", 422, "รหัสไปรษณีย์ต้องเป็นตัวเลข 5 หลัก")
   }
+  // the spouse is "ถ้ามี": all four parts empty means none, but a name begun needs its first and last name
+  if (item.key === "spouse" && Object.values(values).some(Boolean) && !nameWhole(nameParts(values))) throw new UpkeepError("field_required", 422, "ระบุคำนำหน้าชื่อ ชื่อ และนามสกุลของคู่สมรสให้ครบ หรือเว้นว่างทุกช่องเมื่อไม่มีคู่สมรส")
   if (item.key === "education" && (!MONTH.test(values.from ?? "") || !MONTH.test(values.to ?? "") || values.to! < values.from!)) throw new UpkeepError("date_invalid", 422, "ระบุเดือนปีที่เข้าศึกษาและสำเร็จการศึกษาเป็น ปี ค.ศ.-เดือน เช่น 2024-06 และสำเร็จต้องไม่ก่อนเข้า")
   if (item.dob && values.value! >= at) throw new UpkeepError("date_invalid", 422, "วัน เดือน ปีเกิดต้องเป็นวันในอดีต")
   const was = item.read(personal)

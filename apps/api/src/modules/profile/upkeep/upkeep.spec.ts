@@ -7,7 +7,8 @@ const HOME = { line: "48 หมู่ 10", subdistrict: "หมากแข้�
 const ME: PersonalDto = {
   prefix: "นางสาว", firstName: "ศศิธร", middleName: "", lastName: "ใจงาม", nationalId: "1103701234567", bornAt: "1990-03-14", homeAddress: HOME,
   currentAddress: { line: "88/12 ถนนพระรามที่ 6", subdistrict: "พญาไท", district: "พญาไท", province: "กรุงเทพมหานคร", postcode: "10400" },
-  photo: null, father: "นายสมศักดิ์ ใจงาม", mother: "นางสมใจ ใจงาม", spouse: "", children: [], disability: "ไม่มี", education: [], licences: [],
+  photo: null, father: { prefix: "นาย", firstName: "สมศักดิ์", middleName: "", lastName: "ใจงาม" }, mother: { prefix: "นาง", firstName: "สมใจ", middleName: "", lastName: "ใจงาม" },
+  spouse: { prefix: "", firstName: "", middleName: "", lastName: "" }, children: [], disability: "ไม่มี", education: [], licences: [],
 }
 const ORDER = { item: "3", orderNo: "812/2569", orderDate: "2026-12-08", receivedAt: "2026-12-09" }
 const NEW_ADDRESS = { line: "9/41 ซอยอารีย์ 4", subdistrict: "สามเสนใน", district: "พญาไท", province: "กรุงเทพมหานคร", postcode: "10400", reason: "ย้ายที่อยู่", evidence: "สำเนาทะเบียนบ้าน.pdf" }
@@ -146,8 +147,34 @@ describe("keeping an e-record up to date (M1B)", () => {
     expect(refused(() => newEdit("ED002", "p01", "currentAddress", { ...NEW_ADDRESS, evidence: "" }, ME, D))).toBe("field_required")
     expect(refused(() => newEdit("ED002", "p01", "currentAddress", { ...NEW_ADDRESS, reason: "" }, ME, D))).toBe("field_required")
     expect(refused(() => newEdit("ED002", "p01", "currentAddress", { ...NEW_ADDRESS, postcode: "104" }, ME, D))).toBe("postcode_invalid")
-    expect(refused(() => newEdit("ED002", "p01", "father", { value: ME.father, reason: "แก้ไขคำสะกด", evidence: "สูติบัตร.pdf" }, ME, D))).toBe("nothing_changed")
+    expect(refused(() => newEdit("ED002", "p01", "father", { ...ME.father, reason: "แก้ไขคำสะกด", evidence: "สูติบัตร.pdf" }, ME, D))).toBe("nothing_changed")
     expect(refused(() => newEdit("ED002", "p01", "salary", { value: "1", reason: "แก้ไขคำสะกด", evidence: "x.pdf" }, ME, D))).toBe("option_invalid")
+  })
+
+  it("asks a family member's name in four parts, as the owner's own is (the SA, 11 Dec 2569)", () => {
+    const paper = { reason: "แก้ไขตามทะเบียนบ้าน", evidence: "ทะเบียนบ้าน.pdf" }
+    for (const key of ["father", "mother", "spouse"]) {
+      expect(EDIT_ITEMS.find((i) => i.key === key)!.fields.map((f) => f.key)).toEqual(["prefix", "firstName", "middleName", "lastName"])
+    }
+    // the father's name gains a middle name: the record keeps the four parts, the request shows the name whole
+    const k = newEdit("ED010", "p01", "father", { prefix: "นาย", firstName: "สมศักดิ์", middleName: "ทอง", lastName: "ใจงาม", ...paper }, ME, D)
+    expect([k.data.edit!.before, k.data.edit!.after]).toEqual(["นายสมศักดิ์ ใจงาม", "นายสมศักดิ์ ทอง ใจงาม"])
+    expect(applyEdit(ME, k.data.edit!).father).toEqual({ prefix: "นาย", firstName: "สมศักดิ์", middleName: "ทอง", lastName: "ใจงาม" })
+    expect(refused(() => newEdit("ED011", "p01", "mother", { prefix: "นาง", firstName: "สมใจ", lastName: "", ...paper }, ME, D))).toBe("field_required")
+    // the spouse is "ถ้ามี": none is four empty parts, a name begun must be whole
+    expect(refused(() => newEdit("ED012", "p01", "spouse", { prefix: "นาย", firstName: "ธีระ", lastName: "", ...paper }, ME, D))).toBe("field_required")
+    const wed = newEdit("ED013", "p01", "spouse", { prefix: "นาย", firstName: "ธีระ", middleName: "", lastName: "มั่นคง", ...paper }, ME, D)
+    const married = applyEdit(ME, wed.data.edit!)
+    expect(married.spouse).toEqual({ prefix: "นาย", firstName: "ธีระ", middleName: "", lastName: "มั่นคง" })
+    const apart = newEdit("ED014", "p01", "spouse", { prefix: "", firstName: "", middleName: "", lastName: "", ...paper }, married, D)
+    expect([apart.data.edit!.before, apart.data.edit!.after]).toEqual(["นายธีระ มั่นคง", "-"])
+    // children: one field carries the list, each child in four parts
+    const kids = newEdit("ED015", "p01", "children", { value: "เด็กชาย|ภูมิ||มั่นคง\nเด็กหญิง|ใบข้าว|ศรี|มั่นคง", ...paper }, married, D)
+    expect(kids.data.edit!.after).toBe("เด็กชายภูมิ มั่นคง, เด็กหญิงใบข้าว ศรี มั่นคง")
+    const family = applyEdit(married, kids.data.edit!)
+    expect(family.children).toEqual([{ prefix: "เด็กชาย", firstName: "ภูมิ", middleName: "", lastName: "มั่นคง" }, { prefix: "เด็กหญิง", firstName: "ใบข้าว", middleName: "ศรี", lastName: "มั่นคง" }])
+    expect(refused(() => newEdit("ED016", "p01", "children", { value: "เด็กชาย|ภูมิ||", ...paper }, married, D))).toBe("field_required")
+    expect(refused(() => newEdit("ED017", "p01", "children", { value: "เด็กชาย|ภูมิ||มั่นคง\nเด็กหญิง|ใบข้าว|ศรี|มั่นคง", ...paper }, family, D))).toBe("nothing_changed")
   })
 
   it("adds a degree as a new row, leaving the rows that were there", () => {

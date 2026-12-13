@@ -1,7 +1,7 @@
 import { Injectable } from "@nestjs/common"
 import {
   MOVEMENT_ITEMS, type NewUpkeepInput, type PersonalDto, RECORD_CATEGORIES, ROLES, type RetireRowDto, type RoleKey, type ServiceRecordDto, type TaskDto, type UpkeepActInput, type UpkeepDetailDto, type UpkeepFieldDto,
-  type UpkeepFormDto, type UpkeepKind, type UpkeepPersonRef, type UpkeepStep, type UpkeepSummaryDto, type UpkeepTaskDto, personalDone, retireDate, upkeepLabel,
+  type UpkeepFormDto, type UpkeepKind, type UpkeepPersonRef, type UpkeepStep, type UpkeepSummaryDto, type UpkeepTaskDto, nameText, personalDone, readPersonal, retireDate, upkeepLabel,
 } from "@mofhr/contracts"
 import { addWorkingDays, beYear, iso, thDate, toDate, today } from "../../../shared/dates"
 import { DomainError, notFound } from "../../../shared/http/domain-error"
@@ -103,7 +103,7 @@ export class UpkeepService {
     const pool = kind === "edit" ? inService.filter((p) => p.personalDone > 0 && !recordStepOf(p)) : inService
     const picked = personId ? pool.find((p) => p.id === personId) : undefined
     const full = kind === "edit" && picked ? await this.repo.find(picked.id) : null
-    const personal = (full?.personal ?? null) as PersonalDto | null
+    const personal = readPersonal(full?.personal)
     const next = fiscalBeOf(day) + 1
     return {
       canCreate, blocked: canCreate ? null : WHO_STARTS[kind], people: kind === "retire" ? [] : pool.map(ref), person: picked ? ref(picked) : null,
@@ -138,7 +138,7 @@ export class UpkeepService {
         if (input.kind === "movement") {
           k = newMovement(`MV${pad3(await this.repo.nextNumber("profile_movement", tx))}`, person!.id, input.fields, day)
         } else if (input.kind === "edit") {
-          const personal = (person!.personal ?? null) as PersonalDto | null
+          const personal = readPersonal(person!.personal)
           if (!personal || recordStepOf(person!)) throw new DomainError("record_under_way", 409, "ทะเบียนประวัติ ส่วนที่ 1 ของบุคคลนี้ยังจัดทำไม่เสร็จ ข้อมูลส่วนบุคคลแก้ไขได้ในขั้นบันทึกข้อมูล 9 รายการ")
           const open = (await this.repo.upkeepsOf(person!.id, tx)).map(toState).find((x) => x.kind === "edit" && x.status === "open" && x.data.edit?.item === input.fields.item)
           if (open) throw new DomainError("request_open", 409, `มีคำขอแก้ไขรายการนี้รออยู่แล้ว (${open.no})`)
@@ -180,7 +180,7 @@ export class UpkeepService {
     const owner = role === "cand" && k.personId ? await this.repo.find(k.personId) : null
     let effects: ReturnType<typeof act>
     try {
-      effects = act(k, input.step, input.choice, input.fields, day, (owner?.personal ?? null) as PersonalDto | null)
+      effects = act(k, input.step, input.choice, input.fields, day, readPersonal(owner?.personal))
     } catch (e) {
       if (e instanceof UpkeepError) throw new DomainError(e.code, e.status, e.message)
       throw e
@@ -198,7 +198,7 @@ export class UpkeepService {
         } else {
           // box 07 for a request: the item changes in the record, and the change is kept in the history
           const person = await this.repo.find(k.personId!, tx)
-          const personal = (person?.personal ?? null) as PersonalDto | null
+          const personal = readPersonal(person?.personal)
           const edit = k.data.edit!
           const item = editItem(edit.item)!
           if (!person || !personal) throw new DomainError("no_personal", 409, "ไม่พบข้อมูลส่วนบุคคลของเจ้าของประวัติ")
@@ -355,7 +355,7 @@ function partTwo(row: FullRow, p: PersonalDto | null, items: UpkeepState[]): Ser
     2: { head: ["ประเภทความพิการ"], rows: p?.disability && p.disability !== "ไม่มี" ? [[p.disability]] : [] },
     3: { head: ["วันเดือนปี", "จากเดิม", "แก้ไขเป็น", "เอกสารอ้างอิง"], rows: edits.filter((x) => x.e.item === "name").map((x) => [thDate(x.at), x.e.before, x.e.after, x.e.evidence]) },
     4: { head: ["จากเดิม", "แก้ไขเป็น", "เอกสารอ้างอิง"], rows: edits.filter((x) => x.e.item === "bornAt").map((x) => [human(x.e.before), human(x.e.after), `หนังสืออนุมัติที่ ${x.e.approvalNo ?? "-"}`]) },
-    5: { head: ["ความสัมพันธ์", "ชื่อ – นามสกุล"], rows: p ? [["บิดา", p.father], ["มารดา", p.mother], ...(p.spouse ? [["คู่สมรส", p.spouse]] : []), ...p.children.map((c) => ["บุตร", c])].filter((r) => r[1]) : [] },
+    5: { head: ["ความสัมพันธ์", "ชื่อ – นามสกุล"], rows: p ? [["บิดา", nameText(p.father)], ["มารดา", nameText(p.mother)], ["คู่สมรส", nameText(p.spouse)], ...p.children.map((c) => ["บุตร", nameText(c)])].filter((r) => r[1]) : [] },
     7: { head: ["ประเภท", "ที่อยู่"], rows: p ? [["ปัจจุบัน", address(p.currentAddress)], ["ทะเบียนบ้าน", address(p.homeAddress)]].filter((r) => r[1]) : [] },
     8: { head: ["สถานศึกษา", "ตั้งแต่ - ถึง", "วุฒิ (สาขาวิชาเอก)"], rows: (p?.education ?? []).map((e) => [e.school, beSpan(e.from, e.to), `${e.degree}${e.major ? ` (${e.major})` : ""}`]) },
     9: { head: ["ชื่อใบอนุญาต", "เลขที่ใบอนุญาต", "วันที่มีผล"], rows: (p?.licences ?? []).map((l) => [l.name, l.no, l.issuedAt ? thDate(l.issuedAt) : "-"]) },

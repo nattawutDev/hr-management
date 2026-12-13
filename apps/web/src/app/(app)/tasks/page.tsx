@@ -18,13 +18,15 @@ export default async function TasksPage() {
   const info = ROLES.find((r) => r.key === role)!
   const mine = tasks.filter((t) => t.mine)
   const others = tasks.filter((t) => !t.mine)
+  // a step past its time limit is said in the heading, so it is seen before the list is read
+  const late = mine.filter((t) => t.due?.state === "late").length
   // The other roles' waiting steps, one group per role: who the work waits on, readable but not actionable here.
   const groups = [...Map.groupBy(others, (t) => t.step.laneName)].map(([name, list]) => ({ lane: list[0]!.step.lane, name, list }))
   return (
     <>
       <PageHeader crumbs={[{ label: "งานของฉัน" }]} title="งานของฉัน" meta={<span>{info.name}</span>} />
       <Card className="border-lavender-300">
-        <CardHeader title={`รอคุณ ${mine.length} งาน`} subtitle="แต่ละแถวบอกงานที่ต้องทำ และหน้าจอที่ใช้ทำ คลิกแถวเพื่อไปที่หน้าจอนั้น" />
+        <CardHeader title={`รอคุณ ${mine.length} งาน${late ? ` · เกินกำหนด ${late} งาน` : ""}`} subtitle="แต่ละแถวบอกงานที่ต้องทำ และหน้าจอที่ใช้ทำ คลิกแถวเพื่อไปที่หน้าจอนั้น" />
         <TaskList tasks={mine} empty={ROLE_VIEWS[role].seesOthersQueue ? "ไม่มีขั้นตอนที่รอบทบาทนี้ ดูด้านล่างว่างานรอใครอยู่" : "ไม่มีขั้นตอนที่รอคุณ ระบบจะแสดงที่นี่และที่กระดิ่งเมื่อถึงขั้นของคุณ"} />
       </Card>
       {mayStart ? (

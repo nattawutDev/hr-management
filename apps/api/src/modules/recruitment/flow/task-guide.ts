@@ -9,6 +9,7 @@
 // Words in braces are filled in from the case: {position} {no} {unit} {case} {agency} {candidate} {rank} {count} {passed} {chosen}
 // {today} {today+7} {year}.
 import type { DocSampleDto, StepFieldDto } from "@mofhr/contracts"
+import { MARK_SETS } from "./machine"
 import type { TaskContext } from "./task-view"
 
 type Field = Omit<StepFieldDto, "options" | "hint"> & { options?: string[]; hint?: string }
@@ -68,6 +69,14 @@ const vacancyMemo = (label: string, cause: string, detail: string): Doc => ({
   body: [detail, "จึงเรียนมาเพื่อโปรดดำเนินการสรรหาบุคคลมาดำรงตำแหน่ง{position} ตำแหน่งเลขที่ {no} ต่อไป"],
   signer: "ผู้อำนวยการ{unit}", stamp: "สบค. รับที่ ........ วันที่ {today}",
 })
+
+/**
+ * What an ending means for the post and what can be done next, in this system's words, kept beside the end box as a
+ * task's wording is. The box's own text is still shown with it.
+ */
+export const END_NOTES: Record<string, string> = {
+  A31: "ไม่มีผู้สมัครคนใดได้คะแนนถึงร้อยละ 60 ทั้งภาค ข และภาค ค จึงไม่มีการขึ้นบัญชีผู้สอบแข่งขันได้ งานสรรหานี้สิ้นสุด ตำแหน่งกลับเป็นพร้อมสรรหา และเริ่มงานสรรหาใหม่ได้",
+}
 
 export const GUIDES: Record<string, Guide> = {
   // The start of a case: the unit reports the vacancy and attaches its papers (the reviewers asked on 10 Dec 2569 for
@@ -153,7 +162,12 @@ export const GUIDES: Record<string, Guide> = {
   A28: {
     title: "จัดสอบภาค ข และภาค ค แล้วบันทึกคะแนนของผู้สมัคร",
     todo: ["สอบภาคความรู้ความสามารถที่ใช้เฉพาะตำแหน่ง (ภาค ข) คะแนนเต็ม 200", "สอบภาคความเหมาะสมกับตำแหน่ง (ภาค ค) คะแนนเต็ม 100 โดยการสัมภาษณ์", "บันทึกคะแนนของผู้สมัครทั้ง {count} คน คะแนนจะแสดงในตารางรายชื่อด้านล่าง"],
-    fields: [pick("maker", "การออกข้อสอบ", ["คณะกรรมการออกข้อสอบเอง", "จ้างหน่วยงานภายนอก"]), date("examAt", "วันสอบ")],
+    // [mock] the marks are invented: the form picks which of the two invented sets the exam is marked with
+    fields: [
+      pick("maker", "การออกข้อสอบ", ["คณะกรรมการออกข้อสอบเอง", "จ้างหน่วยงานภายนอก"]),
+      date("examAt", "วันสอบ"),
+      { ...pick("marks", "ผลคะแนนของผู้สมัคร (ข้อมูลจำลอง)", MARK_SETS), hint: "ในต้นแบบคะแนนเป็นข้อมูลจำลอง เลือกชุดที่จะบันทึก ชุดที่ไม่มีผู้ผ่านเกณฑ์ใช้ดูเส้นทางที่งานสรรหาสิ้นสุดโดยไม่ขึ้นบัญชี" },
+    ],
     done: "บันทึกคะแนนสอบ",
   },
   A29: {
@@ -301,8 +315,13 @@ export const GUIDES: Record<string, Guide> = {
   },
   B02: {
     title: "ส่งหนังสือแจ้งผู้มีรายชื่อให้มาสมัคร ก่อนวันรับสมัครอย่างน้อย 5 วัน",
-    todo: ["ตรวจร่างหนังสือแจ้งด้านล่าง", "ส่งถึงผู้มีรายชื่อทั้ง {count} คน ทาง EMS หรือวิธีอื่นที่มีหลักฐานชัดเจน", "บันทึกวันที่ส่ง และวันเริ่มรับสมัคร"],
-    fields: [date("sentAt", "วันที่ส่ง"), date("applyFrom", "วันเริ่มรับสมัคร", "{today+7}", "ต้องห่างจากวันที่ส่งอย่างน้อย 5 วัน")],
+    todo: ["ตรวจร่างหนังสือแจ้งด้านล่าง", "ส่งถึงผู้มีรายชื่อทั้ง {count} คน ทาง EMS หรือวิธีอื่นที่มีหลักฐานชัดเจน", "บันทึกวันที่ส่ง และช่วงรับสมัคร ซึ่งต้องเปิดรับไม่น้อยกว่า 3 วันทำการ"],
+    // the period of applications is set here, where the notice that names it goes out; box B03 states its length
+    fields: [
+      date("sentAt", "วันที่ส่ง"),
+      date("applyFrom", "วันเริ่มรับสมัคร", "{today+7}", "ต้องห่างจากวันที่ส่งอย่างน้อย 5 วัน"),
+      date("applyTo", "วันสุดท้ายของการรับสมัคร", "{today+11}", "เปิดรับสมัครไม่น้อยกว่า 3 วันทำการ"),
+    ],
     docs: [{
       dir: "out", form: "letter", label: "ร่างหนังสือแจ้ง", no: "กค 0201.3/ว {case}", date: "{today}", from: OFFICE, to: "ผู้สอบแข่งขันได้ตามบัญชีรายชื่อแนบ",
       subject: "แจ้งให้มาสมัครเข้ารับการประเมินความเหมาะสมกับตำแหน่ง",

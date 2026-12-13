@@ -101,8 +101,9 @@ export const STAGES: { name: string; note: string }[] = [
 ]
 export function stageOf(box: string): number {
   const n = Number(box.slice(1))
-  // the competitive exam: committee, applications and the exam, then the list and the call to report
-  if (isExamBox(box)) return box.startsWith("A") && n <= 29 ? 2 : 3
+  // the competitive exam: committee, applications and the exam, then the list and the call to report. A31, the end
+  // for those who are not listed, belongs to the exam: a case that ends there never reached the stage of the list
+  if (isExamBox(box)) return box.startsWith("A") && (n <= 29 || n === 31) ? 2 : 3
   if (box.startsWith("A")) return n <= 4 ? 0 : n <= 6 ? 1 : 2
   if (n === 21) return 4
   return n <= 20 || n === 34 || n === 35 ? 3 : 5

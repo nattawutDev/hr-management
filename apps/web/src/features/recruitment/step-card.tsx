@@ -1,8 +1,10 @@
 import type { ChannelDto, RoleKey, StepFieldDto, StepViewDto } from "@mofhr/contracts"
 import { ArrowRight, CircleCheck, ListChecks, Paperclip, PencilLine } from "lucide-react"
+import { DueBanner } from "./due-note"
 import { FileField } from "./file-field"
 import { can } from "@/features/shell/role-views"
 import { cn } from "@/shared/lib/cn"
+import { ActionForm } from "@/shared/ui/action-form"
 import { Banner } from "@/shared/ui/banner"
 import { LinkButton } from "@/shared/ui/button"
 import { DocSamples } from "@/shared/ui/doc-sample"
@@ -46,6 +48,9 @@ export function StepCard({ caseNo, step, channels, role }: { caseNo: string; ste
         </div>
         <h2 className="text-[19px] leading-[1.45] text-balance">{t.title}</h2>
       </header>
+
+      {/* the step's time limit, with how long is left or how far it has passed */}
+      {step.due ? <DueBanner due={step.due} /> : null}
 
       {t.todo.length ? (
         <section aria-label="สิ่งที่ต้องทำ">
@@ -102,7 +107,7 @@ export function StepCard({ caseNo, step, channels, role }: { caseNo: string; ste
         </Banner>
       ))}
 
-      <form action={submitStep.bind(null, caseNo, step.id)} className="flex flex-col gap-4">
+      <ActionForm action={submitStep.bind(null, caseNo, step.id)} className="flex flex-col gap-4">
         {t.fields.length ? (
           <section aria-label="สิ่งที่ต้องบันทึก">
             <h3 className="text-ink-2 mb-2 flex flex-wrap items-center gap-2 text-[13px] font-semibold">
@@ -159,7 +164,7 @@ export function StepCard({ caseNo, step, channels, role }: { caseNo: string; ste
             </p>
           ) : null}
         </div>
-      </form>
+      </ActionForm>
 
       <details className="text-[13px]">
         <summary className="text-primary font-semibold" data-tip="ขั้นตอนตามผังกระบวนการ เงื่อนไข และหลักเกณฑ์ที่ใช้ในขั้นนี้">รายละเอียดขั้นตอนและหลักเกณฑ์</summary>

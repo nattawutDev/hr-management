@@ -17,6 +17,7 @@ const domain_error_1 = require("../../shared/http/domain-error");
 const org_1 = require("../org");
 const profile_1 = require("../profile");
 const flow_1 = require("./flow/flow");
+const deadlines_1 = require("./flow/deadlines");
 const machine_1 = require("./flow/machine");
 /** The stages of a case, in the words of the channel it runs through. */
 const stagesFor = (k) => ((0, machine_1.channelOf)(k) === "exam" ? flow_1.EXAM_STAGES : flow_1.STAGES);
@@ -72,6 +73,8 @@ let RecruitmentService = class RecruitmentService {
             return {
                 kind: "recruit", caseNo: k.no, title: (0, task_view_1.fill)((0, task_view_1.guideOf)(s).title, contextOf(k, position)), href: `/recruitment/${k.no}`, screen: `งานสรรหา ${k.no}`,
                 positionTitle: position.fullTitle, step: { id: s.id, text: s.text, lane: s.lk, laneName: (0, contracts_1.laneName)(s.lk) }, mine: s.lk === role,
+                // the step's time limit rides with the task, so the list and the bell can say what is late (the SA's box B34)
+                due: (0, deadlines_1.dueOf)(k, t, (0, dates_1.today)()),
             };
         }));
     }
@@ -93,7 +96,7 @@ let RecruitmentService = class RecruitmentService {
             listIdx: k.listIdx,
             listsSearched: k.log.some((e) => e.box === "A07"),
             // a case of the competitive exam shows each applicant's two parts beside their sum
-            candidates: (0, machine_1.channelOf)(k) === "exam" ? k.cands.map((c) => ({ ...c, b: (0, machine_1.partsOf)(c)?.b ?? null, c: (0, machine_1.partsOf)(c)?.c ?? null })) : k.cands,
+            candidates: (0, machine_1.channelOf)(k) === "exam" ? k.cands.map((c) => ({ ...c, b: (0, machine_1.partsOf)(c, k)?.b ?? null, c: (0, machine_1.partsOf)(c, k)?.c ?? null })) : k.cands,
             currentRank: (0, machine_1.current)(k)?.rank ?? null,
             appointee: k.personId ? (people.get(k.personId) ?? null) : null,
             log: [...k.log].reverse().map((e) => {
@@ -167,6 +170,10 @@ let RecruitmentService = class RecruitmentService {
         const before = (0, recruitment_repository_1.snapshot)(k);
         // what the person typed into the step's form is kept with the step, in the case's log
         const data = fields ? (0, task_view_1.cleanFields)(s, contextOf(k, await this.org.position(k.positionNo)), fields) : null;
+        // the limits the box states for the dates on its form (at least 5 days before, open for 3 working days, …)
+        const wrong = (0, deadlines_1.dateProblem)(box, data);
+        if (wrong)
+            throw new domain_error_1.DomainError("date_rule", 422, wrong);
         const effects = (0, machine_1.complete)(flow_1.FLOW, k, box, choice, (0, dates_1.today)(), data);
         // an appointment order names the post; read it before the transaction opens
         const title = effects.some((e) => e.type === "appoint") ? (await this.org.position(k.positionNo)).fullTitle : undefined;
@@ -225,8 +232,11 @@ let RecruitmentService = class RecruitmentService {
     /** Demo data: three cases already under way, so the system opens mid-story. */
     async seed(tx) {
         const t = (0, dates_1.today)();
-        const a = await this.open("104", (0, dates_1.addDays)(t, -41), tx);
-        await this.run(a.no, (k) => k.tokens.includes("B05"), 300, (0, dates_1.addDays)(t, -40), true, tx);
+        // the first one has announced its list (ten days ago) and not yet sent the announcement to the list's owner: the
+        // five working days of box B07 ran out one to four working days ago, whatever the weekday, so the demo opens with
+        // one task past its limit (the SA's box B34; `deadlines.spec.ts` holds the arithmetic)
+        const a = await this.open("104", (0, dates_1.addDays)(t, -22), tx);
+        await this.run(a.no, (k) => k.tokens.includes("B07"), 300, (0, dates_1.addDays)(t, -21), true, tx);
         const b = await this.open("412", (0, dates_1.addDays)(t, -9), tx);
         await this.run(b.no, (k) => k.tokens.includes("A09"), 300, (0, dates_1.addDays)(t, -8), true, tx);
         // a third one past the appointment order: its three branches wait, and the appointee's e-record has begun (M1A box 02)
@@ -258,7 +268,7 @@ function summary(k, position) {
         stageName: k.tokens.length ? stagesFor(k)[(0, flow_1.stageOf)(k.tokens[0])].name : "ปิดแล้ว",
         waitingFor: waiting,
         nextTask: k.tokens.length ? (0, task_view_1.fill)((0, task_view_1.guideOf)(flow_1.FLOW.byId.get(k.tokens[0])).title, contextOf(k, position)) : null,
-        outcome: k.outcome && k.status === "closed" ? { box: k.outcome, text: flow_1.FLOW.byId.get(k.outcome).text } : null,
+        outcome: k.outcome && k.status === "closed" ? { box: k.outcome, text: flow_1.FLOW.byId.get(k.outcome).text, ...((0, task_view_1.endNote)(k.outcome) ? { note: (0, task_view_1.endNote)(k.outcome) } : {}) } : null,
         candidateCount: k.cands.length,
         stageAt: k.tokens.length ? (0, flow_1.stageOf)(k.tokens[0]) + 1 : flow_1.STAGES.length,
         stageCount: flow_1.STAGES.length,
@@ -275,7 +285,7 @@ function contextOf(k, position) {
         notice, cause: notice ? (["ลาออก", "ขอโอน"].includes(notice.cause) ? notice.cause : "อื่น ๆ") : "ลาออก", memofile: sent?.memo ?? `หนังสือแจ้งตำแหน่งว่าง-${position.no}.pdf`,
         caseNo: k.no, position: position.fullTitle, no: position.no, unit: position.unitName, agency: k.listIdx !== null ? (k.lists[k.listIdx]?.agency ?? "ส่วนราชการเจ้าของบัญชี") : "ส่วนราชการเจ้าของบัญชี",
         candidate: cur?.name ?? (exam ? "ผู้สอบแข่งขันได้" : "ผู้ได้รับการคัดเลือก"), rank: cur?.rank ? String(cur.rank) : "–", count: String(k.cands.length || (exam ? 12 : 15)), person: k.personId ?? "", today: (0, dates_1.today)(),
-        passed: exam ? String(k.cands.filter(machine_1.examPassed).length) : "–", chosen: exam ? "ผู้สอบแข่งขันได้" : "ผู้ได้รับการคัดเลือก",
+        passed: exam ? String(k.cands.filter((c) => (0, machine_1.examPassed)(c, k)).length) : "–", chosen: exam ? "ผู้สอบแข่งขันได้" : "ผู้ได้รับการคัดเลือก",
     };
 }
 function stepView(k, box, role, ctx) {
@@ -293,6 +303,7 @@ function stepView(k, box, role, ctx) {
         choices: options ? options.map((c) => ({ index: c.index, label: channelLabel(box, c.label) + (c.note ? ` · ${c.note}` : ""), blocked: (0, machine_1.choiceBlocked)(flow_1.FLOW, k, box, c.index), next: (0, task_view_1.nextText)(flow_1.FLOW, box, c.index, ctx) })) : null,
         fork: options ? 0 : s.main.length,
         task: (0, task_view_1.taskOf)(flow_1.FLOW, s, ctx, !!options),
+        due: (0, deadlines_1.dueOf)(k, box, ctx.today),
     };
 }
 /** At A06 the SA's branch labels are just "(ก)", "(ข)"…; show the channel's full name instead. */

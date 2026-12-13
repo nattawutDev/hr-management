@@ -288,3 +288,37 @@ The lead found the chart hard to read. Four changes, all in `apps/web/src/featur
 - **A table view** (`org-table.tsx`) beside the chart: the same tree as indented rows with every figure, a search by unit name, and "ว่างมากก่อน".
 - **"เฉพาะหน่วยงานที่มีตำแหน่งว่าง"**: dims the full units on the chart, hides them in the table.
 - **Top-down is an indented list drawn as a chart** (`org-layout.ts`): the office spreads its units over columns of four (`STACK_ROWS`); under every other unit the sub-units stand in one column on a spine, and an open sub-unit carries its own column. Opening a unit pushes down what is below it and nothing moves sideways, so the chart stays about as wide as the frame. "พอดีจอ" shows the whole chart when that can be read, and otherwise its full width from the top at no less than 50% (`READABLE`), the rest a scroll away. Left to right keeps the plain tree.
+
+### Home as a portal (11 Dec 2026)
+
+The lead: "หน้าหลักปรับ UXUI ให้ smart เป็น portal ที่ดูเหมาะสม และฉลาด". The page is `app/(app)/page.tsx`; its parts are in
+`apps/web/src/features/home/`. Top to bottom:
+
+1. **Who and when, and a search** (`Welcome`): the greeting for the hour and the date in full (Bangkok time), the role and
+   its scope, and a search box that opens the same dialog as ⌘K (one search in the system). Its hint names only what the
+   role can find.
+2. **The one thing to do next** (`Focus`, the navy hero): the role's next task and "ทำต่อ". Beside it, in this order of
+   preference: the next three tasks; whom the rest of the work waits on (roles that may see other queues); what the
+   role's screen is for.
+3. **Shortcuts** (`shortcuts.ts`): at most four things the role comes to start. A shortcut that starts work is listed
+   only for the roles the API lets start it; every one is dropped when the role may not open its page.
+4. **"สิ่งที่ควรรู้วันนี้"** (`insights.ts`, `Briefing`) beside the latest activity: up to five sentences worked out from
+   the data the role's own pages show, the most pressing first, each with one button to the page behind it: vacant posts
+   ready but not started · requests to change a post under way · the idle post with the most people who fit it (tagged
+   "ข้อมูลสาธิต": the matching's rules run on demo data) · who retires soon · vacant posts that cannot be recruited yet.
+   Rules, not a model, and the card says so at its foot. The first sentence carries the page's one filled button.
+5. **"ระบบงานของคุณ"** (`Modules`): one card per menu of the role, read from the same list as the top bar (`navFor`), with
+   the figure that says how that part stands, a bar with its legend where the figure has parts, and a link to every page.
+
+The office's staff and its head get all five. The committee, outside agencies and the applicant get the first three:
+they see only their own part of the work. The four stat cards and the "เส้นทางของงาน" tiles of the earlier home are gone;
+their figures are in parts 4 and 5.
+
+How it loads: the page waits for nothing but the role, so parts 1 and 3 are on the screen at once; parts 2, 4 and 5 each
+stream in behind a skeleton of their own shape (`<Suspense>`), and share their reads through React's `cache`
+(`features/home/data.ts`). When the API cannot be reached the page still stands and says so: the hero does not claim
+"ไม่มีงานรอคุณ" (`tasksWithHealth` in `shared/lib/tasks.ts`), and the briefing shows a notice in place of "nothing to watch".
+
+Checked on 11 Dec 2026 on the local dev server and on a production build served beside it: seven roles, every link on
+the page opens for its role, the search box opens the dialog, no overflow at 390 and 1100 px, the page with the API
+unreachable. Not checked: Safari and Firefox, a screen reader, the live server on :3200 (not rebuilt).

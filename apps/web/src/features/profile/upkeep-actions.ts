@@ -35,10 +35,10 @@ export async function createUpkeep(kind: UpkeepKind, form: FormData): Promise<Ac
   redirect(`/upkeep/${made.no}`)
 }
 
-/** Complete the waiting step of an item. */
+/** Complete the waiting step of an item. The button pressed says which way out of the step is taken ("choice"). */
 export async function upkeepAct(no: string, step: string, form: FormData): Promise<ActionResult> {
   try {
-    await api(`/profile/upkeep/${no}/act`, { method: "POST", body: { step, choice: 0, fields: fieldsOf(form) } })
+    await api(`/profile/upkeep/${no}/act`, { method: "POST", body: { step, choice: Number(form.get("choice") ?? 0), fields: fieldsOf(form) } })
   } catch (e) {
     return refusal(e)
   }

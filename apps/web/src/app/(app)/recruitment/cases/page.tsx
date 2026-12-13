@@ -104,7 +104,11 @@ export default async function CasesPage({ searchParams }: { searchParams: Promis
                   <td className="px-3 py-3">
                     <Link href={`/recruitment/${c.no}`} className="row-target text-primary font-semibold">{c.no}</Link>
                   </td>
-                  <td className="px-3 py-3 font-medium">{c.position.fullTitle}</td>
+                  <td className="px-3 py-3 font-medium">
+                    {c.position.fullTitle}
+                    {/* a case may run the competitive exam, once its executive chooses that channel */}
+                    {c.channel === "exam" ? <span className="text-primary block text-xs font-semibold">ช่องทางสอบแข่งขัน</span> : null}
+                  </td>
                   <td className="px-3 py-3">{c.position.unitName}</td>
                   <td className="max-w-[340px] px-3 py-3">
                     {c.nextTask ?? "—"}

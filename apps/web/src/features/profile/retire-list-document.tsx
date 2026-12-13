@@ -83,6 +83,10 @@ export function RetireListDocument({ k, posts }: { k: UpkeepDetailDto; posts: Ma
             <p>
               - อ.ก.พ. กรม ประชุมครั้งที่ {thaiDigits(r.meeting)} วันที่ {docText(docDate(r.resolvedAt))} ผู้ยืนยันบัญชีคือ {r.signedBy.name} วันที่ {docText(docDateTime(r.signedBy.at))}
             </p>
+          ) : r.refused && r.meeting && r.resolvedAt ? (
+            <p>
+              - อ.ก.พ. กรม ประชุมครั้งที่ {thaiDigits(r.meeting)} วันที่ {docText(docDate(r.resolvedAt))} ไม่เห็นชอบบัญชีฉบับนี้ จึงไม่มีการลงลายมือชื่ออิเล็กทรอนิกส์รับรองบัญชี
+            </p>
           ) : (
             <p>- ยังไม่มีมติ อ.ก.พ. กรม และยังไม่ได้ลงลายมือชื่ออิเล็กทรอนิกส์รับรองบัญชี</p>
           )}

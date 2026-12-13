@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 import { FLOW } from "./flow"
-import { type CaseState, autoStep, choiceBlocked, complete, hasNext, newCase, settle } from "./machine"
+import { type CaseState, autoStep, channelOf, choiceBlocked, complete, current, examPassed, hasNext, newCase, partsOf, settle } from "./machine"
 
 const D = "2026-12-03"
 const LISTS = [
@@ -21,10 +21,16 @@ function finish(k: CaseState): void {
 }
 
 describe("SA flow, channel (ก)", () => {
-  it("holds the 61 boxes A01–A24 and B01–B37, and only A06 leads outside the POC", () => {
-    expect(FLOW.steps).toHaveLength(61)
+  it("holds 76 boxes: channel (ก) A01–A24 and B01–B37, and the competitive exam A25–A34 and B38–B42; only A06 leads outside", () => {
+    expect(FLOW.steps).toHaveLength(76)
     const outside = FLOW.steps.flatMap((s) => [...s.main, ...s.side].filter((l) => !FLOW.byId.has(l.to)).map((l) => `${s.id}->${l.to}`))
-    expect(outside).toEqual(["A06->A25", "A06->A35", "A06->A37"])
+    expect(outside).toEqual(["A06->A35", "A06->A37"])
+    // the boxes of the earlier flow carry the SA's mark as a flag, not in their text
+    expect(FLOW.steps.filter((s) => s.legacy).map((s) => s.id)).toEqual(["A25", "A26", "A27", "A28", "A29", "A30", "A31", "A32", "A33", "A34"])
+    expect(FLOW.steps.every((s) => !s.text.includes("Flow เดิม") || s.id.startsWith("B") || s.id === "A34")).toBe(true)
+    // A34 ends Phase A and says in its text where the flow goes on; its route column is empty
+    expect(FLOW.byId.get("A34")!.next).toBe("—")
+    expect(FLOW.byId.get("A34")!.main.map((l) => l.to)).toEqual(["B38"])
   })
 
   it("passes A01 by itself and waits at A02", () => {
@@ -112,5 +118,107 @@ describe("SA flow, channel (ก)", () => {
     complete(FLOW, k, "B30", 1, D)
     const effects = complete(FLOW, k, "B32", 1, D)
     expect(effects).toEqual([expect.objectContaining({ type: "status", status: "left" })])
+  })
+})
+
+describe("SA flow, channel (ข): the competitive exam, by the boxes the SA marks Flow เดิม", () => {
+  /** A case whose executive chose the competitive exam at A06. */
+  function exam(): CaseState {
+    const k = fresh()
+    runTo(k, "A06")
+    expect(channelOf(k)).toBe("list")
+    complete(FLOW, k, "A06", 1, D)
+    return k
+  }
+
+  it("enters at A25 when the executive chooses (ข), and is a case of that channel from then on", () => {
+    const k = exam()
+    expect(k.tokens).toEqual(["A25"])
+    expect(channelOf(k)).toBe("exam")
+    expect(k.log.at(-1)).toMatchObject({ box: "A06", choice: "(ข)" })
+  })
+
+  it("takes applications, marks parts ข and ค, and lists those who reach 60% of both, best first", () => {
+    const k = exam()
+    complete(FLOW, k, "A25", null, D)
+    expect(k.tokens).toEqual(["A27"])
+    complete(FLOW, k, "A27", null, D)
+    expect(k.cands).toHaveLength(12)
+    expect(k.cands.every((c) => c.status === "สมัครแล้ว" && c.score === null && partsOf(c) === null)).toBe(true)
+    // a candidate's row keeps only what the table has columns for
+    expect(Object.keys(k.cands[0]!).sort()).toEqual(["name", "no", "rank", "score", "status"])
+    // the system's side box A26 is noted beside the application, never waited for
+    expect(k.log.at(-1)).toMatchObject({ box: "A27", side: ["A26"] })
+    complete(FLOW, k, "A28", null, D)
+    expect(k.cands.every((c) => partsOf(c)!.b <= 200 && partsOf(c)!.c <= 100 && c.score === partsOf(c)!.b + partsOf(c)!.c)).toBe(true)
+    expect(k.cands.filter(examPassed)).toHaveLength(9)
+    // A29 is answered once for the case: someone passed, so "ไม่ผ่าน" cannot be taken
+    expect(choiceBlocked(FLOW, k, "A29", 0)).toBeNull()
+    expect(choiceBlocked(FLOW, k, "A29", 1)).toBe("มีผู้ผ่านเกณฑ์")
+    expect(() => complete(FLOW, k, "A29", 1, D)).toThrow()
+    complete(FLOW, k, "A29", 0, D)
+    expect(k.cands.filter((c) => c.status === "ไม่ผ่านเกณฑ์")).toHaveLength(3)
+    complete(FLOW, k, "A30", null, D)
+    const listed = k.cands.filter((c) => c.rank !== null).sort((a, b) => a.rank! - b.rank!)
+    expect(listed).toHaveLength(9)
+    expect(listed.every((c, i) => i === 0 || listed[i - 1]!.score! >= c.score!)).toBe(true)
+    expect(current(k)).toMatchObject({ rank: 1, score: 264 })
+    expect(k.cands.filter((c) => c.status === "ไม่ผ่านเกณฑ์").every((c) => c.rank === null)).toBe(true)
+  })
+
+  it("reports the result to the OCSC while the call to report goes on, then appoints and forks into three branches", () => {
+    const k = exam()
+    runTo(k, "A32")
+    complete(FLOW, k, "A32", null, D)
+    // two things at once: the OCSC receives the report (A33), and Phase B begins (A34 → B38 → B39, passed by themselves)
+    expect([...k.tokens].sort()).toEqual(["A33", "B39"])
+    expect(k.log.map((e) => e.box).slice(-3)).toEqual(["A32", "A34", "B38"])
+    complete(FLOW, k, "A33", null, D)
+    complete(FLOW, k, "B39", null, D)
+    expect(current(k)!.status).toBe("เรียกรายงานตัว")
+    complete(FLOW, k, "B40", 0, D)
+    complete(FLOW, k, "B42", null, D)
+    expect(current(k)!.status).toBe("รายงานตัวแล้ว")
+    expect(k.tokens).toEqual(["B21"])
+    const top = current(k)!.name
+    expect(complete(FLOW, k, "B21", null, D)).toEqual([{ type: "appoint", name: top, at: D }])
+    expect([...k.tokens].sort()).toEqual(["B22", "B24", "B29"])
+    finish(k)
+    expect(k.status).toBe("closed")
+    // every box of the channel on this route is in the history; the ends for those not listed or not reporting are not
+    const passed = new Set(k.log.map((e) => e.box))
+    for (const box of ["A25", "A27", "A28", "A29", "A30", "A32", "A33", "A34", "B38", "B39", "B40", "B42", "B21"]) expect(passed.has(box)).toBe(true)
+    expect(passed.has("A31") || passed.has("B41") || passed.has("A07")).toBe(false)
+  })
+
+  it("drops the names of a list that was tried first, when the executive then turns to the exam", () => {
+    const k = fresh()
+    runTo(k, "B10")
+    expect(k.cands.length).toBeGreaterThan(0)
+    // every ranked name loses their right, the list is used up, and the case is back at the choice of a channel
+    for (let i = 0; i < 40 && !k.tokens.includes("A05"); i += 1) {
+      const box = k.tokens[0]!
+      if (box === "B10") complete(FLOW, k, box, 1, D)
+      else if (box === "B11") complete(FLOW, k, box, hasNext(k) ? 0 : 1, D)
+      else autoStep(FLOW, k, D)
+    }
+    expect(k.tokens).toEqual(["A05"])
+    complete(FLOW, k, "A05", null, D)
+    complete(FLOW, k, "A06", 1, D)
+    expect(k.tokens).toEqual(["A25"])
+    expect(k.cands).toEqual([])
+    expect(channelOf(k)).toBe("exam")
+  })
+
+  it("ends at B41 when the one called does not report: they are no longer in line for the appointment", () => {
+    const k = exam()
+    runTo(k, "A32")
+    complete(FLOW, k, "A32", null, D)
+    complete(FLOW, k, "A33", null, D)
+    complete(FLOW, k, "B39", null, D)
+    expect(complete(FLOW, k, "B40", 1, D)).toEqual([])
+    expect(k.status).toBe("closed")
+    expect(k.outcome).toBe("B41")
+    expect(k.cands.find((c) => c.rank === 1)!.status).toBe("ไม่มารายงานตัว")
   })
 })

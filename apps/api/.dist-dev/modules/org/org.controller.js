@@ -44,8 +44,19 @@ let OrgController = class OrgController {
     changeTasks(role) {
         return this.org.changeTasks(role);
     }
+    /** The half-yearly report of the definitions of posts to the OCSC (M2B box 13). `round` is "<พ.ศ.>-04" or "<พ.ศ.>-10". */
+    halfYear(_role, round) {
+        return this.org.halfYear(round);
+    }
     change(role, no) {
         return this.org.change(changeNo(no), role);
+    }
+    /** The report forms of an approved request: แบบ บอ. 1 and แบบ บอ. 2 of ว 2/2558. */
+    bo1(_role, no) {
+        return this.org.changeBo1(changeNo(no));
+    }
+    bo2(_role, no) {
+        return this.org.changeBo2(changeNo(no));
     }
     createChange(role, body) {
         return this.org.createChange(contracts_1.OrgChangeInput.parse(body), role);
@@ -101,6 +112,14 @@ __decorate([
     __metadata("design:returntype", Promise)
 ], OrgController.prototype, "changeTasks", null);
 __decorate([
+    (0, common_1.Get)("changes/report"),
+    __param(0, (0, role_1.Role)()),
+    __param(1, (0, common_1.Query)("round")),
+    __metadata("design:type", Function),
+    __metadata("design:paramtypes", [String, String]),
+    __metadata("design:returntype", Promise)
+], OrgController.prototype, "halfYear", null);
+__decorate([
     (0, common_1.Get)("changes/:no"),
     __param(0, (0, role_1.Role)()),
     __param(1, (0, common_1.Param)("no")),
@@ -108,6 +127,22 @@ __decorate([
     __metadata("design:paramtypes", [String, String]),
     __metadata("design:returntype", Promise)
 ], OrgController.prototype, "change", null);
+__decorate([
+    (0, common_1.Get)("changes/:no/bo1"),
+    __param(0, (0, role_1.Role)()),
+    __param(1, (0, common_1.Param)("no")),
+    __metadata("design:type", Function),
+    __metadata("design:paramtypes", [String, String]),
+    __metadata("design:returntype", Promise)
+], OrgController.prototype, "bo1", null);
+__decorate([
+    (0, common_1.Get)("changes/:no/bo2"),
+    __param(0, (0, role_1.Role)()),
+    __param(1, (0, common_1.Param)("no")),
+    __metadata("design:type", Function),
+    __metadata("design:paramtypes", [String, String]),
+    __metadata("design:returntype", Promise)
+], OrgController.prototype, "bo2", null);
 __decorate([
     (0, common_1.Post)("changes"),
     __param(0, (0, role_1.Role)()),

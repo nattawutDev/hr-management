@@ -4,6 +4,7 @@ import Link from "next/link"
 import { AccountFacts } from "@/features/profile/account-facts"
 import { PersonalForm } from "@/features/profile/personal-form"
 import { PersonalItems } from "@/features/profile/personal-items"
+import { ProfileSetupTask } from "@/features/profile/profile-setup-task"
 import { RecordTask } from "@/features/profile/record-task"
 import { VerifyCard } from "@/features/profile/verify-card"
 import { StageStepper } from "@/features/recruitment/stage-stepper"
@@ -28,6 +29,8 @@ export default async function RecordPage({ params }: { params: Promise<{ id: str
   const pos = positions.find((x) => x.occupant?.id === id) ?? null
   const filled = Object.values(r.items).filter(Boolean).length
   const p = r.person
+  // the profile's steps come after the record's own, so they stand first in a history that reads newest first
+  const history = [...(r.profile?.log ?? []), ...r.log]
   return (
     <>
       <PageHeader
@@ -40,6 +43,8 @@ export default async function RecordPage({ params }: { params: Promise<{ id: str
             <span>{pos ? `${pos.fullTitle} · ${pos.unitName}` : "ยังไม่ได้ครองตำแหน่ง"}</span>
             <span>วันบรรจุ {thDate(r.appointedAt)}</span>
             {r.done ? <Pill tone="ok">ทะเบียนประวัติสมบูรณ์</Pill> : <Pill tone="warn">รอ {r.task?.laneName}</Pill>}
+            {r.profile ? r.profile.active ? <Pill tone="ok">โปรไฟล์เปิดใช้งานแล้ว</Pill> : <Pill tone="warn">โปรไฟล์รอ {r.profile.task?.laneName}</Pill> : null}
+            {r.linked ? <Pill tone="info" data-tip="บุคคลนี้เคยมีโปรไฟล์ในระบบและออกจากราชการไปแล้ว ทะเบียนประวัติใหม่จึงผูกกับโปรไฟล์เดิม ประวัติเดิมยังอยู่ครบ">ผูกกับโปรไฟล์เดิม</Pill> : null}
           </>
         }
       />
@@ -80,10 +85,12 @@ export default async function RecordPage({ params }: { params: Promise<{ id: str
               {r.returned}
             </Banner>
           ) : null}
-          {r.task ? (
+          {r.task || r.profile?.task ? (
             <h2 className="text-ink-2 -mb-1 text-[13px] font-semibold">สิ่งที่ต้องทำตอนนี้</h2>
           ) : null}
           <RecordTask r={r} />
+          {/* once part 1 is complete the profile is made ready: the owner confirms, the registrar opens it */}
+          {r.profile ? <ProfileSetupTask id={p.id} profile={r.profile} /> : null}
 
           <Card>
             <CardHeader
@@ -129,17 +136,17 @@ export default async function RecordPage({ params }: { params: Promise<{ id: str
           {r.verify ? <VerifyCard verify={r.verify} url={`${origin}/verify/${r.verify.code}`} documentHref={`/records/${p.id}/document`} /> : null}
 
           <Card className="xl:flex xl:max-h-[calc(100dvh-420px)] xl:min-h-64 xl:flex-col">
-            <CardHeader title="ประวัติการดำเนินการ" subtitle={`${r.log.length} ขั้น · ใหม่สุดอยู่บน`} />
+            <CardHeader title="ประวัติการดำเนินการ" subtitle={`${history.length} ขั้น · ใหม่สุดอยู่บน`} />
             <ol className="relative -mr-3 flex flex-col overflow-y-auto overscroll-contain pr-3 [scrollbar-width:thin]">
-              {r.log.map((e, i) => (
+              {history.map((e, i) => (
                 <li key={`${e.step}-${i}`} className="relative flex gap-3 pb-4 last:pb-0">
-                  {i < r.log.length - 1 ? <span className="bg-line absolute top-3 bottom-0 left-[5px] w-px" aria-hidden /> : null}
+                  {i < history.length - 1 ? <span className="bg-line absolute top-3 bottom-0 left-[5px] w-px" aria-hidden /> : null}
                   <span className="bg-accent relative mt-1.5 size-[11px] shrink-0 rounded-full" aria-hidden />
                   <span className="min-w-0 text-[13px]">
                     <span className="text-muted block text-xs">
                       {thDate(e.at)} · {e.byName}
                     </span>
-                    <span className="mt-0.5 block leading-[1.55] font-medium" data-tip={`ขั้น ${e.step} ของขั้นตอนจัดทำทะเบียนประวัติ\n${e.text}`}>
+                    <span className="mt-0.5 block leading-[1.55] font-medium" data-tip={`ขั้น ${e.step} ของ${e.step.startsWith("P") ? "ขั้นตอนเตรียมโปรไฟล์" : "ขั้นตอนจัดทำทะเบียนประวัติ"}\n${e.text}`}>
                       {e.title}
                     </span>
                     {e.note ? <span className="text-ink-2 mt-0.5 block text-xs">{e.note}</span> : null}

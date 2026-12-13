@@ -71,6 +71,22 @@ export async function saveAndSendPersonal(id: string, input: PersonalInput): Pro
   return null
 }
 
+/**
+ * The profile's own steps once the record is complete (the SA's M1A-PF): the owner says its data is right, and the
+ * registrar opens it. An owner who says it is not right is taken to the form that asks for a change (M1B box 03).
+ */
+export async function profileAct(id: string, step: string, form: FormData): Promise<ActionResult> {
+  let next: "edit" | null
+  try {
+    next = (await api<{ next: "edit" | null }>(`/profile/records/${id}/profile-act`, { method: "POST", body: { step, choice: Number(form.get("choice") ?? 0) } })).next
+  } catch (e) {
+    return refusal(e)
+  }
+  revalidatePath("/", "layout")
+  if (next === "edit") redirect(`/upkeep/new/edit?person=${id}`)
+  return null
+}
+
 /** An electronic signature on a record (boxes 08 and 10): asked for from a dialog that says what is being certified. */
 export async function recordSign(id: string, step: string): Promise<void> {
   await api(`/profile/records/${id}/act`, { method: "POST", body: { step, choice: 0, note: "", fields: {} } })

@@ -146,6 +146,11 @@ export default async function NewUserPage({ searchParams }: { searchParams: Prom
                       <p className="text-[13.5px]">หนึ่งบัญชีสำหรับ {r.person.name} สถานะ {r.account!.statusLabel}</p>
                     </div>
                   </div>
+                  {r.linked ? (
+                    <p className="bg-info-bg text-primary mt-3 rounded-control px-4 py-3 text-[13.5px] font-medium">
+                      พบโปรไฟล์เดิมของเลขประจำตัวประชาชนนี้ ซึ่งออกจากราชการไปแล้ว ระบบจึงผูกทะเบียนประวัติใหม่กับโปรไฟล์เดิม ประวัติการรับราชการเดิมยังอยู่ครบ และใช้บัญชีผู้ใช้งานเดิม
+                    </p>
+                  ) : null}
                   <div className="mt-4 grid gap-4 md:grid-cols-2">
                     <AccountFacts account={r.account!} />
                     <div className="border-line rounded-control border text-[13px]">

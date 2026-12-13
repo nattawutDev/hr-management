@@ -1,5 +1,5 @@
 import { Body, Controller, Get, HttpCode, Param, Post, Put } from "@nestjs/common"
-import { type AccountListDto, AccountPolicyInput, NewRecordInput, type PersonDetailDto, type PersonDto, PersonalInput, RecordActInput, type RecordDto, type RecordSummaryDto, type RecordVerifyDto, type RoleKey, type TaskDto } from "@mofhr/contracts"
+import { type AccountListDto, AccountPolicyInput, NewRecordInput, type PersonDetailDto, type PersonDto, PersonalInput, ProfileActInput, RecordActInput, type RecordDto, type RecordSummaryDto, type RecordVerifyDto, type RoleKey, type TaskDto } from "@mofhr/contracts"
 import { Role } from "../../shared/http/role"
 import { ProfileService } from "./profile.service"
 
@@ -49,6 +49,12 @@ export class ProfileController {
   @HttpCode(204)
   async recordAct(@Role() role: RoleKey, @Param("id") id: string, @Body() body: unknown): Promise<void> {
     await this.profile.recordAct(id, RecordActInput.parse(body ?? {}), role)
+  }
+
+  /** The profile's own steps once the record is complete (the SA's M1A-PF boxes P09 and P10). */
+  @Post("records/:id/profile-act")
+  profileAct(@Role() role: RoleKey, @Param("id") id: string, @Body() body: unknown): Promise<{ next: "edit" | null }> {
+    return this.profile.profileAct(id, ProfileActInput.parse(body ?? {}), role)
   }
 
   /** What a record's QR code leads to. Open to every role: the point of the code is that anyone holding it can check. */

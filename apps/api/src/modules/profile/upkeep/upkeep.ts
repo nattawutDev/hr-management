@@ -16,8 +16,9 @@
 // SEIS lane (the list goes out through that system); the one who sends it is the registrar (คู่มือ 4.1.4), so the
 // task is theirs. Box 06 lies there too: the role that stands for the OCSC presses it. [mock]
 //
-// Not in the drawing, and so not built: what happens when the registrar does not agree with a request at box 05
-// (the drawing has one way out of it), and a committee that does not agree with the list at box 11.
+// Two ways out that the drawing does not show, given by the SA on 11 Dec 2569 (their answer in the report): at box 05
+// a request whose papers are not complete is sent back to the owner and, once put right, passes box 04 again; at box
+// 11 a list the committee does not agree with ends the round there.
 import { MOVEMENT_ITEMS, RECORD_CATEGORIES, type AddressDto, type PersonalDto, type RoleKey, type StageDto, type UpkeepKind, type UpkeepStep } from "@mofhr/contracts"
 import raw from "./m1b-flow.json"
 
@@ -46,6 +47,8 @@ export interface MovementData {
   effectiveAt: string | null
   detail: string | null
   evidence: string | null
+  /** For a correction or cancellation (20): the heading of the order it corrects. */
+  category?: number | null
 }
 export interface EditData {
   item: string
@@ -57,6 +60,8 @@ export interface EditData {
   after: string
   approvalNo: string | null
   approvalDate: string | null
+  /** What the registrar asked to be put right, while the request is back with the owner. */
+  returned?: string | null
 }
 export interface RetireData {
   fiscalBe: number
@@ -65,6 +70,8 @@ export interface RetireData {
   resolvedAt: string | null
   sentNo: string | null
   sentAt: string | null
+  /** Why the committee did not agree, when it did not. */
+  refused?: string | null
 }
 export interface UpkeepData {
   /** The day the waiting step began: time limits count from it. */
@@ -78,7 +85,7 @@ export interface UpkeepState {
   no: string
   kind: UpkeepKind
   personId: string | null
-  status: "open" | "done"
+  status: "open" | "done" | "rejected"
   step: UpkeepStep | null
   createdAt: string
   data: UpkeepData
@@ -92,11 +99,14 @@ export const M1B = {
 }
 
 /** Who stands in each lane of M1B in this prototype: the role that can press the button of a box. */
-export const STEP_ROLE: Record<UpkeepStep, RoleKey> = { "02": "hr", "05": "hr", "06": "ocsc", "10": "hr", "11": "head", "12": "hr" }
+export const STEP_ROLE: Record<UpkeepStep, RoleKey> = { "02": "hr", "03": "cand", "05": "hr", "06": "ocsc", "10": "hr", "11": "head", "12": "hr" }
 /** Who starts each kind of work (boxes 01, 03 and 09). */
 export const MAY_START: Record<UpkeepKind, RoleKey> = { movement: "hr", edit: "cand", retire: "hr" }
 const LANE: Partial<Record<RoleKey, string>> = { hr: "ผู้จัดทำทะเบียนประวัติ (สบค.)", cand: "เจ้าของประวัติ", head: "ผู้ควบคุมทะเบียนประวัติ / อ.ก.พ. กรม", ocsc: "สำนักงาน ก.พ." }
 export const laneLabel = (by: RoleKey | "sys"): string => (by === "sys" ? "ระบบ" : (LANE[by] ?? by))
+
+/** The headings an order corrected or cancelled by a later one (movement 20) may sit under. */
+const HEADINGS_FOR_20 = [10, 11, 12, 13, 22]
 
 export interface FieldDef {
   key: string
@@ -113,6 +123,8 @@ interface TaskDef {
   days: number | null
   fields: FieldDef[]
   button: string
+  /** A second way out of the box, with what it asks for: a note saying why. */
+  other?: { label: string; tone: "outline" | "danger"; noteKey: string }
   /** Set when the button is a signature: what it certifies. */
   sign?: string
   /** Set when the step stands for another system or agency. */
@@ -127,15 +139,25 @@ export const UPKEEP_TASKS: Record<UpkeepStep, TaskDef> = {
       { key: "effectiveAt", label: "วันที่มีผล", kind: "date", required: true },
       { key: "detail", label: "ข้อความที่ลงในทะเบียนประวัติ", kind: "area", required: true, hint: "เขียนตามคำสั่ง เช่น ย้ายไปดำรงตำแหน่งนักวิชาการเงินและบัญชีชำนาญการ กลุ่มงานบัญชี" },
       { key: "evidence", label: "ไฟล์คำสั่งหรือประกาศ", kind: "file", required: true },
+      // shown for a correction or cancellation only (movement 20): where the order it corrects was written
+      { key: "category", label: "คำสั่งเดิมอยู่ในหมวด", kind: "select", required: false, options: HEADINGS_FOR_20.map((n) => `${n} ${RECORD_CATEGORIES[n - 1]}`), hint: "คำสั่งแก้ไขหรือยกเลิก ลงในหมวดเดียวกับคำสั่งเดิม" },
     ],
     button: "บันทึกความเคลื่อนไหว",
   },
+  "03": {
+    title: "แก้ไขคำขอตามที่ผู้จัดทำทะเบียนประวัติแจ้ง แล้วส่งใหม่",
+    todo: ["อ่านสิ่งที่ผู้จัดทำทะเบียนประวัติขอให้แก้ไข", "แก้ข้อมูลที่ขอ หรือแนบเอกสารหลักฐานให้ครบ", "กดส่งคำขออีกครั้ง ผู้จัดทำทะเบียนประวัติจะตรวจใหม่ภายใน 5 วันทำการ"],
+    days: null,
+    fields: [],
+    button: "ส่งคำขอที่แก้ไขแล้ว",
+  },
   "05": {
     title: "ตรวจหลักฐาน แล้วยืนยันการแก้ไขข้อมูล ภายใน 5 วันทำการ",
-    todo: ["เทียบข้อมูลที่ขอแก้ไขกับเอกสารหลักฐานที่เจ้าของประวัติแนบมา", "เมื่อถูกต้องครบถ้วน กดยืนยัน ระบบแก้ไขข้อมูลในทะเบียนประวัติ และแจ้งเจ้าของประวัติให้ตรวจสอบ"],
+    todo: ["เทียบข้อมูลที่ขอแก้ไขกับเอกสารหลักฐานที่เจ้าของประวัติแนบมา", "เมื่อถูกต้องครบถ้วน กดยืนยัน ระบบแก้ไขข้อมูลในทะเบียนประวัติ และแจ้งเจ้าของประวัติให้ตรวจสอบ", "ถ้าหลักฐานไม่ครบ ระบุสิ่งที่ต้องแก้ไข แล้วส่งกลับให้เจ้าของประวัติ"],
     days: 5,
-    fields: [],
+    fields: [{ key: "note", label: "สิ่งที่ต้องแก้ไข (กรอกเมื่อส่งกลับ)", kind: "area", required: false, hint: "เช่น สำเนาทะเบียนบ้านไม่ชัด ขอแนบใหม่" }],
     button: "ยืนยันการแก้ไข",
+    other: { label: "ส่งกลับให้แก้ไข", tone: "outline", noteKey: "note" },
   },
   "06": {
     title: "แก้ไขวัน เดือน ปีเกิดในระบบทะเบียนประวัติ ตามที่ส่วนราชการแจ้ง",
@@ -161,13 +183,15 @@ export const UPKEEP_TASKS: Record<UpkeepStep, TaskDef> = {
   },
   "11": {
     title: "บันทึกมติ อ.ก.พ. กรม แล้วลงลายมือชื่ออิเล็กทรอนิกส์รับรองบัญชี",
-    todo: ["พิจารณาบัญชีรายชื่อที่ผู้จัดทำทะเบียนประวัติเสนอ", "บันทึกครั้งที่และวันที่ประชุม อ.ก.พ. กรม ที่เห็นชอบ", "ลงลายมือชื่ออิเล็กทรอนิกส์ รับรองความถูกต้องของบัญชี"],
+    todo: ["พิจารณาบัญชีรายชื่อที่ผู้จัดทำทะเบียนประวัติเสนอ", "บันทึกครั้งที่และวันที่ประชุม อ.ก.พ. กรม ที่พิจารณา", "เห็นชอบ: ลงลายมือชื่ออิเล็กทรอนิกส์ รับรองความถูกต้องของบัญชี", "ไม่เห็นชอบ: ระบุเหตุผล รอบนี้สิ้นสุด ผู้จัดทำทะเบียนประวัติเริ่มรอบใหม่ได้เมื่อแก้ไขแล้ว"],
     days: null,
     fields: [
       { key: "meeting", label: "การประชุม อ.ก.พ. กรม ครั้งที่", kind: "text", required: true, hint: "เช่น 5/2570" },
       { key: "resolvedAt", label: "วันที่ประชุม", kind: "date", required: true },
+      { key: "note", label: "เหตุผล (กรอกเมื่อไม่เห็นชอบ)", kind: "area", required: false },
     ],
     button: "ลงลายมือชื่อรับรองบัญชี",
+    other: { label: "ไม่เห็นชอบ", tone: "danger", noteKey: "note" },
     sign: "คุณกำลังรับรองความถูกต้องของบัญชีรายชื่อนี้ ในฐานะผู้ควบคุมทะเบียนประวัติ ตามมติ อ.ก.พ. กรม เมื่อลงลายมือชื่อแล้ว บัญชีแก้ไขไม่ได้ และพร้อมส่งให้เจ้ากระทรวงและกระทรวงการคลัง",
   },
   "12": {
@@ -201,6 +225,11 @@ const HISTORY: Record<string, string> = {
 }
 /** A line of an item's history as it reads on screen: the headline, and the note that goes with it. */
 export function logLine(e: Pick<UpkeepLog, "step" | "note">): { title: string; note: string | null } {
+  const back = /^ส่งกลับให้แก้ไข: (.*)$/s.exec(e.note ?? "")
+  if (e.step === "05" && back) return { title: "ผู้จัดทำทะเบียนประวัติส่งคำขอกลับให้เจ้าของประวัติแก้ไข", note: back[1]! }
+  if (e.step === "03" && e.note === "ส่งใหม่") return { title: "เจ้าของประวัติแก้ไขคำขอแล้วส่งใหม่", note: null }
+  const refused = /^ไม่เห็นชอบ: (.*)$/s.exec(e.note ?? "")
+  if (e.step === "11" && refused) return { title: "อ.ก.พ. กรม ไม่เห็นชอบบัญชี รอบนี้สิ้นสุด", note: refused[1]! }
   if (e.step === "04") return { title: e.note === "ใช่" ? "คำขอนี้เป็นการแก้ไขวัน เดือน ปีเกิด ส่วนราชการแก้ไขเองไม่ได้" : "คำขอนี้ไม่ใช่การแก้ไขวัน เดือน ปีเกิด ผู้จัดทำทะเบียนประวัติยืนยันได้", note: null }
   return { title: HISTORY[e.step] ?? M1B.text(e.step), note: e.note }
 }
@@ -217,15 +246,25 @@ export class UpkeepError extends Error {
 
 // ── the twenty movements, and where each is written in part 2 of the record ─────────────────────────
 /**
- * The heading of part 2 (1–29) a movement of each kind is written under. The handbook lists the movements and the
- * form lists the headings; which goes where is this system's own reading, to be checked with the SA.
+ * The heading of part 2 (1–29) a movement of each kind is written under, after where the OCSC's SEIS handbook has
+ * each kind of order recorded ("คู่มือการจัดทำทะเบียนประวัติข้าราชการ (ก.พ. 7) ด้วยโปรแกรม SEIS", 7 Jan 2565, ข้อ 4 and
+ * the tabs of menu F05; the SA pointed at it on 11 Dec 2569). The handbook says so in its own words for: an
+ * appointment, a move, a promotion, a transfer and leaving the service (the history of posts held → heading 10);
+ * acting in a post and an order to carry out duties (→ 11); a salary step and a salary granted (the money tab → 12);
+ * leave to study, train or follow a spouse (→ 22). The rest are placed beside the kind they resemble: 2, 6, 7, 8, 10,
+ * 13 and 18 with the orders about a post (10), 11 with acting and assignments (11, which the form's heading names),
+ * 16 with money other than salary (13). An order that corrects or cancels another (20) goes where that order went:
+ * the registrar says which heading (`HEADINGS_FOR_20`).
  */
-const MOVEMENT_CATEGORY = [10, 10, 10, 10, 10, 10, 10, 10, 11, 11, 11, 11, 10, 12, 12, 13, 22, 28, 28, 10]
+const MOVEMENT_CATEGORY = [10, 10, 10, 10, 10, 10, 10, 10, 11, 10, 11, 11, 10, 12, 12, 13, 22, 10, 10, 10]
 /** A short name of each kind for the career ledger's tag. */
 const MOVEMENT_SHORT = ["บรรจุ", "พ้นทดลองงาน", "ย้าย", "เลื่อน", "โอน", "บรรจุกลับ", "แต่งตั้ง", "ยกเว้นคุณสมบัติ", "รักษาราชการแทน", "ประจำส่วนราชการ", "ช่วยราชการ", "ให้ปฏิบัติหน้าที่", "รับราชการต่อ", "เลื่อนเงินเดือน", "เงินเดือน", "เงินอื่น", "การลา", "พักราชการ", "พ้นจากราชการ", "แก้ไขคำสั่ง"]
 export const movementLabel = (item: number): string => MOVEMENT_ITEMS[item - 1] ?? `รายการที่ ${item}`
 export const movementShort = (item: number): string => MOVEMENT_SHORT[item - 1] ?? "ความเคลื่อนไหว"
 export const movementCategory = (item: number): number => MOVEMENT_CATEGORY[item - 1] ?? 10
+/** The heading a recorded movement sits under: its kind's, or the one the registrar chose for a correction (20). */
+export const headingOf = (m: Pick<MovementData, "item" | "category">): number => m.category ?? movementCategory(m.item)
+export const headingChoices = (): string[] => HEADINGS_FOR_20.map((n) => `${n} ${RECORD_CATEGORIES[n - 1]}`)
 export const categoryName = (no: number): string => RECORD_CATEGORIES[no - 1] ?? ""
 
 // ── what an owner may ask to change ─────────────────────────────────────────────────────────────────
@@ -388,6 +427,15 @@ export function newMovement(no: string, personId: string, given: Record<string, 
 export function newEdit(no: string, personId: string, itemKey: string, given: Record<string, string>, personal: PersonalDto, at: string): UpkeepState {
   const item = editItem(itemKey)
   if (!item) throw new UpkeepError("option_invalid", 422, "เลือกรายการที่ขอแก้ไขจากรายการ")
+  const edit = asked(item, given, personal, at)
+  return {
+    no, kind: "edit", personId, status: "open", step: item.dob ? "06" : "05", createdAt: at,
+    data: { since: at, edit, log: [{ step: "03", by: "cand", at, note: `ขอแก้ไข: ${item.label}` }, { step: "04", by: "sys", at, note: item.dob ? "ใช่" : "ไม่ใช่" }] },
+  }
+}
+
+/** What an owner asks for, checked: the values of the item, why, and the paper that proves it. */
+function asked(item: EditItem, given: Record<string, string>, personal: PersonalDto, at: string): EditData {
   const values = recorded(item.fields, given)
   const reason = (given.reason ?? "").trim()
   const evidence = (given.evidence ?? "").trim()
@@ -401,14 +449,7 @@ export function newEdit(no: string, personId: string, itemKey: string, given: Re
   const was = item.read(personal)
   if (!item.adds && item.fields.every((f) => (was[f.key] ?? "") === (values[f.key] ?? ""))) throw new UpkeepError("nothing_changed", 422, "ข้อมูลที่ขอแก้ไขเหมือนกับข้อมูลปัจจุบัน")
   const count = item.key === "education" ? personal.education.length : personal.licences.length
-  return {
-    no, kind: "edit", personId, status: "open", step: item.dob ? "06" : "05", createdAt: at,
-    data: {
-      since: at,
-      edit: { item: item.key, values, reason, evidence, before: item.adds ? `มีอยู่ ${count} รายการ` : item.show(was), after: item.show(values), approvalNo: null, approvalDate: null },
-      log: [{ step: "03", by: "cand", at, note: `ขอแก้ไข: ${item.label}` }, { step: "04", by: "sys", at, note: item.dob ? "ใช่" : "ไม่ใช่" }],
-    },
-  }
+  return { item: item.key, values, reason, evidence, before: item.adds ? `มีอยู่ ${count} รายการ` : item.show(was), after: item.show(values), approvalNo: null, approvalDate: null, returned: null }
 }
 
 /** Box 09: the yearly round begins, with the people who complete 60 in the fiscal year the list is for. */
@@ -423,11 +464,17 @@ export function newRetire(no: string, fiscalBe: number, rows: RetireRow[], at: s
 /** What a completed box asks the service to do to the record. */
 export type UpkeepEffect = "movement" | "apply"
 
-/** Complete the waiting box. */
-export function act(k: UpkeepState, step: string, fields: Record<string, string>, at: string): UpkeepEffect[] {
+/**
+ * Complete the waiting box. `choice` 1 is the box's other way out, where it has one (05: send back, 11: not agreed).
+ * `personal` is the owner's data as it stands, needed when a request is put right and sent again (box 03).
+ */
+export function act(k: UpkeepState, step: string, choice: number, fields: Record<string, string>, at: string, personal: PersonalDto | null = null): UpkeepEffect[] {
   if (k.status !== "open" || !k.step || k.step !== step) throw new UpkeepError("step_not_waiting", 409, "ขั้นตอนนี้ไม่ได้รออยู่ หรือมีผู้ดำเนินการไปแล้ว โหลดหน้าใหม่แล้วลองอีกครั้ง")
   const def = UPKEEP_TASKS[k.step]
-  const v = recorded(def.fields, fields)
+  if (choice !== 0 && !(choice === 1 && def.other)) throw new UpkeepError("choice_required", 400, "ไม่มีตัวเลือกนี้ในขั้นตอนนี้")
+  const other = choice === 1
+  const v = k.step === "03" ? {} : recorded(def.fields, fields)
+  if (other && !v[def.other!.noteKey]) throw new UpkeepError("note_required", 422, k.step === "05" ? "ระบุสิ่งที่ต้องแก้ไข เพื่อแจ้งเจ้าของประวัติ" : "ระบุเหตุผลที่ไม่เห็นชอบ")
   const d = k.data
   const by = STEP_ROLE[k.step]
   const done = (box: string, who: RoleKey | "sys", note: string | null = null): void => void d.log.push({ step: box, by: who, at, note })
@@ -446,16 +493,34 @@ export function act(k: UpkeepState, step: string, fields: Record<string, string>
       m.effectiveAt = v.effectiveAt!
       m.detail = v.detail!
       m.evidence = v.evidence!
+      m.category = m.item === 20 && v.category ? Number.parseInt(v.category, 10) : null
       done("02", by, `${movementLabel(m.item)} มีผล ${m.effectiveAt}`)
-      done("07", "sys", `หมวด ${movementCategory(m.item)} ${categoryName(movementCategory(m.item))}`)
+      done("07", "sys", `หมวด ${headingOf(m)} ${categoryName(headingOf(m))}`)
       done("08", "sys")
       finish()
       return ["movement"]
+    }
+    case "03": {
+      // the owner puts the request right and sends it again: it passes box 04 once more
+      const was = d.edit!
+      const item = editItem(was.item)!
+      if (!personal) throw new UpkeepError("no_personal", 409, "ไม่พบข้อมูลส่วนบุคคลของเจ้าของประวัติ")
+      d.edit = asked(item, fields, personal, at)
+      done("03", by, "ส่งใหม่")
+      done("04", "sys", item.dob ? "ใช่" : "ไม่ใช่")
+      go(item.dob ? "06" : "05")
+      return []
     }
     case "05":
     case "06": {
       const e = d.edit!
       const item = editItem(e.item)!
+      if (k.step === "05" && other) {
+        e.returned = v.note!
+        done("05", by, `ส่งกลับให้แก้ไข: ${e.returned}`)
+        go("03")
+        return []
+      }
       if (k.step === "06") {
         if (v.approvalDate! > at) throw new UpkeepError("date_invalid", 422, "วันที่ของหนังสืออนุมัติต้องไม่เกินวันนี้")
         e.approvalNo = v.approvalNo!
@@ -479,6 +544,14 @@ export function act(k: UpkeepState, step: string, fields: Record<string, string>
       if (v.resolvedAt! > at) throw new UpkeepError("date_invalid", 422, "วันที่ประชุมต้องไม่เกินวันนี้")
       r.meeting = v.meeting!
       r.resolvedAt = v.resolvedAt!
+      if (other) {
+        // the SA, 11 Dec 2569: a list the committee does not agree with ends the flow at once
+        r.refused = v.note!
+        done("11", by, `ไม่เห็นชอบ: ${r.refused}`)
+        k.status = "rejected"
+        k.step = null
+        return []
+      }
       done("11", by, `อ.ก.พ. กรม ครั้งที่ ${r.meeting} เห็นชอบ`)
       go("12")
       return []
@@ -512,7 +585,7 @@ const STAGES: Record<UpkeepKind, { name: string; note: string; steps: string[] }
     { name: "ลงทะเบียนประวัติ ส่วนที่ 2", note: "ระบบบันทึกให้", steps: [] },
   ],
   edit: [
-    { name: "ยื่นคำขอ", note: "เจ้าของประวัติ", steps: [] },
+    { name: "ยื่นคำขอ", note: "เจ้าของประวัติ", steps: ["03"] },
     { name: "ตรวจและยืนยัน", note: "ภายใน 5 วันทำการ · วันเกิดไปที่ ก.พ.", steps: ["05", "06"] },
     { name: "ลงทะเบียนประวัติ ส่วนที่ 2", note: "ระบบบันทึกให้", steps: [] },
   ],
@@ -524,6 +597,7 @@ const STAGES: Record<UpkeepKind, { name: string; note: string; steps: string[] }
 }
 export function stagesOf(k: UpkeepState): StageDto[] {
   const stages = STAGES[k.kind]
-  const now = k.step ? stages.findIndex((s) => s.steps.includes(k.step!)) : stages.length
+  // a round the committee did not agree with stopped at its second stage
+  const now = k.status === "rejected" ? 1 : k.step ? stages.findIndex((s) => s.steps.includes(k.step!)) : stages.length
   return stages.map((s, i) => ({ name: s.name, note: s.note, state: i < now ? "done" : i === now ? "now" : "todo" }))
 }

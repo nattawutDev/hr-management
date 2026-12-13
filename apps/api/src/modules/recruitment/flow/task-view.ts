@@ -13,6 +13,10 @@ export interface TaskContext {
   candidate: string
   rank: string
   count: string
+  /** The competitive exam: how many reached 60% of both parts. */
+  passed?: string
+  /** What the person being appointed is called in the order: chosen from a list, or passed the competitive exam. */
+  chosen?: string
   /** profile_person.id of the appointee, once there is one. */
   person: string
   today: string
@@ -46,6 +50,8 @@ export function fill(tpl: string, c: TaskContext, iso = false): string {
     if (key === "case") return c.caseNo
     if (key === "cause") return c.cause ?? "ลาออก"
     if (key === "memofile") return c.memofile ?? `หนังสือแจ้งตำแหน่งว่าง-${c.no}.pdf`
+    if (key === "chosen") return c.chosen ?? "ผู้ได้รับการคัดเลือก"
+    if (key === "passed") return c.passed ?? "–"
     const v = (c as unknown as Record<string, string>)[key]
     return v === undefined ? whole : v
   })

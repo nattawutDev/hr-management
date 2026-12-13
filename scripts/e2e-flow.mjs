@@ -15,6 +15,14 @@
 // change a post (M2B), and the chart itself (the office's real structure, four kinds of staff, the three states of
 // a vacant post, the chart as it stood on an earlier day).
 //
+// Scenario 12 covers channel (ข) by the boxes the SA marks "Flow เดิม" (A25–A34, B38–B42), which the SA asked to be
+// followed until สป.กค. sends the new flow (11 Dec 2569). Scenario 13 covers the SA's other answers of that day: a
+// request sent back and a list not agreed to (M1B), and a returning person's record joined to the profile they had.
+//
+// Scenario 8 also covers the OCSC's ว 2/2558, read from the PDFs the SA sent (built 13 Dec 2026): the average pay of a post
+// from the table of เอกสารแนบ 6, the posts given up that must cover a rise, the definitions exempt from it, the report
+// forms แบบ บอ. 1 and บอ. 2, and the half-yearly report to the OCSC.
+//
 // It changes demo data, then asks the API to reset it.   Usage (from poc/, API running):  node scripts/e2e-flow.mjs
 import { readFileSync } from "node:fs"
 import { dirname, resolve } from "node:path"
@@ -38,8 +46,13 @@ function check(ok, what) {
 
 // ── the SA's routes, read independently of the API ─────────────────────────────────────────────────
 function links(box) {
-  const next = byId.get(box).next
-  if (!next || next === "—") return []
+  const s = byId.get(box)
+  const next = s.next
+  if (!next || next === "—") {
+    // an end box whose route column is empty but whose own text says where the flow goes on (A34: "→ M3B B38")
+    const on = s.kind === "end" ? /→ M3B (B\d{2})/.exec(s.text)?.[1] : undefined
+    return on ? [on] : []
+  }
   return next
     .split(" · ")
     .map((part) => ({ ids: part.match(/\b[AB]\d{2}\b/g), dashed: part.includes("เส้นประ") }))
@@ -211,6 +224,9 @@ await scenario("5. เรียกครบทุกลำดับแล้ว�
   check(seen.filter((b) => b === "B10").length === 8, `every ranked candidate was called once (got ${seen.filter((b) => b === "B10").length})`)
   check(run.detail.tokens.join() === "A05" && run.detail.log.some((e) => e.box === "B35"), "D24 ข้อ 2, 4: list used up → B35 → back to A05 to choose a channel again")
   check(run.detail.candidates.filter((c) => c.status === "หมดสิทธิ").length === 8, "all 8 ranked candidates lost their right")
+  // the executive now turns to the competitive exam: the case goes on in that channel, without the list's names
+  const turned = await walk(no, { choose: once({ A06: 1 }), until: (d) => d.tokens.includes("A27") })
+  check(boxes(turned).join() === "A05,A06,A25" && turned.detail.channel === "exam" && turned.detail.candidates.length === 0 && turned.detail.status === "open", "after a list is used up the executive may choose the competitive exam: the same case goes on at A25, and the list's names are no longer its candidates")
 })
 
 // Channels (ข) and (ค) are not in the SA's flow: their steps follow the SANHA guide's screens. Nothing here is
@@ -334,8 +350,24 @@ await scenario("7. ทะเบียนประวัติ (M1A): สร้�
   const done = await person(id)
   check(done.ledger.some((e) => e.type === "ทะเบียนประวัติ") && done.completeness === 100 && done.bornAt && done.retireAt.endsWith("-09-30"), "the career ledger notes it, and the retirement day (30 September) is worked out from the date of birth")
   check(done.recordVerify?.code === r.verify.code && (await person("p17")).recordVerify === null, "the profile of the owner carries the same code; a record made before the system has none")
+  // once part 1 is complete the profile is made ready (the SA's M1A-PF): boxes already true are passed, then the owner
+  // confirms its data (P09) and the registrar opens it (P10)
+  const pfFlow = JSON.parse(readFileSync(resolve(root, "apps/api/src/modules/profile/record/m1a-pf-flow.json"), "utf8"))
+  const pf = async (role = "hr") => (await call(role, "GET", `/profile/records/${id}`)).json.profile
+  const pfSteps = (x) => x.log.map((e) => e.step).reverse().join()
+  const pfAct = (role, step, choice = 0) => call(role, "POST", `/profile/records/${id}/profile-act`, { step, choice })
+  let setup = await pf("cand")
+  check(pfFlow.steps.length === 12 && setup.step === "P09" && !setup.active && !setup.linked && setup.task.canAct && setup.task.lane === "cand" && pfSteps(setup) === "P01,P02,P03,P04,P06,P07,P08" && setup.log.every((e) => e.title !== e.text), "a complete record starts the profile's own steps: seven boxes of M1A-PF are passed, and the owner is asked to confirm the data (P09)")
+  check((await call("cand", "GET", "/profile/records/tasks")).json.some((t) => t.caseNo === id && t.mine && t.step.id === "M1A-PF-P09") && (await call("hr", "GET", "/profile/records")).json.find((x) => x.person.id === id).profileStep === "P09" && done.profile.step === "P09" && !done.profile.active, "the owner finds that task in the work list, and the record's row and the profile say the profile is not open yet")
+  check((await pfAct("hr", "P09")).status === 403 && (await pfAct("cand", "P10")).status === 409 && (await pfAct("cand", "P09", 5)).status === 400, "P09 is the owner's, and the only box that waits")
+  const notRight = await pfAct("cand", "P09", 1)
+  setup = await pf("cand")
+  check(notRight.json.next === "edit" && setup.step === "P09" && pfSteps(setup).endsWith("P08,P09,P12") && (await call("cand", "GET", `/profile/upkeep/form/edit?person=${id}`)).json.person?.id === id, "an owner who says the data is not right is sent to ask for a change (P12 → M1B box 03), and may confirm afterwards")
+  check((await pfAct("cand", "P09", 0)).json.next === null && (await pf()).step === "P10" && (await pfAct("cand", "P10")).status === 403 && (await pfAct("hr", "P10")).status < 300, "the owner confirms, and only the registrar opens the profile (P10)")
+  setup = await pf()
+  check(setup.active && setup.step === null && setup.task === null && pfSteps(setup).endsWith("P09,P10,P11") && (await person(id)).profile.active && pfFlow.steps.every((x) => x.id === "P05" || setup.log.some((e) => e.step === x.id)), "the profile is open for use, and every box of M1A-PF but the one for a returning person (P05) was passed")
   const tasks = (await call("cand", "GET", "/profile/records/tasks")).json
-  check(!tasks.some((t) => t.caseNo === id), "a finished record leaves the task list")
+  check(!tasks.some((t) => t.caseNo === id) && (await pfAct("hr", "P10")).status === 409, "a record whose profile is open leaves the task list")
   await call("hr", "PUT", "/profile/accounts/policy", { creators: ["hr"] })
   // the seeded staff: every record made before the system carries the nine items
   const people = (await call("hr", "GET", "/profile/people")).json
@@ -347,34 +379,45 @@ await scenario("7. ทะเบียนประวัติ (M1A): สร้�
   check(ret === "2028-09-30", `born 2 October 2510: leaves 30 September 2571, a year later than birth + 60 (got ${ret})`)
 })
 
-await scenario("8. ขอเปลี่ยนตำแหน่ง (M2B): คำขอ → ส่วนบริหารอัตรากำลัง → อ.ก.พ. → แจ้งมติ ปรับผัง → หน่วยงานกลาง", async () => {
+await scenario("8. ขอเปลี่ยนตำแหน่ง (M2B): คำขอ → ค่าตอบแทนเฉลี่ยและตำแหน่งที่ยุบเลิก (ว 2/2558) → อ.ก.พ. → แจ้งมติ ปรับผัง → แบบ บอ. 1, บอ. 2 และรายงานต่อ ก.พ.", async () => {
   const day = new Date().toISOString().slice(0, 10)
   const change = async (no) => (await call("hr", "GET", `/org/changes/${no}`)).json
   const act = (role, no, step, choice = 0, fields = {}) => call(role, "POST", `/org/changes/${no}/act`, { step, choice, fields })
-  const body = { kind: "improve", positionNo: "709", toLevel: "ชำนาญการ", reason: "ปริมาณงานตรวจสอบระบบสารสนเทศเพิ่มขึ้น ต้องใช้ผู้มีประสบการณ์" }
+  // a legal officer's post at the entry level, asked to rise two levels: out of its range, so it costs more
+  const body = { kind: "improve", positionNo: "502", toLevel: "ชำนาญการพิเศษ", reason: "งานร่างกฎหมายลำดับรองมีความยุ่งยากเพิ่มขึ้น ต้องใช้ผู้มีประสบการณ์สูง" }
   check((await call("hr", "POST", "/org/changes", body)).status === 403, "the request is made by the unit that owns the post (กอง / สำนัก)")
   check((await call("div", "POST", "/org/changes", { ...body, positionNo: "104" })).status === 409, "a post being recruited cannot be changed")
   check((await call("div", "POST", "/org/changes", { ...body, toLevel: "ปฏิบัติการ" })).status === 422, "a request that changes nothing is refused")
   const made = await call("div", "POST", "/org/changes", body)
   const no = made.json?.no
   check((made.status === 201 || made.status === 200) && /^C\d{3}$/.test(no), `the unit files the request (got ${made.status})`)
-  let post = await position("709")
+  let post = await position("502")
   check(post.changeNo === no && post.vacancy === "blocked", "the post shows as not open to recruitment while its change is under way")
-  check((await call("div", "POST", "/recruitment/cases", { positionNo: "709" })).status === 409, "and no recruitment can start on it")
+  check((await call("div", "POST", "/recruitment/cases", { positionNo: "502" })).status === 409, "and no recruitment can start on it")
   check((await act("div", no, "03", 0, { score: "x" })).status === 403, "box 03 belongs to ส่วนบริหารอัตรากำลัง")
   check((await act("hr", no, "03")).status === 422, "the job evaluation must be recorded")
-  check((await act("hr", no, "03", 0, { score: "อยู่ในเกณฑ์ระดับชำนาญการ" })).status === 204, "box 03 done")
-  check((await act("hr", no, "04", 0)).status === 204 && (await change(no)).task.step === "05", "cost goes up → a vacant post must be given up (box 05)")
-  const offsets = (await change(no)).task.offsets.map((o) => o.no)
-  check(offsets.includes("136") && !offsets.includes("709") && !offsets.includes("104"), "only vacant posts with money that nothing is under way on are offered")
+  check((await act("hr", no, "03", 0, { score: "อยู่ในเกณฑ์ระดับชำนาญการพิเศษ" })).status === 204, "box 03 done")
+  // box 04: the cost is worked out from the OCSC's table of average pay (ว 2/2558 เอกสารแนบ 6), not chosen
+  let k = await change(no)
+  check(k.cost.fromPay === 33960 && k.cost.toPay === 49790 && k.cost.increase === 15830 && k.cost.needsOffset && !k.cost.recorded && k.cost.source.includes("นร 1008/ว 2"), `the average pay is read from the table: a post in the range ปฏิบัติการ/ชำนาญการ counts 33,960, ชำนาญการพิเศษ 49,790, so the rise is 15,830 a month (got ${k.cost.increase})`)
+  check(k.task.step === "04" && k.task.choices[0].blocked === null && !!k.task.choices[1].blocked && k.papers === false, "box 04 shows one way out that fits: it costs more")
+  const wrong = await act("hr", no, "04", 1)
+  check(wrong.status === 422 && wrong.json.code === "cost_more" && (await change(no)).task.step === "04", "the other way out is refused: the cost does go up")
+  check((await act("hr", no, "04", 0)).status === 204 && (await change(no)).task.step === "05", "cost goes up → vacant posts must be given up (box 05)")
+  k = await change(no)
+  const offsets = k.task.offsets.map((o) => o.no)
+  check(k.task.need === 15830 && offsets.includes("136") && !offsets.includes("502") && !offsets.includes("104") && k.task.offsets.every((o) => o.pay >= 28400), "only vacant posts with money that nothing is under way on are offered, each with its average pay, against the rise to cover")
   check((await act("hr", no, "05", 0, { offset: "104" })).status === 422, "a post under recruitment is not accepted")
   check((await act("hr", no, "05", 0, { offset: "136" })).status === 204 && (await position("136")).vacancy === "blocked", "the post given up is held too")
+  k = await change(no)
+  check(k.cost.recorded && k.offsetNos.join() === "136" && k.cost.offsets[0].pay === 33960 && k.cost.offsetSum === 33960 && k.cost.remainder === 18130 && k.log.find((e) => e.step === "05").note.includes("ครอบคลุม"), "the request keeps the post given up, what it is worth, and what is left over (18,130)")
+  check((await call("hr", "GET", `/org/changes/${no}/bo1`)).status === 409, "the report forms are not made before the committee approves")
   check((await act("hr", no, "06", 0, { meeting: "6/2569", resolvedAt: day })).status === 403, "box 06 is the committee's")
   check((await act("head", no, "06", 0, { meeting: "6/2569", resolvedAt: day })).status === 204 && (await act("head", no, "07", 0)).status === 204, "the committee meets and approves")
   check((await act("hr", no, "09", 0, { order: "812/2569", effectiveAt: "2020-01-01" })).status === 422, "the change cannot take effect before the day of the resolution")
   check((await act("hr", no, "09", 0, { order: "812/2569", effectiveAt: day })).status === 204, "สบค. tells the unit and sets the day it takes effect")
-  post = await position("709")
-  check(post.level === "ชำนาญการ" && post.changeNo === null && post.vacancy === "ready", "box 12: the post is changed at once and is open again")
+  post = await position("502")
+  check(post.level === "ชำนาญการพิเศษ" && post.changeNo === null && post.vacancy === "ready", "box 12: the post is changed at once and is open again")
   check((await position("136")).vacancy === "blocked" && (await position("136")).blockNote.includes("ยุบเลิก"), "the post given up stays closed")
   check((await position("136")).blockKind === "abolished" && (await position("136")).abolishedBy === no, "and says why: given up by this request, not for want of money")
   check((await call("hr", "POST", "/org/positions/136/fund")).status === 409 && (await position("136")).vacancy === "blocked", "recording a budget does not open a post that was given up")
@@ -384,15 +427,51 @@ await scenario("8. ขอเปลี่ยนตำแหน่ง (M2B): ค�
   check(chart.basis?.no === no && chart.orders[0].source === "request" && chart.orders[0].order.includes("812/2569"), "the chart now stands on this order")
   const yesterday = new Date(Date.now() - 86_400_000).toISOString().slice(0, 10)
   const before = (await call("hr", "GET", `/org/chart?at=${yesterday}`)).json
-  check(before.units.flatMap((u) => u.positions).find((x) => x.no === "709").level === "ปฏิบัติการ" && before.basis?.no === "H05", "drawn for yesterday, the post is as it was and the chart stands on the order before")
+  check(before.units.flatMap((u) => u.positions).find((x) => x.no === "502").level === "ปฏิบัติการ" && before.basis?.no === "H05", "drawn for yesterday, the post is as it was and the chart stands on the order before")
+  // the report forms of ว 2/2558, filled from the request (เอกสารแนบ 8)
+  const bo1 = (await call("ocsc", "GET", `/org/changes/${no}/bo1`)).json
+  check((await change(no)).papers && bo1.meeting === "6/2569" && bo1.part1.length === 2 && bo1.part1[0].no === "502" && bo1.part1[0].level === "ปฏิบัติการหรือชำนาญการ" && bo1.part1[0].pay === 33960 && bo1.part1[1].no === "136" && bo1.part1Sum === 67920, "แบบ บอ. 1 ส่วนที่ 1: the post as it was, written as its range, and the post given up; their average pay is the frame (67,920)")
+  check(bo1.part2[0].level === "ชำนาญการพิเศษ" && bo1.part2[0].pay === 49790 && bo1.part2[0].note === "ปรับปรุงใหม่" && bo1.part2[1].pay === null && bo1.part2[1].note === "ยุบเลิก" && bo1.part2Sum === 49790 && bo1.remainder === 18130 && bo1.part2Sum <= bo1.part1Sum, "ส่วนที่ 2 and 3: the post as it becomes, the post given up without a figure, and 18,130 left for the next time")
+  const bo2 = (await call("hr", "GET", `/org/changes/${no}/bo2`)).json
+  const row = (level) => bo2.rows.find((r) => r.level === level)
+  check(bo2.totals.before - bo2.totals.after === 1 && row("ชำนาญการพิเศษ").after === row("ชำนาญการพิเศษ").before + 1 && row("ปฏิบัติการหรือชำนาญการ").after === row("ปฏิบัติการหรือชำนาญการ").before - 2 && bo2.totals.before + bo2.unfunded === 231 && bo2.totals.occupied <= bo2.totals.after, `แบบ บอ. 2: one post with money fewer after the change (${bo2.totals.before} → ${bo2.totals.after}); posts with no budget are left out`)
+  check(bo2.staff.emp === 72 && bo2.staff.perm === 11 && bo2.staff.temp === 182, "and the chart's counts of the other three kinds of staff")
+  const report = (await call("hr", "GET", "/org/changes/report")).json
+  const mine = report.rows.find((r) => r.no === no)
+  check(report.round.current && /^\d{4}-(04|10)$/.test(report.round.key) && report.round.from <= day && day <= report.round.to && mine?.offsets.join() === "136" && mine.fromPay === 33960 && mine.toPay === 49790 && report.totals.givenUp >= 1 && report.staffing.totals.before - report.staffing.totals.after >= 1, `the half-yearly report to the OCSC (ข้อ 12.3) lists the definition in the round today falls in (${report.round.label})`)
+  const old = report.rounds.find((r) => r.key !== report.round.key && r.count > 0)
+  const past = (await call("hr", "GET", `/org/changes/report?round=${old.key}`)).json
+  check(report.rounds.length >= 4 && past.round.key === old.key && !past.round.current && past.rows.length === old.count && past.rows.every((r) => r.source === "chart" && r.fromPay === null) && past.staffing === null && (await call("hr", "GET", "/org/changes/report?round=nonsense")).json.round.key === report.round.key, "earlier rounds hold the changes noted on the office's chart; a round that makes no sense falls back to today's")
   check((await act("hr", no, "11")).status === 403 && (await act("ocsc", no, "11")).status === 204 && (await change(no)).status === "done", "the central agencies take their copy and the request ends")
-  // a refused request gives the post back
+  // a refused request gives the post back; a move between units costs nothing, and box 04 says so
   const second = (await call("div", "POST", "/org/changes", { kind: "move", positionNo: "225", toUnitId: "sbk2c", reason: "งานงบประมาณเพิ่มขึ้นในปีงบประมาณ 2570 ต้องเสริมอัตรา" })).json.no
   await act("hr", second, "03", 0, { score: "ไม่เปลี่ยนประเภทและระดับ" })
+  const notMore = await act("hr", second, "04", 0)
+  check(notMore.status === 422 && notMore.json.code === "cost_not_more" && (await change(second)).cost.increase === 0, "a move keeps type and level: the cost does not go up, and the system refuses to ask for a post")
   await act("hr", second, "04", 1)
   await act("head", second, "06", 0, { meeting: "6/2569", resolvedAt: day })
-  check((await act("head", second, "07", 2)).status === 204 && (await change(second)).task.step === "10", "the committee refuses → the unit is told (box 10)")
+  check((await act("head", second, "07", 2)).status === 204 && (await change(second)).task.step === "10" && (await call("hr", "GET", `/org/changes/${second}/bo1`)).status === 409, "the committee refuses → the unit is told (box 10), and no report form is made")
   check((await act("div", second, "10")).status === 204 && (await change(second)).status === "rejected" && (await position("225")).vacancy === "ready", "the request ends and the post is free again")
+  // an internal auditor's post in its range needs no post given up though it costs more (การยุบเลิกตำแหน่ง ข้อ 3.3.4)
+  const third = (await call("div", "POST", "/org/changes", { kind: "improve", positionNo: "709", toLevel: "ชำนาญการพิเศษ", reason: "ปริมาณงานตรวจสอบระบบสารสนเทศเพิ่มขึ้น ต้องใช้ผู้มีประสบการณ์" })).json.no
+  await act("hr", third, "03", 0, { score: "อยู่ในเกณฑ์ระดับชำนาญการพิเศษ" })
+  k = await change(third)
+  check(k.cost.increase === 15830 && !k.cost.needsOffset && k.cost.exempt.includes("3.3.4") && !!k.task.choices[0].blocked && k.task.choices[1].blocked === null && k.task.choices[1].label.includes("ยกเว้น"), "the rise is the same 15,830, but the criteria exempt it: the only way out says so")
+  check((await act("hr", third, "04", 0)).status === 422 && (await act("hr", third, "04", 1)).status === 204 && (await change(third)).task.step === "06" && (await change(third)).offsetNos.length === 0, "box 05 is skipped")
+  await act("head", third, "06", 0, { meeting: "6/2569", resolvedAt: day })
+  await act("head", third, "07", 0)
+  const free = (await call("hr", "GET", `/org/changes/${third}/bo1`)).json
+  check(free.exempt.includes("3.3.4") && free.part1.length === 1 && free.part2Sum > free.part1Sum && free.remainder === 0, "its แบบ บอ. 1 says why the result may be worth more than what was brought in")
+  // a rise that one vacant post does not cover: อาวุโส → ทักษะพิเศษ is 54,440 a month
+  const senior = (await call("hr", "GET", "/org/positions")).json.find((x) => x.level === "อาวุโส" && !x.changeNo && !x.caseNo)
+  const fourth = (await call("div", "POST", "/org/changes", { kind: "improve", positionNo: senior.no, toLevel: "ทักษะพิเศษ", reason: "ต้องใช้ทักษะและความชำนาญงานเฉพาะตัวสูงมาก" })).json.no
+  await act("hr", fourth, "03", 0, { score: "อยู่ในเกณฑ์ระดับทักษะพิเศษ" })
+  await act("hr", fourth, "04", 0)
+  k = await change(fourth)
+  const [one, two] = [...k.task.offsets].sort((x, y) => x.pay - y.pay)
+  const short = await act("hr", fourth, "05", 0, { offset: one.no })
+  check(k.task.need === 54440 && one.pay < 54440 && short.status === 422 && short.json.code === "offset_short" && (await position(one.no)).vacancy === "ready", `one vacant post (${one.pay}) does not cover 54,440: the system says how much is missing and holds nothing`)
+  check((await act("hr", fourth, "05", 0, { offset: `${one.no},${two.no}` })).status === 204 && (await change(fourth)).offsetNos.join() === `${one.no},${two.no}` && (await change(fourth)).cost.offsetSum === one.pay + two.pay && (await position(one.no)).vacancy === "blocked" && (await position(two.no)).vacancy === "blocked", "two posts together cover it, and both are held")
   const seeded = (await call("head", "GET", "/org/changes/tasks")).json
   check(seeded.some((t) => t.caseNo === "C001" && t.mine && t.href === "/org/changes/C001"), "the seeded request waits for the committee, and its task names the screen it is done on")
 })
@@ -571,6 +650,108 @@ await scenario("11. ปรับปรุงทะเบียนประวั
   const seen = new Set()
   for (const x of all) for (const st of steps(await item(x.no)).split(",")) seen.add(st)
   check(all.length === 5 && all.every((x) => x.status === "done" && x.taskTitle === null) && m1b.steps.every((x) => seen.has(x.id)) && (await tasks("hr")).length === 0, `the five items are finished, and between them every box of M1B was passed (${[...seen].sort().join(" ")})`)
+})
+
+await call("hr", "POST", "/demo/reset")
+
+await scenario("12. ช่องทาง (ข) สอบแข่งขัน ตามกล่อง Flow เดิม: A25–A34 และ B38–B42 จนสั่งบรรจุ · ไม่มารายงานตัว (B41)", async () => {
+  const legacy = flow.steps.filter((s) => s.legacy).map((s) => s.id)
+  check(flow.steps.length === 76 && legacy.join() === "A25,A26,A27,A28,A29,A30,A31,A32,A33,A34" && ["B38", "B39", "B40", "B41", "B42"].every((b) => byId.has(b)) && links("A34").join() === "B38" && flow.steps.every((s) => !s.text.includes("<span")), "the flow file holds the fifteen boxes of the competitive exam; A34 says in its text that the flow goes on at B38")
+  const no = await open("212")
+  // the executive chooses (ข); the committee announces, people apply, parts ข and ค are marked
+  const exam = await walk(no, { choose: once({ A06: 1 }), until: (d) => d.tokens.includes("A29") })
+  let d = exam.detail
+  check(boxes(exam).slice(-4).join() === "A06,A25,A27,A28" && d.channel === "exam" && d.stages.length === 6 && d.stages[2].name.includes("สอบแข่งขัน") && d.stages[2].state === "now", "(ข) at A06 leads to A25, A27, A28; the case is one of the competitive exam and its progress bar says so")
+  check(d.candidates.length === 12 && d.candidates.every((c) => c.b <= 200 && c.c <= 100 && c.score === c.b + c.c && c.status === "สอบแล้ว" && c.rank === null), "twelve applicants each have a mark for part ข (of 200) and part ค (of 100)")
+  const passers = d.candidates.filter((c) => c.b >= 120 && c.c >= 60)
+  const a29 = d.active[0]
+  check(a29.id === "A29" && a29.lane === "board" && a29.choices.length === 2 && a29.choices[0].blocked === null && a29.choices[1].blocked !== null && passers.length === 9, `box A29, 60% of both parts: ${passers.length} of 12 reach it, so "ไม่ผ่าน" cannot be taken`)
+  check((await call("board", "POST", `/recruitment/cases/${no}/steps/A29/complete`, { choice: 1 })).status === 409, "the API refuses to end the case as failed while someone has passed")
+  check(a29.task.title !== a29.text && a29.task.todo.length >= 2 && (await call("hr", "GET", "/recruitment/tasks")).json.some((t) => t.caseNo === no && t.step.id === "A29" && !t.mine) && (await call("board", "GET", "/recruitment/tasks")).json.some((t) => t.caseNo === no && t.mine), "the step is a task in the committee's work list, said in the system's words")
+  // listed by the sum of the two parts, reported to the OCSC, and the first on the list is called
+  const listed = await walk(no, { until: (d2) => d2.tokens.includes("B21") })
+  d = listed.detail
+  check(boxes(listed).join() === "A29,A30,A32,A33,B39,B40,B42", `the route to the appointment is A29, A30, A32, A33, B39, B40, B42 (got ${boxes(listed).join()})`)
+  const all = logged(listed)
+  check(all.indexOf("A32") < all.indexOf("A34") && all.indexOf("A34") < all.indexOf("B38") && all.indexOf("B38") < all.indexOf("B39") && !all.includes("A31") && !all.includes("B41") && !all.includes("A07"), "Phase A ends at A34 and Phase B begins at B38, both passed by themselves; no box of the list channel is touched")
+  const ranked = d.candidates.filter((c) => c.rank !== null).sort((x, y) => x.rank - y.rank)
+  check(ranked.length === 9 && ranked.every((c, i) => i === 0 || ranked[i - 1].score >= c.score) && ranked.every((c) => c.b >= 120 && c.c >= 60) && d.candidates.filter((c) => c.rank === null).every((c) => c.status === "ไม่ผ่านเกณฑ์"), "nine names are on the list in order of their marks; the three below 60% are not listed")
+  const top = ranked[0]
+  const b21 = d.active[0]
+  check(d.currentRank === 1 && top.status === "รายงานตัวแล้ว" && b21.id === "B21" && b21.task.title.includes(top.name) && b21.task.docs[0].subject.includes("ผู้สอบแข่งขันได้") && b21.task.docs[0].body.join(" ").includes(top.name), "the first on the list reported, and the appointment order names them as one who passed the competitive exam")
+  const rest = await walk(no)
+  const post = await position("212")
+  const p = await person(rest.detail.appointee.id)
+  check(rest.detail.status === "closed" && post.occupant?.name === top.name && post.caseNo === null && p.viaCaseNo === no && p.ledger.some((e) => e.type === "บรรจุ"), `the case runs on through the three branches and closes: post 212 is held by ${top.name}`)
+  const summary = (await call("hr", "GET", "/recruitment/cases")).json.find((c) => c.no === no)
+  check(summary.channel === "exam" && (await call("hr", "GET", "/recruitment/cases")).json.filter((c) => c.no !== no).every((c) => c.channel === "list"), "the list of cases says which channel each one runs through")
+
+  // the one called does not report: B40 ไม่มา → B41, where the drawing ends
+  const no2 = await open("502")
+  const lost = await walk(no2, { choose: once({ A06: 1, B40: 1 }) })
+  const post2 = await position("502")
+  check(lost.detail.status === "closed" && lost.detail.outcome?.box === "B41" && lost.detail.candidates.find((c) => c.rank === 1).status === "ไม่มารายงานตัว" && !lost.detail.appointee && !post2.occupant && post2.caseNo === null, "B40 ไม่มา → B41: the case ends there as drawn, nobody is appointed, and post 502 is free of the case")
+})
+
+await scenario("13. คำตอบของ 11 ธ.ค. 2569: คำขอถูกส่งกลับให้แก้ไข (M1B 05) · บัญชีเกษียณไม่ได้รับความเห็นชอบ (M1B 11) · ผู้กลับเข้ารับราชการใช้โปรไฟล์เดิม (M1A-PF P03, P05)", async () => {
+  const now = new Date()
+  const day = new Date(now.getTime() - now.getTimezoneOffset() * 60_000).toISOString().slice(0, 10)
+  const fiscal = Number(day.slice(0, 4)) + 543 + (Number(day.slice(5, 7)) >= 10 ? 1 : 0)
+  const item = async (no, role = "hr") => (await call(role, "GET", `/profile/upkeep/${no}`)).json
+  const steps = (k) => k.log.map((e) => e.step).reverse().join()
+  const act = (role, no, step, fields = {}, choice = 0) => call(role, "POST", `/profile/upkeep/${no}/act`, { step, choice, fields })
+  const people = (await call("hr", "GET", "/profile/people")).json
+  const a = people.find((x) => !x.recordStep && x.bornAt && x.personalDone === 9)
+
+  // ── box 05, the registrar's second way out: sent back to the owner, who sends it again through box 04
+  const address = { item: "currentAddress", line: "77 ถนนพหลโยธิน", subdistrict: "สามเสนใน", district: "พญาไท", province: "กรุงเทพมหานคร", postcode: "10400", reason: "ย้ายที่อยู่", evidence: "สำเนาทะเบียนบ้าน.pdf" }
+  const ed = (await call("cand", "POST", "/profile/upkeep", { kind: "edit", personId: a.id, fields: address })).json.no
+  let k = await item(ed)
+  check(k.task.step === "05" && k.task.choices.length === 2 && k.task.choices[1].label.includes("ส่งกลับ"), "box 05 offers the registrar two ways out: confirm, or send back")
+  check((await act("hr", ed, "05", {}, 1)).status === 422 && (await act("cand", ed, "05", { note: "x" }, 1)).status === 403 && (await act("hr", ed, "05", { note: "x" }, 7)).status >= 400, "sending back needs a reason, is the registrar's alone, and there is no third way")
+  const before = await person(a.id)
+  check((await act("hr", ed, "05", { note: "เลขที่บ้านไม่ตรงกับสำเนาทะเบียนบ้านที่แนบ" }, 1)).status === 204, "the registrar sends the request back with a reason")
+  k = await item(ed, "cand")
+  check(k.status === "open" && k.task.step === "03" && k.task.lane === "cand" && k.task.canAct && k.returned === "เลขที่บ้านไม่ตรงกับสำเนาทะเบียนบ้านที่แนบ" && steps(k) === "03,04,05" && (await person(a.id)).personal.currentAddress.line === before.personal.currentAddress.line, "the request waits for its owner again (box 03) with the registrar's reason, and the record is untouched")
+  check((await call("cand", "GET", "/profile/upkeep/tasks")).json.some((t) => t.caseNo === ed && t.mine && t.step.id === "M1B-03") && (await act("hr", ed, "03", address)).status === 403, "the owner finds it among their work; nobody else can send it again")
+  const fixed = Object.fromEntries(k.task.fields.map((f) => [f.key, f.value]))
+  check(k.task.fields.some((f) => f.key === "line" && f.value === "77 ถนนพหลโยธิน") && (await act("cand", ed, "03", { ...fixed, postcode: "1" })).status === 422, "the form holds what was asked the first time, and is checked again")
+  check((await act("cand", ed, "03", { ...fixed, line: "77/2 ถนนพหลโยธิน" })).status === 204, "the owner corrects the request and sends it again")
+  k = await item(ed)
+  check(k.task.step === "05" && k.task.lane === "hr" && k.returned === null && steps(k) === "03,04,05,03,04" && k.change.after.includes("77/2"), "it passes box 04 again and is back with the registrar, holding the corrected value")
+  check((await act("hr", ed, "05")).status === 204 && (await item(ed)).status === "done" && steps(await item(ed)) === "03,04,05,03,04,05,07,08" && (await person(a.id)).personal.currentAddress.line === "77/2 ถนนพหลโยธิน", "confirmed the second time: the record holds the corrected address, and the history keeps both rounds")
+
+  // ── box 11, the controller's second way out: the list is not agreed to, and the round ends there
+  const rt = (await call("hr", "POST", "/profile/upkeep", { kind: "retire", fields: { fiscalBe: String(fiscal + 1) } })).json.no
+  check(rt === `RT${fiscal + 1}` && (await act("hr", rt, "10")).status === 204, "the registrar proposes the year's list")
+  k = await item(rt, "head")
+  check(k.task.step === "11" && k.task.choices.length === 2 && k.task.choices[1].label.includes("ไม่เห็นชอบ") && (await act("head", rt, "11", { meeting: "6/2570", resolvedAt: day }, 1)).status === 422 && (await act("hr", rt, "11", { meeting: "6/2570", resolvedAt: day, note: "x" }, 1)).status === 403, "box 11 offers the controller a second way out, which needs a reason and is theirs alone")
+  check((await act("head", rt, "11", { meeting: "6/2570", resolvedAt: day, note: "รายชื่อไม่ครบ ขาดผู้ที่โอนมาในปีงบประมาณนี้" }, 1)).status === 204, "the controller records the meeting that did not agree to the list")
+  k = await item(rt)
+  check(k.status === "rejected" && k.task === null && steps(k) === "09,10,11" && k.retire.signedBy === null && k.retire.refused.startsWith("รายชื่อไม่ครบ") && k.retire.meeting === "6/2570" && (await call("hr", "GET", "/profile/upkeep/tasks")).json.every((t) => t.caseNo !== rt), "the round ends at box 11 without a signature, keeps the reason, and leaves no task")
+  const again = (await call("hr", "GET", "/profile/upkeep/form/retire")).json.fiscalYears[0]
+  const rt2 = await call("hr", "POST", "/profile/upkeep", { kind: "retire", fields: { fiscalBe: String(fiscal + 1) } })
+  check(again.taken === null && rt2.status < 300 && rt2.json.no === `RT${fiscal + 1}-2` && (await item(rt2.json.no)).task.step === "10", `a list not agreed to does not use up its year: the registrar begins the round again (${rt2.json.no})`)
+
+  // ── M1A-PF boxes P03 and P05: someone who left and returns keeps the profile they had
+  // any post that is vacant and ready at this point of the run
+  const no = await open((await call("hr", "GET", "/org/positions")).json.find((x) => x.vacancy === "ready").no)
+  await walk(no, { until: (d) => d.appointee })
+  const id = (await detail(no)).appointee.id
+  const NID = "1101700203451"
+  check((await call("hr", "POST", `/profile/records/${id}/act`, { step: "02", fields: { nationalId: NID, email: "returning@mof.example", phone: "", notify: "อีเมล" } })).status === 204, "the appointee's account is made with their national id")
+  const fresh = { kind: "บรรจุกลับ", prefix: "นาย", firstName: "ทดสอบ", lastName: "กลับเข้ารับราชการ", startedAt: day, fields: { nationalId: NID, email: "returning@mof.example", phone: "", notify: "อีเมล" } }
+  check((await call("hr", "POST", "/profile/records", fresh)).status === 409, "while that person is in service, their national id cannot begin a second record")
+  // the qualification check fails (B25 ไม่ผ่าน → B26): the appointee is ordered out
+  await walk(no, { choose: once({ B25: 1 }) })
+  const gone = await person(id)
+  check(gone.status === "ออกจากราชการ", "the appointee is out of service")
+  const back = await call("hr", "POST", "/profile/records", fresh)
+  const linked = await person(id)
+  check(back.status < 300 && back.json.id === id && (await call("hr", "GET", "/profile/people")).json.filter((x) => x.id === id).length === 1, "the same national id now begins a record on the profile that person already had: no second person is made")
+  check(linked.status === "รับราชการ" && linked.name === "นายทดสอบ กลับเข้ารับราชการ" && linked.ledger.length === gone.ledger.length + 1 && gone.ledger.every((e) => linked.ledger.some((x) => x.text === e.text)) && linked.ledger.some((e) => e.text.includes("โปรไฟล์เดิม")), "the person is in service again under the name on the new order, and the history they had is all still there")
+  const r = (await call("hr", "GET", `/profile/records/${id}`)).json
+  check(r.task.step === "03" && r.account.status === "invited", "the new record waits for its owner at box 03, with the account they had, invited again")
 })
 
 const reset = await call("hr", "POST", "/demo/reset")

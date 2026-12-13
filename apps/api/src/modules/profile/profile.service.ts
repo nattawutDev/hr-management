@@ -1,7 +1,7 @@
 import { randomBytes } from "node:crypto"
 import { Injectable } from "@nestjs/common"
 import {
-  type AccountDto, type AccountListDto, type AccountPolicyInput, type NewRecordInput, OTHER_DEPTS, PERSONAL_ITEMS, type PersonDetailDto, type PersonDto, type PersonRef, type PersonalDto, type PersonalInput, ROLES,
+  type AccountDto, type AccountListDto, type AccountPolicyInput, type NewRecordInput, OTHER_DEPTS, PERSONAL_ITEMS, type PersonDetailDto, type PersonDto, type PersonRef, type PersonalDto, type PersonalInput, type ProfileActInput, type ProfileSetupDto, ROLES,
   type RecordActInput, type RecordDto, type RecordSignatureDto, type RecordStep, type RecordSummaryDto, type RecordTaskDto, type RecordVerifyDto, type RoleKey, type TaskDto, personalDone, retireDate,
 } from "@mofhr/contracts"
 import { addDays, addWorkingDays, beYear, iso, thDate, toDate, today } from "../../shared/dates"
@@ -9,7 +9,11 @@ import { DomainError, notFound } from "../../shared/http/domain-error"
 import type { Tx } from "../../shared/prisma/prisma.service"
 import { type PersonCreate, ProfileRepository } from "./profile.repository"
 import { PEOPLE_SEED, type PersonSeed, type StaffSlot, generatedStaff, mockPersonal, portraitOf } from "./profile.seed"
+import { PF, SETUP_LANE, SETUP_TASKS, type SetupState, actSetup, newSetup, setupLine } from "./record/profile-setup"
 import { M1A, RECORD_TASKS, RecordError, type RecordLog, type RecordState, act, laneLabel, laneOf, logLine, newRecord, stagesOf } from "./record/record"
+
+/** A record as it is stored: M1A's own state, then the profile made ready after it (M1A-PF). */
+type Stored = RecordState & { pf?: SetupState; linked?: boolean }
 
 export const STATUS = { active: "รับราชการ", probation: "ทดลองปฏิบัติหน้าที่ราชการ", left: "ออกจากราชการ" } as const
 
@@ -49,6 +53,7 @@ export class ProfileService {
       completeness: Math.round((Object.values(items).filter(Boolean).length / PERSONAL_ITEMS.length) * 100),
       personal, items, account: account ? accountDto(account, row.name, row) : null, seesId,
       recordVerify: verifyRef(row.record as unknown as RecordState | null),
+      profile: setupOf(row) ? { step: setupOf(row)!.step, active: !setupOf(row)!.step } : null,
     }
   }
 
@@ -105,8 +110,13 @@ export class ProfileService {
     const [rows, creators] = await Promise.all([this.repo.withRecord(), this.creators()])
     return rows
       .map((r) => {
-        const k = r.record as unknown as RecordState
-        return { person: toDto(r), step: k.step, taskTitle: k.step ? RECORD_TASKS[k.step].title : null, laneName: k.step ? laneLabel(laneOf(k.step)) : null, mine: !!k.step && mayAct(k.step, role, creators), done: !k.step, startedAt: k.startedAt }
+        const k = r.record as unknown as Stored
+        // once part 1 is complete the profile may still wait for its owner or for the registrar (M1A-PF)
+        const pf = k.pf?.step ?? null
+        return {
+          person: toDto(r), step: k.step, profileStep: pf, taskTitle: k.step ? RECORD_TASKS[k.step].title : pf ? SETUP_TASKS[pf].title : null, laneName: k.step ? laneLabel(laneOf(k.step)) : pf ? laneLabel(SETUP_LANE[pf]) : null,
+          mine: k.step ? mayAct(k.step, role, creators) : !!pf && SETUP_LANE[pf] === role, done: !k.step, startedAt: k.startedAt,
+        }
       })
       .sort((a, b) => Number(a.done) - Number(b.done))
   }
@@ -125,7 +135,7 @@ export class ProfileService {
       account: account ? accountDto(account, row.name, row) : null, returned: k.returned, personal, items: personalDone(personal),
       // the owner fills the nine items in at box 05; nobody else types into them
       canEdit: k.step === "05" && role === "cand", appointedAt: iso(row.startedAt),
-      order: orderOf(k), signatures: signaturesOf(k, row.name), verify: verifyRef(k),
+      order: orderOf(k), signatures: signaturesOf(k, row.name), verify: verifyRef(k), profile: setupDto((k as Stored).pf, role), linked: !!(k as Stored).linked,
     }
   }
 
@@ -163,11 +173,25 @@ export class ProfileService {
       throw e
     }
     const made = k.log.find((e) => e.step === "02")!
-    await this.oneAccountPerId(made.data!.nationalId!)
+    // M1A-PF boxes P03 and P05: someone who left and now returns keeps the profile they had, with its history; a
+    // national id that signs in someone still in service cannot begin a second record
+    const holder = await this.repo.holderOfNationalId(made.data!.nationalId!)
+    const old = holder ? await this.repo.find(holder.id) : null
+    if (holder && old?.status !== STATUS.left) throw new DomainError("national_id_taken", 409, `เลขประจำตัวประชาชนนี้เป็นของ ${holder.name} ซึ่งมีทะเบียนประวัติในระบบแล้ว หนึ่งคนมีได้หนึ่งบัญชี`)
     const by = ROLES.find((r) => r.key === role)!
     made.time = clock()
     made.byName = signName(by.persona)
     const name = `${input.prefix}${input.firstName} ${input.lastName}`
+    if (old) {
+      ;(k as Stored).linked = true
+      return this.repo.transaction(async (tx) => {
+        await this.repo.relink(old.id, { name, status: input.kind === "บรรจุ" ? STATUS.probation : STATUS.active, startedAt: toDate(input.startedAt), record: k }, tx)
+        await this.repo.addLedger(old.id, { at: toDate(input.startedAt), type: input.kind, text: `${input.kind}เป็นข้าราชการพลเรือนสามัญ ที่ สป.กค. (ผูกกับโปรไฟล์เดิมของบุคคลนี้ ประวัติเดิมยังอยู่ครบ)` }, tx)
+        if (await this.repo.accountOf(old.id, tx)) await this.repo.setAccountStatus(old.id, "invited", tx)
+        else await this.repo.createAccount({ personId: old.id, username: username(await this.repo.nextNumber("profile_account", tx)), status: "invited", createdBy: role, createdByName: `${by.persona} · ${by.name}`, createdAt: toDate(day), sort: -Math.floor(Date.now() / 1000) }, tx)
+        return { id: old.id }
+      })
+    }
     return this.repo.transaction(async (tx) => {
       const id = `nU${String(await this.repo.nextNumber("profile_new_record", tx)).padStart(3, "0")}`
       await this.repo.create(
@@ -232,8 +256,13 @@ export class ProfileService {
       e.time = time
       if (e.by !== "sys") e.byName = e.by === "cand" ? row.name : signName(by.persona)
     }
-    // box 11: the finished record gets the code its QR carries
-    if (effects.includes("complete")) k.verify = { code: verifyCode(), at: day, time }
+    // box 11: the finished record gets the code its QR carries, and the profile begins to be made ready (M1A-PF)
+    if (effects.includes("complete")) {
+      k.verify = { code: verifyCode(), at: day, time }
+      const pf = newSetup(day, !!(k as Stored).linked)
+      for (const e of pf.log) e.time = time
+      ;(k as Stored).pf = pf
+    }
     await this.repo.transaction(async (tx) => {
       if (!(await this.repo.moveRecord(id, from, k, tx))) throw new DomainError("step_not_waiting", 409, "มีผู้ดำเนินการขั้นตอนนี้ไปแล้ว โหลดหน้าใหม่แล้วลองอีกครั้ง")
       for (const e of effects) {
@@ -242,6 +271,8 @@ export class ProfileService {
           await this.repo.createAccount({ personId: id, username: username(n), status: "invited", createdBy: role, createdByName: `${by.persona} · ${by.name}`, createdAt: toDate(day), sort: -Math.floor(Date.now() / 1000) }, tx)
         } else if (e === "activate") {
           await this.repo.setAccountStatus(id, "active", tx)
+        } else if (e === "prefill" && (k as Stored).linked && row.personal) {
+          // a profile joined to the one the person already had keeps its nine items: the owner goes over them at box 05
         } else if (e === "prefill") {
           // [mock] box 04: what the civil registry would return for this person
           const first = registryData(row)
@@ -255,11 +286,43 @@ export class ProfileService {
     })
   }
 
+  /**
+   * Complete the waiting box of someone's profile, after their record is complete (M1A-PF): the owner says its data is
+   * right (P09) or goes to ask for a change, and the registrar opens it for use (P10). Returns where to go next.
+   */
+  async profileAct(id: string, input: ProfileActInput, role: RoleKey): Promise<{ next: "edit" | null }> {
+    const row = await this.repo.find(id)
+    if (!row) throw notFound("บุคลากร")
+    const k = row.record as unknown as Stored | null
+    const pf = k?.pf
+    if (!k || !pf?.step) throw new DomainError("step_not_waiting", 409, "โปรไฟล์นี้ไม่มีขั้นตอนที่รออยู่")
+    const from = pf.step
+    if (from !== input.step) throw new DomainError("step_not_waiting", 409, "ขั้นตอนนี้ไม่ได้รออยู่ หรือมีผู้ดำเนินการไปแล้ว โหลดหน้าใหม่แล้วลองอีกครั้ง")
+    if (SETUP_LANE[from] !== role) throw new DomainError("role_mismatch", 403, `ขั้นตอนนี้เป็นงานของ${laneLabel(SETUP_LANE[from])}`)
+    const before = pf.log.length
+    let next: "edit" | null
+    try {
+      next = actSetup(pf, input.step, input.choice, today())
+    } catch {
+      throw new DomainError("choice_required", 400, "ไม่มีตัวเลือกนี้ในขั้นตอนนี้")
+    }
+    const time = clock()
+    const by = ROLES.find((r) => r.key === role)!
+    for (const e of pf.log.slice(before)) {
+      e.time = time
+      if (e.by !== "sys") e.byName = e.by === "cand" ? row.name : signName(by.persona)
+    }
+    if (!(await this.repo.moveSetup(id, from, k))) throw new DomainError("step_not_waiting", 409, "มีผู้ดำเนินการขั้นตอนนี้ไปแล้ว โหลดหน้าใหม่แล้วลองอีกครั้ง")
+    return { next }
+  }
+
   /** What waits on the records, as tasks: each one names the screen it is done on. */
   async recordTasks(role: RoleKey): Promise<TaskDto[]> {
     const [rows, creators] = await Promise.all([this.repo.withRecord(), this.creators()])
     return rows.flatMap((r) => {
-      const k = r.record as unknown as RecordState
+      const k = r.record as unknown as Stored
+      const pf = k.pf?.step
+      if (!k.step && pf) return [{ kind: "record" as const, caseNo: r.id, title: SETUP_TASKS[pf].title, href: `/records/${r.id}`, screen: "จัดทำทะเบียนประวัติ", positionTitle: r.name, step: { id: `M1A-PF-${pf}`, text: PF.text(pf), lane: SETUP_LANE[pf], laneName: laneLabel(SETUP_LANE[pf]) }, mine: SETUP_LANE[pf] === role }]
       if (!k.step) return []
       const lane = laneOf(k.step)
       return [{ kind: "record" as const, caseNo: r.id, title: RECORD_TASKS[k.step].title, href: `/records/${r.id}`, screen: "จัดทำทะเบียนประวัติ", positionTitle: r.name, step: { id: `M1A-${k.step}`, text: M1A.text(k.step), lane, laneName: laneLabel(lane) }, mine: mayAct(k.step, role, creators) }]
@@ -328,6 +391,18 @@ export class ProfileService {
 }
 
 const min = (a: string, b: string): string => (a < b ? a : b)
+const setupOf = (row: { record?: unknown }): SetupState | null => (row.record as Stored | null)?.pf ?? null
+
+/** The profile being made ready, for the screen: the task that waits, and its history newest first. */
+function setupDto(pf: SetupState | undefined, role: RoleKey): ProfileSetupDto | null {
+  if (!pf) return null
+  const lane = pf.step ? SETUP_LANE[pf.step] : null
+  return {
+    step: pf.step, active: !pf.step, activeAt: pf.activeAt ?? null, linked: pf.linked,
+    task: pf.step && lane ? { step: pf.step, title: SETUP_TASKS[pf.step].title, todo: SETUP_TASKS[pf.step].todo, lane, laneName: laneLabel(lane), canAct: lane === role, choices: SETUP_TASKS[pf.step].choices.map((c, index) => ({ index, ...c })) } : null,
+    log: [...pf.log].reverse().map((e) => ({ step: e.step, ...setupLine(e), text: PF.text(e.step), byName: laneLabel(e.by), at: e.at, data: [] })),
+  }
+}
 export const count = (p: PersonalDto | null): number => Object.values(personalDone(p)).filter(Boolean).length
 /** [mock] A staff code as the user name; the real system signs people in with Digital ID. */
 const username = (n: number): string => `sp${String(n).padStart(5, "0")}`

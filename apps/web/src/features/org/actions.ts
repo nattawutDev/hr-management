@@ -33,7 +33,12 @@ export async function createChange(input: OrgChangeInput): Promise<ActionResult>
 /** Complete the waiting step of a request. The form carries the step's fields ("f.<key>") and the button pressed. */
 export async function changeAct(no: string, step: string, form: FormData): Promise<ActionResult> {
   const fields: Record<string, string> = {}
-  for (const [key, value] of form.entries()) if (key.startsWith("f.") && typeof value === "string") fields[key.slice(2)] = value.trim().slice(0, 240)
+  // a field sent more than once (the posts ticked at step 05) is joined with commas
+  for (const [key, value] of form.entries()) {
+    if (!key.startsWith("f.") || typeof value !== "string" || !value.trim()) continue
+    const name = key.slice(2)
+    fields[name] = (fields[name] ? `${fields[name]},${value.trim()}` : value.trim()).slice(0, 240)
+  }
   try {
     await api(`/org/changes/${no}/act`, { method: "POST", body: { step, choice: Number(form.get("choice") ?? 0), fields } })
   } catch (e) {

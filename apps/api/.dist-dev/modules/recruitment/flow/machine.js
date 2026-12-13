@@ -1,5 +1,8 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
+exports.partsOf = partsOf;
+exports.examPassed = examPassed;
+exports.channelOf = channelOf;
 exports.newCase = newCase;
 exports.current = current;
 exports.hasNext = hasNext;
@@ -8,11 +11,35 @@ exports.choiceBlocked = choiceBlocked;
 exports.complete = complete;
 exports.settle = settle;
 exports.autoStep = autoStep;
+const flow_1 = require("./flow");
 // Demo data: fifteen invented names (five times one vacancy, at least fifteen) and invented scores.
 const FIRST = ["กฤษณะ", "ขวัญใจ", "จิรายุ", "ชุติมา", "ณัฐวุฒิ", "ดารุณี", "ทศพล", "นันทนา", "บุญญฤทธิ์", "ปวีณา", "พงศกร", "มนัสนันท์", "ยศวริศ", "รวิสรา", "ศุภณัฐ"];
 const LAST = ["สุขสำราญกิจ", "ธนพิทักษ์วงศ์", "เรืองศรีสกุล", "วัฒนไพศาล", "อุดมทรัพย์เจริญ", "ประเสริฐแก้ว", "ศิริมงคลชัย", "พูนผลอนันต์", "จิตต์สว่าง", "บวรธรรมรัตน์", "เกษมสันติ", "รุ่งโรจน์วณิช", "ทวีศักดิ์ชัย", "ลิ้มสกุลไทย", "หิรัญวัฒนา"];
 const SCORES = [88, 74, 91, 66, 58, 79, 83, 61, 70];
 const FAIL_SCORE = 58;
+// [mock] the competitive exam: twelve applicants, their marks of part ข (of 200) and part ค (of 100). Three do not
+// reach 60% in one part or the other.
+const EXAM_B = [164, 148, 176, 132, 110, 156, 170, 124, 140, 150, 118, 138];
+const EXAM_C = [82, 71, 88, 64, 55, 76, 79, 58, 70, 66, 62, 73];
+/**
+ * [mock] The marks of an applicant's two parts, once the exam was marked (box A28). They are invented, a function of
+ * the applicant's number, so a candidate's row keeps only their sum (`score`) and the table needs no column for them.
+ * Ask it only of a case of the competitive exam.
+ */
+function partsOf(c) {
+    const b = EXAM_B[c.no - 1];
+    const cc = EXAM_C[c.no - 1];
+    return c.score === null || b === undefined || cc === undefined ? null : { b, c: cc };
+}
+/** 60% of both parts (the SA's box A29): 120 of 200 and 60 of 100. */
+function examPassed(c) {
+    const p = partsOf(c);
+    return !!p && p.b >= 120 && p.c >= 60;
+}
+/** The channel a case runs through: the competitive exam once it has entered that channel's boxes, else (ก). */
+function channelOf(k) {
+    return k.tokens.some(flow_1.isExamBox) || k.log.some((e) => (0, flow_1.isExamBox)(e.box)) ? "exam" : "list";
+}
 function newCase(no, positionNo, openedAt, lists) {
     return { no, positionNo, status: "open", outcome: null, tokens: ["A01"], lists, listIdx: null, ptr: null, personId: null, openedAt, cands: [], log: [] };
 }
@@ -42,6 +69,11 @@ function choiceBlocked(flow, k, box, index) {
         return "ยังมีลำดับถัดไป";
     if (box === "A15" && index === 0 && k.listIdx !== null && k.listIdx >= k.lists.length - 1)
         return "ไม่มีบัญชีอื่นแล้ว";
+    // A29 is asked of each applicant; a case answers it once, by whether anyone reached 60% of both parts
+    if (box === "A29" && index === 0 && !k.cands.some(examPassed))
+        return "ไม่มีผู้ผ่านเกณฑ์";
+    if (box === "A29" && index === 1 && k.cands.some(examPassed))
+        return "มีผู้ผ่านเกณฑ์";
     return null;
 }
 /** Complete one waiting box, then pass through any start/end connector boxes it leads to. */
@@ -108,6 +140,47 @@ function step(flow, k, box, choice, at, auto, data = null) {
         case "A17":
             k.cands = FIRST.map((f, i) => ({ no: i + 1, name: `${i % 2 ? "นางสาว" : "นาย"}${f} ${LAST[i]}`, status: "ได้รับรายชื่อ", score: null, rank: null }));
             k.ptr = null;
+            break;
+        // ── the competitive exam (the boxes the SA marks "Flow เดิม") ──
+        case "A06":
+            // a case that tried a list first and now turns to the exam: that list's names are not this channel's applicants
+            if (targets.includes("A25")) {
+                k.cands = [];
+                k.ptr = null;
+            }
+            break;
+        case "A27":
+            k.cands = EXAM_B.map((_, i) => ({ no: i + 1, name: `${i % 2 ? "นางสาว" : "นาย"}${FIRST[i]} ${LAST[i]}`, status: "สมัครแล้ว", score: null, rank: null }));
+            k.ptr = null;
+            break;
+        case "A28":
+            k.cands.forEach((c, i) => {
+                c.score = (EXAM_B[i] ?? 0) + (EXAM_C[i] ?? 0);
+                c.status = "สอบแล้ว";
+            });
+            break;
+        case "A29":
+            // those who did not reach 60% of both parts are not listed (the SA's end box A31, said of each of them)
+            k.cands.forEach((c) => (c.status = choice === 0 && examPassed(c) ? "ผ่านเกณฑ์" : "ไม่ผ่านเกณฑ์"));
+            break;
+        case "A30":
+            k.cands.filter((c) => c.status === "ผ่านเกณฑ์").sort((a, b) => b.score - a.score).forEach((c, i) => {
+                c.rank = i + 1;
+                c.status = "ขึ้นบัญชี";
+            });
+            k.ptr = 0;
+            break;
+        case "B39":
+            if (cur)
+                cur.status = "เรียกรายงานตัว";
+            break;
+        case "B40":
+            if (choice === 1 && cur)
+                cur.status = "ไม่มารายงานตัว";
+            break;
+        case "B42":
+            if (cur)
+                cur.status = "รายงานตัวแล้ว";
             break;
         case "B03":
             k.cands.forEach((c, i) => (c.status = i < SCORES.length ? "สมัครแล้ว" : "ไม่สมัคร"));

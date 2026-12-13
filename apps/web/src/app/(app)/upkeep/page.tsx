@@ -124,7 +124,7 @@ export default async function UpkeepPage({ searchParams }: { searchParams: Promi
                       </span>
                     </td>
                     <td className="px-3 py-3">
-                      {i.status === "done" ? <Pill tone="ok">เสร็จแล้ว</Pill> : <Pill tone={i.mine ? "warn" : "neutral"}>{i.mine ? "รอคุณ" : `รอ ${i.waitingFor}`}</Pill>}
+                      {i.status === "done" ? <Pill tone="ok">เสร็จแล้ว</Pill> : i.status === "rejected" ? <Pill tone="danger">ไม่เห็นชอบ</Pill> : <Pill tone={i.mine ? "warn" : "neutral"}>{i.mine ? "รอคุณ" : `รอ ${i.waitingFor}`}</Pill>}
                       {i.dueAt ? (
                         <span className={cn("mt-0.5 flex items-center gap-1 text-xs tabular-nums", i.late ? "text-danger font-semibold" : "text-muted")}>
                           <CalendarClock className="size-3.5" aria-hidden />

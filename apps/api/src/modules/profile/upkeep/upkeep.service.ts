@@ -8,7 +8,7 @@ import { DomainError, notFound } from "../../../shared/http/domain-error"
 import { ProfileRepository } from "../profile.repository"
 import { SEES_ID, STATUS, clock, count, maskId, personalOf, pictureOf, signName, stamp, toDto } from "../profile.service"
 import {
-  EDIT_ITEMS, type FieldDef, M1B, MAY_START, STEP_ROLE, UPKEEP_TASKS, UpkeepError, type UpkeepData, type UpkeepLog, type UpkeepState, act, applyEdit, categoryName, editItem, fiscalBeOf, laneLabel, logLine, movementCategory,
+  EDIT_ITEMS, type FieldDef, M1B, MAY_START, STEP_ROLE, UPKEEP_TASKS, UpkeepError, type UpkeepData, type UpkeepLog, type UpkeepState, act, applyEdit, categoryName, editItem, fiscalBeOf, headingOf, laneLabel, logLine, movementCategory,
   movementLabel, movementShort, newEdit, newMovement, newRetire, retireDayOf, sendByOf, stagesOf,
 } from "./upkeep"
 
@@ -26,7 +26,8 @@ const WHO_STARTS: Record<UpkeepKind, string> = {
   retire: "ผู้จัดทำทะเบียนประวัติ (สบค.) เป็นผู้เริ่มรอบควบคุมเกษียณอายุ บทบาทนี้ติดตามได้",
 }
 /** Ledger tags that say where in part 2 of the record a line belongs (the heading's number). Others are left out of it. */
-const LEDGER_CATEGORY: Record<string, number> = { บรรจุ: 10, ย้าย: 10, เลื่อนระดับ: 10, รับโอน: 10, ออกจากราชการ: 28, ...Object.fromEntries(MOVEMENT_ITEMS.map((_, i) => [movementShort(i + 1), movementCategory(i + 1)])) }
+// (leaving the service is a line of the history of posts held, as the SEIS handbook records it)
+const LEDGER_CATEGORY: Record<string, number> = { บรรจุ: 10, ย้าย: 10, เลื่อนระดับ: 10, รับโอน: 10, ออกจากราชการ: 10, ...Object.fromEntries(MOVEMENT_ITEMS.map((_, i) => [movementShort(i + 1), movementCategory(i + 1)])) }
 
 /**
  * Work on a record that already exists (the SA's M1B): movements, requests to change personal data, and the yearly
@@ -80,10 +81,12 @@ export class UpkeepService {
       log: [...d.log].reverse().map((e) => ({ step: e.step, ...logLine(e), text: M1B.text(e.step), byName: laneLabel(e.by), at: e.at })),
       facts: factsOf(k),
       change: d.edit && item ? { item: item.label, before: human(d.edit.before), after: human(d.edit.after), category: `หมวด ${item.category} ${categoryName(item.category)}` } : null,
+      returned: k.step === "03" ? (d.edit?.returned ?? null) : null,
       retire: d.retire
         ? {
             fiscalBe: d.retire.fiscalBe, rows: d.retire.rows.map((r): RetireRowDto => ({ ...r, nationalId: seesId ? r.nationalId : maskId(r.nationalId) })), meeting: d.retire.meeting, resolvedAt: d.retire.resolvedAt,
-            preparedBy: entry("10"), signedBy: entry("11"), sentNo: d.retire.sentNo, sentAt: d.retire.sentAt, sendBy: sendByOf(d.retire.fiscalBe),
+            // a list the committee did not agree to carries no signature: box 11 was passed, but nothing was certified
+            preparedBy: entry("10"), signedBy: d.retire.refused ? null : entry("11"), refused: d.retire.refused ?? null, sentNo: d.retire.sentNo, sentAt: d.retire.sentAt, sendBy: sendByOf(d.retire.fiscalBe),
           }
         : null,
       seesId,
@@ -112,7 +115,8 @@ export class UpkeepService {
             return { key: i.key, label: i.label, note: i.note ?? null, before: i.adds ? `มีอยู่ ${n} รายการ` : human(i.show(was)), fields: i.fields.map((f) => fieldDto(f, was[f.key] ?? "")) }
           })
         : [],
-      fiscalYears: kind === "retire" ? [next, next + 1].map((be) => ({ be, count: inService.filter((p) => retireOf(p) === retireDayOf(be)).length, taken: rows.find((r) => r.no === `RT${be}`)?.no ?? null, sendBy: sendByOf(be) })) : [],
+      // a round the committee did not agree with leaves its fiscal year free for a new one
+      fiscalYears: kind === "retire" ? [next, next + 1].map((be) => ({ be, count: inService.filter((p) => retireOf(p) === retireDayOf(be)).length, taken: roundsOf(rows.map(toState), be).find((x) => x.status !== "rejected")?.no ?? null, sendBy: sendByOf(be) })) : [],
       today: day,
     }
   }
@@ -143,13 +147,14 @@ export class UpkeepService {
           const be = Number(input.fields.fiscalBe)
           const next = fiscalBeOf(day) + 1
           if (![next, next + 1].includes(be)) throw new DomainError("fiscal_invalid", 422, "เลือกปีงบประมาณของบัญชีจากรายการ")
-          if (await this.repo.upkeep(`RT${be}`, tx)) throw new DomainError("round_exists", 409, `มีรอบควบคุมเกษียณอายุของปีงบประมาณ พ.ศ. ${be} อยู่แล้ว`)
+          const rounds = roundsOf((await this.repo.upkeeps(tx)).map(toState), be)
+          if (rounds.some((x) => x.status !== "rejected")) throw new DomainError("round_exists", 409, `มีรอบควบคุมเกษียณอายุของปีงบประมาณ พ.ศ. ${be} อยู่แล้ว`)
           const due = (await this.repo.list(tx)).filter((p) => p.status !== STATUS.left && retireOf(p) === retireDayOf(be))
           if (!due.length) throw new DomainError("nobody_retires", 422, `ไม่มีผู้ที่จะอายุครบ 60 ปีในปีงบประมาณ พ.ศ. ${be}`)
           const rows = (await this.repo.findManyFull(due.map((p) => p.id), tx))
             .map((p) => ({ id: p.id, name: p.name, nationalId: ((p.personal ?? null) as PersonalDto | null)?.nationalId ?? "", bornAt: p.bornAt ? iso(p.bornAt) : "", retireAt: retireDayOf(be), note: "" }))
             .sort((a, b) => a.bornAt.localeCompare(b.bornAt) || a.name.localeCompare(b.name, "th"))
-          k = newRetire(`RT${be}`, be, rows, day)
+          k = newRetire(rounds.length ? `RT${be}-${rounds.length + 1}` : `RT${be}`, be, rows, day)
         }
       } catch (e) {
         if (e instanceof UpkeepError) throw new DomainError(e.code, e.status, e.message)
@@ -171,21 +176,25 @@ export class UpkeepService {
     if (STEP_ROLE[from] !== role) throw new DomainError("role_mismatch", 403, `ขั้นตอนนี้เป็นงานของ${laneLabel(STEP_ROLE[from])}`)
     const day = today()
     const before = k.data.log.length
+    // the owner's own steps are signed with the owner's name; a request put right is checked against their data as it stands
+    const owner = role === "cand" && k.personId ? await this.repo.find(k.personId) : null
     let effects: ReturnType<typeof act>
     try {
-      effects = act(k, input.step, input.fields, day)
+      effects = act(k, input.step, input.choice, input.fields, day, (owner?.personal ?? null) as PersonalDto | null)
     } catch (e) {
       if (e instanceof UpkeepError) throw new DomainError(e.code, e.status, e.message)
       throw e
     }
-    signed(k.data.log, before, clock(), signName(ROLES.find((r) => r.key === role)!.persona))
+    signed(k.data.log, before, clock(), owner?.name ?? signName(ROLES.find((r) => r.key === role)!.persona))
     await this.repo.transaction(async (tx) => {
       if (!(await this.repo.moveUpkeep(no, from, { status: k.status, step: k.step, data: k.data }, tx))) throw new DomainError("step_not_waiting", 409, "มีผู้ดำเนินการขั้นตอนนี้ไปแล้ว โหลดหน้าใหม่แล้วลองอีกครั้ง")
       for (const e of effects) {
         if (e === "movement") {
           // box 07: the movement is written into the career history, with the order it rests on
           const m = k.data.movement!
-          await this.repo.addLedger(k.personId!, { at: toDate(m.effectiveAt!), type: movementShort(m.item), text: `${m.detail} (คำสั่งที่ ${m.orderNo} ลงวันที่ ${thDate(m.orderDate)})` }, tx)
+          // a correction (20) is tagged so that part 2 shows it under the heading of the order it corrects
+          const type = m.item === 20 && m.category && m.category !== 10 ? `${movementShort(m.item)} · หมวด ${m.category}` : movementShort(m.item)
+          await this.repo.addLedger(k.personId!, { at: toDate(m.effectiveAt!), type, text: `${m.detail} (คำสั่งที่ ${m.orderNo} ลงวันที่ ${thDate(m.orderDate)})` }, tx)
         } else {
           // box 07 for a request: the item changes in the record, and the change is kept in the history
           const person = await this.repo.find(k.personId!, tx)
@@ -223,6 +232,8 @@ function toState(r: Row): UpkeepState {
   return { no: r.no, kind: r.kind as UpkeepKind, personId: r.personId, status: r.status as UpkeepState["status"], step: (r.step as UpkeepStep | null) ?? null, createdAt: iso(r.createdAt), data: r.data as unknown as UpkeepData }
 }
 const ref = (p: { id: string; name: string; bornBe: number; avatarUrl: string | null }): UpkeepPersonRef => ({ id: p.id, name: p.name, avatarUrl: pictureOf(p) })
+/** The rounds made for one fiscal year, in the order they were made. */
+const roundsOf = (all: UpkeepState[], be: number): UpkeepState[] => all.filter((x) => x.kind === "retire" && x.data.retire?.fiscalBe === be).sort((a, b) => a.no.localeCompare(b.no))
 const recordStepOf = (p: { record?: unknown }): string | null => (p.record as { step?: string | null } | null)?.step ?? null
 /** The day a person leaves on reaching 60, as the staff list works it out. */
 const retireOf = (p: PersonRow | FullRow): string => (p.bornAt ? retireDate(iso(p.bornAt)) : `${p.bornBe - 543 + 60}-09-30`)
@@ -270,8 +281,20 @@ function taskOf(k: UpkeepState, role: RoleKey, person: FullRow | null, day: stri
   return {
     step, title: def.title, todo: def.todo, lane, laneName: laneLabel(lane), canAct, dueAt: dueOf(k),
     dueNote: step === "12" ? "บัญชีต้องส่งภายในเดือนกรกฎาคม ก่อนปีงบประมาณของบัญชีเริ่ม" : def.days ? `นับ ${def.days} วันทำการจาก${step === "02" ? "วันที่ได้รับแจ้งคำสั่ง" : "วันที่เจ้าของประวัติยื่นคำขอ"} ไม่นับเสาร์ อาทิตย์ (ต้นแบบยังไม่นับวันหยุดราชการ)` : null,
-    choices: [{ index: 0, label: def.button, tone: "primary" }], fields: def.fields.map((f) => fieldDto(f, sample[f.key] ?? "")), sign: def.sign ?? null, mock: def.mock ?? null,
+    choices: [{ index: 0, label: def.button, tone: "primary" as const }, ...(def.other ? [{ index: 1, label: def.other.label, tone: def.other.tone }] : [])],
+    // the heading of the corrected order is asked for a correction or cancellation only (movement 20)
+    fields: step === "03" ? resendFields(k) : def.fields.filter((f) => f.key !== "category" || k.data.movement?.item === 20).map((f) => fieldDto(f, sample[f.key] ?? "")), sign: def.sign ?? null, mock: def.mock ?? null,
   }
+}
+
+/** What a request sent back asks for again: the item's values as the owner gave them, the reason and the paper. */
+function resendFields(k: UpkeepState): UpkeepFieldDto[] {
+  const e = k.data.edit!
+  return [
+    ...(editItem(e.item)?.fields ?? []).map((f) => fieldDto(f, e.values[f.key] ?? "")),
+    fieldDto({ key: "reason", label: "เหตุผลที่ขอแก้ไข", kind: "area", required: true }, e.reason),
+    fieldDto({ key: "evidence", label: "เอกสารหลักฐาน", kind: "file", required: true }, e.evidence),
+  ]
 }
 
 /** [mock] What the demo fills a box's fields with. */
@@ -300,13 +323,13 @@ function factsOf(k: UpkeepState): { label: string; value: string }[] {
   if (d.movement) {
     const m = d.movement
     out.push(["ประเภทความเคลื่อนไหว", `(${m.item}) ${movementLabel(m.item)}`], ["เลขที่คำสั่งหรือประกาศ", m.orderNo], ["ลงวันที่", thDate(m.orderDate)], ["วันที่ได้รับแจ้ง", thDate(d.log[0]?.at ?? k.createdAt)])
-    out.push(["วันที่มีผล", m.effectiveAt ? thDate(m.effectiveAt) : null], ["ข้อความที่ลงในทะเบียนประวัติ", m.detail], ["หลักฐานที่แนบ", m.evidence], ["ลงในส่วนที่ 2", `หมวด ${movementCategory(m.item)} ${categoryName(movementCategory(m.item))}`])
+    out.push(["วันที่มีผล", m.effectiveAt ? thDate(m.effectiveAt) : null], ["ข้อความที่ลงในทะเบียนประวัติ", m.detail], ["หลักฐานที่แนบ", m.evidence], ["ลงในส่วนที่ 2", `หมวด ${headingOf(m)} ${categoryName(headingOf(m))}`])
   } else if (d.edit) {
     const e = d.edit
     out.push(["เหตุผลที่ขอแก้ไข", e.reason], ["หลักฐานที่แนบ", e.evidence], ["หนังสืออนุมัติให้แก้ไข", e.approvalNo ? `${e.approvalNo} ลงวันที่ ${thDate(e.approvalDate!)}` : null])
   } else if (d.retire) {
     const r = d.retire
-    out.push(["ปีงบประมาณของบัญชี", `พ.ศ. ${r.fiscalBe} (พ้นจากราชการ ${thDate(retireDayOf(r.fiscalBe))})`], ["จำนวนรายชื่อ", `${r.rows.length} ราย`], ["มติ อ.ก.พ. กรม", r.meeting ? `ครั้งที่ ${r.meeting} วันที่ ${thDate(r.resolvedAt!)} เห็นชอบ` : null])
+    out.push(["ปีงบประมาณของบัญชี", `พ.ศ. ${r.fiscalBe} (พ้นจากราชการ ${thDate(retireDayOf(r.fiscalBe))})`], ["จำนวนรายชื่อ", `${r.rows.length} ราย`], ["มติ อ.ก.พ. กรม", r.meeting ? `ครั้งที่ ${r.meeting} วันที่ ${thDate(r.resolvedAt!)} ${r.refused ? `ไม่เห็นชอบ: ${r.refused}` : "เห็นชอบ"}` : null])
     out.push(["ส่งให้เจ้ากระทรวงและกระทรวงการคลัง", r.sentNo ? `หนังสือที่ ${r.sentNo} วันที่ ${thDate(r.sentAt!)}` : null], ["กำหนดส่ง", `ภายใน ${thDate(sendByOf(r.fiscalBe))}`])
   }
   return out.flatMap(([label, value]) => (value ? [{ label, value }] : []))
@@ -320,7 +343,12 @@ function partTwo(row: FullRow, p: PersonalDto | null, items: UpkeepState[]): Ser
   const done = items.filter((k) => k.status === "done")
   const edits = done.filter((k) => k.data.edit).map((k) => ({ no: k.no, e: k.data.edit!, at: k.data.log.at(-1)?.at ?? k.createdAt }))
   const ledger = [...row.ledger].sort((a, b) => a.at.getTime() - b.at.getTime())
-  const moved = (no: number): string[][] => ledger.filter((e) => LEDGER_CATEGORY[e.type] === no).map((e) => [thDate(iso(e.at)), e.type, e.text])
+  // a line's heading: the one its tag carries (a correction says "· หมวด N"), else its kind's
+  const headingOfLine = (type: string): number | undefined => {
+    const tagged = / · หมวด (\d+)$/.exec(type)
+    return tagged ? Number(tagged[1]) : LEDGER_CATEGORY[type]
+  }
+  const moved = (no: number): string[][] => ledger.filter((e) => headingOfLine(e.type) === no).map((e) => [thDate(iso(e.at)), e.type.replace(/ · หมวด \d+$/, ""), e.text])
   const MOVE_HEAD = ["วันเดือนปี", "รายการ", "รายละเอียดและเอกสารอ้างอิง"]
   const tables: Record<number, { head: string[]; rows: string[][] }> = {
     1: { head: ["รูปถ่าย"], rows: p?.photo || row.avatarUrl ? [[p?.photo ? `รูปถ่ายสี ความละเอียด ${p.photo.dpi} DPI` : "มีรูปถ่ายในทะเบียนประวัติ"]] : [] },

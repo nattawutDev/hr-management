@@ -1,13 +1,15 @@
 import { Injectable } from "@nestjs/common"
 import {
-  type OrgChangeActInput, type OrgChangeDetailDto, type OrgChangeFormDto, type OrgChangeInput, type OrgChangeKind, type OrgChangeStep, type OrgChangeSummaryDto, type OrgChangeTaskDto, type OrgChartDto,
-  type OrgOrderDto, type PositionDto, type PostShape, ROLES, type RoleKey, type TaskDto, type UnitDto, type VacancyState, holdLabel, orgChangeLabel,
+  type OrgBo1Dto, type OrgBo2Dto, type OrgChangeActInput, type OrgChangeCostDto, type OrgChangeDetailDto, type OrgChangeFormDto, type OrgChangeInput, type OrgChangeKind, type OrgChangeStep, type OrgChangeSummaryDto,
+  type OrgChangeTaskDto, type OrgChartDto, type OrgHalfYearDto, type OrgHalfYearRowDto, type OrgOrderDto, type OrgStaffingRowDto, type PositionDto, type PostOnFormDto, type PostShape, ROLES, type RoleKey, type TaskDto,
+  type UnitDto, type VacancyState, holdLabel, orgChangeLabel,
 } from "@mofhr/contracts"
 import { addDays, iso, thDate, toDate, today } from "../../shared/dates"
 import { DomainError, notFound } from "../../shared/http/domain-error"
 import type { Tx } from "../../shared/prisma/prisma.service"
 import { ProfileService } from "../profile"
-import { CHANGE_TASKS, ChangeError, type ChangeData, type ChangeState, M2B, MAY_REQUEST, STAGE_COUNT, STEP_ROLE, act, historyLine, newChange, stageAt, stagesOf } from "./change/change"
+import { CHANGE_TASKS, ChangeError, type ChangeData, type ChangeState, M2B, MAY_REQUEST, STAGE_COUNT, STEP_ROLE, act, costCheck, historyLine, newChange, offsetsOf, stageAt, stagesOf } from "./change/change"
+import { AVERAGE_PAY, PAY_SOURCE, baht, coverage, levelOnForm, payOf, typeOf } from "./change/cost"
 import { OrgRepository } from "./org.repository"
 import { CHANGES_SEED, CHART_SOURCE, POSTS_SEED, STAFF_SLOTS, UNITS_SEED } from "./org.seed"
 
@@ -161,8 +163,9 @@ export class OrgService {
     const k = toState(row)
     const d = k.data
     return {
-      ...summaryOf(k, row, positions), reason: d.reason, duty: d.duty, costMore: d.costMore, offsetNo: d.offsetNo, resolution: d.resolution, order: d.order,
-      task: k.step ? taskOf(k.step, role, positions, row.positionNo) : null, stages: stagesOf(k),
+      ...summaryOf(k, row, positions), reason: d.reason, duty: d.duty, costMore: d.costMore, offsetNo: offsetsOf(d)[0] ?? null, offsetNos: offsetsOf(d), cost: costDto(d, positions), papers: approved(k),
+      resolution: d.resolution, order: d.order,
+      task: k.step ? taskOf(k.step, role, positions, row.positionNo, d) : null, stages: stagesOf(k),
       log: [...d.log].reverse().map((e) => ({ step: e.step, title: historyLine(e.step), text: M2B.text(e.step), by: e.by === "sys" ? "sys" : e.by, byName: e.by === "sys" ? "ระบบ" : M2B.laneOfBox(e.step), at: e.at, note: e.note })),
     }
   }
@@ -216,7 +219,7 @@ export class OrgService {
     const day = today()
     let effects: ReturnType<typeof act>
     try {
-      effects = act(k, input.step, input.choice, input.fields, day, offsetsFor(positions, row.positionNo).map((p) => p.no))
+      effects = act(k, input.step, input.choice, input.fields, day, offsetsFor(positions, row.positionNo).map((p) => ({ no: p.no, pay: payOf(p.level) ?? 0 })))
     } catch (e) {
       if (e instanceof ChangeError) throw new DomainError(e.code, e.status, e.message)
       throw e
@@ -232,11 +235,84 @@ export class OrgService {
           // box 12: the system changes the post at once; the request stops holding it
           const d = k.data
           await this.repo.update(row.positionNo, { title: d.to.title, level: d.to.level, unitId: d.to.unitId, changeNo: null }, tx)
-          // the post given up stays on the chart, closed to recruitment: removing a post from the establishment is not built
-          if (d.offsetNo) await this.repo.update(d.offsetNo, { changeNo: null, blockNote: `ยุบเลิกเพื่อชดเชยค่าใช้จ่าย ตาม${d.order} (คำขอ ${no})` }, tx)
+          // the posts given up stay on the chart, closed to recruitment: removing a post from the establishment is not built
+          for (const off of offsetsOf(d)) await this.repo.update(off, { changeNo: null, blockNote: `ยุบเลิกเพื่อชดเชยค่าใช้จ่าย ตาม${d.order} (คำขอ ${no})` }, tx)
         }
       }
     })
+  }
+
+  // ── the report forms of ว 2/2558 ─────────────────────────────────────────────────────────────
+  /**
+   * แบบ บอ. 1 of a request the committee approved: the posts brought to the change (the post as it was, and the vacant
+   * posts given up), what they become, and what is left of their average pay (เอกสารแนบ 8 and its explanation).
+   */
+  async changeBo1(no: string): Promise<OrgBo1Dto> {
+    const [row, positions] = await Promise.all([this.repo.change(no), this.positions()])
+    if (!row || !row.no.startsWith("C")) throw notFound("คำขอเปลี่ยนตำแหน่ง")
+    const k = toState(row)
+    const d = k.data
+    const cost = costDto(d, positions)
+    if (!approved(k) || !cost) throw new DomainError("not_resolved", 409, "แบบรายงานนี้จัดทำได้เมื่อ อ.ก.พ. กระทรวง มีมติอนุมัติแล้ว")
+    const own = positions.find((p) => p.no === row.positionNo)
+    const shape = (x: PostShape, pay: number, note: string): PostOnFormDto => ({ unitName: x.unitName, no: row.positionNo ?? "", roleTitle: own?.roleTitle ?? "", title: x.title, type: typeOf(x.level)?.type ?? "", level: levelOnForm(x.level), pay, note })
+    const given = offsetsOf(d).flatMap((n) => positions.filter((p) => p.no === n))
+    const post = (p: PositionDto, pay: number | null, note: string): PostOnFormDto => ({ unitName: p.unitName, no: p.no, roleTitle: p.roleTitle ?? "", title: p.title, type: typeOf(p.level)?.type ?? "", level: levelOnForm(p.level), pay, note })
+    const part1 = [shape(d.from, cost.fromPay, "ตำแหน่งที่กำหนดไว้เดิม"), ...given.map((p) => post(p, payOf(p.level), "ตำแหน่งว่างมีเงินที่นำมายุบเลิก"))]
+    const part2 = [shape(d.to, cost.toPay, row.kind === "move" ? "ตัดโอนตำแหน่ง" : "ปรับปรุงใหม่"), ...given.map((p) => post(p, null, "ยุบเลิก"))]
+    const sum = (rows: PostOnFormDto[]): number => rows.reduce((a, r) => a + (r.pay ?? 0), 0)
+    return {
+      no, kindLabel: orgChangeLabel(row.kind), ministry: MINISTRY, agency: AGENCY, meeting: d.meeting, resolvedAt: d.resolvedAt,
+      part1, part1Sum: sum(part1), part2, part2Sum: sum(part2), remainder: Math.max(0, sum(part1) - sum(part2)), exempt: cost.exempt, source: PAY_SOURCE,
+    }
+  }
+
+  /** แบบ บอ. 2 of a request the committee approved: the office's posts by type and level before and after it. */
+  async changeBo2(no: string): Promise<OrgBo2Dto> {
+    const [row, positions, units] = await Promise.all([this.repo.change(no), this.positions(), this.repo.units()])
+    if (!row || !row.no.startsWith("C")) throw notFound("คำขอเปลี่ยนตำแหน่ง")
+    const k = toState(row)
+    if (!approved(k)) throw new DomainError("not_resolved", 409, "แบบรายงานนี้จัดทำได้เมื่อ อ.ก.พ. กระทรวง มีมติอนุมัติแล้ว")
+    return { agency: AGENCY, changeNo: no, resolvedAt: k.data.resolvedAt, ...staffing(positions, units, [{ k, positionNo: row.positionNo }]) }
+  }
+
+  /**
+   * The report of the definitions of posts that goes to the OCSC twice a year (ว 2/2558 ข้อ 12.3; the SA's box 13):
+   * every definition in force within the half-year, from the chart's own history and from the requests made here.
+   * `round` is "<พ.ศ.>-04" or "<พ.ศ.>-10"; left out, it is the round today falls in.
+   */
+  async halfYear(round?: string): Promise<OrgHalfYearDto> {
+    const [rows, positions, units] = await Promise.all([this.repo.changes(), this.positions(), this.repo.units()])
+    const unitName = new Map(units.map((u) => [u.id, u.name]))
+    const now = roundOf(today())
+    const asked = round && /^\d{4}-(04|10)$/.test(round) ? roundOfKey(round) : now
+    const inForce = rows.filter((c) => c.effectiveAt && c.status !== "rejected" && (c.no.startsWith("H") || approved(toState(c))))
+    const counts = new Map<string, { label: string; count: number }>([[now.key, { label: now.label, count: 0 }]])
+    for (const c of inForce) {
+      const r = roundOf(iso(c.effectiveAt!))
+      counts.set(r.key, { label: r.label, count: (counts.get(r.key)?.count ?? 0) + 1 })
+    }
+    if (!counts.has(asked.key)) counts.set(asked.key, { label: asked.label, count: 0 })
+    const mine = inForce.filter((c) => iso(c.effectiveAt!) >= asked.from && iso(c.effectiveAt!) <= asked.to).sort((a, b) => iso(a.effectiveAt!).localeCompare(iso(b.effectiveAt!)) || a.no.localeCompare(b.no))
+    const list = mine.map((c): OrgHalfYearRowDto => {
+      const o = orderDto(c, unitName)
+      const d = c.data as unknown as ChangeData
+      const cost = c.no.startsWith("C") ? costDto(d, positions) : null
+      return {
+        no: o.no, kindLabel: o.kindLabel, subject: o.subject, unitName: o.unitName, positionNo: o.positionNo, resolution: o.resolution, order: o.order, effectiveAt: o.effectiveAt,
+        fromPay: cost?.fromPay ?? null, toPay: cost?.toPay ?? null, offsets: cost?.offsets.map((x) => x.no) ?? [], offsetSum: cost?.offsetSum ?? 0, exempt: cost?.exempt ?? null, source: o.source,
+      }
+    })
+    const current = asked.key === now.key
+    const requests = mine.filter((c) => c.no.startsWith("C")).map((c) => ({ k: toState(c), positionNo: c.positionNo }))
+    return {
+      round: { ...asked, current },
+      rounds: [...counts].map(([key, v]) => ({ key, label: v.label, count: v.count })).sort((a, b) => b.key.localeCompare(a.key)),
+      rows: list,
+      totals: { increase: list.reduce((a, r) => a + Math.max(0, (r.toPay ?? 0) - (r.fromPay ?? 0)), 0), offsetSum: list.reduce((a, r) => a + r.offsetSum, 0), givenUp: list.reduce((a, r) => a + r.offsets.length, 0) },
+      // today's posts are the only state on record: the staffing of an earlier round cannot be drawn from them
+      staffing: current ? { agency: AGENCY, changeNo: null, resolvedAt: null, ...staffing(positions, units, requests) } : null,
+    }
   }
 
   /** What waits on the requests, as tasks: each one names the screen it is done on. */
@@ -302,8 +378,8 @@ export class OrgService {
 function givenUp(changes: { no: string; status: string; effectiveAt: Date | null; data: unknown }[]): Map<string, string> {
   const gone = new Map<string, string>()
   for (const c of changes) {
-    const offset = (c.data as { offsetNo?: string | null } | null)?.offsetNo
-    if (c.status !== "rejected" && c.effectiveAt && offset) gone.set(offset, c.no)
+    if (c.status === "rejected" || !c.effectiveAt) continue
+    for (const offset of offsetsOf((c.data ?? { offsetNo: null }) as Pick<ChangeData, "offsetNo" | "offsetNos">)) gone.set(offset, c.no)
   }
   return gone
 }
@@ -363,15 +439,115 @@ function offsetsFor(positions: PositionDto[], own: string | null): PositionDto[]
   return positions.filter((p) => p.vacancy === "ready" && p.no !== own)
 }
 
-function taskOf(step: OrgChangeStep, role: RoleKey, positions: PositionDto[], own: string | null): OrgChangeTaskDto {
+function taskOf(step: OrgChangeStep, role: RoleKey, positions: PositionDto[], own: string | null, d: ChangeData): OrgChangeTaskDto {
   const def = CHANGE_TASKS[step]
   const lane = STEP_ROLE[step]
   const persona = ROLES.find((r) => r.key === lane)!
+  let choices: OrgChangeTaskDto["choices"] = def.choices.map((c, index) => ({ index, label: c.label, tone: c.tone, blocked: null }))
+  if (step === "04") {
+    // the cost is worked out from the table of average pay: one way out fits, the other says why it does not
+    const c = costCheck(d)
+    choices = [
+      { ...choices[0]!, blocked: c.needsOffset ? null : c.exempt ? "หลักเกณฑ์ยกเว้นให้ ไม่ต้องนำตำแหน่งมายุบเลิก" : "ค่าตอบแทนเฉลี่ยไม่เพิ่มขึ้น" },
+      { ...choices[1]!, label: c.exempt ? "เพิ่มขึ้น แต่ได้รับยกเว้น ไม่ต้องยุบเลิกตำแหน่ง" : choices[1]!.label, tone: c.needsOffset ? "outline" : "primary", blocked: c.needsOffset ? `ค่าตอบแทนเฉลี่ยเพิ่มขึ้น ${baht(c.increase)} บาทต่อเดือน` : null },
+    ]
+  }
   return {
     step, title: def.title, todo: def.todo, lane, laneName: `${M2B.laneOfBox(step)} · ในต้นแบบใช้บทบาท ${persona.name}`, canAct: lane === role,
-    choices: def.choices.map((c, index) => ({ index, label: c.label, tone: c.tone })), fields: def.fields,
-    offsets: step === "05" ? offsetsFor(positions, own).map((p) => ({ no: p.no, label: `เลขที่ ${p.no} · ${p.fullTitle} · ${p.unitName}` })) : [],
+    choices, fields: def.fields,
+    offsets: step === "05" ? offsetsFor(positions, own).map((p) => ({ no: p.no, label: `เลขที่ ${p.no} · ${p.fullTitle} · ${p.unitName}`, pay: payOf(p.level) ?? 0 })) : [],
+    need: step === "05" ? (d.cost?.increase ?? costCheck(d).increase) : null,
   }
+}
+
+const MINISTRY = "กระทรวงการคลัง"
+const AGENCY = "สำนักงานปลัดกระทรวงการคลัง"
+
+/** The committee approved the request: from box 09 on (the unit is told, the central agencies get their copy). */
+function approved(k: ChangeState): boolean {
+  return k.status === "done" || (k.status === "open" && (k.step === "09" || k.step === "11"))
+}
+
+/**
+ * The cost of a request by the table of average pay, with the posts it gives up. What box 04 recorded is shown as
+ * recorded; before box 04, and for a request made before the table was in the system, the figures are worked out
+ * now. Null for a row of the chart's own history, which names no levels.
+ */
+function costDto(d: ChangeData, positions: PositionDto[]): OrgChangeCostDto | null {
+  if (!d.from?.level || !d.to?.level || payOf(d.from.level) === null || payOf(d.to.level) === null) return null
+  const c = d.cost ?? costCheck(d)
+  const offsets = offsetsOf(d).map((no) => {
+    const p = positions.find((x) => x.no === no)
+    return { no, title: p?.fullTitle ?? "", unitName: p?.unitName ?? "", pay: p ? (payOf(p.level) ?? 0) : 0 }
+  })
+  const cover = coverage(c.increase, offsets.map((o) => o.pay))
+  return {
+    fromPay: c.fromPay, toPay: c.toPay, increase: c.increase, exempt: c.exempt, needsOffset: c.increase > 0 && !c.exempt, offsets, offsetSum: cover.sum,
+    remainder: offsets.length ? cover.remainder : 0, source: PAY_SOURCE, recorded: d.costMore !== null,
+  }
+}
+
+const TYPE_ORDER = ["บริหาร", "อำนวยการ", "วิชาการ", "ทั่วไป"]
+/**
+ * The office's posts that have money, by type and level, before and after the given requests (แบบ บอ. 2 ส่วนที่ 1).
+ * Today's posts are the state on record: a request already carried out is undone for "before", one still to be
+ * carried out is done for "after". A vacant post with no budget to hire has no money and is left out; a post given
+ * up counts before the request that gives it up and not after.
+ */
+function staffing(positions: PositionDto[], units: UnitRow[], requests: { k: ChangeState; positionNo: string | null }[]): Pick<OrgBo2Dto, "rows" | "totals" | "unfunded" | "staff"> {
+  const mine = new Set(requests.flatMap((r) => offsetsOf(r.k.data)))
+  const before = new Map<string, string>()
+  const after = new Map<string, string>()
+  for (const r of requests) {
+    if (!r.positionNo) continue
+    before.set(r.positionNo, r.k.data.from.level)
+    after.set(r.positionNo, r.k.data.to.level)
+  }
+  const rows = new Map<string, OrgStaffingRowDto>()
+  const row = (level: string): OrgStaffingRowDto => {
+    const t = typeOf(level)
+    const key = `${t?.type ?? ""}|${levelOnForm(level)}`
+    if (!rows.has(key)) rows.set(key, { type: t?.type ?? "", level: levelOnForm(level), before: 0, after: 0, occupied: 0 })
+    return rows.get(key)!
+  }
+  let unfunded = 0
+  for (const p of positions) {
+    if (p.blockKind === "budget") {
+      unfunded += 1
+      continue
+    }
+    const gone = p.blockKind === "abolished"
+    // given up by a request outside this report: gone before and after
+    if (gone && !mine.has(p.no)) continue
+    row(before.get(p.no) ?? p.level).before += 1
+    if (mine.has(p.no)) continue
+    const now = row(after.get(p.no) ?? p.level)
+    now.after += 1
+    if (p.occupant) now.occupied += 1
+  }
+  const pay = (r: OrgStaffingRowDto): number => AVERAGE_PAY.find((x) => x.type === r.type && r.level.endsWith(x.level) && !x.mark)?.pay ?? 0
+  const list = [...rows.values()].sort((a, b) => TYPE_ORDER.indexOf(a.type) - TYPE_ORDER.indexOf(b.type) || pay(b) - pay(a))
+  const top = units.find((u) => !u.parentId)
+  return {
+    rows: list,
+    totals: { before: list.reduce((a, r) => a + r.before, 0), after: list.reduce((a, r) => a + r.after, 0), occupied: list.reduce((a, r) => a + r.occupied, 0) },
+    unfunded,
+    staff: { emp: top?.frameEmp ?? 0, perm: top?.framePerm ?? 0, temp: top?.frameTemp ?? 0 },
+  }
+}
+
+const MONTH_END: Record<string, string> = { "04": "04-30", "10": "10-31" }
+/** The half-year a day falls in: 1 Oct–31 Mar is reported in April, 1 Apr–30 Sep in October (ว 2/2558 ข้อ 12.3). */
+function roundOf(day: string): { key: string; label: string; from: string; to: string; dueBy: string } {
+  const y = Number(day.slice(0, 4))
+  const m = Number(day.slice(5, 7))
+  if (m >= 4 && m <= 9) return { key: `${y + 543}-10`, label: `รอบเดือนตุลาคม ${y + 543}`, from: `${y}-04-01`, to: `${y}-09-30`, dueBy: `${y}-${MONTH_END["10"]}` }
+  const yy = m >= 10 ? y + 1 : y
+  return { key: `${yy + 543}-04`, label: `รอบเดือนเมษายน ${yy + 543}`, from: `${yy - 1}-10-01`, to: `${yy}-03-31`, dueBy: `${yy}-${MONTH_END["04"]}` }
+}
+function roundOfKey(key: string): ReturnType<typeof roundOf> {
+  const y = Number(key.slice(0, 4)) - 543
+  return roundOf(key.endsWith("-04") ? `${y}-01-15` : `${y}-06-15`)
 }
 
 function summaryOf(k: ChangeState, c: ChangeRow, positions: PositionDto[]): OrgChangeSummaryDto {

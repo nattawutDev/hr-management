@@ -1,10 +1,14 @@
 import { describe, expect, it } from "vitest"
 import { POSTS_SEED, UNITS_SEED } from "../org.seed"
-import { ChangeError, M2B, act, historyLine, newChange, stagesOf } from "./change"
+import { ChangeError, M2B, act, costCheck, historyLine, newChange, offsetsOf, stagesOf } from "./change"
 
 const D = "2026-12-10"
 const SHAPE = { title: "นักวิเคราะห์นโยบายและแผน", level: "ปฏิบัติการ", unitId: "stp3", unitName: "ส่วนแผนและประเมินผล" }
 const fresh = () => newChange("C999", { reason: "ภารกิจเปลี่ยน", duty: "", from: SHAPE, to: { ...SHAPE, unitId: "sny1", unitName: "ส่วนยุทธศาสตร์ระดับกรม" } }, D)
+/** A request that raises a post out of its range: ชำนาญการ → ชำนาญการพิเศษ, 15,830 baht a month more. */
+const raise = (title = "นักวิเคราะห์นโยบายและแผน", from = "ชำนาญการ", to = "ชำนาญการพิเศษ") => newChange("C998", { reason: "งานยากขึ้น", duty: "", from: { ...SHAPE, title, level: from }, to: { ...SHAPE, title, level: to } }, D)
+/** Vacant posts that may be given up, with the average pay of each. */
+const VACANT = [{ no: "212", pay: 28_400 }, { no: "225", pay: 33_960 }, { no: "151", pay: 28_400 }]
 
 describe("a request to change a post (M2B)", () => {
   it("heads every line of a request's history in its own words, never with the box of the flow", () => {
@@ -41,14 +45,61 @@ describe("a request to change a post (M2B)", () => {
     expect(stagesOf(k).every((s) => s.state === "done")).toBe(true)
   })
 
-  it("asks for a vacant post to give up when the cost goes up, and holds it", () => {
-    const k = fresh()
+  it("works out at box 04 whether the change costs more, and takes only the button that fits (ว 2/2558 ข้อ 7)", () => {
+    // a move between units changes neither type nor level: nothing to give up
+    const move = fresh()
+    act(move, "03", 0, { score: "x" }, D, [])
+    expect(costCheck(move.data)).toMatchObject({ increase: 0, needsOffset: false })
+    expect(() => act(move, "04", 0, {}, D, [])).toThrow(/ไม่เพิ่มขึ้น/)
+    act(move, "04", 1, {}, D, [])
+    expect(move.step).toBe("06")
+    expect(move.data.cost).toEqual({ fromPay: 33_960, toPay: 33_960, increase: 0, exempt: null })
+    expect(move.data.log.at(-1)!.note).toContain("ไม่เพิ่มขึ้น")
+    // a higher level costs more: the other button is refused, and the history says by how much
+    const up = raise()
+    act(up, "03", 0, { score: "x" }, D, [])
+    expect(() => act(up, "04", 1, {}, D, [])).toThrow(/เพิ่มขึ้น 15,830 บาท/)
+    expect(up.step).toBe("04")
+    act(up, "04", 0, {}, D, [])
+    expect(up.step).toBe("05")
+    expect(up.data.costMore).toBe(true)
+    expect(up.data.log.at(-1)!.note).toBe("เพิ่มขึ้น 15,830 บาทต่อเดือน (ค่าตอบแทนเฉลี่ย 33,960 → 49,790 บาทต่อเดือน) ต้องนำตำแหน่งว่างมายุบเลิก")
+  })
+
+  it("skips box 05 for a definition the criteria exempt, and says which clause", () => {
+    const k = raise("นักวิชาการตรวจสอบภายใน", "ปฏิบัติการ", "ชำนาญการพิเศษ")
+    act(k, "03", 0, { score: "x" }, D, [])
+    expect(() => act(k, "04", 0, {}, D, [])).toThrow(/ไม่ต้องนำตำแหน่งมายุบเลิก/)
+    act(k, "04", 1, {}, D, [])
+    expect(k.step).toBe("06")
+    expect(k.data.costMore).toBe(true)
+    expect(k.data.cost).toMatchObject({ increase: 15_830 })
+    expect(k.data.log.at(-1)!.note).toContain("ข้อ 3.3.4")
+    expect(offsetsOf(k.data)).toEqual([])
+  })
+
+  it("asks at box 05 for vacant posts whose average pay covers the rise, one or several, and holds each", () => {
+    const k = raise()
     act(k, "03", 0, { score: "x" }, D, [])
     act(k, "04", 0, {}, D, [])
-    expect(k.step).toBe("05")
-    expect(() => act(k, "05", 0, { offset: "999" }, D, ["212"])).toThrow(ChangeError)
-    expect(act(k, "05", 0, { offset: "212" }, D, ["212"])).toEqual([{ type: "hold", no: "212" }])
+    expect(() => act(k, "05", 0, { offset: "999" }, D, VACANT)).toThrow(ChangeError)
+    expect(() => act(k, "05", 0, { offset: "" }, D, VACANT)).toThrow(ChangeError)
+    expect(act(k, "05", 0, { offset: "212" }, D, VACANT)).toEqual([{ type: "hold", no: "212" }])
+    expect(k.step).toBe("06")
+    expect(offsetsOf(k.data)).toEqual(["212"])
     expect(k.data.offsetNo).toBe("212")
+    expect(k.data.log.at(-1)!.note).toBe("นำตำแหน่งเลขที่ 212 มายุบเลิก ค่าตอบแทนเฉลี่ยรวม 28,400 บาท ครอบคลุมส่วนที่เพิ่ม 15,830 บาท เหลือ 12,570 บาท")
+    // อาวุโส → ทักษะพิเศษ costs 54,440: one post is not enough, two are
+    const big = raise("นายช่างศิลป์", "อาวุโส", "ทักษะพิเศษ")
+    act(big, "03", 0, { score: "x" }, D, [])
+    act(big, "04", 0, {}, D, [])
+    expect(() => act(big, "05", 0, { offset: "212" }, D, VACANT)).toThrow(/ขาดอีก 26,040 บาท/)
+    expect(big.step).toBe("05")
+    expect(act(big, "05", 0, { offset: "212, 225,212" }, D, VACANT)).toEqual([{ type: "hold", no: "212" }, { type: "hold", no: "225" }])
+    expect(offsetsOf(big.data)).toEqual(["212", "225"])
+    // a request kept before several posts could be given up still reads as one post
+    expect(offsetsOf({ offsetNo: "136" })).toEqual(["136"])
+    expect(offsetsOf({ offsetNo: null })).toEqual([])
   })
 
   it("does not let the change take effect before the day of the resolution", () => {

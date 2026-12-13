@@ -5,8 +5,11 @@ import { DomainError, notFound } from "../../shared/http/domain-error"
 import type { Tx } from "../../shared/prisma/prisma.service"
 import { OrgService } from "../org"
 import { ProfileService, STATUS } from "../profile"
-import { FLOW, STAGES, stageOf } from "./flow/flow"
-import { type CaseState, type Effect, autoStep, choiceBlocked, choicesOf, complete, current, newCase, settle } from "./flow/machine"
+import { EXAM_STAGES, FLOW, STAGES, stageOf } from "./flow/flow"
+import { type CaseState, type Effect, autoStep, channelOf, choiceBlocked, choicesOf, complete, current, examPassed, newCase, partsOf, settle } from "./flow/machine"
+
+/** The stages of a case, in the words of the channel it runs through. */
+const stagesFor = (k: CaseState): { name: string; note: string }[] => (channelOf(k) === "exam" ? EXAM_STAGES : STAGES)
 import { type TaskContext, cleanFields, fieldsOf, fill, guideOf, labelled, longDate, nextText, taskOf } from "./flow/task-view"
 import { ExamService } from "./channels/exam.service"
 import { OpeningRepository } from "./channels/opening.repository"
@@ -76,12 +79,13 @@ export class RecruitmentService {
     const now = k.tokens.map(stageOf)
     return {
       ...summary(k, position),
-      stages: STAGES.map((s, i) => ({ ...s, state: now.includes(i) ? "now" : i <= reached ? "done" : "todo" })),
+      stages: stagesFor(k).map((s, i) => ({ ...s, state: now.includes(i) ? "now" : i <= reached ? "done" : "todo" })),
       active: k.tokens.map((t) => stepView(k, t, role, contextOf(k, position))),
       lists: k.lists,
       listIdx: k.listIdx,
       listsSearched: k.log.some((e) => e.box === "A07"),
-      candidates: k.cands,
+      // a case of the competitive exam shows each applicant's two parts beside their sum
+      candidates: channelOf(k) === "exam" ? k.cands.map((c) => ({ ...c, b: partsOf(c)?.b ?? null, c: partsOf(c)?.c ?? null })) : k.cands,
       currentRank: current(k)?.rank ?? null,
       appointee: k.personId ? (people.get(k.personId) ?? null) : null,
       log: [...k.log].reverse().map((e) => {
@@ -227,8 +231,8 @@ export class RecruitmentService {
 function summary(k: CaseState, position: PositionDto): CaseSummaryDto {
   const waiting = [...new Set(k.tokens.map((t) => laneName(FLOW.byId.get(t)!.lk)))]
   return {
-    no: k.no, position, status: k.status, openedAt: k.openedAt, tokens: k.tokens,
-    stageName: k.tokens.length ? STAGES[stageOf(k.tokens[0]!)]!.name : "ปิดแล้ว",
+    no: k.no, position, status: k.status, openedAt: k.openedAt, tokens: k.tokens, channel: channelOf(k),
+    stageName: k.tokens.length ? stagesFor(k)[stageOf(k.tokens[0]!)]!.name : "ปิดแล้ว",
     waitingFor: waiting,
     nextTask: k.tokens.length ? fill(guideOf(FLOW.byId.get(k.tokens[0]!)!).title, contextOf(k, position)) : null,
     outcome: k.outcome && k.status === "closed" ? { box: k.outcome, text: FLOW.byId.get(k.outcome)!.text } : null,
@@ -241,13 +245,15 @@ function summary(k: CaseState, position: PositionDto): CaseSummaryDto {
 /** The words a task's sentences are filled in with, from the case as it stands. */
 function contextOf(k: CaseState, position: PositionDto): TaskContext {
   const cur = current(k)
+  const exam = channelOf(k) === "exam"
   // what the unit recorded when it reported the vacancy: the papers the office receives are made from it
   const sent = k.log.find((e) => e.box === "A01")?.data ?? null
   const notice = sent?.cause && sent.memoNo && /^\d{4}-\d{2}-\d{2}$/.test(sent.memoDate ?? "") ? { cause: sent.cause, memoNo: sent.memoNo, memoDate: longDate(sent.memoDate!) } : null
   return {
     notice, cause: notice ? (["ลาออก", "ขอโอน"].includes(notice.cause) ? notice.cause : "อื่น ๆ") : "ลาออก", memofile: sent?.memo ?? `หนังสือแจ้งตำแหน่งว่าง-${position.no}.pdf`,
     caseNo: k.no, position: position.fullTitle, no: position.no, unit: position.unitName, agency: k.listIdx !== null ? (k.lists[k.listIdx]?.agency ?? "ส่วนราชการเจ้าของบัญชี") : "ส่วนราชการเจ้าของบัญชี",
-    candidate: cur?.name ?? "ผู้ได้รับการคัดเลือก", rank: cur?.rank ? String(cur.rank) : "–", count: String(k.cands.length || 15), person: k.personId ?? "", today: today(),
+    candidate: cur?.name ?? (exam ? "ผู้สอบแข่งขันได้" : "ผู้ได้รับการคัดเลือก"), rank: cur?.rank ? String(cur.rank) : "–", count: String(k.cands.length || (exam ? 12 : 15)), person: k.personId ?? "", today: today(),
+    passed: exam ? String(k.cands.filter(examPassed).length) : "–", chosen: exam ? "ผู้สอบแข่งขันได้" : "ผู้ได้รับการคัดเลือก",
   }
 }
 

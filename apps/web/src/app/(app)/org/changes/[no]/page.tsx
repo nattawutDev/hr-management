@@ -1,11 +1,12 @@
 import type { OrgChangeDetailDto } from "@mofhr/contracts"
-import { ArrowRight, CircleCheckBig, CircleX } from "lucide-react"
+import { ArrowRight, CircleCheckBig, CircleX, FileText } from "lucide-react"
 import Link from "next/link"
 import { ChangeTask } from "@/features/org/change-task"
 import { StageStepper } from "@/features/recruitment/stage-stepper"
 import { can } from "@/features/shell/role-views"
 import { api, currentRole, notFoundOn404 } from "@/shared/lib/api"
-import { thDate } from "@/shared/lib/format"
+import { num, thDate } from "@/shared/lib/format"
+import { LinkButton } from "@/shared/ui/button"
 import { Card, CardHeader } from "@/shared/ui/card"
 import { PageHeader } from "@/shared/ui/page-header"
 import { MockTag, Pill, Tag } from "@/shared/ui/pill"
@@ -87,11 +88,27 @@ export default async function ChangePage({ params }: { params: Promise<{ no: str
               ) : null}
               <div>
                 <dt className="text-muted text-xs">ค่าใช้จ่ายด้านบุคคล</dt>
-                <dd className="font-semibold">{k.costMore === null ? "ยังไม่ได้ตรวจ" : k.costMore ? "เพิ่มขึ้น" : "ไม่เพิ่มขึ้น"}</dd>
+                <dd className="font-semibold">
+                  {k.costMore === null ? "ยังไม่ได้ตรวจ" : k.costMore ? "เพิ่มขึ้น" : "ไม่เพิ่มขึ้น"}
+                  {k.cost && k.costMore !== null ? <span className="text-ink-2 font-normal"> · ค่าตอบแทนเฉลี่ย {num(k.cost.fromPay)} → {num(k.cost.toPay)} บาทต่อเดือน{k.cost.increase ? ` (เพิ่ม ${num(k.cost.increase)})` : ""}</span> : null}
+                </dd>
               </div>
               <div>
                 <dt className="text-muted text-xs">ตำแหน่งว่างที่นำมายุบเลิกชดเชย</dt>
-                <dd className="font-semibold">{k.offsetNo ? `เลขที่ ${k.offsetNo}` : k.costMore === false ? "ไม่ต้องมี" : "—"}</dd>
+                <dd className="font-semibold">
+                  {k.cost?.offsets.length ? (
+                    <>
+                      {k.cost.offsets.map((o) => `เลขที่ ${o.no}`).join(" · ")}
+                      <span className="text-ink-2 font-normal"> · ค่าตอบแทนเฉลี่ยรวม {num(k.cost.offsetSum)} บาท{k.cost.remainder ? ` เหลือ ${num(k.cost.remainder)} บาท` : ""}</span>
+                    </>
+                  ) : k.cost?.exempt && k.costMore ? (
+                    <span className="font-normal">ได้รับยกเว้น: {k.cost.exempt}</span>
+                  ) : k.costMore === false ? (
+                    "ไม่ต้องมี"
+                  ) : (
+                    "—"
+                  )}
+                </dd>
               </div>
               <div className="sm:col-span-2">
                 <dt className="text-muted text-xs">มติ</dt>
@@ -106,6 +123,19 @@ export default async function ChangePage({ params }: { params: Promise<{ no: str
                 <dd>{k.effectiveAt ? thDate(k.effectiveAt) : "—"}</dd>
               </div>
             </dl>
+            {k.papers ? (
+              <div className="border-line mt-4 flex flex-wrap items-center gap-2 border-t pt-4">
+                <span className="text-ink-2 text-[13px]">แบบรายงานที่ส่งสำนักงาน ก.พ. เมื่อ อ.ก.พ. กระทรวงมีมติแล้ว:</span>
+                <LinkButton href={`/org/changes/${k.no}/bo1`} variant="outline" size="sm" tip="แบบรายงานการปรับปรุงการกำหนดตำแหน่งภายในกรอบมูลค่ารวมของตำแหน่ง">
+                  <FileText className="size-4" aria-hidden />
+                  เปิดแบบ บอ. 1
+                </LinkButton>
+                <LinkButton href={`/org/changes/${k.no}/bo2`} variant="outline" size="sm" tip="แบบรายงานอัตรากำลังในภาพรวมของส่วนราชการ">
+                  <FileText className="size-4" aria-hidden />
+                  เปิดแบบ บอ. 2
+                </LinkButton>
+              </div>
+            ) : null}
           </Card>
         </div>
 

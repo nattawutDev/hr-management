@@ -48,6 +48,10 @@ let ProfileController = class ProfileController {
     async recordAct(role, id, body) {
         await this.profile.recordAct(id, contracts_1.RecordActInput.parse(body ?? {}), role);
     }
+    /** The profile's own steps once the record is complete (the SA's M1A-PF boxes P09 and P10). */
+    profileAct(role, id, body) {
+        return this.profile.profileAct(id, contracts_1.ProfileActInput.parse(body ?? {}), role);
+    }
     /** What a record's QR code leads to. Open to every role: the point of the code is that anyone holding it can check. */
     verify(_role, code) {
         return this.profile.verify(code);
@@ -126,6 +130,15 @@ __decorate([
     __metadata("design:paramtypes", [String, String, Object]),
     __metadata("design:returntype", Promise)
 ], ProfileController.prototype, "recordAct", null);
+__decorate([
+    (0, common_1.Post)("records/:id/profile-act"),
+    __param(0, (0, role_1.Role)()),
+    __param(1, (0, common_1.Param)("id")),
+    __param(2, (0, common_1.Body)()),
+    __metadata("design:type", Function),
+    __metadata("design:paramtypes", [String, String, Object]),
+    __metadata("design:returntype", Promise)
+], ProfileController.prototype, "profileAct", null);
 __decorate([
     (0, common_1.Get)("verify/:code"),
     __param(0, (0, role_1.Role)()),

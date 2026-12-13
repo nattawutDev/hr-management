@@ -6,7 +6,12 @@
 //
 // Not read from the drawing: where box 08 leads. The SA confirmed it on 10 Dec 2569: approved → box 09 (the unit is
 // told), refused → box 10. Still unanswered: when a post given up at box 05 leaves the chart.
+//
+// Boxes 04 and 05 follow the OCSC's ว 2/2558 (cost.ts): the system works out from the table of average pay whether
+// the change costs more, so box 04 has one way out that fits and the other is refused; at box 05 one or more vacant
+// posts are given up, and their average pay must cover the rise.
 import type { OrgChangeStep, PostShape, RoleKey, StageDto } from "@mofhr/contracts"
+import { type CostCheck, baht, costOf, coverage } from "./cost"
 import raw from "./m2b-flow.json"
 
 export interface ChangeLog {
@@ -22,8 +27,12 @@ export interface ChangeData {
   to: PostShape
   /** Answer of box 04. */
   costMore: boolean | null
-  /** The vacant post given up to cover the cost (box 05). */
+  /** The vacant post given up to cover the cost (box 05), as requests made before the evening of 13 Dec 2026 kept it: one post. */
   offsetNo: string | null
+  /** The vacant posts given up (box 05): one or more, whose average pay covers the rise. Read both with `offsetsOf`. */
+  offsetNos?: string[]
+  /** What box 04 worked out from the table of average pay, kept as it stood that day. */
+  cost?: Pick<CostCheck, "fromPay" | "toPay" | "increase" | "exempt"> | null
   /** Result of the job evaluation (box 03). */
   score: string | null
   meeting: string | null
@@ -41,6 +50,11 @@ export interface ChangeState {
   step: OrgChangeStep | null
   effectiveAt: string | null
   data: ChangeData
+}
+
+/** The posts a request gives up, whichever way it kept them. */
+export function offsetsOf(d: Pick<ChangeData, "offsetNo" | "offsetNos">): string[] {
+  return d.offsetNos?.length ? d.offsetNos : d.offsetNo ? [d.offsetNo] : []
 }
 
 export const M2B = {
@@ -75,7 +89,7 @@ export const CHANGE_TASKS: Record<OrgChangeStep, TaskDef> = {
   },
   "04": {
     title: "ตรวจว่าการเปลี่ยนตำแหน่งนี้ทำให้ค่าใช้จ่ายด้านบุคคลเพิ่มขึ้นหรือไม่",
-    todo: ["เทียบค่าตอบแทนเฉลี่ยของตำแหน่งเดิมกับตำแหน่งที่ขอ", "ถ้าเพิ่มขึ้น ต้องนำตำแหน่งว่างที่มีเงินมายุบเลิกให้ครอบคลุมส่วนที่เพิ่ม"],
+    todo: ["ดูค่าตอบแทนเฉลี่ยของตำแหน่งเดิมและตำแหน่งที่ขอ ซึ่งระบบคำนวณให้จากตารางของ ก.พ.", "ถ้าเพิ่มขึ้น ต้องนำตำแหน่งว่างที่มีเงินมายุบเลิกให้ครอบคลุมส่วนที่เพิ่ม เว้นแต่เป็นกรณีที่หลักเกณฑ์ยกเว้นให้", "กดปุ่มตามผลที่คำนวณได้ ปุ่มที่ไม่ตรงกับผลกดไม่ได้"],
     fields: [],
     choices: [
       { label: "เพิ่มขึ้น ต้องหาตำแหน่งมาชดเชย", tone: "primary", to: "05" },
@@ -84,8 +98,8 @@ export const CHANGE_TASKS: Record<OrgChangeStep, TaskDef> = {
   },
   "05": {
     title: "เลือกตำแหน่งว่างที่มีเงินมายุบเลิก เพื่อชดเชยค่าใช้จ่ายที่เพิ่มขึ้น",
-    todo: ["เลือกตำแหน่งว่างที่มีเงิน ซึ่งยังไม่มีการสรรหา", "ตำแหน่งที่เลือกจะสรรหาไม่ได้จนกว่า อ.ก.พ. กระทรวงจะมีมติ"],
-    fields: [{ key: "offset", label: "ตำแหน่งว่างที่นำมายุบเลิก", kind: "post", required: true, hint: null }],
+    todo: ["เลือกตำแหน่งว่างที่มีเงิน ซึ่งยังไม่มีการสรรหา เลือกได้มากกว่า 1 ตำแหน่ง", "ค่าตอบแทนเฉลี่ยของตำแหน่งที่เลือกรวมกัน ต้องไม่น้อยกว่าค่าตอบแทนเฉลี่ยที่เพิ่มขึ้น", "ตำแหน่งที่เลือกจะสรรหาไม่ได้จนกว่า อ.ก.พ. กระทรวงจะมีมติ"],
+    fields: [{ key: "offset", label: "ตำแหน่งว่างที่นำมายุบเลิก", kind: "post", required: true, hint: "เลือกจนค่าตอบแทนเฉลี่ยรวมครอบคลุมส่วนที่เพิ่มขึ้น" }],
     choices: [{ label: "บันทึกตำแหน่งที่นำมายุบเลิก", tone: "primary", to: "06" }],
   },
   "06": {
@@ -185,8 +199,15 @@ export function newChange(no: string, data: Pick<ChangeData, "reason" | "duty" |
 
 const ISO = /^\d{4}-\d{2}-\d{2}$/
 
-/** Complete the waiting box. `offsets` are the position numbers that may be given up at box 05. */
-export function act(k: ChangeState, step: string, choice: number, fields: Record<string, string>, at: string, offsets: string[]): ChangeEffect[] {
+/** What box 04 finds for a request: the average pay before and after, the rise, and whether posts must be given up. */
+export function costCheck(d: Pick<ChangeData, "from" | "to">): CostCheck {
+  return costOf(d.from, d.to)
+}
+/** "33,960 → 49,790 บาทต่อเดือน" */
+const payLine = (c: Pick<CostCheck, "fromPay" | "toPay">): string => `ค่าตอบแทนเฉลี่ย ${baht(c.fromPay)} → ${baht(c.toPay)} บาทต่อเดือน`
+
+/** Complete the waiting box. `offsets` are the vacant posts that may be given up at box 05, each with its average pay. */
+export function act(k: ChangeState, step: string, choice: number, fields: Record<string, string>, at: string, offsets: { no: string; pay: number }[]): ChangeEffect[] {
   if (k.status !== "open" || !k.step || k.step !== step) throw new ChangeError("step_not_waiting", 409, "ขั้นตอนนี้ไม่ได้รออยู่ หรือมีผู้ดำเนินการไปแล้ว โหลดหน้าใหม่แล้วลองอีกครั้ง")
   const def = CHANGE_TASKS[k.step]
   const picked = def.choices[choice]
@@ -201,15 +222,30 @@ export function act(k: ChangeState, step: string, choice: number, fields: Record
       d.score = value("score")
       note = d.score
       break
-    case "04":
-      d.costMore = choice === 0
+    case "04": {
+      // the answer is worked out, not chosen: the button pressed has to be the one that fits it
+      const c = costCheck(d)
+      if (choice === 0 && !c.needsOffset) throw new ChangeError("cost_not_more", 422, c.exempt ? `กรณีนี้ไม่ต้องนำตำแหน่งมายุบเลิก เพราะ${c.exempt}` : `ค่าใช้จ่ายด้านบุคคลไม่เพิ่มขึ้น (${payLine(c)}) จึงไม่ต้องนำตำแหน่งมายุบเลิก`)
+      if (choice === 1 && c.needsOffset) throw new ChangeError("cost_more", 422, `ค่าใช้จ่ายด้านบุคคลเพิ่มขึ้น ${baht(c.increase)} บาทต่อเดือน (${payLine(c)}) ต้องนำตำแหน่งว่างที่มีเงินมายุบเลิก`)
+      d.costMore = c.increase > 0
+      d.cost = { fromPay: c.fromPay, toPay: c.toPay, increase: c.increase, exempt: c.exempt }
+      note = c.needsOffset ? `เพิ่มขึ้น ${baht(c.increase)} บาทต่อเดือน (${payLine(c)}) ต้องนำตำแหน่งว่างมายุบเลิก` : c.exempt ? `เพิ่มขึ้น ${baht(c.increase)} บาทต่อเดือน (${payLine(c)}) ได้รับยกเว้นไม่ต้องยุบเลิกตำแหน่ง: ${c.exempt}` : `ไม่เพิ่มขึ้น (${payLine(c)})`
       break
-    case "05":
-      if (!offsets.includes(value("offset"))) throw new ChangeError("offset_invalid", 422, "ตำแหน่งที่เลือกนำมายุบเลิกไม่ได้ ต้องเป็นตำแหน่งว่างที่มีเงินและยังไม่มีการสรรหา")
-      d.offsetNo = value("offset")
-      note = `นำตำแหน่งเลขที่ ${d.offsetNo} มายุบเลิก`
-      effects.push({ type: "hold", no: d.offsetNo })
+    }
+    case "05": {
+      const picked = [...new Set(value("offset").split(",").map((x) => x.trim()).filter(Boolean))]
+      const posts = picked.map((no) => offsets.find((o) => o.no === no))
+      if (!picked.length || posts.some((o) => !o)) throw new ChangeError("offset_invalid", 422, "ตำแหน่งที่เลือกนำมายุบเลิกไม่ได้ ต้องเป็นตำแหน่งว่างที่มีเงินและยังไม่มีการสรรหา")
+      const need = d.cost?.increase ?? costCheck(d).increase
+      const cover = coverage(need, posts.map((o) => o!.pay))
+      // ว 2/2558 ข้อ 7: the average pay of the posts given up must cover the rise
+      if (!cover.covered) throw new ChangeError("offset_short", 422, `ค่าตอบแทนเฉลี่ยของตำแหน่งที่เลือกรวม ${baht(cover.sum)} บาท ยังไม่ครอบคลุมส่วนที่เพิ่มขึ้น ${baht(need)} บาทต่อเดือน ขาดอีก ${baht(cover.short)} บาท เลือกตำแหน่งเพิ่ม`)
+      d.offsetNos = picked
+      d.offsetNo = picked[0]!
+      note = `นำตำแหน่งเลขที่ ${picked.join(", ")} มายุบเลิก ค่าตอบแทนเฉลี่ยรวม ${baht(cover.sum)} บาท ครอบคลุมส่วนที่เพิ่ม ${baht(need)} บาท${cover.remainder ? ` เหลือ ${baht(cover.remainder)} บาท` : ""}`
+      for (const no of picked) effects.push({ type: "hold", no })
       break
+    }
     case "06":
       if (!ISO.test(value("resolvedAt"))) throw new ChangeError("date_invalid", 422, "วันที่ประชุมไม่ถูกต้อง")
       if (value("resolvedAt") > at) throw new ChangeError("date_invalid", 422, "วันที่ประชุมต้องไม่เกินวันนี้")

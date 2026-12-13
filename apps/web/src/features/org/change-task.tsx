@@ -1,10 +1,50 @@
 import type { OrgChangeDetailDto } from "@mofhr/contracts"
-import { ListChecks, PencilLine } from "lucide-react"
+import { ArrowRight, Calculator, ListChecks, PencilLine } from "lucide-react"
+import { num } from "@/shared/lib/format"
 import { ActionForm } from "@/shared/ui/action-form"
 import { LaneTag } from "@/shared/ui/lane"
 import { Pill } from "@/shared/ui/pill"
 import { SubmitButton } from "@/shared/ui/submit-button"
 import { changeAct } from "./actions"
+import { ChangeOffsets } from "./change-offsets"
+
+const written = (title: string, level: string): string => (/^(ปฏิบัติ|ชำนาญ|เชี่ยวชาญ|ทรงคุณวุฒิ|อาวุโส|ทักษะพิเศษ)/.test(level) ? `${title}${level}` : title)
+
+/**
+ * Steps 04 and 05: what the change costs by the OCSC's table of average pay. The system works it out; the person
+ * reads it and presses the button that fits.
+ */
+function CostPanel({ k }: { k: OrgChangeDetailDto }) {
+  const c = k.cost
+  if (!c) return null
+  return (
+    <section aria-label="ค่าตอบแทนเฉลี่ย" className="bg-surface-muted rounded-control flex flex-col gap-3 px-4 py-3.5 text-[13.5px]">
+      <h3 className="text-ink-2 flex items-center gap-1.5 text-[13px] font-semibold">
+        <Calculator className="text-primary size-4" aria-hidden />
+        ระบบคำนวณจากตารางค่าตอบแทนเฉลี่ยของ ก.พ.
+      </h3>
+      <div className="grid items-center gap-2 sm:grid-cols-[1fr_auto_1fr]">
+        <div>
+          <p className="text-muted text-xs">ตำแหน่งเดิม · {written(k.from.title, k.from.level)}</p>
+          <p className="text-[17px] font-bold tabular-nums">{num(c.fromPay)} บาท</p>
+        </div>
+        <ArrowRight className="text-primary size-4 max-sm:rotate-90" aria-hidden />
+        <div>
+          <p className="text-muted text-xs">ตำแหน่งที่ขอ · {written(k.to.title, k.to.level)}</p>
+          <p className="text-[17px] font-bold tabular-nums">{num(c.toPay)} บาท</p>
+        </div>
+      </div>
+      <p className={c.needsOffset ? "text-warn font-semibold" : "text-ok font-semibold"}>
+        {c.increase > 0 ? `ค่าใช้จ่ายด้านบุคคลเพิ่มขึ้น ${num(c.increase)} บาทต่อเดือน` : "ค่าใช้จ่ายด้านบุคคลไม่เพิ่มขึ้น"}
+        {c.needsOffset ? " ต้องนำตำแหน่งว่างที่มีเงินมายุบเลิกให้ครอบคลุมส่วนนี้" : c.exempt ? " แต่ไม่ต้องนำตำแหน่งมายุบเลิก" : ""}
+      </p>
+      {c.exempt ? <p className="text-ink-2 text-[13px]">เหตุที่ได้รับยกเว้น: {c.exempt}</p> : null}
+      <p className="text-muted text-xs leading-[1.55]">
+        ที่มา: {c.source} หน่วยเป็นบาทต่อเดือน ตำแหน่งที่กำหนดเป็นกรอบระดับใช้ค่าของระดับสูงสุดในกรอบ ยังไม่รวมเงินเพิ่มสำหรับตำแหน่งที่มีเหตุพิเศษ และเงินประจำตำแหน่งของบางสายงาน
+      </p>
+    </section>
+  )
+}
 
 const INPUT = "border-line-strong bg-surface focus:border-accent focus:ring-selected h-10 w-full min-w-0 rounded-control border px-3 text-sm outline-none transition-shadow focus:ring-4"
 
@@ -42,6 +82,7 @@ export function ChangeTask({ k, today }: { k: OrgChangeDetailDto; today: string 
           ))}
         </ol>
       </section>
+      {t.step === "04" || t.step === "05" ? <CostPanel k={k} /> : null}
       {t.canAct ? (
         <ActionForm action={changeAct.bind(null, k.no, t.step)} className="border-line flex flex-col gap-4 border-t pt-4">
           {t.fields.length ? (
@@ -58,14 +99,7 @@ export function ChangeTask({ k, today }: { k: OrgChangeDetailDto; today: string 
                       {f.required ? <span className="text-danger"> *</span> : null}
                     </span>
                     {f.kind === "post" ? (
-                      <select name={`f.${f.key}`} defaultValue="" className={INPUT}>
-                        <option value="">{t.offsets.length ? "เลือกตำแหน่ง" : "ไม่มีตำแหน่งว่างที่นำมายุบเลิกได้"}</option>
-                        {t.offsets.map((o) => (
-                          <option key={o.no} value={o.no}>
-                            {o.label}
-                          </option>
-                        ))}
-                      </select>
+                      <ChangeOffsets offsets={t.offsets} need={t.need ?? 0} />
                     ) : (
                       <input type={f.kind === "date" ? "date" : "text"} name={`f.${f.key}`} defaultValue={f.kind === "date" ? today : ""} max={f.key === "resolvedAt" ? today : undefined} maxLength={240} className={INPUT} />
                     )}
@@ -77,11 +111,16 @@ export function ChangeTask({ k, today }: { k: OrgChangeDetailDto; today: string 
           ) : null}
           <div className="flex flex-wrap items-center gap-2">
             {t.choices.map((c) => (
-              <SubmitButton key={c.index} name="choice" value={String(c.index)} variant={c.tone}>
+              <SubmitButton key={c.index} name="choice" value={String(c.index)} variant={c.tone} disabled={!!c.blocked}>
                 {c.label}
               </SubmitButton>
             ))}
           </div>
+          {t.choices.some((c) => c.blocked) ? (
+            <p className="text-muted text-xs">
+              {t.choices.filter((c) => c.blocked).map((c) => `ปุ่ม ${c.label} กดไม่ได้: ${c.blocked}`).join(" · ")}
+            </p>
+          ) : null}
         </ActionForm>
       ) : (
         <div className="bg-surface-muted rounded-control px-4 py-3 text-[13px]">

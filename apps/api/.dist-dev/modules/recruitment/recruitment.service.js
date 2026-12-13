@@ -18,6 +18,8 @@ const org_1 = require("../org");
 const profile_1 = require("../profile");
 const flow_1 = require("./flow/flow");
 const machine_1 = require("./flow/machine");
+/** The stages of a case, in the words of the channel it runs through. */
+const stagesFor = (k) => ((0, machine_1.channelOf)(k) === "exam" ? flow_1.EXAM_STAGES : flow_1.STAGES);
 const task_view_1 = require("./flow/task-view");
 const exam_service_1 = require("./channels/exam.service");
 const opening_repository_1 = require("./channels/opening.repository");
@@ -85,12 +87,13 @@ let RecruitmentService = class RecruitmentService {
         const now = k.tokens.map(flow_1.stageOf);
         return {
             ...summary(k, position),
-            stages: flow_1.STAGES.map((s, i) => ({ ...s, state: now.includes(i) ? "now" : i <= reached ? "done" : "todo" })),
+            stages: stagesFor(k).map((s, i) => ({ ...s, state: now.includes(i) ? "now" : i <= reached ? "done" : "todo" })),
             active: k.tokens.map((t) => stepView(k, t, role, contextOf(k, position))),
             lists: k.lists,
             listIdx: k.listIdx,
             listsSearched: k.log.some((e) => e.box === "A07"),
-            candidates: k.cands,
+            // a case of the competitive exam shows each applicant's two parts beside their sum
+            candidates: (0, machine_1.channelOf)(k) === "exam" ? k.cands.map((c) => ({ ...c, b: (0, machine_1.partsOf)(c)?.b ?? null, c: (0, machine_1.partsOf)(c)?.c ?? null })) : k.cands,
             currentRank: (0, machine_1.current)(k)?.rank ?? null,
             appointee: k.personId ? (people.get(k.personId) ?? null) : null,
             log: [...k.log].reverse().map((e) => {
@@ -251,8 +254,8 @@ exports.RecruitmentService = RecruitmentService = __decorate([
 function summary(k, position) {
     const waiting = [...new Set(k.tokens.map((t) => (0, contracts_1.laneName)(flow_1.FLOW.byId.get(t).lk)))];
     return {
-        no: k.no, position, status: k.status, openedAt: k.openedAt, tokens: k.tokens,
-        stageName: k.tokens.length ? flow_1.STAGES[(0, flow_1.stageOf)(k.tokens[0])].name : "ปิดแล้ว",
+        no: k.no, position, status: k.status, openedAt: k.openedAt, tokens: k.tokens, channel: (0, machine_1.channelOf)(k),
+        stageName: k.tokens.length ? stagesFor(k)[(0, flow_1.stageOf)(k.tokens[0])].name : "ปิดแล้ว",
         waitingFor: waiting,
         nextTask: k.tokens.length ? (0, task_view_1.fill)((0, task_view_1.guideOf)(flow_1.FLOW.byId.get(k.tokens[0])).title, contextOf(k, position)) : null,
         outcome: k.outcome && k.status === "closed" ? { box: k.outcome, text: flow_1.FLOW.byId.get(k.outcome).text } : null,
@@ -264,13 +267,15 @@ function summary(k, position) {
 /** The words a task's sentences are filled in with, from the case as it stands. */
 function contextOf(k, position) {
     const cur = (0, machine_1.current)(k);
+    const exam = (0, machine_1.channelOf)(k) === "exam";
     // what the unit recorded when it reported the vacancy: the papers the office receives are made from it
     const sent = k.log.find((e) => e.box === "A01")?.data ?? null;
     const notice = sent?.cause && sent.memoNo && /^\d{4}-\d{2}-\d{2}$/.test(sent.memoDate ?? "") ? { cause: sent.cause, memoNo: sent.memoNo, memoDate: (0, task_view_1.longDate)(sent.memoDate) } : null;
     return {
         notice, cause: notice ? (["ลาออก", "ขอโอน"].includes(notice.cause) ? notice.cause : "อื่น ๆ") : "ลาออก", memofile: sent?.memo ?? `หนังสือแจ้งตำแหน่งว่าง-${position.no}.pdf`,
         caseNo: k.no, position: position.fullTitle, no: position.no, unit: position.unitName, agency: k.listIdx !== null ? (k.lists[k.listIdx]?.agency ?? "ส่วนราชการเจ้าของบัญชี") : "ส่วนราชการเจ้าของบัญชี",
-        candidate: cur?.name ?? "ผู้ได้รับการคัดเลือก", rank: cur?.rank ? String(cur.rank) : "–", count: String(k.cands.length || 15), person: k.personId ?? "", today: (0, dates_1.today)(),
+        candidate: cur?.name ?? (exam ? "ผู้สอบแข่งขันได้" : "ผู้ได้รับการคัดเลือก"), rank: cur?.rank ? String(cur.rank) : "–", count: String(k.cands.length || (exam ? 12 : 15)), person: k.personId ?? "", today: (0, dates_1.today)(),
+        passed: exam ? String(k.cands.filter(machine_1.examPassed).length) : "–", chosen: exam ? "ผู้สอบแข่งขันได้" : "ผู้ได้รับการคัดเลือก",
     };
 }
 function stepView(k, box, role, ctx) {

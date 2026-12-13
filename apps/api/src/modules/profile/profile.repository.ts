@@ -75,6 +75,15 @@ export class ProfileRepository {
     const done = await (tx ?? this.prisma).profilePerson.updateMany({ where: { id, record: { path: ["step"], equals: fromStep } }, data: { record: record as Prisma.InputJsonValue } })
     return done.count === 1
   }
+  /** Move the profile's own steps on (M1A-PF), only if it still waits at the box that was read. */
+  async moveSetup(id: string, fromStep: string, record: object, tx?: Tx): Promise<boolean> {
+    const done = await (tx ?? this.prisma).profilePerson.updateMany({ where: { id, record: { path: ["pf", "step"], equals: fromStep } }, data: { record: record as Prisma.InputJsonValue } })
+    return done.count === 1
+  }
+  /** Bring a profile back into use for someone who returns: the row stays, with its history (M1A-PF box P05). */
+  relink(id: string, data: { name: string; status: string; startedAt: Date; record: object }, tx?: Tx) {
+    return (tx ?? this.prisma).profilePerson.update({ where: { id }, data: { ...data, record: data.record as Prisma.InputJsonValue } })
+  }
   addLedger(personId: string, entry: { at: Date; type: string; text: string }, tx?: Tx) {
     return (tx ?? this.prisma).profileLedgerEntry.create({ data: { personId, ...entry } })
   }

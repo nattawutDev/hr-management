@@ -15,7 +15,8 @@ import { MockTag, Pill } from "@/shared/ui/pill"
 export default async function RecordsPage() {
   const [rows, role] = await Promise.all([api<RecordSummaryDto[]>("/profile/records"), currentRole()])
   const open = rows.filter((r) => !r.done)
-  const mine = open.filter((r) => r.mine)
+  // a record whose part 1 is complete may still wait for its profile to be confirmed or opened
+  const mine = rows.filter((r) => r.mine && (!r.done || r.profileStep))
   return (
     <>
       <PageHeader
@@ -69,7 +70,7 @@ export default async function RecordsPage() {
                       </span>
                     </td>
                     <td className="max-w-[360px] px-3 py-2.5">{r.taskTitle ?? "ทะเบียนประวัติสมบูรณ์ ตรวจสอบได้ด้วย QR Code"}</td>
-                    <td className="px-3 py-2.5">{r.done ? <Pill tone="ok">เสร็จแล้ว</Pill> : <Pill tone={r.mine ? "warn" : "neutral"}>{r.mine ? "รอคุณ" : r.laneName}</Pill>}</td>
+                    <td className="px-3 py-2.5">{r.done && !r.profileStep ? <Pill tone="ok">เสร็จแล้ว</Pill> : <Pill tone={r.mine ? "warn" : "neutral"}>{r.mine ? "รอคุณ" : r.laneName}</Pill>}</td>
                     <td className="px-3 py-2.5 tabular-nums">{r.person.personalDone} / 9</td>
                     <td className="px-3 py-2.5 tabular-nums">{thDate(r.startedAt)}</td>
                     <td className="px-3 py-2.5">

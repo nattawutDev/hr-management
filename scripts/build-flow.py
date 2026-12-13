@@ -1,7 +1,9 @@
 """Parse the SA's two flow files into the JSON the recruitment module runs on.
 
 Box text, lanes, routes, conditions and open issues come from the SA's HTML; nothing is retyped.
-Scope is channel (ก): boxes A01-A24 and B01-B37.
+Scope: channel (ก), boxes A01-A24 and B01-B37, and channel (ข), the competitive exam, by the boxes the SA marks
+"Flow เดิม": A25-A34 and B38-B42 (the SA, 11 Dec 2569: follow these boxes until สป.กค. sends the new flow). The single
+boxes of channels (ค) and (ง), A35-A38, stay out: their flows are still awaited.
 
 Usage (from poc/):  pnpm flow:build
 """
@@ -51,14 +53,16 @@ def parse(path, ph):
     for c in tables['3']:
         sid = clean(c[0])
         spk = re.search(r'(\d+)', clean(c[1]))
-        text = clean(re.sub(r'<span class="orig">.*?</span>', '', c[2], flags=re.S))
+        # "Flow เดิม" is the SA's mark on a box of the earlier flow: kept as a flag, not as part of the box's text
+        legacy = bool(re.search(r'<span class="?old"?>', c[2]))
+        text = clean(re.sub(r'<span class="?(?:orig|old)"?>.*?</span>', '', c[2], flags=re.S))
         lane = clean(c[3])
         kind, tagk = kinds.get(sid, ('step', ''))
         steps.append({
             'id': sid, 'ph': ph, 'spk': int(spk.group(1)) if spk else None, 'text': text, 'lane': lane,
             'lk': next((k for k, m in LANES if lane.startswith(m)), 'sys'),
             'sym': clean(c[4]), 'next': clean(c[5]), 'tag': clean(c[6]), 'kind': kind,
-            'pend': kind == 'pend' or tagk == '?' or 'รอยืนยัน' in text,
+            'pend': kind == 'pend' or tagk == '?' or 'รอยืนยัน' in text, 'legacy': legacy,
         })
     t1 = {}
     for c in tables['1']:
@@ -90,7 +94,7 @@ def main():
 
     def in_scope(i):
         n = int(i[1:])
-        return (i[0] == 'A' and n <= 24) or (i[0] == 'B' and n <= 37)
+        return (i[0] == 'A' and n <= 34) or i[0] == 'B'
 
     steps = [s for s in sa + sb if in_scope(s['id'])]
     open_issues = [i for i in ia + ib if not i['done']]

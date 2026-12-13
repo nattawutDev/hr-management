@@ -1,5 +1,5 @@
 import type { UpkeepDetailDto } from "@mofhr/contracts"
-import { ArrowRight, CircleCheckBig, FileText } from "lucide-react"
+import { ArrowRight, CircleCheckBig, CircleX, FileText } from "lucide-react"
 import Link from "next/link"
 import { UpkeepTask } from "@/features/profile/upkeep-task"
 import { StageStepper } from "@/features/recruitment/stage-stepper"
@@ -37,7 +37,7 @@ export default async function UpkeepItemPage({ params }: { params: Promise<{ no:
           <>
             <span>{r ? `${r.rows.length} ราย · พ้นจากราชการ ${thDate(`${r.fiscalBe - 543}-09-30`)}` : k.subject}</span>
             <span>เริ่มเมื่อ {thDate(k.createdAt)}</span>
-            {k.status === "open" ? <Pill tone="warn">รอ {k.waitingFor}</Pill> : <Pill tone="ok">เสร็จแล้ว</Pill>}
+            {k.status === "open" ? <Pill tone="warn">รอ {k.waitingFor}</Pill> : k.status === "rejected" ? <Pill tone="danger">ไม่เห็นชอบ</Pill> : <Pill tone="ok">เสร็จแล้ว</Pill>}
           </>
         }
         actions={
@@ -73,6 +73,16 @@ export default async function UpkeepItemPage({ params }: { params: Promise<{ no:
               {r && can(role, "dashboard") ? (
                 <Link href="/insight/dashboard" className="text-primary underline-offset-2 hover:underline">
                   ดูผู้จะเกษียณในภาพรวมผู้บริหาร ›
+                </Link>
+              ) : null}
+            </div>
+          ) : k.status === "rejected" ? (
+            <div className="bg-danger-bg text-danger flex flex-wrap items-center gap-3 rounded-card px-5 py-3.5 font-semibold">
+              <CircleX className="size-5" aria-hidden />
+              อ.ก.พ. กรม ไม่เห็นชอบบัญชีนี้ รอบนี้สิ้นสุดแล้ว เมื่อแก้ไขแล้วเริ่มรอบใหม่ของปีงบประมาณเดียวกันได้
+              {role === "hr" ? (
+                <Link href="/upkeep/new/retire" className="text-primary underline-offset-2 hover:underline">
+                  เริ่มรอบใหม่ ›
                 </Link>
               ) : null}
             </div>

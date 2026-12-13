@@ -1,5 +1,5 @@
 import type { OrgChangeSummaryDto } from "@mofhr/contracts"
-import { ArrowRight, ChevronRight, Plus } from "lucide-react"
+import { ArrowRight, ChevronRight, FileText, Plus } from "lucide-react"
 import Link from "next/link"
 import { api } from "@/shared/lib/api"
 import { thDate } from "@/shared/lib/format"
@@ -23,12 +23,18 @@ export default async function ChangesPage() {
         title="คำขอเปลี่ยนตำแหน่ง"
         meta={<span>กำหนด ปรับปรุง เกลี่ย หรือเปลี่ยนชื่อตำแหน่ง ตามหลักเกณฑ์ ว 2/2558</span>}
         actions={
-          canCreate ? (
-            <LinkButton href="/org/changes/new" variant="primary" tip="หน่วยงานเจ้าของตำแหน่งจัดทำคำขอ">
-              <Plus className="size-4" aria-hidden />
-              ขอเปลี่ยนตำแหน่ง
+          <>
+            <LinkButton href="/org/changes/report" variant="outline" tip="รายงานผลการกำหนดตำแหน่งที่เสนอ ก.พ. ปีละ 2 ครั้ง ภายในเดือนเมษายนและตุลาคม">
+              <FileText className="size-4" aria-hidden />
+              รายงานต่อ ก.พ.
             </LinkButton>
-          ) : null
+            {canCreate ? (
+              <LinkButton href="/org/changes/new" variant="primary" tip="หน่วยงานเจ้าของตำแหน่งจัดทำคำขอ">
+                <Plus className="size-4" aria-hidden />
+                ขอเปลี่ยนตำแหน่ง
+              </LinkButton>
+            ) : null}
+          </>
         }
       />
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">

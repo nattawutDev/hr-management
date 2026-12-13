@@ -1,5 +1,5 @@
 import type { UpkeepDetailDto } from "@mofhr/contracts"
-import { CalendarClock, ListChecks, PencilLine } from "lucide-react"
+import { CalendarClock, ListChecks, PencilLine, Undo2 } from "lucide-react"
 import { thDate } from "@/shared/lib/format"
 import { ActionForm } from "@/shared/ui/action-form"
 import { LaneTag } from "@/shared/ui/lane"
@@ -56,6 +56,15 @@ export function UpkeepTask({ k, today }: { k: UpkeepDetailDto; today: string }) 
         </ol>
       </section>
 
+      {k.returned ? (
+        <p className="bg-warn-bg text-warn flex items-start gap-2 rounded-control px-4 py-3 text-[13.5px] font-medium">
+          <Undo2 className="mt-0.5 size-4 shrink-0" aria-hidden />
+          <span>
+            ผู้จัดทำทะเบียนประวัติส่งกลับให้แก้ไข: <span className="font-semibold">{k.returned}</span>
+          </span>
+        </p>
+      ) : null}
+
       {t.mock ? (
         <p className="text-muted flex flex-wrap items-center gap-2 text-xs">
           <MockTag tip={t.mock}>จำลอง</MockTag>
@@ -69,15 +78,22 @@ export function UpkeepTask({ k, today }: { k: UpkeepDetailDto; today: string }) 
           <span className="text-muted block text-xs">คุณเปิดดูได้ แต่ดำเนินการแทนไม่ได้</span>
         </div>
       ) : t.sign ? (
-        <UpkeepSignForm action={upkeepAct.bind(null, k.no, t.step)} fields={t.fields} today={today} label={t.choices[0]?.label ?? "ลงลายมือชื่อ"} text={t.sign} />
+        <UpkeepSignForm
+          action={upkeepAct.bind(null, k.no, t.step)}
+          fields={t.fields}
+          today={today}
+          label={t.choices[0]?.label ?? "ลงลายมือชื่อ"}
+          text={t.sign}
+          refuse={t.choices[1] ? { label: t.choices[1].label, text: "เมื่อบันทึกว่าไม่เห็นชอบ รอบควบคุมเกษียณอายุรอบนี้จะสิ้นสุดทันที ผู้จัดทำทะเบียนประวัติต้องแก้ไขแล้วเริ่มรอบใหม่ของปีงบประมาณเดียวกัน" } : null}
+        />
       ) : (
         <ActionForm action={upkeepAct.bind(null, k.no, t.step)} className="border-line flex flex-col gap-4 border-t pt-4">
           {t.fields.length ? (
             <fieldset className="flex flex-col gap-3">
               <legend className="text-ink-2 mb-2 flex flex-wrap items-center gap-2 text-[13px] font-semibold">
                 <PencilLine className="text-primary size-4" aria-hidden />
-                สิ่งที่ต้องบันทึก
-                <MockTag tip="ค่าที่เติมไว้ให้เป็นข้อมูลสมมติของต้นแบบ แก้ไขได้ก่อนกดบันทึก">เติมค่าตัวอย่างให้แล้ว</MockTag>
+                {t.step === "03" ? "คำขอของคุณ แก้ไขได้ก่อนส่งใหม่" : "สิ่งที่ต้องบันทึก"}
+                {t.step === "03" || t.step === "05" ? null : <MockTag tip="ค่าที่เติมไว้ให้เป็นข้อมูลสมมติของต้นแบบ แก้ไขได้ก่อนกดบันทึก">เติมค่าตัวอย่างให้แล้ว</MockTag>}
               </legend>
               <UpkeepFields fields={t.fields} today={today} />
             </fieldset>

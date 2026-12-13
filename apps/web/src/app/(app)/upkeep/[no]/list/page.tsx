@@ -30,7 +30,7 @@ export default async function RetireListPage({ params }: { params: Promise<{ no:
           meta={
             <>
               <span>{k.retire.rows.length} ราย</span>
-              {signed ? <Pill tone="ok">รับรองแล้ว</Pill> : <Pill tone="warn">ฉบับร่าง ยังไม่ได้รับรอง</Pill>}
+              {signed ? <Pill tone="ok">รับรองแล้ว</Pill> : k.status === "rejected" ? <Pill tone="danger">อ.ก.พ. กรม ไม่เห็นชอบ</Pill> : <Pill tone="warn">ฉบับร่าง ยังไม่ได้รับรอง</Pill>}
               <MockTag tip="ต้นแบบจัดหน้าตามแบบท้ายคู่มือ ว 8/2567 จากข้อมูลสมมติ บัญชีฉบับจริงจัดทำด้วยระบบ SEIS ของสำนักงาน ก.พ.">ข้อมูลสมมติ</MockTag>
             </>
           }

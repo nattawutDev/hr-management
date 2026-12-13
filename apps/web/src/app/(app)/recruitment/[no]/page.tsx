@@ -19,12 +19,14 @@ export default async function CasePage({ params }: { params: Promise<{ no: strin
   const back = can(role, "recruitment") ? { href: "/recruitment/cases", label: "งานสรรหาจากบัญชีทั้งหมด" } : { href: "/tasks", label: "งานของฉัน" }
   // Nobody is being called while currentRank is null; without the guard the first unranked candidate matched.
   const current = k.currentRank === null ? undefined : k.candidates.find((c) => c.rank === k.currentRank)
+  // a case that runs the competitive exam shows its applicants with the marks of parts ข and ค
+  const exam = k.channel === "exam"
   return (
     <>
       <PageHeader
-        crumbs={can(role, "recruitment") ? [{ label: "สรรหาและบรรจุ", href: "/recruitment" }, { label: "คัดเลือกจากบัญชี", href: back.href }, { label: k.no }] : [{ label: "งานของฉัน", href: back.href }, { label: k.no }]}
+        crumbs={can(role, "recruitment") ? [{ label: "สรรหาและบรรจุ", href: "/recruitment" }, exam ? { label: "แข่งขัน", href: "/recruitment/exams" } : { label: "คัดเลือกจากบัญชี", href: back.href }, { label: k.no }] : [{ label: "งานของฉัน", href: back.href }, { label: k.no }]}
         back={back}
-        eyebrow={`งานสรรหา ${k.no} · คัดเลือกจากบัญชีผู้สอบแข่งขันได้`}
+        eyebrow={`งานสรรหา ${k.no} · ${exam ? "สอบแข่งขัน" : "คัดเลือกจากบัญชีผู้สอบแข่งขันได้"}`}
         title={k.position.fullTitle}
         meta={
           <>
@@ -104,17 +106,23 @@ export default async function CasePage({ params }: { params: Promise<{ no: strin
           {k.candidates.length && show.candidates ? (
             <Card>
               <CardHeader
-                title={`รายชื่อจากเจ้าของบัญชี ${k.candidates.length} คน`}
-                subtitle={current ? `อยู่ระหว่างเรียกรายงานตัว: ลำดับที่ ${current.rank} ${current.name}` : "5 เท่าของตำแหน่งว่าง แต่ไม่น้อยกว่า 15 คน"}
+                title={exam ? `ผู้สมัครสอบแข่งขัน ${k.candidates.length} คน` : `รายชื่อจากเจ้าของบัญชี ${k.candidates.length} คน`}
+                subtitle={current ? `${current.status === "ขึ้นบัญชี" ? "ลำดับถัดไปที่จะเรียกรายงานตัว" : "อยู่ระหว่างเรียกรายงานตัว"}: ลำดับที่ ${current.rank} ${current.name}` : exam ? "ผู้สอบได้ต้องได้ไม่ต่ำกว่าร้อยละ 60 ทั้งภาค ข (เต็ม 200) และภาค ค (เต็ม 100)" : "5 เท่าของตำแหน่งว่าง แต่ไม่น้อยกว่า 15 คน"}
                 aside={<MockTag>ชื่อและคะแนนสมมติ</MockTag>}
               />
               <div className="border-line overflow-x-auto rounded-control border">
                 <table className="w-full min-w-[560px] text-[13px]">
                   <thead className="bg-surface-muted text-muted text-left text-xs">
                     <tr>
-                      <th className="px-3 py-2 font-semibold">ลำดับในบัญชีเดิม</th>
+                      <th className="px-3 py-2 font-semibold">{exam ? "เลขประจำตัวสอบ" : "ลำดับในบัญชีเดิม"}</th>
                       <th className="px-3 py-2 font-semibold">ชื่อ-นามสกุล</th>
-                      <th className="px-3 py-2 text-right font-semibold">คะแนนประเมิน</th>
+                      {exam ? (
+                        <>
+                          <th className="px-3 py-2 text-right font-semibold">ภาค ข (200)</th>
+                          <th className="px-3 py-2 text-right font-semibold">ภาค ค (100)</th>
+                        </>
+                      ) : null}
+                      <th className="px-3 py-2 text-right font-semibold">{exam ? "รวม (300)" : "คะแนนประเมิน"}</th>
                       <th className="px-3 py-2 text-right font-semibold">ลำดับที่ขึ้นบัญชี</th>
                       <th className="px-3 py-2 font-semibold">สถานะ</th>
                     </tr>
@@ -124,6 +132,12 @@ export default async function CasePage({ params }: { params: Promise<{ no: strin
                       <tr key={c.no} className={cn(c.rank !== null && c.rank === k.currentRank && "bg-selected")}>
                         <td className="px-3 py-2 tabular-nums">{c.no}</td>
                         <td className="px-3 py-2 font-medium">{c.name}</td>
+                        {exam ? (
+                          <>
+                            <td className="px-3 py-2 text-right tabular-nums">{c.b ?? "—"}</td>
+                            <td className="px-3 py-2 text-right tabular-nums">{c.c ?? "—"}</td>
+                          </>
+                        ) : null}
                         <td className="px-3 py-2 text-right tabular-nums">{c.score ?? "—"}</td>
                         <td className="px-3 py-2 text-right tabular-nums">{c.rank ?? "—"}</td>
                         <td className="px-3 py-2"><Pill tone={statusTone(c.status)}>{c.status}</Pill></td>

@@ -1,5 +1,5 @@
 import { Body, Controller, Get, HttpCode, Param, Post, Query } from "@nestjs/common"
-import { OrgChangeActInput, type OrgChangeDetailDto, type OrgChangeFormDto, OrgChangeInput, type OrgChangeSummaryDto, type OrgChartDto, type PositionDto, type RoleKey, type TaskDto } from "@mofhr/contracts"
+import { type OrgBo1Dto, type OrgBo2Dto, OrgChangeActInput, type OrgChangeDetailDto, type OrgChangeFormDto, OrgChangeInput, type OrgChangeSummaryDto, type OrgChartDto, type OrgHalfYearDto, type PositionDto, type RoleKey, type TaskDto } from "@mofhr/contracts"
 import { DomainError } from "../../shared/http/domain-error"
 import { Role } from "../../shared/http/role"
 import { OrgService } from "./org.service"
@@ -42,9 +42,26 @@ export class OrgController {
     return this.org.changeTasks(role)
   }
 
+  /** The half-yearly report of the definitions of posts to the OCSC (M2B box 13). `round` is "<พ.ศ.>-04" or "<พ.ศ.>-10". */
+  @Get("changes/report")
+  halfYear(@Role() _role: RoleKey, @Query("round") round?: string): Promise<OrgHalfYearDto> {
+    return this.org.halfYear(round)
+  }
+
   @Get("changes/:no")
   change(@Role() role: RoleKey, @Param("no") no: string): Promise<OrgChangeDetailDto> {
     return this.org.change(changeNo(no), role)
+  }
+
+  /** The report forms of an approved request: แบบ บอ. 1 and แบบ บอ. 2 of ว 2/2558. */
+  @Get("changes/:no/bo1")
+  bo1(@Role() _role: RoleKey, @Param("no") no: string): Promise<OrgBo1Dto> {
+    return this.org.changeBo1(changeNo(no))
+  }
+
+  @Get("changes/:no/bo2")
+  bo2(@Role() _role: RoleKey, @Param("no") no: string): Promise<OrgBo2Dto> {
+    return this.org.changeBo2(changeNo(no))
   }
 
   @Post("changes")

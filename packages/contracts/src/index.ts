@@ -209,12 +209,112 @@ export interface OrgChangeTaskDto {
   lane: RoleKey
   laneName: string
   canAct: boolean
-  /** Buttons: one for a plain step, several at a decision. */
-  choices: { index: number; label: string; tone: "primary" | "outline" | "danger" }[]
+  /** Buttons: one for a plain step, several at a decision. `blocked` says why a way out cannot be taken (step 04: the cost is worked out, so one way fits). */
+  choices: { index: number; label: string; tone: "primary" | "outline" | "danger"; blocked: string | null }[]
   /** What the person fills in before pressing a button. */
   fields: { key: string; label: string; kind: "text" | "date" | "post"; required: boolean; hint: string | null }[]
-  /** Vacant posts that can be given up to cover a higher cost (step 05). */
-  offsets: { no: string; label: string }[]
+  /** Vacant posts that can be given up to cover a higher cost (step 05), each with its average pay in baht a month. */
+  offsets: { no: string; label: string; pay: number }[]
+  /** Step 05: the rise the posts given up must cover, in baht a month. */
+  need: number | null
+}
+/** What a change of a post costs by the OCSC's table of average pay (ว 2/2558 เอกสารแนบ 6), in baht a month. */
+export interface OrgChangeCostDto {
+  fromPay: number
+  toPay: number
+  /** What the change adds; 0 when it adds nothing. */
+  increase: number
+  /** Why no post need be given up though the cost rises, with its clause; null when there is no such reason. */
+  exempt: string | null
+  needsOffset: boolean
+  /** The vacant posts given up (box 05), each with its average pay. */
+  offsets: { no: string; title: string; unitName: string; pay: number }[]
+  offsetSum: number
+  /** What the posts given up are worth beyond the rise. */
+  remainder: number
+  /** The table the figures are read from. */
+  source: string
+  /** Box 04 has been passed: the figures are the ones recorded then. Before that they are a forecast. */
+  recorded: boolean
+}
+/** One post on a report form of ว 2/2558 (แบบ บอ. 1). `pay` is null for a post given up, as the form asks. */
+export interface PostOnFormDto {
+  unitName: string
+  no: string
+  /** ชื่อตำแหน่งในการบริหาร: left empty for a post that has none. */
+  roleTitle: string
+  /** ชื่อตำแหน่งในสายงาน */
+  title: string
+  type: string
+  /** The level, or the range of levels of a post defined as one ("ปฏิบัติการหรือชำนาญการ"). */
+  level: string
+  pay: number | null
+  note: string
+}
+/** แบบ บอ. 1: the posts brought to a change, what they become, and what is left of their average pay. */
+export interface OrgBo1Dto {
+  no: string
+  kindLabel: string
+  ministry: string
+  agency: string
+  meeting: string | null
+  resolvedAt: string | null
+  part1: PostOnFormDto[]
+  part1Sum: number
+  part2: PostOnFormDto[]
+  part2Sum: number
+  remainder: number
+  exempt: string | null
+  source: string
+}
+export interface OrgStaffingRowDto {
+  type: string
+  level: string
+  /** Posts with money before the change. */
+  before: number
+  /** Posts with money after it, and how many of them have a holder. */
+  after: number
+  occupied: number
+}
+/** แบบ บอ. 2: the office's staffing as a whole, before and after a change. */
+export interface OrgBo2Dto {
+  agency: string
+  /** The request the "before" and "after" are about; null for the office as it stands today. */
+  changeNo: string | null
+  resolvedAt: string | null
+  rows: OrgStaffingRowDto[]
+  totals: { before: number; after: number; occupied: number }
+  /** Posts left out as having no money (vacant, no budget to hire). */
+  unfunded: number
+  /** พนักงานราชการ · ลูกจ้างประจำ · ลูกจ้างชั่วคราว, as the office's chart counts them. */
+  staff: { emp: number; perm: number; temp: number }
+}
+/** One definition of a post in a half-yearly report to the OCSC (M2B box 13). */
+export interface OrgHalfYearRowDto {
+  no: string
+  kindLabel: string
+  subject: string
+  unitName: string
+  positionNo: string | null
+  resolution: string
+  order: string
+  effectiveAt: string
+  /** Average pay before and after, and the posts given up: known for requests made in this system only. */
+  fromPay: number | null
+  toPay: number | null
+  offsets: string[]
+  offsetSum: number
+  exempt: string | null
+  source: "chart" | "request"
+}
+/** The report of the definitions of posts that the ministry sends to the OCSC twice a year, in April and in October (ว 2/2558 ข้อ 12.3). */
+export interface OrgHalfYearDto {
+  round: { key: string; label: string; from: string; to: string; dueBy: string; current: boolean }
+  rounds: { key: string; label: string; count: number }[]
+  rows: OrgHalfYearRowDto[]
+  totals: { increase: number; offsetSum: number; givenUp: number }
+  /** The office's staffing before and after the round's requests; given for the current round only. */
+  staffing: OrgBo2Dto | null
 }
 export interface OrgChangeSummaryDto {
   no: string
@@ -238,7 +338,13 @@ export interface OrgChangeDetailDto extends OrgChangeSummaryDto {
   reason: string
   duty: string
   costMore: boolean | null
+  /** The first post given up, as before several could be; `offsetNos` has them all. */
   offsetNo: string | null
+  offsetNos: string[]
+  /** Average pay before and after, the rise, and the posts given up; null for a row of the chart's own history. */
+  cost: OrgChangeCostDto | null
+  /** The committee approved: the report forms (แบบ บอ. 1, บอ. 2) can be opened. */
+  papers: boolean
   resolution: string | null
   order: string | null
   task: OrgChangeTaskDto | null
@@ -524,9 +630,38 @@ export interface RecordDto {
   signatures: RecordSignatureDto[]
   /** Set once the record is complete: the code behind its QR. */
   verify: RecordVerifyRef | null
+  /** The profile being made ready once part 1 is complete (M1A-PF). Null before that, and for older records. */
+  profile: ProfileSetupDto | null
+  /** The record was begun for someone who had left and returned: it stands on the profile they already had (M1A-PF P03, P05). */
+  linked: boolean
 }
+// After an e-record is complete: the person's profile on this platform is made ready (the SA's M1A-PF: 12 boxes).
+/** Boxes of M1A-PF that wait for a person: the owner says the profile is right (P09), the registrar opens it (P10). */
+export type ProfileStep = "P09" | "P10"
+export interface ProfileSetupDto {
+  /** Null once the profile is open for use. */
+  step: ProfileStep | null
+  active: boolean
+  activeAt: string | null
+  /** The profile was joined to one the person already had (P05), not made new (P04). */
+  linked: boolean
+  task: {
+    step: ProfileStep
+    title: string
+    todo: string[]
+    lane: "hr" | "cand"
+    laneName: string
+    canAct: boolean
+    choices: { index: number; label: string; tone: "primary" | "outline" | "danger" }[]
+  } | null
+  log: RecordLogDto[]
+}
+export const ProfileActInput = z.object({ step: z.enum(["P09", "P10"]), choice: z.number().int().min(0).max(1).default(0) })
+export type ProfileActInput = z.infer<typeof ProfileActInput>
 export interface RecordSummaryDto {
   person: PersonDto
+  /** Set while the profile waits to be confirmed or opened, after part 1 is complete. */
+  profileStep: ProfileStep | null
   step: RecordStep | null
   taskTitle: string | null
   laneName: string | null
@@ -587,9 +722,10 @@ export function upkeepLabel(kind: string): string {
 }
 /**
  * Boxes of M1B that wait for a person. 01, 03 and 09 are the starts (the item is made there); 04 is answered by
- * what the owner asks to change; 07, 08, 13 and 14 are the systems' own.
+ * what the owner asks to change; 07, 08, 13 and 14 are the systems' own. Box 03 waits again when the registrar sends
+ * a request back for a paper that is missing (the SA's answer of 11 Dec 2569).
  */
-export type UpkeepStep = "02" | "05" | "06" | "10" | "11" | "12"
+export type UpkeepStep = "02" | "03" | "05" | "06" | "10" | "11" | "12"
 /**
  * The twenty kinds of movement a registrar records, in the order and the words of the OCSC's handbook
  * (ว 8/2567 สิ่งที่ส่งมาด้วย 3 ข้อ 3.5.1 (1)–(20)), which the SA's box 02 points at.
@@ -670,7 +806,8 @@ export interface UpkeepSummaryDto {
   no: string
   kind: UpkeepKind
   kindLabel: string
-  status: "open" | "done"
+  /** `rejected`: a retirement list the committee did not agree with; the round ends there. */
+  status: "open" | "done" | "rejected"
   /** What it is about, in one line: the movement and its order, the item asked to change, the fiscal year. */
   subject: string
   /** Null for a retirement round, which is about the whole office. */
@@ -728,6 +865,8 @@ export interface UpkeepDetailDto extends UpkeepSummaryDto {
   facts: { label: string; value: string }[]
   /** A request to change personal data: the item, as it is and as asked, and the heading of part 2 it is written under. */
   change: { item: string; before: string; after: string; category: string } | null
+  /** What the registrar asked the owner to put right, while a request sent back waits for them (box 05 → 03). */
+  returned: string | null
   /** A retirement round: the list and what was decided about it. */
   retire: {
     fiscalBe: number
@@ -736,6 +875,8 @@ export interface UpkeepDetailDto extends UpkeepSummaryDto {
     resolvedAt: string | null
     preparedBy: { name: string; at: string } | null
     signedBy: { name: string; at: string } | null
+    /** Why the committee did not agree to the list (box 11's second way out); such a list is never signed. */
+    refused: string | null
     sentNo: string | null
     sentAt: string | null
     /** The day the list must have gone out: the end of July before the fiscal year begins. */
@@ -793,6 +934,8 @@ export interface PersonDetailDto extends PersonDto {
   seesId: boolean
   /** Set when this person's e-record was certified in this system: the code behind its QR. */
   recordVerify: RecordVerifyRef | null
+  /** Where the profile stands after that: waiting for the owner or the registrar, or open for use. Null for older records. */
+  profile: { step: ProfileStep | null; active: boolean } | null
 }
 export const OTHER_DEPTS: Record<string, { name: string; short: string; data: string }> = {
   rd: { name: "กรมสรรพากร", short: "สร", data: "ข้อมูลภาษีเงินได้ / ค่าลดหย่อน" },
@@ -911,6 +1054,9 @@ export interface CandidateDto {
   status: string
   score: number | null
   rank: number | null
+  /** The competitive exam: marks of part ข (of 200) and part ค (of 100); `score` is their sum. */
+  b?: number | null
+  c?: number | null
 }
 export interface EligibleListDto {
   agency: string
@@ -938,6 +1084,8 @@ export interface StageDto {
 export interface CaseSummaryDto {
   no: string
   position: PositionDto
+  /** The channel the case runs through in this engine: a list of another agency (ก), or the competitive exam (ข). */
+  channel: "list" | "exam"
   status: "open" | "closed"
   openedAt: string
   tokens: string[]

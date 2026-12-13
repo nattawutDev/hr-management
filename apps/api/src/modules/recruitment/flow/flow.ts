@@ -30,6 +30,8 @@ export interface Step {
   tag: string
   kind: StepKind
   pend: boolean
+  /** A box the SA marks "Flow เดิม": the earlier flow of the competitive exam, followed until the new one comes. */
+  legacy?: boolean
   t1: { orig: string; rule: string; cond: string } | null
   issues: FlowIssue[]
   main: Link[]
@@ -60,6 +62,10 @@ export function parseNext(next: string): Link[] {
 export function buildFlow(data: { source: string[]; steps: unknown[]; channels: { name: string; rule: string }[] }): Flow {
   const steps = (data.steps as Omit<Step, "main" | "side">[]).map((s) => {
     const links = parseNext(s.next)
+    // an end box that says in its own text where the flow goes on ("→ M3B B38"), with nothing in its route column:
+    // the text is followed (A34, the end of Phase A of the competitive exam)
+    const on = s.kind === "end" && !links.length ? /→ M3B (B\d{2})/.exec(s.text)?.[1] : undefined
+    if (on) links.push({ to: on, label: "", note: "", dashed: false })
     return { ...s, main: links.filter((l) => !l.dashed), side: links.filter((l) => l.dashed) }
   })
   return { byId: new Map(steps.map((s) => [s.id, s])), steps, channels: data.channels, source: data.source }
@@ -67,7 +73,24 @@ export function buildFlow(data: { source: string[]; steps: unknown[]; channels: 
 
 export const FLOW: Flow = buildFlow(raw)
 
-/** Six stages the 61 boxes fall into, for the progress bar at the top of a case. */
+/** The channels a case can run through in this engine: (ก) a list of another agency, (ข) the competitive exam. */
+export type CaseChannel = "list" | "exam"
+/** Boxes of the competitive exam before the appointment: A25–A34 and B38–B42. */
+export const isExamBox = (box: string): boolean => {
+  const n = Number(box.slice(1))
+  return box.startsWith("A") ? n >= 25 && n <= 34 : n >= 38
+}
+/** The six stages of a case that runs the competitive exam: the same bar, with the middle two in that channel's words. */
+export const EXAM_STAGES: { name: string; note: string }[] = [
+  { name: "ตำแหน่งว่าง", note: "ขั้นตอนที่ 1" },
+  { name: "เลือกช่องทางสรรหา", note: "ผู้บริหารเลือก" },
+  { name: "ตั้งกรรมการ รับสมัคร สอบแข่งขัน", note: "ภาค ข และภาค ค" },
+  { name: "ขึ้นบัญชี เรียกรายงานตัว", note: "รายงานผลต่อ ก.พ." },
+  { name: "สั่งบรรจุ", note: "ขั้นตอนที่ 17" },
+  { name: "หลังสั่งบรรจุ 3 แขนง", note: "ขั้นตอนที่ 18 · ทะเบียนประวัติ · ทดลองงาน" },
+]
+
+/** Six stages the boxes of channel (ก) fall into, for the progress bar at the top of a case. */
 export const STAGES: { name: string; note: string }[] = [
   { name: "ตำแหน่งว่าง", note: "ขั้นตอนที่ 1" },
   { name: "เลือกช่องทางสรรหา", note: "ผู้บริหารเลือก" },
@@ -78,6 +101,8 @@ export const STAGES: { name: string; note: string }[] = [
 ]
 export function stageOf(box: string): number {
   const n = Number(box.slice(1))
+  // the competitive exam: committee, applications and the exam, then the list and the call to report
+  if (isExamBox(box)) return box.startsWith("A") && n <= 29 ? 2 : 3
   if (box.startsWith("A")) return n <= 4 ? 0 : n <= 6 ? 1 : 2
   if (n === 21) return 4
   return n <= 20 || n === 34 || n === 35 ? 3 : 5

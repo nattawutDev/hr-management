@@ -191,6 +191,18 @@
   outline: none;
 }
 
+/* ── Side menu and drawer (side-nav.tsx): a focus ring inside the row, not a box around it; the list fades at its
+   top and foot where it scrolls under the head ── */
+.nav-row:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+.nav-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: var(--line-strong) transparent;
+  mask-image: linear-gradient(to bottom, transparent 0, #000 12px, #000 calc(100% - 20px), transparent 100%);
+}
+
 /* ── Native popovers (menus, the mobile sheet): fade and settle in, scrim blurs the page ── */
 .pop {
   inset: auto;

@@ -11,7 +11,7 @@ export default async function NewChangePage({ searchParams }: { searchParams: Pr
   return (
     <>
       <PageHeader
-        crumbs={[{ label: "โครงสร้างและอัตรากำลัง", href: "/org" }, { label: "คำขอเปลี่ยนตำแหน่ง", href: "/org/changes" }, { label: "คำขอใหม่" }]}
+        crumbs={[{ label: "สรรหาและบรรจุ" }, { label: "คำขอเปลี่ยนตำแหน่ง", href: "/org/changes" }, { label: "คำขอใหม่" }]}
         back={{ href: "/org/changes", label: "คำขอเปลี่ยนตำแหน่งทั้งหมด" }}
         title="ขอเปลี่ยนตำแหน่ง"
         meta={<span>ปรับปรุงการกำหนดตำแหน่ง เกลี่ยอัตรากำลัง หรือเปลี่ยนชื่อตำแหน่งในสายงาน ตามหลักเกณฑ์ ว 2/2558</span>}

@@ -21,7 +21,7 @@ export default async function NewUpkeepPage({ params, searchParams }: { params: 
   const t = TITLE[k]
   return (
     <>
-      <PageHeader crumbs={[{ label: "บุคลากร" }, { label: "ปรับปรุงทะเบียนประวัติ", href: "/upkeep" }, { label: t.title }]} back={{ href: `/upkeep?kind=${k}`, label: "ปรับปรุงทะเบียนประวัติ" }} title={t.title} meta={<span>{t.lead}</span>} />
+      <PageHeader crumbs={[{ label: "ข้อมูลบุคลากร" }, { label: "ปรับปรุงทะเบียนประวัติ", href: "/upkeep" }, { label: t.title }]} back={{ href: `/upkeep?kind=${k}`, label: "ปรับปรุงทะเบียนประวัติ" }} title={t.title} meta={<span>{t.lead}</span>} />
       {form.canCreate ? (
         <Card className="max-w-[860px]">
           <CardHeader title={t.card} />

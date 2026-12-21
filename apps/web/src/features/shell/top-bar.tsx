@@ -5,14 +5,17 @@ import Link from "next/link"
 import { TOP_CRUMBS_ID } from "@/shared/lib/slots"
 import { CommandPalette } from "./command-palette"
 import { MobileNav } from "./mobile-nav"
+import { type LaneLoad, MyTasks } from "./my-tasks"
+import { systemFor } from "./nav-items"
 import { ROLE_VIEWS } from "./role-views"
-import { type LaneLoad, TaskBell } from "./task-bell"
+import { SystemMenu } from "./system-menu"
 import { UserMenu } from "./user-menu"
 
 /**
  * The top bar of the team's Figma side layout B (applied 21 Dec 2026), over the page beside the side menu:
- * the page's breadcrumb, then search, the bell and the person signed in, as frosted glass so the page scrolls
- * by underneath. The bell is "งานของฉัน" in short (it counts and lists the steps that wait for the current role).
+ * the page's breadcrumb, then search, "งานของฉัน", System's gear and the person signed in, as frosted glass so
+ * the page scrolls by underneath. "งานของฉัน" and the gear were menus of the side menu until the lead moved them
+ * here the same day; "งานของฉัน" took the place of the Figma's bell, which did the same work without a name.
  * Below 1280px the side menu is gone: the bar starts with the drawer's button and the seal instead.
  */
 export function TopBar({ role, mine, elsewhere, load, badges }: { role: RoleKey; mine: TaskDto[]; elsewhere: LaneLoad[]; load: Record<string, number>; badges: Record<string, number> }) {
@@ -40,7 +43,8 @@ export function TopBar({ role, mine, elsewhere, load, badges }: { role: RoleKey;
         </div>
         <div className="ml-auto flex shrink-0 items-center gap-1 xl:ml-0 xl:gap-2">
           <CommandPalette role={role} />
-          <TaskBell mine={mine} elsewhere={elsewhere} />
+          <MyTasks mine={mine} elsewhere={elsewhere} />
+          {systemFor(role) ? <SystemMenu role={role} badges={badges} /> : null}
           <span className="bg-line mx-1 hidden h-7 w-px sm:block" aria-hidden />
           <UserMenu role={role} load={load} />
         </div>

@@ -23,7 +23,7 @@ export default async function RetireListPage({ params }: { params: Promise<{ no:
     <>
       <div className="print:hidden">
         <PageHeader
-          crumbs={[{ label: "บุคลากร" }, { label: "ปรับปรุงทะเบียนประวัติ", href: "/upkeep" }, { label: k.no, href: `/upkeep/${k.no}` }, { label: "บัญชีรายชื่อ" }]}
+          crumbs={[{ label: "ข้อมูลบุคลากร" }, { label: "ปรับปรุงทะเบียนประวัติ", href: "/upkeep" }, { label: k.no, href: `/upkeep/${k.no}` }, { label: "บัญชีรายชื่อ" }]}
           back={{ href: `/upkeep/${k.no}`, label: "กลับไปที่รอบควบคุมเกษียณอายุ" }}
           eyebrow={`ควบคุมเกษียณอายุ · ${k.no}`}
           title={`บัญชีรายชื่อผู้จะอายุครบ 60 ปี ปีงบประมาณ พ.ศ. ${k.retire.fiscalBe}`}

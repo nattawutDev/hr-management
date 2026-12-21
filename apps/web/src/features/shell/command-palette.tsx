@@ -6,7 +6,7 @@ import { usePathname, useRouter } from "next/navigation"
 import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from "react"
 import { cn } from "@/shared/lib/cn"
 import { type PaletteData, paletteData } from "./actions"
-import { navFor } from "./nav-items"
+import { navFor, pagesIn } from "./nav-items"
 import { can } from "./role-views"
 
 interface Hit {
@@ -71,7 +71,7 @@ export function CommandPalette({ role }: { role: RoleKey }) {
   const hits = useMemo<Hit[]>(() => {
     const t = q.trim().toLowerCase()
     const pages: Hit[] = navFor(role)
-      .flatMap((e) => (e.kind === "leaf" ? [e] : e.children))
+      .flatMap(pagesIn)
       .filter((l) => !t || has(`${l.label} ${l.hint}`, t))
       .map((l) => ({ key: `p:${l.href}`, group: "ไปที่หน้า", label: l.label, note: l.hint, href: l.href, icon: l.icon }))
     if (!t) return pages

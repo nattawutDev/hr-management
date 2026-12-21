@@ -39,7 +39,7 @@ export default async function ServiceRecordPage({ params }: { params: Promise<{ 
   return (
     <>
       <PageHeader
-        crumbs={[{ label: "บุคลากร" }, { label: "ปรับปรุงทะเบียนประวัติ", href: "/upkeep" }, { label: r.person.name }]}
+        crumbs={[{ label: "ข้อมูลบุคลากร" }, { label: "ปรับปรุงทะเบียนประวัติ", href: "/upkeep" }, { label: r.person.name }]}
         back={{ href: "/upkeep", label: "ปรับปรุงทะเบียนประวัติ" }}
         eyebrow="ทะเบียนประวัติอิเล็กทรอนิกส์ ส่วนที่ 2/2"
         title="ข้อมูลประวัติข้าราชการ"

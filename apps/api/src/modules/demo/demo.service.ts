@@ -4,6 +4,7 @@ import { InsightService } from "../insight"
 import { OrgService } from "../org"
 import { ProfileService } from "../profile"
 import { RecruitmentService } from "../recruitment"
+import { WorkService } from "../work"
 
 /** [mock] Demo data: seeded on first start, and again whenever the presenter asks for a clean slate. */
 @Injectable()
@@ -16,12 +17,22 @@ export class DemoService implements OnApplicationBootstrap {
     private readonly profile: ProfileService,
     private readonly recruitment: RecruitmentService,
     private readonly insight: InsightService,
+    private readonly work: WorkService,
   ) {}
 
   async onApplicationBootstrap(): Promise<void> {
     if (await this.org.isEmpty()) {
       await this.reset()
       this.log.log("database was empty: demo data seeded")
+    } else if (await this.work.isEmpty()) {
+      // a database seeded before the work engine (21 Dec 2026) keeps what testers did and gains the seven systems' demo work
+      // never fatal: the API starts without the demo work rather than not at all; a reset seeds it again
+      try {
+        await this.prisma.$transaction((tx) => this.work.seed(tx), { timeout: 120_000, maxWait: 20_000 })
+        this.log.log("work engine was empty: its demo work seeded")
+      } catch (e) {
+        this.log.error(`work engine demo work not seeded: ${e instanceof Error ? e.message : String(e)}`)
+      }
     }
   }
 
@@ -30,12 +41,14 @@ export class DemoService implements OnApplicationBootstrap {
     await this.prisma.$transaction(
       async (tx) => {
         await this.insight.clear(tx)
+        await this.work.clear(tx)
         await this.recruitment.clear(tx)
         await this.org.clear(tx)
         await this.profile.clear(tx)
         await this.profile.seed(tx, this.org.staffSlots())
         await this.org.seed(tx)
         await this.recruitment.seed(tx)
+        await this.work.seed(tx)
       },
       { timeout: 120_000, maxWait: 20_000 },
     )

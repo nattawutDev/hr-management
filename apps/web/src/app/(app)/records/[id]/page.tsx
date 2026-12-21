@@ -34,7 +34,7 @@ export default async function RecordPage({ params }: { params: Promise<{ id: str
   return (
     <>
       <PageHeader
-        crumbs={[{ label: "บุคลากร" }, { label: "จัดทำทะเบียนประวัติ", href: "/records" }, { label: p.name }]}
+        crumbs={[{ label: "ข้อมูลบุคลากร" }, { label: "จัดทำทะเบียนประวัติ", href: "/records" }, { label: p.name }]}
         back={{ href: "/records", label: "ทะเบียนประวัติที่กำลังจัดทำ" }}
         eyebrow="ทะเบียนประวัติอิเล็กทรอนิกส์ ส่วนที่ 1"
         title={p.name}

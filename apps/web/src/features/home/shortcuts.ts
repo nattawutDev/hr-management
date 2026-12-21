@@ -38,6 +38,12 @@ const BY_ROLE: Record<RoleKey, Shortcut[]> = {
     { href: "/records", title: "ทะเบียนประวัติของฉัน", note: "บันทึกและตรวจข้อมูลส่วนบุคคลของคุณ", icon: FilePenLine },
     { href: "/upkeep", title: "ขอแก้ไขข้อมูลส่วนตัว", note: "ยื่นคำขอแก้ไขข้อมูลในทะเบียนประวัติ", icon: FileClock },
   ],
+  emp: [
+    TASKS,
+    { href: "/work/develop", title: "แผนพัฒนารายบุคคล", note: "IDP คำขอไปอบรม และผลการพัฒนา", icon: FilePenLine },
+    { href: "/work/pay/new/claim", title: "เบิกเงินสำรองจ่าย", note: "ยื่นเบิกพร้อมใบเสร็จ", icon: FileClock },
+    { href: "/work/grievance", title: "ร้องทุกข์", note: "ยื่นและติดตามเรื่องร้องทุกข์", icon: FileClock },
+  ],
 }
 
 export function shortcutsFor(role: RoleKey): Shortcut[] {

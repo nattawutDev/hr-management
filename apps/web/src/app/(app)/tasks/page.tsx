@@ -27,7 +27,7 @@ export default async function TasksPage() {
       <PageHeader crumbs={[{ label: "งานของฉัน" }]} title="งานของฉัน" meta={<span>{info.name}</span>} />
       <Card className="border-lavender-300">
         <CardHeader title={`รอคุณ ${mine.length} งาน${late ? ` · เกินกำหนด ${late} งาน` : ""}`} subtitle="แต่ละแถวบอกงานที่ต้องทำ และหน้าจอที่ใช้ทำ คลิกแถวเพื่อไปที่หน้าจอนั้น" />
-        <TaskList tasks={mine} empty={ROLE_VIEWS[role].seesOthersQueue ? "ไม่มีขั้นตอนที่รอบทบาทนี้ ดูด้านล่างว่างานรอใครอยู่" : "ไม่มีขั้นตอนที่รอคุณ ระบบจะแสดงที่นี่และที่กระดิ่งเมื่อถึงขั้นของคุณ"} />
+        <TaskList tasks={mine} empty={ROLE_VIEWS[role].seesOthersQueue ? "ไม่มีขั้นตอนที่รอบทบาทนี้ ดูด้านล่างว่างานรอใครอยู่" : "ไม่มีขั้นตอนที่รอคุณ ระบบจะแสดงที่นี่และที่ปุ่มงานของฉันมุมขวาบนเมื่อถึงขั้นของคุณ"} />
       </Card>
       {mayStart ? (
         <Card>

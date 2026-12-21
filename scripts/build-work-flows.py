@@ -1,0 +1,63 @@
+#!/usr/bin/env python3
+"""Gather the flows of seven systems into one JSON for the API's work engine (built 21 Dec 2026).
+
+The SA's files for these systems came on 21 Dec 2569 (../SA/Flow-SA-20261221): HTML for training (M4A) and pay (M8A,
+M8B), Word swimlanes for the evaluations (KPI, Competency, Probation, OM01), HiPPS, discipline, grievance and appeal.
+They were read on 19 Dec 2026 into one spec per system (docs/flow-specs/<name>.json, laid out by docs/flow-specs/SCHEMA.md):
+every box's id, text, lane and link copied by code from the file, never retyped; the screens beside them are ours.
+This script keeps what the engine needs and nothing else. When the SA sends a new draft, read it into its spec again,
+then run this; do not edit the output by hand.
+
+Usage (from poc/):  python3 -I scripts/build-work-flows.py
+Writes: apps/api/src/modules/work/work-flows.json
+"""
+import json
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+SPECS = ROOT / "docs" / "flow-specs"
+OUT = ROOT / "apps" / "api" / "src" / "modules" / "work" / "work-flows.json"
+
+# system key of the engine → spec file
+SYSTEMS = {
+    "develop": "train",
+    "perf": "eval",
+    "hipps": "hipps",
+    "pay": "pay",
+    "discipline": "disc",
+    "grievance": "grieve",
+    "appeal": "appeal",
+}
+# the overview pictures summarise the detailed ones; kept for reference, never walked
+OVERVIEW = {"O", "V"}
+
+
+def strip(screen):
+    return {k: screen.get(k, [] if k in ("steps", "fields", "columns", "actions") else "") for k in ("key", "title", "role", "type", "steps", "purpose", "fields", "columns", "actions")}
+
+
+def main():
+    out = {}
+    for key, name in SYSTEMS.items():
+        spec = json.loads((SPECS / f"{name}.json").read_text(encoding="utf-8"))
+        flows = []
+        for f in spec["flows"]:
+            flows.append({
+                "id": f["id"],
+                "title": f["title"],
+                "version": f.get("version", ""),
+                "source": f["source"],
+                "overview": f["id"] in OVERVIEW,
+                "steps": [{k: s.get(k, "") for k in ("id", "text", "lane", "kind", "next")} for s in f["steps"]],
+                "screens": [strip(s) for s in f.get("screens", [])],
+            })
+        out[key] = {"module": spec.get("module", ""), "flows": flows}
+        boxes = sum(len(f["steps"]) for f in flows if not f["overview"])
+        print(f"{key:11} {len(flows)} flows, {boxes} boxes")
+    OUT.parent.mkdir(parents=True, exist_ok=True)
+    OUT.write_text(json.dumps(out, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
+    print(f"wrote {OUT.relative_to(ROOT)}")
+
+
+if __name__ == "__main__":
+    main()

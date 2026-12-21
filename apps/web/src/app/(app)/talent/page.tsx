@@ -63,7 +63,7 @@ export default async function TalentPage({ searchParams }: { searchParams: Promi
   return (
     <>
       <PageHeader
-        crumbs={[{ label: "บุคลากร", href: can(role, "people") ? "/people" : undefined }, { label: "ค้นหาตามทักษะ" }]}
+        crumbs={[{ label: "ข้อมูลบุคลากร" }, { label: "ค้นหาตามทักษะ" }]}
         title="ค้นหาบุคลากรตามทักษะ"
         meta={
           <>

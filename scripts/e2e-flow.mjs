@@ -890,8 +890,65 @@ await scenario("14. กำหนดเวลาของขั้นตอน (M
   check((await step("hr", ok, "B39", { by: "EMS", sentAt: day, reportAt: plus(day, 7) })).status === 204 && (await detail(ok)).active.find((x) => x.id === "B40")?.due?.date === plus(day, 7), "by EMS seven days is accepted, and box B40 shows the day to report")
 })
 
+await scenario("15. เจ็ดระบบใหม่ (21 ธ.ค. 2569): พัฒนาบุคลากร · ประเมินการปฏิบัติราชการ · HiPPS · บริหารวงเงินฯ · วินัย · ร้องทุกข์ · อุทธรณ์ เดินทุกประเภทงานจนจบ", async () => {
+  const SYSTEMS = ["develop", "perf", "hipps", "pay", "discipline", "grievance", "appeal"]
+  const ALL = [...ROLES, "emp"]
+  // the screens never name the SA's own systems or the SA (poc/CLAUDE.md rule 5); file names in `source` are not shown
+  const leaks = (x) => JSON.stringify({ ...x, source: undefined }).match(/SANHA|\[เสนอ\]|\bSA\b/g) ?? []
+  for (const sys of SYSTEMS) {
+    const views = Object.fromEntries(await Promise.all(ALL.map(async (r) => [r, (await call(r, "GET", `/work/${sys}`)).json])))
+    check(views.hr.items.length > 0 && views.hr.kinds.length > 0 && leaks(views.hr).length === 0, `${sys}: the page lists its demo work and kinds, in this system's words`)
+    for (const kind of views.hr.kinds) {
+      const starter = ALL.find((r) => views[r].kinds.find((k) => k.key === kind.key)?.canStart)
+      const outsider = ALL.find((r) => !views[r].kinds.find((k) => k.key === kind.key)?.canStart)
+      check(!!starter, `${sys}/${kind.key}: some role may start it`)
+      if (!starter) continue
+      const form = (await call(starter, "GET", `/work/${sys}/form/${kind.key}`)).json
+      const personId = kind.subject === "person" ? form.people[0]?.id : undefined
+      if (starter === "emp") check(form.people.length === 1, `${sys}/${kind.key}: a civil servant starts work about themself only`)
+      check((await call(outsider, "POST", `/work/${sys}`, { kind: kind.key, personId })).status === 403, `${sys}/${kind.key}: ${outsider} may not start it`)
+      const values = Object.fromEntries((form.first?.fields ?? []).map((f) => [f.key, f.kind === "date" ? "2026-12-21" : f.kind === "number" ? "1" : "ทดสอบ"]))
+      const made = await call(starter, "POST", `/work/${sys}`, { kind: kind.key, personId, values, choice: form.first?.choices[0] })
+      check(made.status === 201 && /^[A-Z]{2}\d{3}$/.test(made.json?.no ?? ""), `${sys}/${kind.key}: started by ${starter} (${made.status})`)
+      if (made.status !== 201) continue
+      const no = made.json.no
+      const visits = {}
+      let d = (await call("hr", "GET", `/work/${sys}/${no}`)).json
+      let acts = 0
+      let refusedOnce = false
+      for (; d.status === "open" && acts < 300; acts += 1) {
+        const t = d.tasks[0]
+        check(ALL.includes(t.lane), `${sys}/${no} ${t.box}: waits for a role (${t.lane})`)
+        if (!refusedOnce) {
+          const other = ALL.find((r) => r !== t.lane)
+          check((await call(other, "POST", `/work/${sys}/${no}/act`, { box: t.box, choice: t.choices[0] })).status === 403, `${sys}/${no} ${t.box}: ${other} may not do ${t.lane}'s step`)
+          refusedOnce = true
+        }
+        visits[t.box] = (visits[t.box] ?? 0) + 1
+        // a choice changes on each visit, so a loop back (ส่งกลับแก้ไข) is walked once and then left
+        const choice = t.choices.length ? t.choices[(visits[t.box] - 1) % t.choices.length] : undefined
+        const vals = Object.fromEntries(t.fields.map((f) => [f.key, f.kind === "date" ? "2026-12-21" : f.kind === "number" ? "1" : "ทดสอบ"]))
+        const r = await call(t.lane, "POST", `/work/${sys}/${no}/act`, { box: t.box, choice, values: vals })
+        if (r.status !== 204) {
+          check(false, `${sys}/${no} ${t.box}: ${t.lane} acts (${r.status} ${r.json?.title ?? ""})`)
+          break
+        }
+        d = (await call("hr", "GET", `/work/${sys}/${no}`)).json
+      }
+      check(d.status === "done" && d.tasks.length === 0 && d.ended && leaks(d).length === 0, `${sys}/${kind.key} ${no}: walked to its end in ${acts} steps (${d.ended ?? d.waiting.map((w) => w.box).join(",")})`)
+      check((await call("hr", "POST", `/work/${sys}/${no}/act`, { box: d.log.at(-1)?.box ?? "x" })).status === 422, `${sys}/${no}: a finished piece of work takes no more steps`)
+      const feed = (await call("hr", "GET", "/work/tasks")).json
+      check(feed.every((x) => x.caseNo !== no), `${sys}/${no}: leaves no task behind`)
+    }
+  }
+  const feed = (await call("emp", "GET", "/work/tasks")).json
+  check(feed.some((t) => t.mine) && feed.every((t) => t.href.startsWith("/work/") && leaks(t).length === 0), "the civil servant has steps waiting in the feed, each opening its work page")
+  check((await call("hr", "GET", "/work/nothing")).status === 404 && (await call("hr", "GET", "/work/pay/XX999")).status === 404, "an unknown system or piece of work is a 404")
+})
+
 const reset = await call("hr", "POST", "/demo/reset")
 console.log(`\ndemo data reset: ${reset.status === 204 ? "done" : `failed (${reset.status})`}`)
 check((await call("hr", "GET", "/profile/upkeep")).json.length === 0, "a reset clears the upkeep items too")
+check((await call("hr", "GET", "/work/grievance")).json.items.length === 1, "a reset seeds the seven systems' demo work again")
 console.log(`${failed ? `${failed} CHECK(S) FAILED` : "ALL CHECKS PASSED"} · ${checks} checks`)
 process.exit(failed ? 1 : 0)

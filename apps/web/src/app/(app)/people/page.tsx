@@ -14,7 +14,7 @@ export default async function PeoplePage() {
   return (
     <>
       <PageHeader
-        crumbs={[{ label: "บุคลากร" }, { label: "ทะเบียนประวัติ" }]}
+        crumbs={[{ label: "ข้อมูลบุคลากร" }, { label: "ทะเบียนประวัติ" }]}
         title="ทะเบียนประวัติ"
         meta={
           <>

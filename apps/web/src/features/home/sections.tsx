@@ -1,8 +1,8 @@
 import { type LaneKey, ROLES, type RoleKey, type TaskDto, laneName } from "@mofhr/contracts"
-import { ArrowLeftRight, ArrowRight, CalendarClock, CalendarDays, CircleCheckBig, ClipboardList, Eye, FileClock, Hourglass, IdCard, Info, Lock, type LucideIcon, Replace, RotateCw, Sparkles, TriangleAlert, UserPlus } from "lucide-react"
+import { ArrowLeftRight, ArrowRight, CalendarClock, CalendarDays, CircleCheckBig, ClipboardList, Eye, FileClock, Hourglass, IdCard, Info, ListChecks, Lock, type LucideIcon, Replace, RotateCw, Sparkles, TriangleAlert, UserPlus } from "lucide-react"
 import Link from "next/link"
 import { ActivityFeed } from "@/features/recruitment/hub"
-import { type NavEntry, type NavLeaf, navFor } from "@/features/shell/nav-items"
+import { type NavEntry, type NavLeaf, menuFor, pagesIn } from "@/features/shell/nav-items"
 import { PAGE_NAMES, ROLE_VIEWS, can } from "@/features/shell/role-views"
 import { cn } from "@/shared/lib/cn"
 import { num, thDate } from "@/shared/lib/format"
@@ -70,7 +70,7 @@ export function Welcome({ role }: { role: RoleKey }) {
 
 // ── 2. the one thing to do next ────────────────────────────────────────────────────────────────
 
-const KIND_ICON: Record<TaskDto["kind"], LucideIcon> = { recruit: ClipboardList, record: IdCard, upkeep: FileClock, change: ArrowLeftRight }
+const KIND_ICON: Record<TaskDto["kind"], LucideIcon> = { recruit: ClipboardList, record: IdCard, upkeep: FileClock, change: ArrowLeftRight, work: ListChecks }
 
 /** The navy hero: this role's next task and a button to it; beside it what comes after, or whom the work waits on. */
 export async function Focus({ role }: { role: RoleKey }) {
@@ -123,7 +123,7 @@ export async function Focus({ role }: { role: RoleKey }) {
           ) : busiest ? (
             <>
               <h2 className="mt-4 text-[22px] leading-[1.45] font-bold text-balance md:text-[26px]">ขั้นตอนถัดไปรอ {laneName(busiest[0])}</h2>
-              <p className="text-lavender-300 mt-2 text-[13.5px]">รออยู่ {busiest[1]} งาน ระบบจะแจ้งที่กระดิ่งเมื่อถึงขั้นของคุณ</p>
+              <p className="text-lavender-300 mt-2 text-[13.5px]">รออยู่ {busiest[1]} งาน ระบบจะแจ้งที่ปุ่มงานของฉันมุมขวาบนเมื่อถึงขั้นของคุณ</p>
               <div className="mt-6 flex flex-wrap items-center gap-3">
                 <LinkButton href="/tasks" variant="inverse" size="lg" className="group" tip="ดูว่าแต่ละขั้นรอใครอยู่">
                   ดูงานที่รออยู่
@@ -134,7 +134,7 @@ export async function Focus({ role }: { role: RoleKey }) {
           ) : (
             <>
               <h2 className="mt-4 text-[22px] leading-[1.45] font-bold md:text-[26px]">{tasks.length ? "ยังไม่ถึงขั้นของคุณ" : "ไม่มีงานค้างในระบบ"}</h2>
-              <p className="text-lavender-300 mt-2 text-[13.5px]">{tasks.length ? "ระบบจะแจ้งที่กระดิ่งและหน้างานของฉันเมื่อถึงขั้นของคุณ" : "เริ่มงานใหม่ได้จากทางลัดด้านล่าง"}</p>
+              <p className="text-lavender-300 mt-2 text-[13.5px]">{tasks.length ? "ระบบจะแจ้งที่ปุ่มงานของฉันมุมขวาบนเมื่อถึงขั้นของคุณ" : "เริ่มงานใหม่ได้จากทางลัดด้านล่าง"}</p>
             </>
           )}
         </div>
@@ -515,7 +515,9 @@ function ModuleFace({ entry, figure }: { entry: NavEntry; figure: Figure | null 
  */
 export async function Modules({ role }: { role: RoleKey }) {
   const facts = await homeFacts(role)
-  const entries = navFor(role).filter((e) => e.kind === "group" || (e.page !== "home" && e.page !== "tasks"))
+  // a module none of whose systems is built yet has no card here; the side menu lists it, greyed out. "งานของฉัน" and
+  // System are in the top bar, not in the menus, so they have no card either.
+  const entries = menuFor(role).filter((e) => (e.kind === "group" ? pagesIn(e).length > 0 : e.page !== "home"))
   if (!entries.length) return null
   return (
     <section aria-labelledby="home-modules" className="flex flex-col gap-3.5">
@@ -534,7 +536,7 @@ export async function Modules({ role }: { role: RoleKey }) {
                 <div className={CARD}>
                   <ModuleFace entry={e} figure={figure} />
                   <ul className="relative flex flex-wrap gap-1.5">
-                    {e.children.map((c: NavLeaf) => (
+                    {pagesIn(e).map((c: NavLeaf) => (
                       <li key={c.href}>
                         <Link href={c.href} data-tip={c.hint} className={CHIP}>
                           {c.label}

@@ -32,7 +32,7 @@ export default async function UpkeepPage({ searchParams }: { searchParams: Promi
   return (
     <>
       <PageHeader
-        crumbs={[{ label: "บุคลากร" }, { label: "ปรับปรุงทะเบียนประวัติ" }]}
+        crumbs={[{ label: "ข้อมูลบุคลากร" }, { label: "ปรับปรุงทะเบียนประวัติ" }]}
         title="ปรับปรุงทะเบียนประวัติ"
         meta={<span>งานหลังทะเบียนประวัติ ส่วนที่ 1 รับรองแล้ว: บันทึกความเคลื่อนไหว คำขอแก้ไขข้อมูลส่วนตัว และควบคุมเกษียณอายุ</span>}
       />

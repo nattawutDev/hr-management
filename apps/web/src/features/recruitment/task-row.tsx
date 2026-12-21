@@ -1,5 +1,5 @@
 import type { TaskDto } from "@mofhr/contracts"
-import { ArrowLeftRight, ChevronRight, ClipboardList, FileClock, IdCard, type LucideIcon, MonitorSmartphone } from "lucide-react"
+import { ArrowLeftRight, ChevronRight, ClipboardList, FileClock, IdCard, ListChecks, type LucideIcon, MonitorSmartphone } from "lucide-react"
 import Link from "next/link"
 import type { ReactNode } from "react"
 import { cn } from "@/shared/lib/cn"
@@ -12,6 +12,8 @@ const KIND: Record<TaskDto["kind"], { icon: LucideIcon; name: string }> = {
   record: { icon: IdCard, name: "ทะเบียนประวัติ" },
   upkeep: { icon: FileClock, name: "ปรับปรุงทะเบียนประวัติ" },
   change: { icon: ArrowLeftRight, name: "โครงสร้างและอัตรากำลัง" },
+  // the seven systems of the work engine: the row names its system from the task's screen
+  work: { icon: ListChecks, name: "" },
 }
 
 /**
@@ -23,7 +25,7 @@ export function TaskRow({ task: t, muted }: { task: TaskDto; muted?: boolean }) 
   return (
     <li>
       <Link href={t.href} className={cn("group hover:bg-selected relative -mx-3 flex items-start gap-3 rounded-control px-3 py-3 transition-colors", muted && "opacity-90")}>
-        <span className="bg-info-bg text-primary mt-0.5 grid size-9 shrink-0 place-items-center rounded-control" data-tip={k.name}>
+        <span className="bg-info-bg text-primary mt-0.5 grid size-9 shrink-0 place-items-center rounded-control" data-tip={k.name || t.screen}>
           <k.icon className="size-[18px]" aria-hidden />
         </span>
         <span className="min-w-0 flex-1">

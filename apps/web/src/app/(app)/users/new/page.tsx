@@ -44,7 +44,7 @@ export default async function NewUserPage({ searchParams }: { searchParams: Prom
   return (
     <>
       <PageHeader
-        crumbs={[{ label: "บุคลากร" }, { label: "ผู้ใช้งานและสิทธิ์", href: "/users" }, { label: "สร้างผู้ใช้งาน" }]}
+        crumbs={[{ label: "System" }, { label: "ผู้ใช้งานและสิทธิ์", href: "/users" }, { label: "สร้างผู้ใช้งาน" }]}
         back={{ href: "/users", label: "ผู้ใช้งานและสิทธิ์" }}
         title="สร้างผู้ใช้งานให้เจ้าของประวัติ"
         meta={

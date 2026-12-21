@@ -38,8 +38,8 @@ const RECORD_DOC = "ทะเบียนประวัติอิเล็ก
 export class ProfileService {
   constructor(private readonly repo: ProfileRepository) {}
 
-  async list(): Promise<PersonDto[]> {
-    return (await this.repo.list()).map(toDto)
+  async list(tx?: Tx): Promise<PersonDto[]> {
+    return (await this.repo.list(tx)).map(toDto)
   }
 
   async detail(id: string, role?: RoleKey): Promise<PersonDetailDto> {

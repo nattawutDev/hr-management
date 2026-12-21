@@ -24,7 +24,7 @@ export default async function ChangePage({ params }: { params: Promise<{ no: str
   return (
     <>
       <PageHeader
-        crumbs={[{ label: "โครงสร้างและอัตรากำลัง", href: can(role, "org") ? "/org" : undefined }, { label: "คำขอเปลี่ยนตำแหน่ง", href: "/org/changes" }, { label: k.no }]}
+        crumbs={[{ label: "สรรหาและบรรจุ" }, { label: "คำขอเปลี่ยนตำแหน่ง", href: "/org/changes" }, { label: k.no }]}
         back={{ href: "/org/changes", label: "คำขอเปลี่ยนตำแหน่งทั้งหมด" }}
         eyebrow={`คำขอ ${k.no} · ${k.kindLabel}`}
         title={written(k.from.title, k.from.level)}

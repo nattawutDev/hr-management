@@ -30,7 +30,7 @@ export default async function OrgPage({ searchParams }: { searchParams: Promise<
   return (
     <>
       <PageHeader
-        crumbs={[{ label: "โครงสร้างและอัตรากำลัง" }, { label: "ผังองค์กร" }]}
+        crumbs={[{ label: "สรรหาและบรรจุ" }, { label: "ผังองค์กร" }]}
         title="ผังองค์กรและอัตรากำลัง"
         meta={
           <>

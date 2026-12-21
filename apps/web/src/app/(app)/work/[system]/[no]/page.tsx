@@ -1,0 +1,110 @@
+import type { WorkDetailDto } from "@mofhr/contracts"
+import { ArrowRight, CircleCheckBig, Cpu, History } from "lucide-react"
+import { workAct } from "@/features/work/actions"
+import { WorkTask } from "@/features/work/work-task"
+import { StageStepper } from "@/features/recruitment/stage-stepper"
+import { api, notFoundOn404 } from "@/shared/lib/api"
+import { thDate } from "@/shared/lib/format"
+import { Avatar } from "@/shared/ui/avatar"
+import { Card, CardHeader } from "@/shared/ui/card"
+import { PageHeader } from "@/shared/ui/page-header"
+import { Pill } from "@/shared/ui/pill"
+
+const SYSTEM_NAME: Record<string, { name: string; module: string }> = {
+  develop: { name: "พัฒนาบุคลากร", module: "พัฒนาและอบรม" },
+  perf: { name: "ประเมินการปฏิบัติราชการ", module: "ประเมินผลและผลงาน" },
+  hipps: { name: "ระบบ HiPPS", module: "ประเมินผลและผลงาน" },
+  pay: { name: "บริหารวงเงินและค่าตอบแทน", module: "เงินเดือน" },
+  discipline: { name: "การดำเนินการทางวินัย", module: "วินัย" },
+  grievance: { name: "ร้องทุกข์", module: "วินัย" },
+  appeal: { name: "อุทธรณ์", module: "วินัย" },
+}
+
+/** One piece of work: what waits now as tasks, the stages, the steps ahead by the usual way, and its history. */
+export default async function WorkPage({ params }: { params: Promise<{ system: string; no: string }> }) {
+  const { system, no } = await params
+  const w = await api<WorkDetailDto>(`/work/${system}/${no}`).catch(notFoundOn404)
+  const sys = SYSTEM_NAME[system] ?? { name: system, module: "" }
+  const people = w.log.filter((l) => !l.auto)
+  return (
+    <>
+      <PageHeader
+        crumbs={[{ label: sys.module }, { label: sys.name, href: `/work/${system}` }, { label: w.no }]}
+        back={{ href: `/work/${system}`, label: sys.name }}
+        eyebrow={`${w.kindName} · ${w.no}`}
+        title={w.title}
+        meta={
+          <>
+            {w.person ? (
+              <span className="inline-flex items-center gap-2">
+                <Avatar name={w.person.name} src={w.person.photo} className="size-6" />
+                {w.person.title}
+              </span>
+            ) : null}
+            <span>เริ่มเมื่อ {thDate(w.startedAt)}</span>
+            {w.status === "done" ? <Pill tone="ok">เสร็จแล้ว</Pill> : w.mine ? <Pill tone="info">รอคุณ</Pill> : <Pill tone="warn">รอ {w.waiting.map((x) => x.laneName).join(" · ")}</Pill>}
+          </>
+        }
+      />
+      {w.stages.length ? <StageStepper stages={w.stages.map((s) => ({ name: s.title, note: "", state: s.state === "next" ? "todo" : s.state }))} /> : null}
+
+      <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_380px]">
+        <div className="flex min-w-0 flex-col gap-4">
+          {w.status === "done" ? (
+            <div className="bg-ok-bg text-ok flex items-center gap-3 rounded-card px-5 py-3.5 font-semibold">
+              <CircleCheckBig className="size-5 shrink-0" aria-hidden />
+              เสร็จสิ้น: {w.ended}
+            </div>
+          ) : (
+            <h2 className="text-ink-2 -mb-1 text-[13px] font-semibold">สิ่งที่ต้องทำตอนนี้{w.tasks.length > 1 ? ` (${w.tasks.length} ขั้นทำคู่กันได้)` : ""}</h2>
+          )}
+          {w.tasks.toSorted((a, b) => Number(b.mine) - Number(a.mine)).map((t) => (
+            <WorkTask key={t.box} t={t} action={workAct.bind(null, system, w.no, t.box)} />
+          ))}
+        </div>
+
+        <div className="flex min-w-0 flex-col gap-4">
+          {w.ahead.length ? (
+            <Card>
+              <CardHeader title="ขั้นต่อไป" subtitle="ตามเส้นทางปกติ" />
+              <ol className="flex flex-col gap-2.5 text-[13.5px]">
+                {w.ahead.map((a, i) => (
+                  <li key={`${a.title}${i}`} className="flex gap-2.5">
+                    <ArrowRight className="text-faint mt-0.5 size-4 shrink-0" aria-hidden />
+                    <span className="min-w-0">
+                      <span className="block font-medium">{a.title}</span>
+                      <span className="text-muted text-xs">{a.laneName}</span>
+                    </span>
+                  </li>
+                ))}
+              </ol>
+            </Card>
+          ) : null}
+          <Card>
+            <CardHeader title="ประวัติการดำเนินการ" subtitle={`${people.length} ขั้นโดยผู้รับผิดชอบ`} />
+            <ol className="flex flex-col gap-3 text-[13px]">
+              {w.log.toReversed().map((l, i) => (
+                <li key={`${l.box}${i}`} className="flex gap-2.5" data-tip={`${l.box} · ${l.text}`}>
+                  {l.auto ? <Cpu className="text-faint mt-0.5 size-4 shrink-0" aria-hidden /> : <History className="text-primary mt-0.5 size-4 shrink-0" aria-hidden />}
+                  <span className="min-w-0">
+                    <span className={l.auto ? "text-ink-2 block" : "block font-medium"}>{l.title}</span>
+                    <span className="text-muted block text-xs">
+                      {l.auto ? l.laneName : `${l.byName} · ${l.laneName}`} · {thDate(l.at)}
+                    </span>
+                    {l.choice ? <span className="text-ink-2 block text-xs">ผล: {l.choice}</span> : null}
+                    {l.values.map((v) => (
+                      <span key={v.label} className="text-ink-2 block text-xs">
+                        {v.label}: {v.value}
+                      </span>
+                    ))}
+                    {l.note ? <span className="text-ink-2 block text-xs">หมายเหตุ: {l.note}</span> : null}
+                  </span>
+                </li>
+              ))}
+            </ol>
+          </Card>
+        </div>
+      </div>
+    </>
+  )
+}

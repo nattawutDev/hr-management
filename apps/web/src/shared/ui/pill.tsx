@@ -42,13 +42,13 @@ export function Tag({ tone = "neutral", children, className, ...rest }: { tone?:
   )
 }
 
-/** Marks anything that is not the real thing yet: invented data, a simulated system, a concept page. */
-export function MockTag({ children = "จำลอง", tip = "ส่วนนี้เป็นข้อมูลหรือระบบจำลองเพื่อสาธิต ยังไม่ใช่ของจริง" }: { children?: ReactNode; tip?: string }) {
-  return (
-    <Pill tone="mock" dot={false} className="cursor-help" data-tip={tip}>
-      {children}
-    </Pill>
-  )
+/**
+ * Marks in the code anything that is not the real thing yet: invented data, a simulated system, a concept page; its
+ * label and tip say what is invented. It draws nothing since 21 Dec 2026 (the lead: "เอาป้าย chip พวกจำลอง ออกหน้าหน้าจอด้วย"):
+ * the screens look like the real system, and each use stays where it was as the record of what a page simulates.
+ */
+export function MockTag(_: { children?: ReactNode; tip?: string }): null {
+  return null
 }
 
 export function statusTone(status: string): Tone {

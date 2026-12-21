@@ -86,8 +86,11 @@ with a soft shadow. A fixed soft light (`body::before`, three blurred lavender /
 behind every page. Radii went up a step (card 14, control 10).
 
 Where this departs from the Figma, and why:
-- Top bar: the gear (no settings page) is gone; the bell is real — it counts and lists the steps waiting for
-  the current role; when none wait it says which roles the work waits on (staff and the head only). The person
+- Top bar: the bell is real — it counts and lists the steps waiting for the current role; when none wait it says
+  which roles the work waits on (staff and the head only). Since 21 Dec 2026 (the lead: "เอาเมนูงานของฉัน ไปใส่
+  header ดีกว่าและ system ย้ายเป็นเมนูเหมือน setting") it is a named button, "งานของฉัน" with the list icon and the
+  count, which also took the menu entry's place; and the gear, gone while there was no settings page, is back as
+  a cog that opens System (users and rights, and its systems not built yet, greyed out). Both are lit on their pages. The person
   block (the account menu) opens a menu that holds the role switcher [mock] (with how many steps wait for each
   role) and "เริ่มข้อมูลสาธิตใหม่", now behind a confirm step (it was a bare footer link that wiped the demo in one
   click). **The account menu is the only place to change role** (lead, 8 Dec 2026, after the review asked to
@@ -328,7 +331,7 @@ The lead: "หน้าหลักปรับ UXUI ให้ smart เป็�
    ready but not started · requests to change a post under way · the idle post with the most people who fit it (tagged
    "ข้อมูลสาธิต": the matching's rules run on demo data) · who retires soon · vacant posts that cannot be recruited yet.
    Rules, not a model, and the card says so at its foot. The first sentence carries the page's one filled button.
-5. **"ระบบงานของคุณ"** (`Modules`): one card per menu of the role, read from the same list as the top bar (`navFor`), with
+5. **"ระบบงานของคุณ"** (`Modules`): one card per menu of the role, read from the same list as the side menu (`menuFor`), with
    the figure that says how that part stands, a bar with its legend where the figure has parts, and a link to every page.
 
 The office's staff and its head get all five. The committee, outside agencies and the applicant get the first three:

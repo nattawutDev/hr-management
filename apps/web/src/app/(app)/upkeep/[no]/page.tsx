@@ -29,7 +29,7 @@ export default async function UpkeepItemPage({ params }: { params: Promise<{ no:
   return (
     <>
       <PageHeader
-        crumbs={[{ label: "บุคลากร" }, { label: "ปรับปรุงทะเบียนประวัติ", href: "/upkeep" }, { label: k.no }]}
+        crumbs={[{ label: "ข้อมูลบุคลากร" }, { label: "ปรับปรุงทะเบียนประวัติ", href: "/upkeep" }, { label: k.no }]}
         back={{ href: `/upkeep?kind=${k.kind}`, label: "ปรับปรุงทะเบียนประวัติ" }}
         eyebrow={`${k.kindLabel} · ${k.no}`}
         title={k.person ? k.person.name : `บัญชีผู้จะอายุครบ 60 ปี ปีงบประมาณ พ.ศ. ${r?.fiscalBe ?? ""}`}

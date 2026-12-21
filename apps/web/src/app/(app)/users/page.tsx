@@ -24,7 +24,7 @@ export default async function UsersPage() {
   return (
     <>
       <PageHeader
-        crumbs={[{ label: "บุคลากร" }, { label: "ผู้ใช้งานและสิทธิ์" }]}
+        crumbs={[{ label: "System" }, { label: "ผู้ใช้งานและสิทธิ์" }]}
         title="ผู้ใช้งานและสิทธิ์"
         meta={
           <>

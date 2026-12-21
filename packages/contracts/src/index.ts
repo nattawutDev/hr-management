@@ -4,7 +4,8 @@ import { z } from "zod"
 // ── roles ───────────────────────────────────────────────────────────────────────────────────────
 // One role per lane of the SA's swimlane. "sys" is the system lane and "auto" marks connector boxes
 // the engine passes through by itself; neither can be chosen in the role switcher.
-export const ROLE_KEYS = ["div", "hr", "head", "owner", "board", "cand", "ocsc"] as const
+// "emp" since 21 Dec 2026: a civil servant of the office acting on their own record (the seven systems of the work engine)
+export const ROLE_KEYS = ["div", "hr", "head", "owner", "board", "cand", "ocsc", "emp"] as const
 export const RoleKey = z.enum(ROLE_KEYS)
 export type RoleKey = z.infer<typeof RoleKey>
 export type LaneKey = RoleKey | "sys" | "auto"
@@ -27,6 +28,7 @@ export const ROLES: RoleInfo[] = [
   { key: "board", name: "คณะกรรมการ", persona: "วิชัย ปัญญาดี", avatar: "/avatars/pool/exec-m-3.jpg", hint: "ประชุมและประเมินความเหมาะสม" },
   { key: "cand", name: "ผู้สมัคร / ผู้ได้รับการคัดเลือก", persona: "ผู้ได้รับการคัดเลือก", avatar: "/avatars/pool/it-m-3.jpg", hint: "สมัคร รายงานตัว บันทึกทะเบียนประวัติ" },
   { key: "ocsc", name: "สำนักงาน ก.พ.", persona: "เจ้าหน้าที่ ก.พ.", avatar: "/avatars/pool/dir-f-4.jpg", hint: "รับรายงานการคัดเลือก" },
+  { key: "emp", name: "ข้าราชการ (เจ้าของประวัติ)", persona: "นางสุภาวดี แก้วมณีโชติ", avatar: "/avatars/pool/exec-f-1.jpg", hint: "ทำแผนพัฒนา รับการประเมิน เบิกเงิน ร้องทุกข์ และอุทธรณ์" },
 ]
 
 export function laneName(key: LaneKey): string {
@@ -1208,7 +1210,7 @@ export interface CaseDetailDto extends CaseSummaryDto {
 }
 /** One thing that waits for someone: a step of a recruitment case, of an e-record (M1A), of its upkeep (M1B) or of a change of a post (M2B). */
 export interface TaskDto {
-  kind: "recruit" | "record" | "change" | "upkeep"
+  kind: "recruit" | "record" | "change" | "upkeep" | "work"
   /** R001 · the person's id · C001 · MV001 */
   caseNo: string
   /** The task, said to the person who does it. */
@@ -1751,3 +1753,143 @@ export interface ProblemDto {
 }
 
 export * from "./qr"
+
+// ── the work engine: seven systems walked box by box from the SA's flows (built 21 Dec 2026) ─────────────────────
+export const WORK_SYSTEMS = ["develop", "perf", "hipps", "pay", "discipline", "grievance", "appeal"] as const
+export const WorkSystemKey = z.enum(WORK_SYSTEMS)
+export type WorkSystemKey = z.infer<typeof WorkSystemKey>
+
+/** A piece of work in one of the seven systems: what it is, about whom, and what waits now. */
+export interface WorkSummaryDto {
+  no: string
+  system: WorkSystemKey
+  kind: string
+  kindName: string
+  title: string
+  person: { id: string; name: string; title: string; photo: string | null } | null
+  status: "open" | "done"
+  /** What waits now, each with whose turn it is. */
+  waiting: { box: string; title: string; lane: LaneKey; laneName: string }[]
+  /** The stage the work is in (a picture of the SA's file), when the work spans more than one. */
+  stage: string | null
+  startedAt: string
+  updatedAt: string
+  /** How it ended, in this system's words, once done. */
+  ended: string | null
+  mine: boolean
+}
+
+export interface WorkFieldDto {
+  /** The field as the screen's spec words it, which is also the name its value is kept under. */
+  key: string
+  label: string
+  /** The rule or example the spec gives in brackets after the name, shown under it. */
+  hint: string
+  /** "auto": the system fills it in, shown, not typed; "select": one of `options`; "file": only the file's name is kept. */
+  kind: "text" | "long" | "date" | "number" | "select" | "auto" | "file"
+  options: string[]
+  /** What was recorded under the same name earlier in this work, shown to whoever reviews it. */
+  value: string
+}
+
+/** One step waiting for someone, as the person who does it sees it. */
+export interface WorkTaskDto {
+  box: string
+  title: string
+  purpose: string
+  lane: LaneKey
+  laneName: string
+  mine: boolean
+  /** The screen's type: a form takes values; a review shows what was recorded and asks for a decision. */
+  type: string
+  fields: WorkFieldDto[]
+  /** Values recorded earlier that this step looks at (a review). */
+  shows: WorkFieldDto[]
+  /** The decision's choices, as the SA's flow words them; empty when the step only goes on. */
+  choices: string[]
+  /** The box whose choices these are (the step itself, or the decision right after it, decided in the same sitting). */
+  choiceBox: string | null
+  /** The button that sends a step without choices. */
+  send: string
+  /** Checks the system makes right after this step, each with its possible results (the first is the usual one). */
+  checks: { box: string; text: string; options: string[]; usual: string }[]
+  /** The box as the SA's flow words it, and its number, for "รายละเอียดขั้นตอน". */
+  boxes: { id: string; text: string }[]
+}
+
+export interface WorkLogDto {
+  box: string
+  /** The line in this system's words. */
+  title: string
+  /** The box text, for its tooltip. */
+  text: string
+  laneName: string
+  byName: string
+  choice: string | null
+  note: string | null
+  values: { label: string; value: string }[]
+  at: string
+  auto: boolean
+}
+
+export interface WorkDetailDto extends WorkSummaryDto {
+  tasks: WorkTaskDto[]
+  log: WorkLogDto[]
+  /** The stages of this kind of work (the pictures of the SA's file), with where the work is. */
+  stages: { title: string; state: "done" | "now" | "next" }[]
+  /** The next steps by the usual way, after what waits now. */
+  ahead: { title: string; laneName: string }[]
+  source: string[]
+}
+
+export interface WorkKindDto {
+  key: string
+  name: string
+  hint: string
+  canStart: boolean
+  /** Who may start it, when this role may not. */
+  startedBy: string
+  subject: "person" | "none"
+}
+
+export interface WorkSystemDto {
+  key: WorkSystemKey
+  name: string
+  module: string
+  hint: string
+  kinds: WorkKindDto[]
+  items: WorkSummaryDto[]
+  /** The pictures of the SA's file this system walks, in order. */
+  stages: string[]
+  lanes: { lane: LaneKey; laneName: string; does: string }[]
+  source: string[]
+}
+
+export interface WorkFormDto {
+  system: WorkSystemKey
+  kind: WorkKindDto
+  systemName: string
+  people: { id: string; name: string; title: string; unit: string; photo: string | null }[]
+  /** The first step of this kind of work, which the starter does on starting it, if it is theirs. */
+  first: WorkTaskDto | null
+}
+
+export const NewWorkInput = z.object({
+  kind: z.string().min(1),
+  personId: z.string().optional(),
+  values: z.record(z.string(), z.string()).default({}),
+  choice: z.string().optional(),
+  checks: z.record(z.string(), z.string()).default({}),
+  note: z.string().max(2000).optional(),
+})
+export type NewWorkInput = z.infer<typeof NewWorkInput>
+
+export const WorkActInput = z.object({
+  box: z.string().min(1),
+  values: z.record(z.string(), z.string()).default({}),
+  choice: z.string().optional(),
+  /** Results of the system's checks right after this step, by box (the usual one when left out). */
+  checks: z.record(z.string(), z.string()).default({}),
+  note: z.string().max(2000).optional(),
+})
+export type WorkActInput = z.infer<typeof WorkActInput>

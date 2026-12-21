@@ -18,7 +18,7 @@ export default async function ChangesPage() {
   return (
     <>
       <PageHeader
-        crumbs={[{ label: "โครงสร้างและอัตรากำลัง", href: "/org" }, { label: "คำขอเปลี่ยนตำแหน่ง" }]}
+        crumbs={[{ label: "สรรหาและบรรจุ" }, { label: "คำขอเปลี่ยนตำแหน่ง" }]}
         back={{ href: "/org", label: "ผังองค์กร" }}
         title="คำขอเปลี่ยนตำแหน่ง"
         meta={<span>กำหนด ปรับปรุง เกลี่ย หรือเปลี่ยนชื่อตำแหน่ง ตามหลักเกณฑ์ ว 2/2558</span>}

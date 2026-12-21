@@ -303,3 +303,26 @@ model NumberSeries {
 
   @@map("number_series")
 }
+
+/// A piece of work in one of the seven systems of the work engine (21 Dec 2026): develop, perf, hipps, pay,
+/// discipline, grievance, appeal. The boxes come from the SA's files (`work/work-flows.json`).
+model WorkCase {
+  /// DV001 · PF001 · HP001 · PY001 · DS001 · GR001 · AP001
+  no        String   @id
+  system    String
+  kind      String
+  title     String
+  /// The person the work is about; null for work about the whole office (a pay round, an import).
+  personId  String?  @map("person_id")
+  /// open · done
+  status    String
+  /// Boxes waiting for someone now, the values recorded and the log (JSON).
+  data      Json
+  createdAt DateTime @map("created_at") @db.Date
+  updatedAt DateTime @map("updated_at") @db.Date
+  /// Sort key: newest first.
+  sort      Int      @default(0)
+
+  @@index([system])
+  @@map("work_case")
+}

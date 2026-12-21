@@ -4,10 +4,10 @@ import type React from "react"
 import type { ReactNode } from "react"
 import { currentRole } from "@/shared/lib/api"
 import { allTasks } from "@/shared/lib/tasks"
-import { NAV_COOKIE } from "./nav-items"
+import { NAV_COOKIE, badgesFor } from "./nav-items"
 import { ROLE_VIEWS } from "./role-views"
 import { SideNav } from "./side-nav"
-import type { LaneLoad } from "./task-bell"
+import type { LaneLoad } from "./my-tasks"
 import { TopBar } from "./top-bar"
 
 /**
@@ -25,7 +25,8 @@ export async function AppShell({ children }: { children: ReactNode }) {
     .filter(([lane]) => lane !== role && ROLE_VIEWS[role].seesOthersQueue)
     .map(([lane, count]) => ({ lane, laneName: laneName(lane as TaskDto["step"]["lane"]), count }))
     .sort((a, b) => b.count - a.count)
-  const badges = { "/tasks": mine.length }
+  // the count on "งานของฉัน" in the top bar, and on each page of the menus that holds some of that work
+  const badges = { ...badgesFor(role, mine.map((t) => t.href)), "/tasks": mine.length }
 
   return (
     <div className="xl:flex" style={{ "--role": `var(--lane-${role})` } as React.CSSProperties}>

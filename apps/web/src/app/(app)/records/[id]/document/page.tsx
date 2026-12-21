@@ -23,7 +23,7 @@ export default async function RecordDocumentPage({ params }: { params: Promise<{
     <>
       <div className="print:hidden">
         <PageHeader
-          crumbs={[{ label: "บุคลากร" }, { label: "จัดทำทะเบียนประวัติ", href: "/records" }, { label: r.person.name, href: `/records/${id}` }, { label: "เอกสาร" }]}
+          crumbs={[{ label: "ข้อมูลบุคลากร" }, { label: "จัดทำทะเบียนประวัติ", href: "/records" }, { label: r.person.name, href: `/records/${id}` }, { label: "เอกสาร" }]}
           back={{ href: `/records/${id}`, label: "กลับไปที่ทะเบียนประวัติ" }}
           eyebrow="ทะเบียนประวัติอิเล็กทรอนิกส์ ส่วนที่ 1/2"
           title="แบบรับรองทะเบียนประวัติข้าราชการพลเรือน"

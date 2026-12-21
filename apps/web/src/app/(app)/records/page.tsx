@@ -20,7 +20,7 @@ export default async function RecordsPage() {
   return (
     <>
       <PageHeader
-        crumbs={[{ label: "บุคลากร" }, { label: "จัดทำทะเบียนประวัติ" }]}
+        crumbs={[{ label: "ข้อมูลบุคลากร" }, { label: "จัดทำทะเบียนประวัติ" }]}
         title="จัดทำทะเบียนประวัติ"
         meta={<span>ทะเบียนประวัติอิเล็กทรอนิกส์ ส่วนที่ 1 ของผู้ที่บรรจุ บรรจุกลับ หรือรับโอนผ่านระบบนี้</span>}
         actions={

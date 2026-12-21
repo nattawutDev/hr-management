@@ -46,19 +46,19 @@ export default async function RecordsPage() {
       <Card>
         <CardHeader title="ทะเบียนประวัติที่จัดทำในระบบ" subtitle="คลิกแถวเพื่อเปิดและดำเนินการ" aside={role === "cand" ? <MockTag tip="ต้นแบบยังไม่มีการเข้าสู่ระบบ บทบาทนี้จึงเห็นทะเบียนของทุกคน ในระบบจริงเจ้าของประวัติเห็นเฉพาะของตนเอง">เห็นทุกทะเบียน (จำลอง)</MockTag> : null} />
         {rows.length ? (
-          <div className="border-line overflow-x-auto rounded-control border">
-            <table className="w-full min-w-[760px] text-[13px]">
-              <thead className="bg-surface-muted text-muted text-left text-xs">
+          <div className="pill-sheet overflow-x-auto">
+            <table className="pill-table min-w-[760px]">
+              <thead>
                 <tr>
-                  <th className="px-3 py-2 font-semibold">เจ้าของประวัติ</th>
-                  <th className="px-3 py-2 font-semibold">งานที่รออยู่</th>
-                  <th className="px-3 py-2 font-semibold">รอใคร</th>
-                  <th className="px-3 py-2 font-semibold">ข้อมูล 9 รายการ</th>
-                  <th className="px-3 py-2 font-semibold">เริ่มเมื่อ</th>
-                  <th className="w-8 px-3 py-2" />
+                  <th>เจ้าของประวัติ</th>
+                  <th>งานที่รออยู่</th>
+                  <th>รอใคร</th>
+                  <th>ข้อมูล 9 รายการ</th>
+                  <th>เริ่มเมื่อ</th>
+                  <th className="w-8" />
                 </tr>
               </thead>
-              <tbody className="divide-line divide-y">
+              <tbody>
                 {rows.map((r) => (
                   <tr key={r.person.id} className="row-link group">
                     <td className="px-3 py-2.5">

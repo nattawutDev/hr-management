@@ -14,7 +14,7 @@ export default async function Bo2Page({ params }: { params: Promise<{ no: string
     <>
       <div className="print:hidden">
         <PageHeader
-          crumbs={[{ label: "สรรหาและบรรจุ" }, { label: "คำขอเปลี่ยนตำแหน่ง", href: "/org/changes" }, { label: no, href: `/org/changes/${no}` }, { label: "แบบ บอ. 2" }]}
+          crumbs={[{ label: "โครงสร้างและอัตรากำลัง" }, { label: "คำขอเปลี่ยนตำแหน่ง", href: "/org/changes" }, { label: no, href: `/org/changes/${no}` }, { label: "แบบ บอ. 2" }]}
           back={{ href: `/org/changes/${no}`, label: `กลับไปที่คำขอ ${no}` }}
           eyebrow={`คำขอ ${no}`}
           title="แบบรายงานอัตรากำลังในภาพรวมของส่วนราชการ (แบบ บอ. 2)"

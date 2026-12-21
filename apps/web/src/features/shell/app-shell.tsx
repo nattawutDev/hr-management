@@ -6,6 +6,8 @@ import { currentRole } from "@/shared/lib/api"
 import { allTasks } from "@/shared/lib/tasks"
 import { NAV_COOKIE, badgesFor } from "./nav-items"
 import { ROLE_VIEWS } from "./role-views"
+import { SEEN_COOKIE, readSeen, taskKey, taskPath } from "./seen"
+import { SeenTracker } from "./seen-tracker"
 import { SideNav } from "./side-nav"
 import type { LaneLoad } from "./my-tasks"
 import { TopBar } from "./top-bar"
@@ -25,11 +27,16 @@ export async function AppShell({ children }: { children: ReactNode }) {
     .filter(([lane]) => lane !== role && ROLE_VIEWS[role].seesOthersQueue)
     .map(([lane, count]) => ({ lane, laneName: laneName(lane as TaskDto["step"]["lane"]), count }))
     .sort((a, b) => b.count - a.count)
-  // the count on "งานของฉัน" in the top bar, and on each page of the menus that holds some of that work
-  const badges = { ...badgesFor(role, mine.map((t) => t.href)), "/tasks": mine.length }
+  // the menus count the steps this browser has not opened yet (`seen.ts`); "งานของฉัน" in the top bar the role's whole
+  // waiting work. A browser's first visit takes every step waiting now as its starting point, read as สบค., who sees all.
+  const seen = readSeen(jar.get(SEEN_COOKIE)?.value)
+  const known = seen ? [] : (role === "hr" ? tasks : await allTasks("hr")).map(taskKey)
+  const fresh = seen ? mine.filter((t) => !seen.has(taskKey(t))) : []
+  const badges = { ...badgesFor(role, fresh.map((t) => t.href)), "/tasks": mine.length }
 
   return (
     <div className="xl:flex" style={{ "--role": `var(--lane-${role})` } as React.CSSProperties}>
+      <SeenTracker known={known} mine={mine.map((t) => ({ key: taskKey(t), path: taskPath(t.href) }))} fresh={fresh.map(taskKey)} />
       <SideNav role={role} badges={badges} folded={jar.get(NAV_COOKIE)?.value === "folded"} />
       <div className="flex min-w-0 flex-1 flex-col">
         <TopBar role={role} mine={mine} elsewhere={elsewhere} load={load} badges={badges} />

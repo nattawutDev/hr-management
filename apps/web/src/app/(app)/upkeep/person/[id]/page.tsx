@@ -121,18 +121,18 @@ export default async function ServiceRecordPage({ params }: { params: Promise<{ 
           {filled.map((c) => (
             <Card key={c.no} className="scroll-mt-24">
               <CardHeader title={`${c.no}. ${c.name}`} subtitle={`${c.rows.length} รายการ`} />
-              <div className="border-line overflow-x-auto rounded-control border">
-                <table className="w-full text-[13px]">
-                  <thead className="bg-surface-muted text-muted text-left text-xs">
+              <div className="pill-sheet overflow-x-auto">
+                <table className="pill-table">
+                  <thead>
                     <tr>
                       {c.head.map((h) => (
-                        <th key={h} className="px-3 py-2 font-semibold">
+                        <th key={h}>
                           {h}
                         </th>
                       ))}
                     </tr>
                   </thead>
-                  <tbody className="divide-line divide-y">
+                  <tbody>
                     {c.rows.map((row, i) => (
                       <tr key={`${c.no}-${i}`}>
                         {row.map((cell, j) => (

@@ -421,8 +421,170 @@
 .ring-draw {
   animation: ring-draw 900ms var(--motion-ease) 200ms backwards;
 }
+/* Vertical bars of the dashboard grow from their foot, once (the lead's reference of 21 Dec 2026). */
+@keyframes grow-y {
+  from {
+    scale: 1 0;
+  }
+}
+.grow-y {
+  transform-origin: center bottom;
+  animation: grow-y 700ms var(--motion-ease) 180ms backwards;
+}
+/* Nodes of the person's graph come in one after another (features/profile/knowledge-graph.tsx). */
+@keyframes node-in {
+  from {
+    opacity: 0;
+    scale: 0.85;
+  }
+}
+.node-in {
+  animation: node-in 520ms var(--motion-ease) backwards;
+}
+/* The part of a bar not reached: fine diagonal hatching on the card's white. */
+.hatch {
+  background-image: repeating-linear-gradient(135deg, var(--line) 0 1.5px, transparent 1.5px 8px);
+}
+/* ── List pages after the UX/UI team's reference of 22 Dec 2026 (a "People" list: a split bar, pill filters, a table
+   on a sheet whose rows light up as pills). `shared/ui/pill-table.tsx` draws them; an older table takes the look by
+   these class names alone and keeps what it does. ── */
+.pill-panel {
+  border: 1px solid var(--glass-line);
+  border-radius: var(--radius-hero);
+  background-color: var(--glass);
+  box-shadow: var(--elev-soft);
+  padding: 6px;
+}
+.pill-sheet {
+  border: 1px solid var(--line);
+  border-radius: calc(var(--radius-hero) - 4px);
+  background-color: var(--surface);
+  padding: 4px 10px 10px;
+}
+.pill-table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0 3px;
+  font-size: 13px;
+}
+.pill-table thead th {
+  padding: 12px 14px 10px;
+  border-bottom: 1px dashed var(--line-strong);
+  color: var(--muted);
+  font-size: 12.5px;
+  font-weight: 500;
+  text-align: left;
+  white-space: nowrap;
+}
+.pill-table tbody td {
+  padding: 11px 14px;
+  vertical-align: middle;
+  transition: background-color var(--motion-fast) ease;
+}
+/* a table in a narrow card (beside a side panel) keeps the look with less room between columns */
+.pill-table.pill-tight thead th {
+  padding-inline: 8px;
+}
+.pill-table.pill-tight tbody td {
+  padding: 9px 8px;
+}
+.pill-table tbody tr:first-child td {
+  border-top: 6px solid transparent;
+  background-clip: padding-box;
+}
+.pill-table tbody tr.row-link:hover {
+  background-color: transparent;
+}
+/* a row that waits for the person looking: the reference's lit row, in lavender; the row also says so in words */
+.pill-table tbody tr[data-lit] td {
+  background-color: var(--selected-bg);
+}
+.pill-table tbody tr:hover td {
+  background-color: var(--info-bg);
+}
+.pill-table tbody td:first-child {
+  border-top-left-radius: 999px;
+  border-bottom-left-radius: 999px;
+}
+.pill-table tbody td:last-child {
+  border-top-right-radius: 999px;
+  border-bottom-right-radius: 999px;
+}
+.pill-control {
+  height: 38px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background-color: var(--surface);
+  color: var(--ink-2);
+  font-size: 13px;
+  outline: none;
+  transition:
+    border-color var(--motion-fast) ease,
+    box-shadow var(--motion-fast) ease;
+}
+.pill-control:hover {
+  border-color: var(--line-strong);
+}
+.pill-control:focus-visible {
+  border-color: var(--primary);
+  box-shadow: 0 0 0 3px var(--selected-bg);
+}
+/* On a phone a list of `PillTable` stacks: each row a card, each cell under the name of its column. */
+@media (max-width: 639px) {
+  .pill-stack {
+    min-width: 0 !important;
+    border-spacing: 0;
+  }
+  .pill-stack thead {
+    display: none;
+  }
+  .pill-stack tbody,
+  .pill-stack tbody tr,
+  .pill-stack tbody td {
+    display: block;
+  }
+  .pill-stack tbody tr {
+    position: relative;
+    margin-bottom: 8px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-card);
+    padding: 10px 12px;
+  }
+  .pill-stack tbody tr[data-lit] {
+    border-color: var(--lavender-300);
+    background-color: var(--selected-bg);
+  }
+  .pill-stack tbody tr td,
+  .pill-stack tbody tr:first-child td,
+  .pill-stack tbody tr:hover td,
+  .pill-stack tbody tr[data-lit] td {
+    border-top: 0;
+    border-radius: 0;
+    background: transparent;
+    padding: 3px 0;
+  }
+  .pill-stack tbody td[data-label] {
+    display: flex;
+    gap: 10px;
+    align-items: baseline;
+  }
+  .pill-stack tbody td[data-label]::before {
+    content: attr(data-label);
+    flex: 0 0 88px;
+    color: var(--muted);
+    font-size: 12px;
+  }
+  .pill-stack tbody td:first-child {
+    padding-bottom: 6px;
+  }
+  .pill-stack tbody td:first-child::before,
+  .pill-stack tbody td[data-label=""] {
+    display: none;
+  }
+}
 /* A table row reached from a link to it (#post-…) lights up, so the eye finds it. */
-tr:target {
+tr:target,
+.pill-table tbody tr:target td {
   background: var(--selected-bg);
 }
 
@@ -434,6 +596,8 @@ tr:target {
   .skeleton,
   .bell-ring,
   .grow-x,
+  .grow-y,
+  .node-in,
   .ring-draw {
     animation: none;
   }
@@ -637,4 +801,41 @@ tr:target {
     break-after: page;
     margin: 0 !important;
   }
+}
+
+/* ── The panel of one person's month (features/work/board/person-sheet.tsx, after the lead's reference of 22 Dec 2026):
+   it slides in from the right over a dimmed page ── */
+.sheet-panel {
+  animation: sheet-in 280ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.sheet-backdrop {
+  animation: sheet-fade 200ms ease-out;
+}
+@keyframes sheet-in {
+  from {
+    translate: 32px 0;
+    opacity: 0;
+  }
+}
+@keyframes sheet-fade {
+  from {
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sheet-panel,
+  .sheet-backdrop {
+    animation: none;
+  }
+}
+/* A day away on duty in the month view (month-calendar.tsx): teal, the evaluation's fifth series, apart from leave's
+   lavender */
+.day-duty {
+  background-color: color-mix(in oklab, var(--series-5) 11%, var(--surface));
+}
+.day-duty-ink {
+  color: color-mix(in oklab, var(--series-5) 80%, var(--ink));
+}
+.day-duty-dot {
+  background-color: var(--series-5);
 }

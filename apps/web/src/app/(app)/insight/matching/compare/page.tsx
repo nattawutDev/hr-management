@@ -41,7 +41,7 @@ export default async function MatchComparePage({ searchParams }: { searchParams:
   return (
     <>
       <PageHeader
-        crumbs={[{ label: "สรรหาและบรรจุ", href: can(role, "recruitment") ? "/recruitment" : undefined }, { label: "จับคู่ตำแหน่งว่าง", href: listHref(position.no) }, { label: "ผลการจับคู่" }]}
+        crumbs={[{ label: "สรรหาและบรรจุ", href: can(role, "recruitment") ? "/recruitment" : undefined }, { label: "สรรหา โดยจับคู่ตำแหน่งว่าง", href: listHref(position.no) }, { label: "ผลการจับคู่" }]}
         back={{ href: listHref(position.no), label: "กลับไปรายชื่อ" }}
         title="ผลการจับคู่ตำแหน่ง"
         meta={

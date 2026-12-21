@@ -1,11 +1,11 @@
 import type { PersonDto, PositionDto } from "@mofhr/contracts"
 import { UserPlus } from "lucide-react"
 import Link from "next/link"
+import { PeopleHub } from "@/features/profile/hub-module"
 import { PeopleTable } from "@/features/profile/people-table"
 import { can } from "@/features/shell/role-views"
 import { api, currentRole } from "@/shared/lib/api"
 import { buttonClass } from "@/shared/ui/button"
-import { Card } from "@/shared/ui/card"
 import { PageHeader } from "@/shared/ui/page-header"
 import { MockTag } from "@/shared/ui/pill"
 
@@ -32,9 +32,8 @@ export default async function PeoplePage() {
           ) : null
         }
       />
-      <Card>
-        <PeopleTable people={people} positions={positions} />
-      </Card>
+      <PeopleHub people={people} role={role} />
+      <PeopleTable people={people} positions={positions} />
     </>
   )
 }

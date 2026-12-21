@@ -82,7 +82,7 @@ export default async function UpkeepPage({ searchParams }: { searchParams: Promi
                   key={k.key ?? "all"}
                   href={k.key ? `/upkeep?kind=${k.key}` : "/upkeep"}
                   aria-current={picked === k.key ? "page" : undefined}
-                  className={cn("rounded-full border px-3 py-1 text-[13px] font-medium transition-colors", picked === k.key ? "bg-primary text-primary-fg border-transparent" : "border-line-strong text-ink-2 hover:bg-selected")}
+                  className={cn("rounded-full border px-3 py-1 text-[13px] font-medium transition-colors", picked === k.key ? "bg-primary text-primary-fg border-transparent" : "border-line-strong text-ink-2")}
                 >
                   {k.label}
                 </Link>
@@ -91,19 +91,19 @@ export default async function UpkeepPage({ searchParams }: { searchParams: Promi
           }
         />
         {shown.length ? (
-          <div className="border-line overflow-x-auto rounded-control border">
-            <table className="w-full min-w-[860px] text-[13px]">
-              <thead className="bg-surface-muted text-muted text-left text-xs">
+          <div className="pill-sheet overflow-x-auto">
+            <table className="pill-table min-w-[860px]">
+              <thead>
                 <tr>
-                  <th className="px-3 py-2 font-semibold">เลขที่</th>
-                  <th className="px-3 py-2 font-semibold">ประเภท</th>
-                  <th className="px-3 py-2 font-semibold">เรื่อง</th>
-                  <th className="px-3 py-2 font-semibold">สถานะ</th>
-                  <th className="px-3 py-2 font-semibold">เริ่มเมื่อ</th>
-                  <th className="w-8 px-3 py-2" />
+                  <th>เลขที่</th>
+                  <th>ประเภท</th>
+                  <th>เรื่อง</th>
+                  <th>สถานะ</th>
+                  <th>เริ่มเมื่อ</th>
+                  <th className="w-8" />
                 </tr>
               </thead>
-              <tbody className="divide-line divide-y">
+              <tbody>
                 {shown.map((i) => (
                   <tr key={i.no} className="row-link group">
                     <td className="px-3 py-3">

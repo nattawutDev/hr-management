@@ -1,29 +1,74 @@
 import type { CaseSummaryDto, FlowInfoDto, TaskDto } from "@mofhr/contracts"
-import { ChevronRight, ListTodo, Plus } from "lucide-react"
+import { BriefcaseBusiness, ChevronRight, ListTodo, Plus } from "lucide-react"
 import Link from "next/link"
 import { TaskList } from "@/features/recruitment/task-row"
-import { can } from "@/features/shell/role-views"
 import { api, currentRole } from "@/shared/lib/api"
 import { thDate } from "@/shared/lib/format"
 import { Banner } from "@/shared/ui/banner"
 import { LinkButton } from "@/shared/ui/button"
-import { Card, CardHeader, StatCard } from "@/shared/ui/card"
+import { Card, CardHeader } from "@/shared/ui/card"
 import { PageHeader } from "@/shared/ui/page-header"
 import { Pill } from "@/shared/ui/pill"
+import { type PillRow, PillTable } from "@/shared/ui/pill-table"
 
 /** Channel (ก): the cases that walk the SA's flow. Reached from the hub's "คัดเลือกจากบัญชี" card. */
 export default async function CasesPage({ searchParams }: { searchParams: Promise<{ show?: string }> }) {
   const pending = (await searchParams).show === "pending"
   const [cases, flow, role, tasks] = await Promise.all([api<CaseSummaryDto[]>("/recruitment/cases"), api<FlowInfoDto>("/recruitment/flow"), currentRole(), api<TaskDto[]>("/recruitment/tasks")])
-  const open = cases.filter((c) => c.status === "open")
   // Every step that waits, of every open case: the card's figure and the list under it count the same things.
   const mine = tasks.filter((t) => t.mine)
   const others = tasks.filter((t) => !t.mine)
   const sa = flow.channels.find((c) => c.name.startsWith("(ก)"))
+  const waitsOnMe = new Set(mine.map((t) => t.caseNo))
+  // the stages in the flow's order, as the cases name them
+  const stages = [...new Map([...cases].sort((a, b) => a.stageAt - b.stageAt).map((c) => [c.stageName, c.stageAt])).keys()]
+  const rows: PillRow[] = cases.map((c) => {
+    const me = c.status === "open" && waitsOnMe.has(c.no)
+    const who = c.status !== "open" ? "ปิดแล้ว" : me ? "รอคุณ" : "รอผู้รับผิดชอบอื่น"
+    return {
+      id: c.no,
+      link: true,
+      lit: me,
+      facets: { unit: c.position.unitName, stage: c.stageName, who },
+      sort: { case: c.no, unit: c.position.unitName, stage: c.stageAt, opened: c.openedAt },
+      text: `${c.no} ${c.position.fullTitle} ${c.position.unitName}`,
+      cells: [
+        <span key="case" className="flex items-center gap-3">
+          <span className="bg-info-bg text-primary grid size-9 shrink-0 place-items-center rounded-full">
+            <BriefcaseBusiness className="size-4" aria-hidden />
+          </span>
+          <span className="min-w-0">
+            <Link href={`/recruitment/${c.no}`} className="row-target block font-semibold">{c.position.fullTitle}</Link>
+            <span className="text-muted block text-xs">
+              {c.no}
+              {/* a case may run the competitive exam, once its executive chooses that channel */}
+              {c.channel === "exam" ? " · ช่องทางสอบแข่งขัน" : ""}
+            </span>
+          </span>
+        </span>,
+        c.position.unitName,
+        <span key="stage" className="block min-w-[150px]">
+          <span className="block">{c.stageName}</span>
+          <span className="mt-1.5 flex gap-1" aria-label={`ช่วงที่ ${c.stageAt} จาก ${c.stageCount}`}>
+            {Array.from({ length: c.stageCount }, (_, i) => (
+              <span key={i} className={i < c.stageAt ? "bg-primary h-1 flex-1 rounded-full" : "bg-line h-1 flex-1 rounded-full"} />
+            ))}
+          </span>
+        </span>,
+        <span key="task" className="block max-w-[300px]">
+          {c.nextTask ?? "—"}
+          {c.tokens.length > 1 ? <span className="text-muted"> และอีก {c.tokens.length - 1} งาน</span> : null}
+        </span>,
+        c.status !== "open" ? <Pill key="who" tone="neutral">ปิดแล้ว</Pill> : me ? <Pill key="who" tone="info">รอคุณ</Pill> : <Pill key="who" tone="warn" data-tip={`รอ ${c.waitingFor.join(" · ")}`}>รอ {c.waitingFor[0]}{c.waitingFor.length > 1 ? ` +${c.waitingFor.length - 1}` : ""}</Pill>,
+        <span key="opened" className="tabular-nums whitespace-nowrap">{thDate(c.openedAt)}</span>,
+        <ChevronRight key="go" className="text-faint group-hover:text-primary size-4 transition-[color,translate] group-hover:translate-x-0.5" aria-hidden />,
+      ],
+    }
+  })
   return (
     <>
       <PageHeader
-        crumbs={[{ label: "สรรหาและบรรจุ", href: "/recruitment" }, { label: "คัดเลือกจากบัญชี" }]}
+        crumbs={[{ label: "สรรหาและบรรจุ", href: "/recruitment" }, { label: "สรรหา โดยคัดเลือกจากบัญชี" }]}
         back={{ href: "/recruitment", label: "ภาพรวมสรรหา" }}
         // The channel's name is the SA's own, read from the flow file, never retyped.
         title={sa ? sa.name.replace(/<[^>]+>/g, "").replace(/^\(.\)\s*/, "") : "คัดเลือกจากบัญชี"}
@@ -37,12 +82,6 @@ export default async function CasesPage({ searchParams }: { searchParams: Promis
           ) : null
         }
       />
-      <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-        <StatCard label="งานสรรหาทั้งหมด" value={cases.length} />
-        <StatCard label="กำลังดำเนินการ" value={open.length}>{open.length ? <Pill tone="warn">รอดำเนินการ</Pill> : null}</StatCard>
-        <StatCard label="ปิดแล้ว" value={cases.length - open.length} />
-        <StatCard label="งานที่รอดำเนินการ" value={tasks.length} caption="รวมทุกงานสรรหาที่เปิดอยู่ · กดเพื่อดูรายการ" href="/recruitment/cases?show=pending#pending" tip="แสดงรายการงานที่รอดำเนินการของทุกงานสรรหาที่เปิดอยู่ ว่ารอใคร และเปิดไปทำได้ทันที" />
-      </div>
       {pending ? (
         <Card className="border-lavender-300 scroll-mt-24">
           <div id="pending" className="scroll-mt-24" />
@@ -80,50 +119,37 @@ export default async function CasesPage({ searchParams }: { searchParams: Promis
           )}
         </Card>
       ) : null}
+      <PillTable
+        label="รายการงานสรรหา"
+        split={{ key: "stage", label: "งานสรรหาตามช่วงของกระบวนการ", unit: "งาน", order: stages }}
+        filters={[
+          { key: "unit", label: "หน่วยงาน" },
+          { key: "stage", label: "ช่วง", order: stages },
+          { key: "who", label: "รอใคร", order: ["รอคุณ", "รอผู้รับผิดชอบอื่น", "ปิดแล้ว"] },
+        ]}
+        search="ค้นหาเลขที่ ตำแหน่ง หรือหน่วยงาน"
+        columns={[
+          { key: "case", label: "งานสรรหา", sort: true, className: "min-w-[250px]" },
+          { key: "unit", label: "หน่วยงาน", sort: true, className: "min-w-[150px]" },
+          { key: "stage", label: "ช่วง", sort: true },
+          { key: "task", label: "งานที่รออยู่" },
+          { key: "who", label: "รอใคร" },
+          { key: "opened", label: "เปิดเมื่อ", sort: true },
+          { key: "go", label: "", className: "w-8" },
+        ]}
+        rows={rows}
+        minWidth={1040}
+        empty="ยังไม่มีงานสรรหา"
+        aside={
+          <Link href="/recruitment/cases?show=pending#pending" scroll={false} className="pill-control text-primary inline-flex items-center gap-1.5 px-3.5 font-semibold" data-tip="แสดงรายการงานที่รอดำเนินการของทุกงานสรรหาที่เปิดอยู่ ว่ารอใคร และเปิดไปทำได้ทันที">
+            <ListTodo className="size-4" aria-hidden />
+            งานที่รอดำเนินการ {tasks.length}
+          </Link>
+        }
+      />
       <Banner>
-        ช่องทางนี้ทำทีละงาน แยกตามผู้รับผิดชอบ แต่ละงานบอกว่าต้องทำอะไร ต้องบันทึกอะไร และเสร็จแล้วงานไปที่ใคร เปิดงานสรรหาเพื่อดูงานที่รออยู่
+        ช่องทางนี้ทำทีละงาน แยกตามผู้รับผิดชอบ แต่ละงานบอกว่าต้องทำอะไร ต้องบันทึกอะไร และเสร็จแล้วงานไปที่ใคร เปิดงานสรรหาเพื่อดูงานที่รออยู่ แถวสีม่วงคืองานที่รอคุณ
       </Banner>
-      <Card>
-        <CardHeader title="รายการงานสรรหา" subtitle="คลิกแถวเพื่อเปิดงานสรรหา" />
-        <div className="border-line overflow-x-auto rounded-control border">
-          <table className="w-full min-w-[760px] text-[13px]">
-            <thead className="bg-surface-muted text-muted text-left text-xs">
-              <tr>
-                <th className="px-3 py-2 font-semibold">เลขที่</th>
-                <th className="px-3 py-2 font-semibold">ตำแหน่ง</th>
-                <th className="px-3 py-2 font-semibold">หน่วยงาน</th>
-                <th className="px-3 py-2 font-semibold">งานที่รออยู่</th>
-                <th className="px-3 py-2 font-semibold">รอใคร</th>
-                <th className="px-3 py-2 font-semibold">เปิดเมื่อ</th>
-                <th className="w-8 px-3 py-2" />
-              </tr>
-            </thead>
-            <tbody className="divide-line divide-y">
-              {cases.map((c) => (
-                <tr key={c.no} className="row-link group">
-                  <td className="px-3 py-3">
-                    <Link href={`/recruitment/${c.no}`} className="row-target text-primary font-semibold">{c.no}</Link>
-                  </td>
-                  <td className="px-3 py-3 font-medium">
-                    {c.position.fullTitle}
-                    {/* a case may run the competitive exam, once its executive chooses that channel */}
-                    {c.channel === "exam" ? <span className="text-primary block text-xs font-semibold">ช่องทางสอบแข่งขัน</span> : null}
-                  </td>
-                  <td className="px-3 py-3">{c.position.unitName}</td>
-                  <td className="max-w-[340px] px-3 py-3">
-                    {c.nextTask ?? "—"}
-                    {c.tokens.length > 1 ? <span className="text-muted"> และอีก {c.tokens.length - 1} งาน</span> : null}
-                    <span className="text-muted block text-xs">ช่วง: {c.stageName}</span>
-                  </td>
-                  <td className="px-3 py-3">{c.status === "open" ? <Pill tone="warn">รอ {c.waitingFor.join(" · ")}</Pill> : <Pill tone="neutral">ปิดแล้ว</Pill>}</td>
-                  <td className="px-3 py-3 tabular-nums">{thDate(c.openedAt)}</td>
-                  <td className="px-3 py-3"><ChevronRight className="text-faint group-hover:text-primary size-4 transition-[color,translate] group-hover:translate-x-0.5" aria-hidden /></td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      </Card>
     </>
   )
 }

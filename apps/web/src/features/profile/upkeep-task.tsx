@@ -104,17 +104,17 @@ export function UpkeepTask({ k, today }: { k: UpkeepDetailDto; today: string }) 
                 <PencilLine className="text-primary size-4" aria-hidden />
                 หมายเหตุของแต่ละราย (ถ้ามี)
               </legend>
-              <div className="border-line overflow-x-auto rounded-control border">
-                <table className="w-full min-w-[640px] text-[13px]">
-                  <thead className="bg-surface-muted text-muted text-left text-xs">
+              <div className="pill-sheet overflow-x-auto">
+                <table className="pill-table min-w-[640px]">
+                  <thead>
                     <tr>
-                      <th className="w-10 px-3 py-2 font-semibold">ลำดับ</th>
-                      <th className="px-3 py-2 font-semibold">ชื่อ - นามสกุล</th>
-                      <th className="px-3 py-2 font-semibold">เกิดวันที่</th>
-                      <th className="px-3 py-2 font-semibold">หมายเหตุ เช่น ให้รับราชการต่อไป 4 ปี</th>
+                      <th className="w-10">ลำดับ</th>
+                      <th>ชื่อ - นามสกุล</th>
+                      <th>เกิดวันที่</th>
+                      <th>หมายเหตุ เช่น ให้รับราชการต่อไป 4 ปี</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-line divide-y">
+                  <tbody>
                     {k.retire.rows.map((r, i) => (
                       <tr key={r.id}>
                         <td className="px-3 py-2 tabular-nums">{i + 1}</td>

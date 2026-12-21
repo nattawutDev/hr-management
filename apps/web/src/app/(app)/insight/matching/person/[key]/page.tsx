@@ -30,7 +30,7 @@ export default async function MatchPersonPage({ params, searchParams }: { params
       <PageHeader
         crumbs={[
           { label: "สรรหาและบรรจุ", href: can(role, "recruitment") ? "/recruitment" : undefined },
-          { label: "จับคู่ตำแหน่งว่าง", href: listHref(pos.no) },
+          { label: "สรรหา โดยจับคู่ตำแหน่งว่าง", href: listHref(pos.no) },
           { label: "ผลการจับคู่", href: compareHref(pos.no, null, c.key) },
           { label: c.name },
         ]}

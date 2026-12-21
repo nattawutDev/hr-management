@@ -9,7 +9,7 @@ import type { Tx } from "../../shared/prisma/prisma.service"
 import { OrgService } from "../org"
 import { ProfileService, STATUS } from "../profile"
 import {
-  type Graph, type KindDef, type LogEntry, type SystemDef, type WorkState, WorkError, act, aheadOf, box, checksAfter, choicesOf, decidedWith, graphOf, isPerson, stagesOf, start, usualOf, who,
+  type Graph, type KindDef, type LogEntry, type SystemDef, type WorkState, WorkError, act, aheadOf, box, checksAfter, choicesOf, decidedWith, graphOf, isPerson, stagesOf, start, usualOf, who, type PartDef,
 } from "./engine"
 import { SYSTEMS } from "./systems"
 import { WorkRepository, type WorkRow } from "./work.repository"
@@ -45,6 +45,12 @@ export function plain(s: string): string {
 }
 /** [mock] The person the role "ข้าราชการ (เจ้าของประวัติ)" stands for: a seeded clerk (p05), named as the role's persona in contracts. */
 export const EMP_PERSON = "p05"
+/**
+ * [mock] Whether a role does its steps of a piece of work on screen: the persona "ข้าราชการ" acts for its own person
+ * only, so work about someone else (demo work of the third level's parts, or work testers start for others) shows
+ * without its inputs and never in its tasks. The API checks the role only, as the evaluation's does (`actsOn`).
+ */
+const actsFor = (role: RoleKey, personId: string | null) => role !== "emp" || !personId || personId === EMP_PERSON
 const persona = (r: RoleKey) => ROLES.find((x) => x.key === r)?.persona ?? laneName(r)
 const laneOf = (g: Graph, id: string): LaneKey => {
   const w = who(g, id)
@@ -70,22 +76,37 @@ const stageTitle = (g: Graph, flow: string) => {
 
 /**
  * A field of a screen's spec, read for the form: its name, the rule in brackets after it, and the kind of input.
- * "ประเภทสมรรถนะ (สมรรถนะหลักที่ ก.พ. กำหนด / สมรรถนะที่ สป.กค. กำหนด)" is a choice of the two; a field the spec marks
- * "(ระบบคำนวณ)", "(ระบบตรวจ)" or "(แสดงประกอบ)" is filled in by the system and only shown.
+ * "ประเภทสมรรถนะ (สมรรถนะหลักที่ ก.พ. กำหนด / สมรรถนะที่ สป.กค. กำหนด)" is a choice of the two, and so is
+ * "ประเภทการลา (Dropdown): ลาป่วย · ลากิจส่วนตัว · ลาพักผ่อน" of its three; a field the spec marks "(ระบบคำนวณ)",
+ * "(ระบบตรวจ)" or "(แสดงประกอบ)" is filled in by the system and only shown, as is a card, a panel or a right the
+ * spec describes. "ลาคลอดบุตร: วันลาไม่เกิน 90 วัน" is the field "ลาคลอดบุตร" with its rule under the name.
  */
 export function fieldOf(raw: string, value = ""): WorkFieldDto {
   const key = plain(raw)
+  const drop = /^(.*?)\s*\(Dropdown\)\s*:\s*(.+)$/i.exec(key)
+  if (drop) {
+    const options = drop[2]!.split(" · ").map((o) => o.trim()).filter(Boolean)
+    return { key, label: drop[1]!.trim(), hint: "", kind: "select", options, value: value || options[0]! }
+  }
   const m = /^(.*?)\s*\(([^()]*)\)\s*$/.exec(key)
-  const label = m?.[1]?.trim() || key
-  const hint = m?.[1]?.trim() ? (m[2] ?? "") : ""
-  if (/ระบบคำนวณ|ระบบตรวจ|แสดงประกอบ|ระบบดึง|ระบบเติม/.test(key)) return { key, label, hint: hint.replace(/^(ระบบคำนวณ|ระบบตรวจ|แสดงประกอบ)$/, ""), kind: "auto", options: [], value }
-  const opts = hint.split(" / ").map((o) => o.trim()).filter(Boolean)
-  if (opts.length >= 2 && opts.every((o) => o.length <= 40)) return { key, label, hint: "", kind: "select", options: opts, value: value || opts[0]! }
-  return { key, label, hint, kind: fieldKind(label), options: [], value }
+  const whole = m?.[1]?.trim() || key
+  const bracket = m?.[1]?.trim() ? (m[2] ?? "") : ""
+  // a short name before a colon, then what the field holds or the rule it follows
+  const c = /^([^:()]{2,40}?):\s+(.+)$/.exec(whole)
+  // a long name in parts, "เหตุผลเมื่อยื่นน้อยกว่า 30 วัน · ข้อ 7: … · ลาออกเพราะป่วย: …": the first part names it
+  const parts = !c || c[1]!.includes(" · ") ? (whole.length > 55 ? whole.split(" · ") : []) : []
+  const label = parts.length > 1 ? parts[0]!.trim() : c && !c[1]!.includes(" · ") ? c[1]!.trim() : whole
+  const said = parts.length > 1 ? parts.slice(1).join(" · ") : c && !c[1]!.includes(" · ") ? c[2]! : ""
+  const rule = said ? (bracket ? `${said} (${bracket})` : said) : bracket
+  if (/ระบบคำนวณ|ระบบตรวจ|แสดงประกอบ|ระบบดึง|ระบบเติม/.test(key) || /^(การ์ด|แผง|บัตร|หนังสือของฉัน|สิทธิ|ข้อความเตือน)/.test(label))
+    return { key, label, hint: rule.replace(/^(ระบบคำนวณ|ระบบตรวจ|แสดงประกอบ)$/, ""), kind: "auto", options: [], value }
+  const opts = bracket.split(" / ").map((o) => o.trim()).filter(Boolean)
+  if (opts.length >= 2 && opts.every((o) => o.length <= 40)) return { key, label: whole, hint: "", kind: "select", options: opts, value: value || opts[0]! }
+  return { key, label, hint: rule, kind: fieldKind(label), options: [], value }
 }
 
 function fieldKind(label: string): WorkFieldDto["kind"] {
-  if (/^(ไฟล์|แนบ)/.test(label)) return "file"
+  if (/^(ไฟล์|แนบ|ใบรับรองแพทย์)/.test(label)) return "file"
   if (/^วัน|วันที่|วันรับ|วันยื่น|กำหนดวัน/.test(label)) return "date"
   if (/^(จำนวน|คะแนน|ร้อยละ|ยอด|วงเงิน)|\(บาท\)|\(คะแนน\)/.test(label)) return "number"
   if (/เหตุผล|ความเห็น|รายละเอียด|สรุป|ข้อเท็จจริง|คำชี้แจง|ข้อเสนอ|ผลงาน|แผน|บันทึก/.test(label)) return "long"
@@ -126,7 +147,9 @@ function sendOf(g: Graph, id: string): string {
   // the action that words this box best; the screen's first when none shares a word with it
   const text = plain(box(g, id).text)
   const scored = fits.map((a) => ({ a, n: shared(a, text) })).filter((x) => x.n >= 4)
-  return scored.length ? scored.reduce((x, y) => (y.n > x.n ? y : x)).a : sc.steps.length > 1 && sc.steps[0] !== id ? "บันทึกและส่งต่อ" : fits[0]!
+  const best = scored.length ? scored.reduce((x, y) => (y.n > x.n ? y : x)).a : sc.steps.length > 1 && sc.steps[0] !== id ? "บันทึกและส่งต่อ" : fits[0]!
+  // "ยื่นหนังสือขอลาออก (ปิดจนกว่าข้อมูลครบ)": the note says when the spec's button opens, not what it does
+  return best.replace(/\s*\((ปิด|เปิด|ก่อน|เมื่อ)[^()]*\)\s*$/, "")
 }
 
 @Injectable()
@@ -144,11 +167,11 @@ export class WorkService {
     return new Map(list.map((p) => [p.id, { id: p.id, name: p.name, title: post.get(p.id)?.title ?? p.status, unit: post.get(p.id)?.unitName ?? "", photo: p.avatarUrl, status: p.status }]))
   }
 
-  private task(g: Graph, s: Stored, id: string, role: RoleKey): WorkTaskDto {
+  private task(g: Graph, s: Stored, id: string, role: RoleKey, acts = true): WorkTaskDto {
     const sc = g.screens.get(id)
     const decider = decidedWith(g, id)
     const type = sc?.type ?? "form"
-    const asks = type === "form" || type === "settings" ? (sc?.fields ?? []).filter((f) => plain(f)).map((f) => fieldOf(f, s.values[plain(f)] ?? "")) : []
+    const asks = type === "form" || type === "settings" ? (sc?.fields ?? []).filter((f) => plain(f) && !/^แท็บ/.test(plain(f))).map((f) => fieldOf(f, s.values[plain(f)] ?? "")) : []
     const shown = Object.entries(s.values).map(([key, value]) => ({ ...fieldOf(key, value), kind: "text" as const, options: [] }))
     return {
       box: id,
@@ -156,7 +179,7 @@ export class WorkService {
       purpose: plain(sc?.purpose ?? ""),
       lane: laneOf(g, id),
       laneName: laneText(g, id),
-      mine: who(g, id) === role,
+      mine: who(g, id) === role && acts,
       type,
       fields: asks,
       shows: type === "form" ? [] : shown,
@@ -189,26 +212,41 @@ export class WorkService {
       startedAt: iso(row.createdAt),
       updatedAt: iso(row.updatedAt),
       ended: s.status === "done" ? (s.ended && g.boxes.has(s.ended) ? plain(box(g, s.ended).text) : (s.ended ?? "เสร็จสิ้น")) : null,
-      mine: s.active.some((b) => who(g, b) === role),
+      mine: actsFor(role, row.personId) && s.active.some((b) => who(g, b) === role),
     }
   }
 
-  private kindDto(k: KindDef, role: RoleKey): WorkKindDto {
-    return { key: k.key, name: k.name, hint: k.hint, canStart: k.starts.includes(role), startedBy: k.starts.map(laneName).join(" หรือ "), starter: k.starts[0]!, subject: k.subject }
+  private kindDto(k: KindDef, role: RoleKey, open = 0): WorkKindDto {
+    return { key: k.key, name: k.name, hint: k.hint, canStart: k.starts.includes(role), startedBy: k.starts.map(laneName).join(" หรือ "), starter: k.starts[0]!, subject: k.subject, open }
   }
 
-  async system(key: string, role: RoleKey): Promise<WorkSystemDto> {
+  async system(key: string, role: RoleKey, partKey?: string): Promise<WorkSystemDto> {
     const g = graph(key)
     const sys = g.sys
+    const part = partKey ? sys.parts?.find((p) => p.key === partKey) : undefined
+    if (partKey && !part) throw notFound("ส่วนของระบบนี้")
     const [rows, people] = await Promise.all([this.repo.all(key), this.people()])
     const lanes = (Object.entries(sys.does ?? {}) as [RoleKey, string][]).map(([lane, does]) => ({ lane: lane as LaneKey, laneName: laneName(lane), does }))
+    // a piece of work is in a part by its kind, or by the box it waits at (or ended at)
+    const inPart = (p: PartDef, r: WorkRow) => {
+      if (p.kinds) return p.kinds.includes(r.kind)
+      const s = r.data as Stored
+      const at = s.active.length ? s.active : s.ended ? [s.ended] : []
+      return !!p.at && at.some((b) => p.at!(b))
+    }
+    const parts = (sys.parts ?? []).map((p) => ({ key: p.key, name: p.name, hint: p.hint, count: rows.filter((r) => inPart(p, r)).length }))
     return {
       key: key as WorkSystemKey,
       name: sys.name,
       module: sys.module,
       hint: sys.hint,
-      kinds: sys.kinds.map((k) => this.kindDto(k, role)),
-      items: rows.map((r) => this.summary(r, people, role)),
+      // a kind's count is the system's: a request sent on leaves the part it was started in, not the work under way
+      kinds: sys.kinds
+        .filter((k) => !part || part.starts.includes(k.key))
+        .map((k) => this.kindDto(k, role, rows.filter((r) => r.kind === k.key && (r.data as Stored).status === "open").length)),
+      parts,
+      part: part ? parts.find((p) => p.key === part.key)! : null,
+      items: rows.filter((r) => !part || inPart(part, r)).map((r) => this.summary(r, people, role)),
       stages: g.flows.map((f) => stageTitle(g, f.id)),
       lanes,
       source: [...new Set(g.flows.map((f) => f.source))],
@@ -232,7 +270,7 @@ export class WorkService {
         screen: `${g.sys.name} ${r.no}`,
         positionTitle: p?.name ?? r.title,
         step: { id: b, text: plain(box(g, b).text), lane: laneOf(g, b), laneName: laneText(g, b) },
-        mine: who(g, b) === role,
+        mine: who(g, b) === role && actsFor(role, r.personId),
       }))
     })
   }
@@ -287,7 +325,7 @@ export class WorkService {
     }))
     return {
       ...this.summary(row, people, role),
-      tasks: s.active.map((b) => this.task(g, s, b, role)),
+      tasks: s.active.map((b) => this.task(g, s, b, role, actsFor(role, row.personId))),
       log,
       stages: flows.length > 1 ? flows.map((f, i) => ({ title: stageTitle(g, f), state: s.status === "done" || i < at ? "done" : i === at ? "now" : "next" })) : [],
       // boxes on one screen share its title: each is listed once
@@ -337,24 +375,67 @@ export class WorkService {
     if (!people.length) return
     // the persona's own record; any person in service if the data were changed and it is gone
     const self = people.find((p) => p.id === EMP_PERSON) ?? people[0]!
-    const steps: Record<string, number> = { "develop/idp": 4, "probation/prb": 3, "hipps/join": 0, "hipps/leave": 0, "pay/round": 7, "pay/claim": 0, "pay/defer": 0, "discipline/case": 5, "grievance/case": 1, "appeal/case": 3 }
+    const steps: Record<string, number> = {
+      "develop/idp": 4, "probation/prb": 3, "hipps/join": 0, "hipps/leave": 0, "pay/round": 7, "pay/claim": 0, "pay/defer": 0, "discipline/case": 5, "grievance/case": 1, "appeal/case": 3,
+      // the six of 21 Dec 2026 night: each role has a step waiting (the owner's own training leave waits on their report)
+      "leave/study": 2, "career/promote": 1, "qual/cert": 1, "exit/perf": 1,
+      // the two of 22 Dec 2026 (the starter's own first step is done on starting, so these count the steps after it): the
+      // structure waits at its model (W02), the plan at the executive's approval (W10); the persona's own request waits
+      // at สบค. (T02), a letting-go at the director (T08), a taking-in at the executive (T12)
+      "workforce/structure": 0, "workforce/plan": 2, "relocate/request": 0, "relocate/outgoing": 0, "relocate/incoming": 1,
+    }
+    // [mock] who the seeded work is about, where the starter's own person would not fit: leave for a birth, a
+    // call-up or an ordination is a man's or a woman's; the persona's own resignation would end the demo's person
+    const about: Record<string, "self" | "man" | "woman" | "other"> = {
+      "leave/maternity": "woman", "leave/paternity": "man", "leave/spouse": "woman", "leave/ordain": "man", "leave/military": "man", "leave/intl": "other", "leave/rehab": "other", "leave/recall": "other",
+      "career/promote": "self", "decor/nominate": "self", "exit/resign": "other",
+      "relocate/request": "self", "relocate/outgoing": "other",
+    }
     const day = today()
     const rows: Parameters<WorkRepository["createMany"]>[0] = []
+    // [mock] one more piece of work in each part of the menu's third level that the first would leave empty, about
+    // another person, walked by the usual choices until it waits in that part
+    const extra: Record<string, string[]> = { "develop/idp": ["plan", "record"], "discipline/case": ["punish"], "decor/nominate": ["nominate"] }
     let i = 0
     for (const key of only) {
       const g = graph(key)
-      g.sys.kinds.forEach((kind, n) => {
+      let n = 0
+      for (const kind of g.sys.kinds) {
         const starter = kind.starts[0]!
-        const p = kind.subject === "person" ? (starter === "emp" || key === "discipline" || key === "probation" || key === "hipps" ? self : people[(++i * 7) % people.length]!) : undefined
-        let s = start(g, kind, starter, day, { values: {}, checks: {}, byName: persona(starter) })
-        for (let step = 0; step < (steps[`${key}/${kind.key}`] ?? 0) && s.active[0]; step++) {
-          const b = s.active[0]
-          const d = decidedWith(g, b)
-          const r = who(g, b) as RoleKey
-          s = act(g, s, r, day, { box: b, choice: d ? usualOf(g, d) : undefined, byName: persona(r) })
+        const walk = (p: (typeof people)[number] | undefined, until: (s: WorkState, step: number) => boolean) => {
+          // a start that is the starter's own step answers the decision taken with it, as its form does
+          const first = isPerson(who(g, kind.entry)) ? decidedWith(g, kind.entry) : null
+          let s = start(g, kind, starter, day, { values: {}, checks: {}, choice: first ? usualOf(g, first) : undefined, byName: persona(starter) })
+          for (let step = 0; step < 300 && s.active[0] && !until(s, step); step++) {
+            const b = s.active[0]
+            const d = decidedWith(g, b)
+            const r = who(g, b) as RoleKey
+            s = act(g, s, r, day, { box: b, choice: d ? usualOf(g, d) : undefined, byName: persona(r) })
+          }
+          rows.push({ no: `${g.sys.prefix}${String(++n).padStart(3, "0")}`, system: key, kind: kind.key, title: titleFor(kind, p?.name, day), personId: p?.id ?? null, status: s.status, data: { ...s, v: 1 }, createdAt: toDate(day), updatedAt: toDate(day), sort: sortKey() + rows.length })
         }
-        rows.push({ no: `${g.sys.prefix}${String(n + 1).padStart(3, "0")}`, system: key, kind: kind.key, title: titleFor(kind, p?.name, day), personId: p?.id ?? null, status: s.status, data: { ...s, v: 1 }, createdAt: toDate(day), updatedAt: toDate(day), sort: sortKey() + rows.length })
-      })
+        const others = people.filter((x) => x.id !== self.id)
+        const like = (re: RegExp) => others.filter((x) => re.test(x.name))
+        const pick = (pool: typeof people) => {
+          const from = pool.length ? pool : others.length ? others : people
+          return from[(++i * 7) % from.length]!
+        }
+        const wanted = about[`${key}/${kind.key}`]
+        const p =
+          kind.subject !== "person" ? undefined
+          : wanted === "self" ? self
+          : wanted === "man" ? pick(like(/^นาย/))
+          : wanted === "woman" ? pick(like(/^นาง/))
+          : wanted === "other" ? pick(others)
+          : starter === "emp" || key === "discipline" || key === "probation" || key === "hipps" ? self : people[(++i * 7) % people.length]!
+        walk(p, (_s, step) => step >= (steps[`${key}/${kind.key}`] ?? 0))
+        for (const partKey of extra[`${key}/${kind.key}`] ?? []) {
+          const part = g.sys.parts?.find((x) => x.key === partKey)
+          if (!part?.at) continue
+          const other = kind.subject === "person" ? people.filter((x) => x.id !== self.id)[(++i * 11) % Math.max(1, people.length - 1)] : undefined
+          walk(other, (s) => !!s.active[0] && part.at!(s.active[0]))
+        }
+      }
     }
     await this.repo.createMany(rows, tx)
   }

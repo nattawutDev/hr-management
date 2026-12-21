@@ -33,7 +33,7 @@ export default async function NewCasePage({ searchParams }: { searchParams: Prom
   return (
     <>
       <PageHeader
-        crumbs={[{ label: "สรรหาและบรรจุ", href: "/recruitment" }, { label: "คัดเลือกจากบัญชี", href: "/recruitment/cases" }, { label: "แจ้งตำแหน่งว่าง" }]}
+        crumbs={[{ label: "สรรหาและบรรจุ", href: "/recruitment" }, { label: "สรรหา โดยคัดเลือกจากบัญชี", href: "/recruitment/cases" }, { label: "แจ้งตำแหน่งว่าง" }]}
         back={{ href: "/recruitment/cases", label: "งานสรรหาจากบัญชีทั้งหมด" }}
         title="แจ้งตำแหน่งว่างและเริ่มสรรหา"
         meta={<span>งานของ กอง / สำนัก ที่มีตำแหน่งว่าง เลือกตำแหน่งจากรายการได้เลย ไม่ต้องเปิดผังองค์กร</span>}

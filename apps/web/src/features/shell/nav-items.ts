@@ -1,5 +1,5 @@
 import type { RoleKey } from "@mofhr/contracts"
-import { ArrowLeftRight, ArrowUpDown, Award, BadgeCheck, Bell, BriefcaseBusiness, CalendarClock, CalendarOff, ChartPie, CircleHelp, ClipboardCheck, Clock, Database, FileClock, FilePenLine, Gauge, GitCompareArrows, GraduationCap, House, IdCard, LayoutGrid, ListChecks, ListTodo, LogOut, type LucideIcon, Medal, MessageSquareWarning, Network, Plug, Replace, Route, Scale, Settings, Sparkles, Star, Trophy, UserCog, UserSearch, Users, Wallet } from "lucide-react"
+import { ArrowLeftRight, ArrowUpDown, Award, BadgeCheck, Bell, BriefcaseBusiness, CalendarClock, CalendarOff, ChartPie, CircleHelp, ClipboardCheck, ClipboardList, Clock, Database, FileCheck2, FileClock, FilePenLine, FileSearch, Gauge, Gavel, GitCompareArrows, GraduationCap, HandCoins, House, IdCard, ListChecks, ListTodo, LogOut, type LucideIcon, Medal, MessageSquareWarning, Network, NotebookPen, Plug, Replace, Route, Scale, Settings, Star, Target, Trophy, UserCheck, UserCog, UserSearch, Users, Wallet } from "lucide-react"
 import { type PageKey, ROLE_VIEWS, can } from "./role-views"
 
 export interface NavLeaf {
@@ -15,20 +15,35 @@ export interface NavLeaf {
   /** Other addresses that belong to this entry. */
   also?: RegExp
 }
+/**
+ * The second level of a menu when the SA's sheet gives it a third (21 Dec 2026): a row that opens its pages. `base` is
+ * the address of its system: a page under it that none of its entries names (one piece of work) lights the row.
+ */
+export interface NavBranch {
+  kind: "branch"
+  label: string
+  hint: string
+  icon: LucideIcon
+  base?: string
+  children: (NavLeaf | NavSoon)[]
+}
 export interface NavGroup {
   kind: "group"
   id: string
   label: string
   hint: string
   icon: LucideIcon
-  children: (NavLeaf | NavSoon)[]
+  /** The module's own page, if it has one that no entry names: being on it lights the menu. */
+  base?: string
+  children: (NavLeaf | NavBranch | NavSoon)[]
 }
-/** A system of the plan that is not built yet: listed in its menu, greyed out, opens nothing. */
+/** A system of the plan that is not built yet: listed in its menu, greyed out, opens nothing; `parts` are its third level. */
 export interface NavSoon {
   kind: "soon"
   label: string
   hint: string
   icon: LucideIcon
+  parts?: string[]
 }
 export type NavEntry = NavLeaf | NavGroup
 
@@ -36,23 +51,30 @@ export type NavEntry = NavLeaf | NavGroup
 export const SYSTEM_ID = "system"
 
 const leaf = (page: PageKey, href: string, label: string, hint: string, icon: LucideIcon): NavLeaf => ({ kind: "leaf", page, href, label, hint, icon })
-const soon = (label: string, hint: string, icon: LucideIcon): NavSoon => ({ kind: "soon", label, hint, icon })
+const soon = (label: string, hint: string, icon: LucideIcon, parts?: string[]): NavSoon => ({ kind: "soon", label, hint, icon, ...(parts ? { parts } : {}) })
+const branch = (label: string, hint: string, icon: LucideIcon, base: string | undefined, children: NavBranch["children"]): NavBranch => ({ kind: "branch", label, hint, icon, ...(base ? { base } : {}), children })
 
-/** The pages a menu entry leads to (a system not built yet leads nowhere). */
-export function pagesIn(e: NavEntry): NavLeaf[] {
-  return e.kind === "leaf" ? [e] : e.children.filter((c): c is NavLeaf => c.kind === "leaf")
+/** The pages a menu entry leads to, its third level included (a system not built yet leads nowhere). */
+export function pagesIn(e: NavEntry | NavBranch): NavLeaf[] {
+  if (e.kind === "leaf") return [e]
+  return e.children.flatMap((c) => (c.kind === "leaf" ? [c] : c.kind === "branch" ? pagesIn(c) : []))
 }
 
 /**
- * Every page a role can go to, in the modules of the plan's table "Module Slide" (the lead, 21 Dec 2026: "ตั้งกลุ่มเมนู
- * ตามนี้ และถ้าเมนูไหนยังไม่ได้ทำ ให้ disable รอไว้ก่อน"): home, then the executive overview for the roles that may see
- * it (the lead the same day: "ให้เอามาเป็น menu แรก"), the person's own work, then the modules in the table's order.
- * Each module lists the pages built for its systems, then its systems not built yet (`soon`). The table lists
- * "โครงสร้างและตำแหน่ง (Org Chart)" under both สรรหาและบรรจุ and เลื่อนระดับและโยกย้าย; it is listed once, under the
- * first, so that a page is lit in one menu only. The search lists all of it. "งานของฉัน" and System are not menus
- * any more (the lead, 21 Dec 2026: "เอาเมนูงานของฉัน ไปใส่ header ดีกว่าและ system ย้ายเป็นเมนูเหมือน setting"): the
- * first is a button of the top bar, the second its gear (`systemFor`); the drawer and the side menu list the rest
- * (`menuFor`, `sideFor`).
+ * Every page a role can go to. Since 21 Dec 2026 the modules, their order, their entries and the third level are the
+ * SA's sheet "Side Bar" (the lead: "ปรับเมนู และ nested menu ตาม ชีทของ SA", the spreadsheet "MOF - HR : List Module
+ * 10/12/2026"): System · สรรหาและบรรจุ · โครงสร้างและอัตรากำลัง · ข้อมูลบุคลากร · พัฒนาและอบรม · ประเมินผลและผลงาน ·
+ * ค่าตอบแทนและสิทธิประโยชน์ · เลื่อนระดับและโยกย้าย · บริหารภาพรวม · วินัย. Labels are the sheet's; where the sheet adds a
+ * name in brackets the menu keeps the short name and the hint the rest. Before them stay home and, for the roles that
+ * may see it, the executive overview (the lead, 21 Dec 2026: "ให้เอามาเป็น menu แรก"). The sheet's บริหารภาพรวม ›
+ * บริหารกำลังคน was the same page until the SA's flow M9A came (22 Dec 2026); it is now that system's page, whose
+ * overview is the sheet's "ภาพรวมอัตราว่าง-ครอง, สัดส่วนกำลังคน". "งานของฉัน" and System are not menus (the lead, 21 Dec 2026: "เอาเมนูงานของฉัน ไปใส่
+ * header ดีกว่าและ system ย้ายเป็นเมนูเหมือน setting"): the first is a button of the top bar, the second its gear
+ * (`systemFor`); the drawer and the side menu list the rest (`menuFor`, `sideFor`).
+ *
+ * Pages built before the sheet that it does not name keep a place beside their nearest entry, each marked below:
+ * คำขอเปลี่ยนตำแหน่ง, the record pages under จัดการข้อมูลบุคลากร, ค้นหาตามทักษะ. The hub of recruitment (/recruitment)
+ * has no entry; being on it lights its menu.
  */
 export const NAV: NavEntry[] = [
   leaf("home", "/", "หน้าหลัก", "งานถัดไปของคุณ และภาพรวม", House),
@@ -65,10 +87,10 @@ export const NAV: NavEntry[] = [
     hint: "สิทธิ์เข้าใช้งาน ข้อมูลพื้นฐาน การเชื่อมต่อ ช่วยเหลือ และการแจ้งเตือน",
     icon: Settings,
     children: [
-      leaf("users", "/users", "ผู้ใช้งานและสิทธิ์", "การจัดการสิทธิ์เข้าใช้งาน: บัญชีผู้ใช้งาน และใครสร้างผู้ใช้งานได้", UserCog),
+      leaf("users", "/users", "การจัดการสิทธิ์เข้าใช้งาน", "บัญชีผู้ใช้งาน และใครสร้างผู้ใช้งานได้", UserCog),
       soon("ข้อมูลพื้นฐาน (Master)", "ตารางรหัสและค่าตั้งต้นของระบบ", Database),
-      soon("การถ่ายโอนข้อมูล API", "เชื่อมต่อและส่งข้อมูลกับระบบภายนอก", Plug),
-      soon("ช่วยเหลือการใช้งาน", "คู่มือและคำแนะนำการใช้งาน (ตอนนี้มีคำอธิบายเมื่อชี้ที่ปุ่มและหัวข้อ)", CircleHelp),
+      soon("การถ่ายโอนข้อมูล API", "เชื่อมโยง ก.พ.7 อิเล็กทรอนิกส์ และ DPIS", Plug),
+      soon("ช่วยเหลือการใช้งาน (Tool Tip)", "คู่มือและคำแนะนำการใช้งาน (ตอนนี้มีคำอธิบายเมื่อชี้ที่ปุ่มและหัวข้อ)", CircleHelp),
       soon("แจ้งเตือน", "ตั้งค่าและประวัติการแจ้งเตือน (ตอนนี้งานที่รอคุณดูได้ที่ปุ่มงานของฉันมุมขวาบน)", Bell),
     ],
   },
@@ -76,45 +98,75 @@ export const NAV: NavEntry[] = [
     kind: "group",
     id: "recruit",
     label: "สรรหาและบรรจุ",
-    hint: "โครงสร้างและตำแหน่ง ตำแหน่งว่าง และช่องทางสรรหาแต่ละช่องทางจนบรรจุและรายงานตัว",
+    hint: "สรรหาแต่ละช่องทางจนบรรจุและรายงานตัว",
     icon: BriefcaseBusiness,
-    // The recruitment pages follow the SANHA guide: a hub, then one entry per channel (lead, 9 Dec 2026).
+    base: "/recruitment",
     children: [
-      { ...leaf("org", "/org", "ผังองค์กร", "โครงสร้าง อัตรากำลัง 4 ประเภท ตำแหน่งว่าง และเริ่มสรรหา", Network), exact: true },
+      leaf("matching", "/insight/matching", "สรรหา โดยจับคู่ตำแหน่งว่าง", "หาคนที่เหมาะกับตำแหน่งว่าง เปรียบเทียบ แล้วนำเข้าตำแหน่ง", GitCompareArrows),
+      { ...leaf("recruitment", "/recruitment/cases", "สรรหา โดยคัดเลือกจากบัญชี", "ขอใช้บัญชีผู้สอบแข่งขันได้ของส่วนราชการอื่น ทำทีละงานจนสั่งบรรจุ", ListChecks), also: /^\/recruitment\/R\d/ },
+      leaf("channels", "/recruitment/exams", "สรรหา โดยสอบแข่งขัน", "ตำแหน่งสอบแข่งขัน ผู้สมัคร และผลสอบ", Trophy),
+      leaf("channels", "/recruitment/special", "สรรหา โดยคัดเลือกพิเศษ", "ผู้เชี่ยวชาญเฉพาะทาง และนักเรียนทุนรัฐบาล", Award),
+      leaf("transfer", "/recruitment/transfer", "สรรหา โดยรับโอน", "รับโอนข้าราชการจากกรมอื่นเข้าตำแหน่งว่าง", ArrowLeftRight),
+    ],
+  },
+  {
+    kind: "group",
+    id: "structure",
+    label: "โครงสร้างและอัตรากำลัง",
+    hint: "ผังองค์กร อัตรากำลัง 4 ประเภท และตำแหน่งว่าง",
+    icon: Network,
+    children: [
+      { ...leaf("org", "/org", "ผังองค์กร", "Org Chart: โครงสร้าง อัตรากำลัง 4 ประเภท ตำแหน่งว่าง และเริ่มสรรหา", Network), exact: true },
+      // not in the sheet: a request to change a post changes the structure, so it stands beside the chart
       leaf("changes", "/org/changes", "คำขอเปลี่ยนตำแหน่ง", "ขอปรับปรุง เกลี่ย หรือเปลี่ยนชื่อตำแหน่ง และติดตามมติ", Replace),
-      { ...leaf("recruitment", "/recruitment", "ภาพรวมสรรหา", "ตำแหน่งว่าง ช่องทางสรรหา และสิ่งที่เพิ่งเกิดขึ้น", LayoutGrid), exact: true },
-      leaf("matching", "/insight/matching", "คัดสรร · จับคู่ตำแหน่งว่าง", "หาคนที่เหมาะกับตำแหน่งว่าง เปรียบเทียบ แล้วนำเข้าตำแหน่ง", GitCompareArrows),
-      { ...leaf("recruitment", "/recruitment/cases", "คัดเลือกจากบัญชี", "ขอใช้บัญชีผู้สอบแข่งขันได้ของส่วนราชการอื่น ทำทีละงานจนสั่งบรรจุ", ListChecks), also: /^\/recruitment\/R\d/ },
-      leaf("channels", "/recruitment/exams", "แข่งขัน", "ตำแหน่งสอบแข่งขัน ผู้สมัคร และผลสอบ", Trophy),
-      leaf("channels", "/recruitment/special", "คัดเลือกพิเศษ", "ผู้เชี่ยวชาญเฉพาะทาง และนักเรียนทุนรัฐบาล", Award),
-      leaf("transfer", "/recruitment/transfer", "รับโอน", "รับโอนข้าราชการจากกรมอื่นเข้าตำแหน่งว่าง", ArrowLeftRight),
     ],
   },
   {
     kind: "group",
     id: "people",
     label: "ข้อมูลบุคลากร",
-    hint: "ทะเบียนประวัติ การปรับปรุงทะเบียนประวัติ และค้นหาคนตามทักษะ",
+    hint: "ทะเบียนประวัติ เวลา การลา ความก้าวหน้า คุณวุฒิ และเครื่องราชฯ",
     icon: Users,
     children: [
-      leaf("people", "/people", "ทะเบียนประวัติ", "รายชื่อและโปรไฟล์บุคลากรของ สป.กค.", IdCard),
-      leaf("record", "/records", "จัดทำทะเบียนประวัติ", "ทะเบียนประวัติของผู้บรรจุใหม่: สร้างผู้ใช้งาน บันทึกข้อมูล 9 รายการ ลงนามรับรอง", FilePenLine),
-      leaf("upkeep", "/upkeep", "ปรับปรุงทะเบียนประวัติ", "จัดการข้อมูลบุคลากร: ความเคลื่อนไหว คำขอแก้ไขข้อมูลส่วนตัว และควบคุมเกษียณอายุ", FileClock),
+      leaf("people", "/people", "ทะเบียนประวัติ", "ก.พ.7 / สมุดประวัติ: รายชื่อและโปรไฟล์บุคลากรของ สป.กค.", IdCard),
+      // the sheet's "จัดการข้อมูลบุคลากร" checks the evidence before it goes into the record: the two flows that do (M1A, M1B)
+      branch("จัดการข้อมูลบุคลากร", "ตรวจสอบหลักฐานก่อนลงทะเบียนประวัติ", FilePenLine, undefined, [
+        leaf("record", "/records", "จัดทำทะเบียนประวัติ", "ทะเบียนประวัติของผู้บรรจุใหม่: สร้างผู้ใช้งาน บันทึกข้อมูล 9 รายการ ลงนามรับรอง", FilePenLine),
+        leaf("upkeep", "/upkeep", "ปรับปรุงทะเบียนประวัติ", "ความเคลื่อนไหว คำขอแก้ไขข้อมูลส่วนตัว และควบคุมเกษียณอายุ", FileClock),
+      ]),
+      // not in the sheet
       leaf("talent", "/talent", "ค้นหาตามทักษะ", "หาคนจากทักษะ ใน สป.กค. หรือข้ามกรมในกระทรวง", UserSearch),
-      soon("ระบบบันทึกเวลา", "บันทึกเวลาเข้าออกงาน", Clock),
-      soon("การลา", "ยื่นใบลา อนุมัติ และสรุปวันลา", CalendarOff),
-      soon("เส้นทางความก้าวหน้าทางอาชีพ", "เกณฑ์และความคืบหน้าตามเส้นทางอาชีพ", Route),
-      soon("รับรองคุณวุฒิ", "ขอรับรองคุณวุฒิและปรับเงินเดือนตามคุณวุฒิ", BadgeCheck),
-      soon("เครื่องราชอิสริยาภรณ์", "ตรวจสิทธิ์ เสนอขอ และทะเบียนเครื่องราชฯ", Medal),
+      // built on 21 Dec 2026 night from the SA's folder (the lead: "ขึ้นเมนูที่ยังขาดในเว็บเรา"), parts as the sheet names them
+      branch("ระบบบันทึกเวลา", "ลงเวลาปฏิบัติราชการ และผู้บังคับบัญชารับรองเวลา", Clock, "/work/time", [
+        leaf("time", "/work/time/part/record", "บันทึกเวลา", "ลงเวลาเข้า–ออก ดูเวลาของตนเองทั้งเดือน และขอแก้ไขเวลา", Clock),
+        leaf("time", "/work/time/part/certify", "รับรองเวลา", "เวลาของหน่วยวันนี้ คำขอแก้ไขเวลา และรับรองสรุปรายเดือน", ClipboardCheck),
+      ]),
+      branch("การลา", "ยื่นใบลา อนุมัติ และสรุปวันลาตามระเบียบว่าด้วยการลา", CalendarOff, "/work/leave", [
+        leaf("leave", "/work/leave/part/request", "ยื่นใบลา", "วันลาคงเหลือ ยื่นใบลา 11 ประเภท และติดตามผล", CalendarOff),
+        leaf("leave", "/work/leave/part/review", "สรุปและตรวจสอบวันลา", "ใบลาที่รอความเห็นและการอนุญาต ผู้ลาวันนี้ และสรุปวันลาของหน่วย", ListChecks),
+      ]),
+      leaf("career", "/work/career", "เส้นทางความก้าวหน้าทางอาชีพ", "Career Path: เกณฑ์เลื่อนระดับ ผู้มีคุณสมบัติ และคำขอประเมิน", Route),
+      leaf("qual", "/work/qual", "รับรองคุณวุฒิ", "ยื่นขอรับรองคุณวุฒิ ตรวจหลักฐาน และปรับเงินเดือนตามคุณวุฒิ", BadgeCheck),
+      branch("เครื่องราชอิสริยาภรณ์", "เสนอขอ ตรวจคุณสมบัติ และทะเบียนเครื่องราชฯ", Medal, "/work/decor", [
+        leaf("decor", "/work/decor/part/nominate", "เสนอขอเครื่องราชฯ", "รอบปี คณะกรรมการระดับกระทรวง และส่ง สลค.", Medal),
+        leaf("decor", "/work/decor/part/check", "ตรวจสอบคุณสมบัติ", "ผู้มีสิทธิ์ตามเกณฑ์ รับรองคุณสมบัติตนเอง และตรวจระดับกรม", ClipboardCheck),
+        leaf("decor", "/work/decor/part/registry", "ประกาศรายชื่อ/คืนเครื่องราชฯ", "ราชกิจจานุเบกษา ทะเบียนผู้ได้รับ จ่ายดวงตรา และเรียกคืน", Award),
+      ]),
     ],
   },
   {
     kind: "group",
     id: "develop",
     label: "พัฒนาและอบรม",
-    hint: "พัฒนาบุคลากร",
+    hint: "พัฒนาบุคลากร: แผนพัฒนา การอนุมัติ และประวัติการฝึกอบรม",
     icon: GraduationCap,
-    children: [leaf("develop", "/work/develop", "พัฒนาบุคลากร", "แผนพัฒนารายบุคคล คำขอฝึกอบรม และผลการอบรม", GraduationCap)],
+    children: [
+      branch("พัฒนาบุคลากร", "แผนพัฒนารายบุคคล คำขอฝึกอบรม และผลการอบรม", GraduationCap, "/work/develop", [
+        leaf("develop", "/work/develop/part/plan", "จัดทำแผนพัฒนาและอบรม (IDP/Course)", "ดูช่องว่างสมรรถนะ แล้วจัดทำแผนพัฒนารายบุคคลและเลือกหลักสูตร", NotebookPen),
+        leaf("develop", "/work/develop/part/approve", "อนุมัติแผนพัฒนาและอบรม", "เห็นชอบ IDP แผนประจำปีและงบประมาณ และอนุมัติให้ไปอบรม", FileCheck2),
+        leaf("develop", "/work/develop/part/record", "บันทึกผลและประวัติการฝึกอบรม", "ส่งหลักฐาน ประเมินผล และรับรองประวัติการอบรม", GraduationCap),
+      ]),
+    ],
   },
   {
     kind: "group",
@@ -123,31 +175,40 @@ export const NAV: NavEntry[] = [
     hint: "ประเมินการปฏิบัติราชการ และระบบ HiPPS",
     icon: ClipboardCheck,
     children: [
-      // two entries only (the lead, 21 Dec 2026); probation is a tab of the evaluation's page
-      leaf("perf", "/perf", "ประเมินการปฏิบัติราชการ", "KPI · Competency · ทดลองปฏิบัติหน้าที่ราชการ", ClipboardCheck),
+      branch("ประเมินการปฏิบัติราชการ", "KPI · Competency · Probation", ClipboardCheck, undefined, [
+        { ...leaf("perf", "/perf/setup", "ตั้งค่าตัวชี้วัด/ข้อตกลง (KPI)", "ตั้งรอบ ตัวชี้วัด สมรรถนะ และสร้างใบประเมิน หรือทำข้อตกลงของคุณ", Target), also: /^\/perf\/(new|[^/]+\/(criteria|kpis|competencies|forms))$/ },
+        leaf("perf", "/perf", "ประเมินผลประจำรอบ (6 เดือน)", "ภาพรวมของรอบ ตัวชี้วัด สถานะใบประเมิน และใบประเมินรายบุคคล", ClipboardList),
+        leaf("perf", "/work/probation", "ประเมินทดลองปฏิบัติหน้าที่ราชการ", "ผู้บรรจุใหม่: มอบหมายงาน พัฒนา บันทึกผล ประเมิน จนมีคำสั่ง", UserCheck),
+      ]),
       leaf("hipps", "/work/hipps", "ระบบ HiPPS", "ระบบข้าราชการผู้มีผลสัมฤทธิ์สูง", Star),
     ],
   },
   {
     kind: "group",
     id: "pay",
-    label: "เงินเดือน",
-    hint: "บริหารวงเงินและค่าตอบแทน และค่าล่วงเวลา",
+    label: "ค่าตอบแทนและสิทธิประโยชน์",
+    hint: "บริหารวงเงินและค่าตอบแทน ค่าล่วงเวลา และสิทธิประโยชน์",
     icon: Wallet,
     children: [
-      leaf("pay", "/work/pay", "บริหารวงเงินและค่าตอบแทน", "รอบเลื่อนเงินเดือน เบิกจ่าย และหักหนี้", Wallet),
+      branch("บริหารวงเงินและค่าตอบแทน", "รอบเลื่อนเงินเดือน เบิกจ่าย และหักหนี้", Wallet, "/work/pay", [
+        leaf("pay", "/work/pay/part/round", "จัดทำรอบการเลื่อนเงินเดือน (2 รอบ/ปี)", "เปิดรอบ ตรวจสิทธิ จัดสรรวงเงิน ลงนามคำสั่ง แล้วเบิกจ่าย", HandCoins),
+        soon("จัดการเงินประจำตำแหน่ง/เงินเพิ่ม", "เงินประจำตำแหน่ง เงินเพิ่ม และค่าตอบแทนอื่นนอกจากเงินเดือน", Wallet),
+        soon("ตั้งค่าเกณฑ์การคำนวนเงินเดือน", "ร้อยละฐานในการคำนวณตามกฎ ก.พ. ว่าด้วยการเลื่อนเงินเดือน", Settings),
+      ]),
       soon("ค่าล่วงเวลา", "เบิกค่าตอบแทนการปฏิบัติงานนอกเวลาราชการ", CalendarClock),
+      soon("สิทธิประโยชน์ข้าราชการ ตามลำดับชั้น", "สิทธิประโยชน์ตามระดับตำแหน่ง", Award),
     ],
   },
   {
     kind: "group",
     id: "move",
     label: "เลื่อนระดับและโยกย้าย",
-    hint: "การโอนย้าย และการออกจากราชการ (ผังองค์กรและตำแหน่งอยู่ในเมนูสรรหาและบรรจุ)",
+    hint: "การโอนย้าย และการออกจากราชการ",
     icon: ArrowUpDown,
     children: [
-      soon("การโอนย้าย", "ย้ายภายใน และโอนไปส่วนราชการอื่น", ArrowLeftRight),
-      soon("การออกจากราชการ", "ลาออก ให้ออก และส่งมอบงาน", LogOut),
+      // built 22 Dec 2026 from the SA's flow M10A; the sheet gives it no third level
+      leaf("relocate", "/work/relocate", "การโอนย้าย", "รับโอน ให้โอน และย้ายภายในกรม", ArrowLeftRight),
+      leaf("exit", "/work/exit", "การออกจากราชการ", "ลาออก ให้ออก เกษียณ และส่งมอบงาน", LogOut),
     ],
   },
   {
@@ -156,27 +217,28 @@ export const NAV: NavEntry[] = [
     label: "บริหารภาพรวม",
     hint: "บริหารกำลังคน",
     icon: Gauge,
-    children: [soon("บริหารกำลังคน", "แผนกำลังคนและแผนสืบทอดตำแหน่ง", Sparkles)],
+    // the SA's flow M9A (22 Dec 2026) under the sheet's name; until then this entry opened the executive overview
+    children: [leaf("workforce", "/work/workforce", "บริหารกำลังคน", "อัตราว่าง-ครอง แผนอัตรากำลัง และขออนุมัติกรอบ", ChartPie)],
   },
   {
     kind: "group",
     id: "discipline",
     label: "วินัย",
-    hint: "วินัย ร้องทุกข์ และอุทธรณ์",
+    hint: "การดำเนินการทางวินัย ร้องทุกข์ และอุทธรณ์",
     icon: Scale,
     children: [
-      leaf("discipline", "/work/discipline", "การดำเนินการทางวินัย", "รับเรื่อง สืบสวน สอบสวน และสั่งลงโทษ", Scale),
+      branch("การดำเนินการทางวินัย", "รับเรื่อง สืบสวน สอบสวน ลงโทษ และรายงาน", Scale, "/work/discipline", [
+        leaf("discipline", "/work/discipline/part/investigate", "สืบสวน/สอบสวนทางวินัย", "รับเรื่อง สืบสวน วินิจฉัยมูล แจ้งข้อกล่าวหา และสอบสวน", FileSearch),
+        leaf("discipline", "/work/discipline/part/punish", "ลงโทษและรายงานผล ก.พ.", "ออกคำสั่ง แจ้งคำสั่ง และรายงาน อ.ก.พ. หรือ ก.พ.", Gavel),
+      ]),
       leaf("grievance", "/work/grievance", "ร้องทุกข์", "ยื่นและติดตามเรื่องร้องทุกข์", MessageSquareWarning),
       leaf("appeal", "/work/appeal", "อุทธรณ์", "ยื่นและติดตามเรื่องอุทธรณ์คำสั่งลงโทษ", Scale),
     ],
   },
-  // The table's last module, มาตรฐานทางจริยธรรม (one system of the same name, not built), was taken out of the menu at
-  // the lead's word (21 Dec 2026, "เอาออกก่อน"): it read as the same name twice and opened nothing. Put it back here,
-  // after วินัย, when its system is built.
+  // มาตรฐานทางจริยธรรม was taken out at the lead's word (21 Dec 2026, "เอาออกก่อน"); the SA's sheet has no such menu.
 ]
 
-/** The menu one role sees: pages it may not open are dropped; a menu left with one page becomes that page. */
-// (Until 10 Dec 2026 such a page took the menu's label; no role had a one-page menu then.)
+/** Whether a role is shown the systems not built yet: the office's own staff and its executives only. */
 function seesPlan(role: RoleKey): boolean {
   const space = ROLE_VIEWS[role].space
   return space === "staff" || space === "exec"
@@ -185,9 +247,26 @@ function seesPlan(role: RoleKey): boolean {
 // Systems not built yet are shown to the office's own staff and its executives only, not to outside agencies,
 // the committee or applicants, who would only ever see a few pages of the system.
 function kidsFor(role: RoleKey, g: NavGroup): NavGroup["children"] {
-  return g.children.filter((c) => (c.kind === "soon" ? seesPlan(role) : can(role, c.page)))
+  const out: NavGroup["children"] = []
+  for (const c of g.children) {
+    if (c.kind === "soon") {
+      if (seesPlan(role)) out.push(c)
+    } else if (c.kind === "leaf") {
+      if (can(role, c.page)) out.push(c)
+    } else {
+      const kids = c.children.filter((k) => (k.kind === "soon" ? seesPlan(role) : can(role, k.page)))
+      if (kids.some((k) => k.kind === "leaf")) out.push({ ...c, children: kids })
+      // a branch with nothing built that the role may open: its planned parts, if the role sees the plan
+      else if (seesPlan(role) && kids.length) out.push(soon(c.label, c.hint, c.icon, kids.map((k) => k.label)))
+    }
+  }
+  return out
 }
 
+/**
+ * The menu one role sees: pages it may not open are dropped. For a role from outside the office (it sees no plan and
+ * only a few pages), a menu left with one page becomes that page; the office's own roles see the sheet's tree as it is.
+ */
 export function navFor(role: RoleKey, from: NavEntry[] = NAV): NavEntry[] {
   const out: NavEntry[] = []
   for (const e of from) {
@@ -196,9 +275,8 @@ export function navFor(role: RoleKey, from: NavEntry[] = NAV): NavEntry[] {
       continue
     }
     const kids = kidsFor(role, e)
-    const pages = kids.filter((c): c is NavLeaf => c.kind === "leaf")
-    // one page left of a menu and nothing waiting in it: it stands under its own name, which says more than the menu's
-    if (kids.length === 1 && pages.length === 1) out.push(pages[0]!)
+    const only = kids.length === 1 ? kids[0] : undefined
+    if (only?.kind === "leaf" && !seesPlan(role)) out.push(only)
     else if (kids.length) out.push({ ...e, children: kids })
   }
   return out
@@ -228,11 +306,11 @@ export function sideFor(role: RoleKey): NavEntry[] {
 /**
  * System as the gear of the top bar shows it (the lead, 21 Dec 2026: "system ย้ายเป็นเมนูเหมือน setting"): the pages
  * of the menu this role may open and the systems not built yet, never folded into one page; none for a role
- * that has nothing in it.
+ * that has nothing in it. System has no third level.
  */
-export function systemFor(role: RoleKey): NavGroup | null {
+export function systemFor(role: RoleKey): (Omit<NavGroup, "children"> & { children: (NavLeaf | NavSoon)[] }) | null {
   const g = NAV.find((e): e is NavGroup => e.kind === "group" && e.id === SYSTEM_ID)
-  const kids = g ? kidsFor(role, g) : []
+  const kids = g ? kidsFor(role, g).filter((c): c is NavLeaf | NavSoon => c.kind !== "branch") : []
   return g && kids.length ? { ...g, children: kids } : null
 }
 
@@ -245,24 +323,60 @@ export function leafActive(l: NavLeaf, path: string): boolean {
   return l.exact ? path === l.href : isActive(l.href, path)
 }
 
-export function entryActive(e: NavEntry, path: string): boolean {
-  return e.kind === "leaf" ? leafActive(e, path) : e.children.some((c) => c.kind === "leaf" && leafActive(c, path))
+/**
+ * The one entry lit at an address: an entry that names the address among its own (`also`) first, then the one whose
+ * address is the longest match, then the first in the menu's order. A page named twice lights
+ * once, and a page under another entry's address (a round's set-up under /perf) lights its own entry only.
+ */
+export function litLeaf(entries: NavEntry[], path: string): NavLeaf | null {
+  let best: NavLeaf | null = null
+  let score = -1
+  for (const l of entries.flatMap(pagesIn)) {
+    if (!leafActive(l, path)) continue
+    const s = l.also?.test(path) ? 10_000 : l.href.length
+    if (s > score) {
+      best = l
+      score = s
+    }
+  }
+  return best
+}
+
+/** Whether a branch is where you are: one of its pages is lit, or, with none lit anywhere, you are under its system. */
+export function branchActive(b: NavBranch, path: string, lit: NavLeaf | null): boolean {
+  if (lit) return b.children.includes(lit)
+  return !!b.base && isActive(b.base, path)
+}
+
+export function entryActive(e: NavEntry, path: string, lit: NavLeaf | null): boolean {
+  if (e.kind === "leaf") return e === lit
+  if (e.children.some((c) => (c.kind === "leaf" ? c === lit : c.kind === "branch" && branchActive(c, path, lit)))) return true
+  return !lit && !!e.base && isActive(e.base, path)
 }
 
 /**
  * How many steps wait for the role on each page of its menus, keyed by the page's address (the lead, 21 Dec 2026:
- * "ถ้ามีการทำรายการอะไรที่จะอยากให้มี badges ขึ้นมาในเมนูข้างซ้ายด้วย จะได้รู้ว่ามีงานใหม่เข้ามา"). A task counts on the
- * page its link opens, as the menu would light it there; a task whose page the role has no entry for counts nowhere
- * but in "งานของฉัน".
+ * "ถ้ามีการทำรายการอะไรที่จะอยากให้มี badges ขึ้นมาในเมนูข้างซ้ายด้วย จะได้รู้ว่ามีงานใหม่เข้ามา"). Given the steps this
+ * browser has not opened yet since 22 Dec 2026 (`seen.ts`), so a badge is news, not the whole queue. A task counts on the
+ * entry its link would light; a piece of work whose page no entry names counts on its system's row of the third level
+ * (keyed by that row's `base`); a task the role has no entry for counts nowhere but in "งานของฉัน".
  */
 export function badgesFor(role: RoleKey, hrefs: string[]): Record<string, number> {
-  const pages = navFor(role).flatMap(pagesIn)
+  const entries = navFor(role)
+  const bases = entries.flatMap((e) => (e.kind === "group" ? [...e.children.flatMap((c) => (c.kind === "branch" && c.base ? [c.base] : [])), ...(e.base ? [e.base] : [])] : []))
   const out: Record<string, number> = {}
   for (const h of hrefs) {
-    const page = pages.find((l) => leafActive(l, h.split(/[?#]/)[0] ?? h))
-    if (page) out[page.href] = (out[page.href] ?? 0) + 1
+    const path = h.split(/[?#]/)[0] ?? h
+    const key = litLeaf(entries, path)?.href ?? bases.find((b) => isActive(b, path))
+    if (key) out[key] = (out[key] ?? 0) + 1
   }
   return out
+}
+
+/** The waiting steps under an entry of the menu, all its levels counted once each. */
+export function countIn(e: NavGroup | NavBranch, badges: Record<string, number>): number {
+  const keys = new Set([...pagesIn(e).map((l) => l.href), ...(e.base ? [e.base] : []), ...e.children.flatMap((c) => (c.kind === "branch" && c.base ? [c.base] : []))])
+  return [...keys].reduce((s, k) => s + (badges[k] ?? 0), 0)
 }
 
 export function entryKey(e: NavEntry): string {

@@ -8,6 +8,7 @@ import { cn } from "@/shared/lib/cn"
 import { initial, num, thDate } from "@/shared/lib/format"
 import { buttonClass } from "@/shared/ui/button"
 import { MockTag, Pill, type Tone } from "@/shared/ui/pill"
+import { SplitBar } from "@/shared/ui/split-bar"
 
 type Tab = "all" | QualState
 type Sort = "fit" | "date" | "no" | "score"
@@ -83,20 +84,16 @@ export function ExamApplicants({ exam }: { exam: Pick<ExamDetailDto, "no" | "lis
 
   return (
     <>
-      <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-        {STATS.map((s) => (
-          <button key={s.key} type="button" onClick={() => pick(s.key)} aria-pressed={tab === s.key} data-tip="คลิกเพื่อกรองตาราง" className={cn("glass shadow-soft rounded-card border px-5 py-4 text-left transition-[box-shadow,border-color]", tab === s.key ? "border-primary shadow-raised" : "border-glass-edge hover:shadow-raised")}>
-            <span className="text-muted flex items-center gap-2 text-[13px]">
-              {s.dot ? <span className={cn("size-2 rounded-full", s.dot)} aria-hidden /> : null}
-              {s.label}
-            </span>
-            <span className="mt-1 block text-[28px] leading-[1.3] font-bold tabular-nums">{num(s.value)}</span>
-          </button>
-        ))}
-      </div>
+      <SplitBar
+        label="ผู้สมัครตามผลตรวจคุณสมบัติ"
+        unit="คน"
+        active={tab === "all" ? null : tab}
+        onPick={(k) => pick(tab === k ? "all" : (k as Tab))}
+        parts={STATS.filter((x) => x.key !== "all").map((x) => ({ key: x.key, label: x.label, value: x.value, tone: x.key === "pass" ? "solid" : x.key === "wait" ? "tint" : "hatch" }))}
+      />
 
-      <section className="bg-surface border-line shadow-soft rounded-card border">
-        <div className="flex flex-wrap items-center justify-between gap-3 px-5 pt-4">
+      <section className="pill-panel">
+        <div className="flex flex-wrap items-center justify-between gap-3 px-3 pt-2">
           <div role="tablist" aria-label="กรองตามคุณสมบัติ" className="flex flex-wrap gap-x-5">
             {(["all", "wait", "pass", "fail"] as const).map((t) => (
               <button key={t} type="button" role="tab" aria-selected={tab === t} onClick={() => pick(t)} className={cn("-mb-px flex items-center gap-1.5 border-b-2 pb-2.5 text-[14px] transition-colors", tab === t ? "border-primary text-primary font-bold" : "text-ink-2 hover:text-ink border-transparent")}>
@@ -107,11 +104,11 @@ export function ExamApplicants({ exam }: { exam: Pick<ExamDetailDto, "no" | "lis
           </div>
           <div className="flex flex-wrap items-center gap-2 pb-2">
             <MockTag tip="ระบบรับสมัครออนไลน์ยังไม่มี รายชื่อ วุฒิ และคะแนนสร้างขึ้นเพื่อสาธิต ไม่ใช่บุคคลจริง">ผู้สมัครจำลอง</MockTag>
-            <label className="border-line-strong focus-within:border-primary flex h-9 items-center gap-2 rounded-control border px-3">
+            <label className="pill-control focus-within:border-primary flex items-center gap-2 px-3.5">
               <Search className="text-muted size-4" aria-hidden />
               <input value={q} onChange={(e) => (setQ(e.target.value), setPage(1))} placeholder="ค้นหาชื่อหรือเลขที่สมัคร" aria-label="ค้นหาชื่อหรือเลขที่สมัคร" className="w-48 bg-transparent text-[13px] outline-none" />
             </label>
-            <label className="border-line-strong flex h-9 items-center gap-1.5 rounded-control border pr-1 pl-3 text-[13px]" data-tip="ความเหมาะสมคิดจากกติกาเปิด 4 ข้อ (วุฒิ ผลภาค ก ผลการเรียน วุฒิสูงกว่า) ไม่ใช่ AI">
+            <label className="pill-control flex items-center gap-1.5 pr-2 pl-3.5" data-tip="ความเหมาะสมคิดจากกติกาเปิด 4 ข้อ (วุฒิ ผลภาค ก ผลการเรียน วุฒิสูงกว่า) ไม่ใช่ AI">
               <ArrowDownUp className="text-muted size-3.5" aria-hidden />
               เรียงตาม:
               <select value={sort} onChange={(e) => (setSort(e.target.value as Sort), setPage(1))} className="h-8 bg-transparent font-semibold outline-none">
@@ -121,31 +118,31 @@ export function ExamApplicants({ exam }: { exam: Pick<ExamDetailDto, "no" | "lis
                 <option value="no">เลขที่สมัคร</option>
               </select>
             </label>
-            <button type="button" onClick={exportCsv} disabled={!rows.length} className={buttonClass("outline", "sm", "h-9!")} data-tip="ดาวน์โหลดรายชื่อตามแท็บและตัวกรองที่ใช้อยู่ เปิดด้วย Excel ได้">
+            <button type="button" onClick={exportCsv} disabled={!rows.length} className={buttonClass("outline", "sm", "h-[38px]! rounded-full! px-4!")} data-tip="ดาวน์โหลดรายชื่อตามแท็บและตัวกรองที่ใช้อยู่ เปิดด้วย Excel ได้">
               <Download className="size-4" aria-hidden />
               ส่งออก Excel
             </button>
           </div>
         </div>
-        <div className="border-line overflow-x-auto border-t">
-          <table className="w-full min-w-[980px] text-[13px]">
-            <thead className="bg-surface-muted text-muted text-left text-xs">
+        <div className="pill-sheet mt-2 overflow-x-auto">
+          <table className="pill-table min-w-[1040px]">
+            <thead>
               <tr>
-                <th className="px-5 py-2 font-semibold">เลขที่สมัคร</th>
-                <th className="px-3 py-2 font-semibold">ผู้สมัคร</th>
-                <th className="px-3 py-2 font-semibold">วุฒิการศึกษา</th>
-                <th className="px-3 py-2 text-center font-semibold">ภาค ก (ก.พ.)</th>
-                <th className="px-3 py-2 font-semibold">คุณสมบัติ</th>
-                <th className="px-3 py-2 text-center font-semibold">ความเหมาะสม</th>
-                <th className="px-3 py-2 font-semibold">{scored ? "ผลสอบ" : "วันที่สมัคร"}</th>
-                <th className="w-28 px-3 py-2" />
+                <th>เลขที่สมัคร</th>
+                <th>ผู้สมัคร</th>
+                <th>วุฒิการศึกษา</th>
+                <th className="text-center!">ภาค ก (ก.พ.)</th>
+                <th>คุณสมบัติ</th>
+                <th className="text-center!">ความเหมาะสม</th>
+                <th>{scored ? "ผลสอบ" : "วันที่สมัคร"}</th>
+                <th className="w-28" />
               </tr>
             </thead>
-            <tbody className="divide-line divide-y">
+            <tbody>
               {shown.map((a) => (
-                <tr key={a.no} className="hover:bg-selected/60 cursor-pointer transition-colors" onClick={() => show(a)}>
-                  <td className="text-ink-2 px-5 py-2.5 font-mono text-xs">{a.no}</td>
-                  <td className="px-3 py-2.5">
+                <tr key={a.no} className="cursor-pointer" onClick={() => show(a)}>
+                  <td className="text-ink-2 font-mono text-xs whitespace-nowrap">{a.no}</td>
+                  <td>
                     <span className="flex items-center gap-2.5">
                       <span className="bg-info-bg text-primary grid size-8 shrink-0 place-items-center rounded-full text-xs font-bold" aria-hidden>
                         {initial(a.name)}
@@ -153,24 +150,21 @@ export function ExamApplicants({ exam }: { exam: Pick<ExamDetailDto, "no" | "lis
                       <span className="font-semibold">{a.name}</span>
                     </span>
                   </td>
-                  <td className="px-3 py-2.5">
+                  <td>
                     {a.degree} <span className="text-muted">· {a.school}</span>
                   </td>
-                  <td className={cn("px-3 py-2.5 text-center", !a.partA && "text-danger font-medium")}>{a.partA ? "ผ่าน" : "ไม่มีผลสอบ"}</td>
-                  <td className="px-3 py-2.5 whitespace-nowrap">
-                    <span className="inline-flex items-center gap-1.5">
-                      <span className={cn("size-2 rounded-full", QUAL[a.qual].dot)} aria-hidden />
-                      {QUAL[a.qual].label}
-                      {a.qualNote ? <span className="text-muted">· {a.qualNote}</span> : null}
-                    </span>
+                  <td className={cn("text-center", !a.partA && "text-danger font-medium")}>{a.partA ? "ผ่าน" : "ไม่มีผลสอบ"}</td>
+                  <td className="whitespace-nowrap">
+                    <Pill tone={QUAL[a.qual].tone}>{QUAL[a.qual].label}</Pill>
+                    {a.qualNote ? <span className="text-muted ml-1.5 text-xs">{a.qualNote}</span> : null}
                   </td>
-                  <td className="px-3 py-1.5 text-center">
+                  <td className="py-1.5! text-center">
                     <span data-tip={a.fitWhy.join("\n")} className="inline-flex cursor-help">
                       <ScoreRing value={a.fit} size={42} label="ความเหมาะสม" />
                     </span>
                   </td>
-                  <td className="px-3 py-2.5 whitespace-nowrap tabular-nums">{scored ? <Score a={a} fullB={full.b?.full ?? 0} /> : thDate(a.appliedAt)}</td>
-                  <td className="px-3 py-2.5 text-right">
+                  <td className="whitespace-nowrap tabular-nums">{scored ? <Score a={a} fullB={full.b?.full ?? 0} /> : thDate(a.appliedAt)}</td>
+                  <td className="text-right">
                     <button type="button" onClick={(e) => (e.stopPropagation(), show(a))} className="text-primary inline-flex items-center gap-0.5 font-semibold whitespace-nowrap hover:underline">
                       ดูใบสมัคร <ChevronRight className="size-4" aria-hidden />
                     </button>
@@ -179,7 +173,7 @@ export function ExamApplicants({ exam }: { exam: Pick<ExamDetailDto, "no" | "lis
               ))}
               {shown.length ? null : (
                 <tr>
-                  <td colSpan={8} className="text-muted px-5 py-8 text-center">
+                  <td colSpan={8} className="text-muted py-8! text-center">
                     {list.length ? "ไม่มีผู้สมัครที่ตรงกับตัวกรอง" : "ยังไม่มีผู้สมัคร"}
                   </td>
                 </tr>
@@ -187,7 +181,7 @@ export function ExamApplicants({ exam }: { exam: Pick<ExamDetailDto, "no" | "lis
             </tbody>
           </table>
         </div>
-        <div className="text-ink-2 flex flex-wrap items-center justify-between gap-3 px-5 py-3 text-[13px]">
+        <div className="text-ink-2 flex flex-wrap items-center justify-between gap-3 px-4 pt-3 pb-1.5 text-[13px]">
           <span>{rows.length ? `แสดง ${(at - 1) * PER_PAGE + 1}–${Math.min(at * PER_PAGE, rows.length)} จาก ${num(rows.length)} คน` : "0 คน"}</span>
           <span className="flex items-center gap-1">
             <button type="button" disabled={at <= 1} onClick={() => setPage(at - 1)} className={buttonClass("outline", "sm", "w-8 px-0!")} aria-label="หน้าก่อนหน้า">

@@ -19,6 +19,11 @@
 // followed until สป.กค. sends the new flow (11 Dec 2569). Scenario 13 covers the SA's other answers of that day: a
 // request sent back and a list not agreed to (M1B), and a returning person's record joined to the profile they had.
 //
+// Scenario 17 walks the six systems of the SA's flows of 21 Dec 2569 (time, leave, career path, qualifications,
+// decorations, leaving the service), checks each one's overview for every role, and its menu parts.
+// Scenario 18 does the same for the two of 22 Dec 2569 (managing the workforce, transfer and relocation), and walks a
+// move within the department that the executive does not approve.
+//
 // Scenario 8 also covers the OCSC's ว 2/2558, read from the PDFs the SA sent (built 13 Dec 2026): the average pay of a post
 // from the table of เอกสารแนบ 6, the posts given up that must cover a rise, the definitions exempt from it, the report
 // forms แบบ บอ. 1 and บอ. 2, and the half-yearly report to the OCSC.
@@ -284,6 +289,11 @@ await scenario("6. ช่องทาง (ข) สอบแข่งขัน �
   check(hub.totals.vacant === hub.vacancies.length && hub.totals.recruiting + hub.totals.idle + hub.totals.blocked === hub.totals.vacant, "the hub's figures add up to its table of vacant posts: under way + free to start + not open yet")
   check(hub.vacancies.filter((v) => v.blocked).every((v) => v.channel === null && v.position.vacancy === "blocked"), "a post that cannot be recruited yet carries its reason and no channel")
   check(hub.vacancies.every((v) => (v.channel === null) === (v.ref === null)) && !hub.vacancies.some((v) => ["202", "402", "502"].includes(v.position.no)), "posts filled through the channels have left the hub's table")
+  // the executive dashboard (restyled 21 Dec 2026 after the lead's reference): its pictures add up to its figures
+  const dash = (await call("head", "GET", "/insight/dashboard")).json
+  check(dash.ages.reduce((s, a) => s + a.count, 0) === dash.people, "the dashboard's bands of age count every civil servant in service")
+  check(dash.byType.reduce((s, t) => s + t.posts, 0) === dash.posts && dash.byType.reduce((s, t) => s + t.vacant, 0) === dash.vacant && dash.posts === dash.people + dash.vacant, "the dashboard's types of post add up to the frame: filled + vacant")
+  check(dash.vacancy.ready + dash.vacancy.recruiting + dash.vacancy.blocked === dash.vacant && dash.retiring.every((r) => r.unitName && r.yearBe <= dash.retiringWithinBe), "the dashboard's vacant posts split by where they stand, and each person leaving names a unit")
 })
 
 // ── what the SA team asked for on 9 Dec 2569 ───────────────────────────────────────────────────────
@@ -890,12 +900,13 @@ await scenario("14. กำหนดเวลาของขั้นตอน (M
   check((await step("hr", ok, "B39", { by: "EMS", sentAt: day, reportAt: plus(day, 7) })).status === 204 && (await detail(ok)).active.find((x) => x.id === "B40")?.due?.date === plus(day, 7), "by EMS seven days is accepted, and box B40 shows the day to report")
 })
 
-await scenario("15. เจ็ดระบบใหม่ (21 ธ.ค. 2569): พัฒนาบุคลากร · ทดลองปฏิบัติหน้าที่ราชการ · HiPPS · บริหารวงเงินฯ · วินัย · ร้องทุกข์ · อุทธรณ์ เดินทุกประเภทงานจนจบ", async () => {
-  // ประเมินการปฏิบัติราชการ has its own pages since 21 Dec 2026 (scenario 16); its probation stays in this engine
-  const SYSTEMS = ["develop", "probation", "hipps", "pay", "discipline", "grievance", "appeal"]
-  const ALL = [...ROLES, "emp"]
-  // the screens never name the SA's own systems or the SA (poc/CLAUDE.md rule 5); file names in `source` are not shown
-  const leaks = (x) => JSON.stringify({ ...x, source: undefined }).match(/SANHA|\[เสนอ\]|\bSA\b/g) ?? []
+// Every kind of work of each system: someone may start it and another may not, it walks to its end by the roles that own
+// its steps (each refusing a role once), leaves no task behind, and no screen names the SA. Scenarios 15 and 17.
+const ALL_ROLES = [...ROLES, "emp"]
+const leaksOf = (x) => JSON.stringify({ ...x, source: undefined }).match(/SANHA|\[เสนอ\]|\bSA\b/g) ?? []
+async function walkEvery(SYSTEMS) {
+  const ALL = ALL_ROLES
+  const leaks = leaksOf
   for (const sys of SYSTEMS) {
     const views = Object.fromEntries(await Promise.all(ALL.map(async (r) => [r, (await call(r, "GET", `/work/${sys}`)).json])))
     check(views.hr.items.length > 0 && views.hr.kinds.length > 0 && leaks(views.hr).length === 0, `${sys}: the page lists its demo work and kinds, in this system's words`)
@@ -942,9 +953,29 @@ await scenario("15. เจ็ดระบบใหม่ (21 ธ.ค. 2569): พ
       check(feed.every((x) => x.caseNo !== no), `${sys}/${no}: leaves no task behind`)
     }
   }
+}
+
+await scenario("15. เจ็ดระบบใหม่ (21 ธ.ค. 2569): พัฒนาบุคลากร · ทดลองปฏิบัติหน้าที่ราชการ · HiPPS · บริหารวงเงินฯ · วินัย · ร้องทุกข์ · อุทธรณ์ เดินทุกประเภทงานจนจบ", async () => {
+  // ประเมินการปฏิบัติราชการ has its own pages since 21 Dec 2026 (scenario 16); its probation stays in this engine
+  const SYSTEMS = ["develop", "probation", "hipps", "pay", "discipline", "grievance", "appeal"]
+  // the screens never name the SA's own systems or the SA (poc/CLAUDE.md rule 5); file names in `source` are not shown
+  const leaks = leaksOf
+  await walkEvery(SYSTEMS)
   const feed = (await call("emp", "GET", "/work/tasks")).json
   check(feed.some((t) => t.mine) && feed.every((t) => t.href.startsWith("/work/") && leaks(t).length === 0), "the civil servant has steps waiting in the feed, each opening its work page")
   check((await call("hr", "GET", "/work/nothing")).status === 404 && (await call("hr", "GET", "/work/pay/XX999")).status === 404, "an unknown system or piece of work is a 404")
+  // the side menu's third level (the SA's sheet "Side Bar", 21 Dec 2026): a system's parts narrow its list
+  for (const sys of ["develop", "pay", "discipline"]) {
+    const all = (await call("hr", "GET", `/work/${sys}`)).json
+    for (const part of all.parts) {
+      const one = (await call("hr", "GET", `/work/${sys}?part=${part.key}`)).json
+      check(one.part?.key === part.key && one.items.length === part.count && one.items.length > 0 && one.items.every((i) => all.items.some((x) => x.no === i.no)), `${sys} › ${part.name}: lists ${part.count} of its work, and the demo has some`)
+    }
+  }
+  check((await call("hr", "GET", "/work/pay?part=nothing")).status === 404, "an unknown part is a 404")
+  const own = (await call("emp", "GET", "/work/tasks")).json.filter((t) => t.mine)
+  const about = await Promise.all(own.map(async (t) => (await call("emp", "GET", t.href.replace(/^\/work/, "/work"))).json.person))
+  check(own.length > 0 && about.every((p) => p === null || p.id === "p05"), "the civil servant's own steps are about their own person, or about no one in particular [mock]")
 })
 
 await scenario("16. ประเมินการปฏิบัติราชการ (21 ธ.ค. 2569): ตั้งรอบ → ตั้งตัวชี้วัด → ตั้งสมรรถนะ → สร้างใบประเมิน → ใบของหนึ่งคนจนจบ แล้วขั้นของรอบ KPI-17…20", async () => {
@@ -1031,6 +1062,119 @@ await scenario("16. ประเมินการปฏิบัติราช
   for (const [role, step] of [["board", "screen"], ["head", "approve"], ["hr", "file"], ["div", "announce"]]) check((await call(role, "POST", `/perf/${old}/act`, { step, note: "" })).status === 204, `${old}: ${role} does ${step}`)
   const done = (await call("hr", "GET", `/perf/${old}`)).json
   check(done.stage === "done" && done.results?.best.length > 0 && done.board.columns[3].cards.length === 8, `round 2/2569 is through, with ${done.results?.best.length} names announced`)
+})
+
+await scenario("17. หกระบบจาก flow ของ 21 ธ.ค. 2569: ระบบบันทึกเวลา · การลา · เส้นทางความก้าวหน้าทางอาชีพ · รับรองคุณวุฒิ · เครื่องราชอิสริยาภรณ์ · การออกจากราชการ เดินทุกประเภทงานจนจบ และภาพรวมของแต่ละระบบ", async () => {
+  await call("hr", "POST", "/demo/reset")
+  const SYSTEMS = ["time", "leave", "career", "qual", "decor", "exit"]
+  for (const sys of SYSTEMS) {
+    const seeded = (await call("hr", "GET", `/work/${sys}`)).json
+    check(seeded.items.length > 0, `${sys}: the reset seeds its demo work`)
+    // the overview above the list: every role sees one, in this system's words, and its figures are numbers
+    for (const role of ALL_ROLES) {
+      const r = await call(role, "GET", `/boards/${sys}`)
+      const text = JSON.stringify(r.json ?? {})
+      check(r.status === 200 && r.json.blocks.length >= 2 && !/undefined|NaN|SANHA|\bSA\b/.test(text), `${sys}: ${role} sees an overview of ${r.json?.blocks?.length ?? 0} blocks`)
+    }
+  }
+  check((await call("hr", "GET", "/boards/nothing")).status === 404, "an unknown system has no overview")
+  // one person's month beside the time and leave pages (the lead's reference of 22 Dec 2026): สบค.'s roster lists
+  // everyone and each row opens the person; the panel's figures add up to its days; the civil servant opens only
+  // their own month, a director only their division's people
+  const roster = (await call("hr", "GET", "/boards/time")).json.blocks.map((b) => b.block).find((b) => b.kind === "roster")
+  const staffCount = (await call("hr", "GET", "/profile/people")).json?.filter?.((p) => p.status !== "left")?.length
+  check(roster && roster.rows.length > 200 && roster.rows.every((r) => r.href === `/work/time?person=${r.person.id}`), `time: สบค.'s roster lists everyone, each opening the person (${roster?.rows.length} rows${staffCount ? ` of ${staffCount} people` : ""})`)
+  const month = await call("hr", "GET", "/boards/time/person/p05")
+  const m = month.json
+  const workdays = m?.days?.filter((d) => d.code !== "HD") ?? []
+  check(month.status === 200 && m.figures.length === 6 && m.days[0].date > m.days.at(-1).date, "time: a person's month has six figures and its days newest first")
+  check(Number(m?.figures?.[1]?.value) === workdays.filter((d) => d.code === "PL").length && m.figures.slice(0, 5).every((f) => /จากเดือนก่อน|เท่ากับเดือนก่อน/.test(f.delta?.text ?? "")), "time: the month's late days are counted from its days, each figure against the month before")
+  check(m?.at?.total === roster?.rows.length && roster.rows[m.at.index - 1]?.person.id === "p05" && (m.at.next === null || roster.rows[m.at.index].person.id === m.at.next), `time: the panel's arrows step through the roster's order (${m?.at?.index} of ${m?.at?.total})`)
+  check(m?.fixes?.some((f) => f.no === "TM001") && m.start?.href === "/work/time/new/proxy?person=p05", "time: the panel names the open request to correct the time and offers สบค. to file one on the person's behalf")
+  const prev = (await call("hr", "GET", `/boards/time/person/p05?month=${m.month.prev}`)).json
+  check(prev?.month?.key === m.month.prev && prev.month.next === m.month.key && prev.now === undefined, `time: the month before (${prev?.month?.label}) opens whole`)
+  // the month view: every day of the month, the days ahead unstamped, holidays by name, the work about a day on it
+  const monthLength = new Date(Date.UTC(Number(m.month.key.slice(0, 4)), Number(m.month.key.slice(5, 7)), 0)).getUTCDate()
+  check(m.days.length === monthLength && m.days.filter((d) => d.date > m.today).every((d) => d.in === null && d.out === null && ["FUT", "HD", "PH"].includes(d.code)) && [...m.days, ...prev.days].filter((d) => d.code === "PH").every((d) => d.name.startsWith("วัน")), `time: the month has all its ${monthLength} days, those after today unstamped, public holidays by name (${[...m.days, ...prev.days].filter((d) => d.code === "PH").map((d) => d.name).join(", ") || "none in these two months"})`)
+  const tmDays = [...m.days, ...prev.days].filter((d) => d.mark?.href === "/work/time/TM001")
+  check(tmDays.length === 1 && ["MI", "MO"].includes(tmDays[0].code), `time: the open request to correct the time sits on one day with a stamp missing (${tmDays[0]?.date})`)
+  const leaveDays = m.days.filter((d) => d.mark?.href.startsWith("/work/leave/"))
+  check(leaveDays.every((d) => d.code === "FUT" && d.date > m.today), `time: leave still waiting sits on working days ahead (${leaveDays.length})`)
+  check((await call("emp", "GET", "/boards/time/person/p05")).json?.self === true, "time: the civil servant opens their own month")
+  check((await call("emp", "GET", `/boards/time/person/${roster.rows.find((r) => r.person.id !== "p05").person.id}`)).status === 404, "time: the civil servant cannot open another person's month")
+  const div = (await call("div", "GET", "/boards/time")).json.blocks.map((b) => b.block).find((b) => b.kind === "roster")
+  const outside = roster.rows.find((r) => !div.rows.some((d) => d.person.id === r.person.id))
+  check(div.rows.length < roster.rows.length && (await call("div", "GET", `/boards/time/person/${outside.person.id}`)).status === 404, `time: a director opens only their division's people (${div.rows.length})`)
+  const leaveRows = (await call("hr", "GET", "/boards/leave")).json.blocks.flatMap((b) => b.block.rows ?? []).filter((r) => r.href)
+  check(leaveRows.length > 0 && leaveRows.every((r) => r.href.startsWith("/work/leave?person=")), `leave: the people on the leave overview open their month (${leaveRows.length} rows)`)
+  // the civil servant's own overview is about their own person (p05) [mock]
+  const mine = JSON.stringify((await call("emp", "GET", "/boards/exit")).json)
+  check(mine.includes("30 ก.ย. 2571"), "the civil servant's overview gives their own day of retirement (p05: born 17 May 2511)")
+  // a kind's count on a part's page is the system's, so a request sent on is still counted where it was started
+  const record = (await call("emp", "GET", "/work/time?part=record")).json
+  const fix = record.kinds.find((k) => k.key === "fix")
+  const all = (await call("emp", "GET", "/work/time")).json
+  check(fix && fix.open === all.items.filter((i) => i.kind === "fix" && i.status === "open").length && fix.open > 0, `the time-fix card on บันทึกเวลา counts every request under way (${fix?.open})`)
+  for (const sys of ["time", "leave", "decor"]) {
+    const whole = (await call("hr", "GET", `/work/${sys}`)).json
+    for (const part of whole.parts) {
+      const one = (await call("hr", "GET", `/work/${sys}?part=${part.key}`)).json
+      check(one.part?.key === part.key && one.items.length === part.count && one.items.length > 0, `${sys} › ${part.name}: lists ${part.count} of its work, and the demo has some`)
+    }
+  }
+  // the leave form offers the kinds the spec lists as a dropdown
+  const sick = (await call("emp", "GET", "/work/leave/form/sick")).json
+  const type = sick.first?.fields.find((f) => f.label === "ประเภทการลา")
+  check(type?.kind === "select" && type.options.join() === "ลาป่วย,ลากิจส่วนตัว,ลาพักผ่อน", "the sick-leave form chooses among ลาป่วย, ลากิจส่วนตัว and ลาพักผ่อน")
+  await walkEvery(SYSTEMS)
+})
+
+await scenario("18. สองระบบจาก flow ของ 22 ธ.ค. 2569: บริหารกำลังคน (M9A) · การโอนย้าย (M10A) งานตัวอย่าง ภาพรวม การย้ายภายในกรมที่ไม่อนุมัติ และเดินทุกประเภทงานจนจบ", async () => {
+  await call("hr", "POST", "/demo/reset")
+  const waitsAt = async (sys, kind) => {
+    const it = (await call("hr", "GET", `/work/${sys}`)).json.items.find((i) => i.kind === kind)
+    return { no: it?.no, at: it?.waiting.map((w) => `${w.box}:${w.lane}`).join() }
+  }
+  const seeded = {
+    "workforce/structure": "W02:hr", "workforce/plan": "W10:head",
+    "relocate/request": "T02:hr", "relocate/outgoing": "T08:div", "relocate/incoming": "T12:head",
+  }
+  for (const [key, want] of Object.entries(seeded)) {
+    const [sys, kind] = key.split("/")
+    const w = await waitsAt(sys, kind)
+    check(w.at === want, `${key}: the reset seeds ${w.no} waiting at ${want} (${w.at})`)
+  }
+  // the overview: บริหารกำลังคน for สบค. and the executive, การโอนย้าย for every role
+  for (const [sys, roles] of [["workforce", ["hr", "head"]], ["relocate", ALL_ROLES]])
+    for (const role of roles) {
+      const r = await call(role, "GET", `/boards/${sys}`)
+      const text = JSON.stringify(r.json ?? {})
+      check(r.status === 200 && r.json.blocks.length >= 3 && !/undefined|NaN|SANHA|\bSA\b/.test(text), `${sys}: ${role} sees an overview of ${r.json?.blocks?.length ?? 0} blocks`)
+    }
+  // the workforce's figures are the chart's: held and vacant make up the posts, and the vacant are ready, recruiting or blocked
+  const wf = (await call("hr", "GET", "/boards/workforce")).json.blocks[0].block
+  const v = (label) => Number(wf.items.find((i) => i.label === label)?.value.replace(/,/g, ""))
+  check(v("มีผู้ครอง") + v("ตำแหน่งว่าง") === v("ตำแหน่งตามกรอบ") && v("ว่างพร้อมสรรหา") + v("อยู่ระหว่างสรรหา") + v("ยังสรรหาไม่ได้") === v("ตำแหน่งว่าง") && v("ตำแหน่งว่าง") > 0, `the workforce adds up: ${v("มีผู้ครอง")} held + ${v("ตำแหน่งว่าง")} vacant = ${v("ตำแหน่งตามกรอบ")} posts`)
+  // the civil servant's own request, then the move within the department that the executive does not approve
+  const own = await waitsAt("relocate", "request")
+  const mine = () => call("emp", "GET", "/boards/relocate").then((r) => r.json.blocks[0].block)
+  check((await mine()).value === "สบค. จำแนกประเภท", "the civil servant's overview shows their request waiting for สบค. to sort it")
+  const act = async (role, box, choice) => {
+    const t = (await call("hr", "GET", `/work/relocate/${own.no}`)).json.tasks.find((x) => x.box === box)
+    const values = Object.fromEntries((t?.fields ?? []).map((f) => [f.key, f.kind === "date" ? "2026-12-21" : f.kind === "number" ? "1" : "ทดสอบ"]))
+    return (await call(role, "POST", `/work/relocate/${own.no}/act`, { box, choice, values })).status
+  }
+  const t02 = (await call("hr", "GET", `/work/relocate/${own.no}`)).json.tasks[0]
+  check(t02?.choices.join() === "การโอน (ภายนอกกรม),การย้าย (ภายในกรม)", `T02 asks สบค. to choose a transfer or a move (${t02?.choices})`)
+  check((await act("hr", "T02", "การย้าย (ภายในกรม)")) === 204 && (await waitsAt("relocate", "request")).at === "T09:hr", "a move goes to the check of vacant posts within the department (T09)")
+  check((await act("hr", "T09")) === 204 && (await waitsAt("relocate", "request")).at === "T11:hr", "the system checks the record and the evaluations by itself (T10) and the order is drafted (T11)")
+  check((await act("hr", "T11")) === 204 && (await waitsAt("relocate", "request")).at === "T12:head", "the draft goes to the executive (T12)")
+  check((await act("div", "T12", "ไม่อนุมัติ")) === 403, "only the executive approves a move")
+  check((await act("head", "T12", "ไม่อนุมัติ")) === 204, "the executive does not approve it")
+  const ended = (await call("hr", "GET", `/work/relocate/${own.no}`)).json
+  const spot = await mine()
+  check(ended.status === "done" && spot.value === "ไม่อนุมัติ" && spot.facts.some((f) => f.value === "ย้ายภายในกรม"), `the request ends there, and the civil servant sees a move not approved (${ended.ended})`)
+  await walkEvery(["workforce", "relocate"])
 })
 
 const reset = await call("hr", "POST", "/demo/reset")

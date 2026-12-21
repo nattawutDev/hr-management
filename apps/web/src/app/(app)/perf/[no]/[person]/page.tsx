@@ -25,7 +25,7 @@ export default async function FormPage({ params }: { params: Promise<{ no: strin
   const { no, person } = await params
   const f = await api<PerfFormDto>(`/perf/forms/${no}-${person}`).catch(notFoundOn404)
   const c = f.round.criteria
-  const Th = ({ children, className }: { children?: React.ReactNode; className?: string }) => <th className={`text-muted px-2 py-2 text-left text-xs font-medium ${className ?? ""}`}>{children}</th>
+  const Th = ({ children, className }: { children?: React.ReactNode; className?: string }) => <th className={className}>{children}</th>
   return (
     <>
       <PageHeader
@@ -65,9 +65,9 @@ export default async function FormPage({ params }: { params: Promise<{ no: strin
       <Card>
         <CardHeader title="ส่วนที่ 1 ผลสัมฤทธิ์ของงาน" subtitle={f.assigned ? `งานที่มอบหมาย: ${f.assigned}` : "ยังไม่ได้มอบหมายงาน"} aside={<span className="text-muted text-xs">สัดส่วน {c.kpiShare} คะแนน</span>} />
         {f.rows.length ? (
-          <div className="-mx-2 overflow-x-auto">
-            <table className="w-full min-w-[760px] text-[13.5px]">
-              <thead className="border-line border-b">
+          <div className="pill-sheet overflow-x-auto">
+            <table className="pill-table min-w-[760px] text-[13.5px]!">
+              <thead>
                 <tr>
                   <Th>ตัวชี้วัด</Th>
                   <Th className="w-28">ค่าเป้าหมาย</Th>
@@ -77,7 +77,7 @@ export default async function FormPage({ params }: { params: Promise<{ no: strin
                   <Th className="w-16">คะแนน</Th>
                 </tr>
               </thead>
-              <tbody className="divide-line divide-y">
+              <tbody>
                 {f.rows.map((x, i) => (
                   <tr key={i} className="align-top">
                     <td className="px-2 py-2.5 font-medium">{x.name}</td>
@@ -112,9 +112,9 @@ export default async function FormPage({ params }: { params: Promise<{ no: strin
 
       <Card>
         <CardHeader title="ส่วนที่ 2 สมรรถนะ" subtitle={`ระดับที่คาดหวังตามระดับตำแหน่ง${f.person.level}`} aside={<span className="text-muted text-xs">สัดส่วน {100 - c.kpiShare} คะแนน</span>} />
-        <div className="-mx-2 overflow-x-auto">
-          <table className="w-full min-w-[680px] text-[13.5px]">
-            <thead className="border-line border-b">
+        <div className="pill-sheet overflow-x-auto">
+          <table className="pill-table min-w-[680px] text-[13.5px]!">
+            <thead>
               <tr>
                 <Th>สมรรถนะ</Th>
                 <Th className="w-20">คาดหวัง</Th>
@@ -124,7 +124,7 @@ export default async function FormPage({ params }: { params: Promise<{ no: strin
                 <Th>พฤติกรรมที่พบ</Th>
               </tr>
             </thead>
-            <tbody className="divide-line divide-y">
+            <tbody>
               {f.comps.map((x) => (
                 <tr key={x.id} className="align-top">
                   <td className="px-2 py-2.5">

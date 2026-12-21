@@ -14,10 +14,18 @@ const SYSTEM_NAME: Record<string, { name: string; module: string }> = {
   develop: { name: "พัฒนาบุคลากร", module: "พัฒนาและอบรม" },
   perf: { name: "ประเมินการปฏิบัติราชการ", module: "ประเมินผลและผลงาน" },
   hipps: { name: "ระบบ HiPPS", module: "ประเมินผลและผลงาน" },
-  pay: { name: "บริหารวงเงินและค่าตอบแทน", module: "เงินเดือน" },
+  pay: { name: "บริหารวงเงินและค่าตอบแทน", module: "ค่าตอบแทนและสิทธิประโยชน์" },
   discipline: { name: "การดำเนินการทางวินัย", module: "วินัย" },
   grievance: { name: "ร้องทุกข์", module: "วินัย" },
   appeal: { name: "อุทธรณ์", module: "วินัย" },
+  time: { name: "ระบบบันทึกเวลา", module: "ข้อมูลบุคลากร" },
+  leave: { name: "การลา", module: "ข้อมูลบุคลากร" },
+  career: { name: "เส้นทางความก้าวหน้าทางอาชีพ", module: "ข้อมูลบุคลากร" },
+  qual: { name: "รับรองคุณวุฒิ", module: "ข้อมูลบุคลากร" },
+  decor: { name: "เครื่องราชอิสริยาภรณ์", module: "ข้อมูลบุคลากร" },
+  exit: { name: "การออกจากราชการ", module: "เลื่อนระดับและโยกย้าย" },
+  relocate: { name: "การโอนย้าย", module: "เลื่อนระดับและโยกย้าย" },
+  workforce: { name: "บริหารกำลังคน", module: "บริหารภาพรวม" },
 }
 
 /** One piece of work: what waits now as tasks, the stages, the steps ahead by the usual way, and its history. */

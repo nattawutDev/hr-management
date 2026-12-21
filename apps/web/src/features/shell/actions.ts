@@ -4,7 +4,9 @@ import { type CaseSummaryDto, type PersonDto, type PositionDto, ROLE_COOKIE, Rol
 import { revalidatePath } from "next/cache"
 import { cookies } from "next/headers"
 import { api, currentRole } from "@/shared/lib/api"
+import { allTasks } from "@/shared/lib/tasks"
 import { can } from "./role-views"
+import { SEEN_COOKIE, SEEN_MAX_AGE, seenValue, taskKey } from "./seen"
 
 /** Switch the demo role. [mock] The real system signs a person in; it has no switcher. */
 export async function setRole(formData: FormData): Promise<void> {
@@ -19,9 +21,11 @@ export async function chooseRole(role: unknown): Promise<void> {
   revalidatePath("/", "layout")
 }
 
-/** [mock] Start the demo data over. */
+/** [mock] Start the demo data over. The steps the demo starts with are taken as seen, so the menus show no badge. */
 export async function resetDemo(): Promise<void> {
   await api("/demo/reset", { method: "POST" })
+  const keys = (await allTasks("hr")).map(taskKey)
+  ;(await cookies()).set(SEEN_COOKIE, seenValue(keys), { path: "/", sameSite: "lax", maxAge: SEEN_MAX_AGE })
   revalidatePath("/", "layout")
 }
 

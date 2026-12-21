@@ -1,7 +1,7 @@
 import { Injectable } from "@nestjs/common"
 import {
-  type ChannelKey, type DashboardDto, EXAM_STEPS, type HoldRef, type MatchCandidateDto, type MatchDto, type MatchPersonDto, type NominateInput, type NominationDto, type NominationStatus, OTHER_DEPTS, type PersonDto,
-  type PositionDto, ROLES, type RecruitActivityDto, type RecruitOverviewDto, type RoleKey, TALENT_ROLES, type TalentHitDto, type TalentScope, type TalentSearchDto, type VacancyRowDto, holdKind, holdLabel, postBlock,
+  type ChannelKey, type DashboardDto, EXAM_STEPS, type HoldRef, type MatchCandidateDto, type MatchDto, type MatchPersonDto, type NominateInput, type NominationDto, type NominationStatus, OTHER_DEPTS, type PersonDto, POST_TYPES,
+  type PositionDto, ROLES, type RecruitActivityDto, type RecruitOverviewDto, type RoleKey, TALENT_ROLES, type TalentHitDto, type TalentScope, type TalentSearchDto, type VacancyRowDto, holdKind, holdLabel, postBlock, postTypeOf,
 } from "@mofhr/contracts"
 import { beYear, iso, toDate, today } from "../../shared/dates"
 import { DomainError, notFound } from "../../shared/http/domain-error"
@@ -11,6 +11,14 @@ import { ExamService, RecruitmentService, SpecialService } from "../recruitment"
 import { InsightRepository, type NominationRow } from "./insight.repository"
 import { FIT, LADDERS, type Person, type Ranking, type Seat, WEIGHTS, channels, kindOf, needDto, rank, splitTitle } from "./matching/rules"
 import { MOF_DEPTS, OTHER_DEPT_STAFF } from "./talent.mock"
+
+/** Bands of age for the dashboard's picture of the workforce: a civil servant leaves at 60. */
+const AGE_BANDS: { label: string; holds: (age: number) => boolean }[] = [
+  { label: "ต่ำกว่า 30 ปี", holds: (a) => a < 30 },
+  { label: "30–39 ปี", holds: (a) => a >= 30 && a < 40 },
+  { label: "40–49 ปี", holds: (a) => a >= 40 && a < 50 },
+  { label: "50 ปีขึ้นไป", holds: (a) => a >= 50 },
+]
 
 /** Only the office's personnel division puts people forward and imports them (the SANHA guide's คัดสรร). */
 const MAY_NOMINATE: RoleKey[] = ["hr"]
@@ -128,11 +136,26 @@ export class InsightService {
     const active = people.filter((p) => p.status !== STATUS.left)
     const horizon = beYear(today()) + 2
     // the year a person leaves is the fiscal year their 60th year is complete in (contracts retireDate), not simply birth + 60
-    const retiring = active.filter((p) => beYear(p.retireAt) <= horizon).map((p) => ({ id: p.id, name: p.name, title: positions.find((x) => x.occupant?.id === p.id)?.fullTitle ?? "—", yearBe: beYear(p.retireAt), retireAt: p.retireAt }))
+    const retiring = active
+      .filter((p) => beYear(p.retireAt) <= horizon)
+      .map((p) => {
+        const post = positions.find((x) => x.occupant?.id === p.id)
+        return { id: p.id, name: p.name, title: post?.fullTitle ?? "—", unitName: post?.unitName ?? "—", avatarUrl: p.avatarUrl, yearBe: beYear(p.retireAt), retireAt: p.retireAt }
+      })
+    const byType = POST_TYPES.map((type) => {
+      const posts = positions.filter((x) => postTypeOf(x.level) === type)
+      const filled = posts.filter((x) => x.occupant).length
+      return { type, posts: posts.length, filled, vacant: posts.length - filled }
+    }).filter((t) => t.posts > 0)
+    const thisYear = beYear(today())
+    const ages = AGE_BANDS.map((b) => ({ label: b.label, count: active.filter((p) => b.holds(thisYear - p.bornBe)).length }))
     return {
-      people: active.length, vacant: chart.totals.vacant, openCases: cases.filter((c) => c.status === "open").length,
+      people: active.length, vacant: chart.totals.vacant, posts: chart.totals.total,
+      vacancy: { ready: chart.totals.ready, recruiting: chart.totals.recruiting, blocked: chart.totals.blocked },
+      openCases: cases.filter((c) => c.status === "open").length,
       retiringWithinBe: horizon, retiring: retiring.sort((a, b) => a.retireAt.localeCompare(b.retireAt) || a.name.localeCompare(b.name, "th")),
       byUnit: chart.units.filter((u) => u.parentId && !chart.units.find((x) => x.id === u.parentId)?.parentId).map((u) => ({ unitName: u.name, filled: u.filled, vacant: u.vacant })),
+      byType, ages,
       cases: cases.filter((c) => c.status === "open"), mock: true,
     }
   }

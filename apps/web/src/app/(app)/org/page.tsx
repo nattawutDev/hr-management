@@ -30,7 +30,7 @@ export default async function OrgPage({ searchParams }: { searchParams: Promise<
   return (
     <>
       <PageHeader
-        crumbs={[{ label: "สรรหาและบรรจุ" }, { label: "ผังองค์กร" }]}
+        crumbs={[{ label: "โครงสร้างและอัตรากำลัง" }, { label: "ผังองค์กร" }]}
         title="ผังองค์กรและอัตรากำลัง"
         meta={
           <>
@@ -115,33 +115,33 @@ export default async function OrgPage({ searchParams }: { searchParams: Promise<
 
       <Card>
         <CardHeader title="อัตรากำลังรายหน่วยงาน แยกตามประเภทบุคลากร" subtitle="ข้าราชการนับจากตำแหน่งในผัง อีก 3 ประเภทเป็นจำนวนตามแผนภูมิ" />
-        <div className="border-line overflow-x-auto rounded-control border">
-          <table className="w-full min-w-[820px] text-[13px]">
-            <thead className="bg-surface-muted text-muted text-xs">
+        <div className="pill-sheet overflow-x-auto">
+          <table className="pill-table min-w-[820px]">
+            <thead>
               <tr>
-                <th rowSpan={2} className="px-3 py-2 text-left align-bottom font-semibold">
+                <th rowSpan={2} className="align-bottom">
                   หน่วยงาน
                 </th>
-                <th colSpan={3} className="border-line border-l px-3 py-1.5 text-center font-semibold">
+                <th colSpan={3} className="border-line border-l text-center!">
                   ข้าราชการ (ขรก.)
                 </th>
-                <th rowSpan={2} className="border-line border-l px-3 py-2 text-right align-bottom font-semibold">
+                <th rowSpan={2} className="border-line border-l text-right! align-bottom">
                   พนักงานราชการ
                 </th>
-                <th rowSpan={2} className="px-3 py-2 text-right align-bottom font-semibold">
+                <th rowSpan={2} className="text-right! align-bottom">
                   ลูกจ้างประจำ
                 </th>
-                <th rowSpan={2} className="px-3 py-2 text-right align-bottom font-semibold">
+                <th rowSpan={2} className="text-right! align-bottom">
                   ลูกจ้างชั่วคราว
                 </th>
               </tr>
               <tr>
-                <th className="border-line border-l px-3 py-1.5 text-right font-semibold">กรอบ</th>
-                <th className="px-3 py-1.5 text-right font-semibold">ครอง</th>
-                <th className="px-3 py-1.5 text-left font-semibold">ว่าง ตามสถานะ</th>
+                <th className="border-line border-l text-right!">กรอบ</th>
+                <th className="text-right!">ครอง</th>
+                <th>ว่าง ตามสถานะ</th>
               </tr>
             </thead>
-            <tbody className="divide-line divide-y">
+            <tbody>
               <tr>
                 <td className="px-3 py-2.5">
                   <span className="font-medium">ผู้บริหารและที่ปรึกษา</span>

@@ -27,7 +27,7 @@ export default async function SpecialPage({ searchParams }: { searchParams: Prom
   return (
     <>
       <PageHeader
-        crumbs={[{ label: "สรรหาและบรรจุ", href: "/recruitment" }, { label: "คัดเลือกพิเศษ" }]}
+        crumbs={[{ label: "สรรหาและบรรจุ", href: "/recruitment" }, { label: "สรรหา โดยคัดเลือกพิเศษ" }]}
         back={{ href: "/recruitment", label: "ภาพรวมสรรหา" }}
         title="คัดเลือกพิเศษ"
         meta={

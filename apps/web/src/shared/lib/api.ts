@@ -17,11 +17,14 @@ export class ApiError extends Error {
   }
 }
 
-/** Call the API from the server as the current role. The browser never talks to the API itself. */
-export async function api<T>(path: string, init?: { method?: "GET" | "POST" | "PUT"; body?: unknown }): Promise<T> {
+/**
+ * Call the API from the server as the current role, or as the role given in `as` (the menu's starting point of what is
+ * new reads every waiting step as สบค.). The browser never talks to the API itself.
+ */
+export async function api<T>(path: string, init?: { method?: "GET" | "POST" | "PUT"; body?: unknown; as?: RoleKey }): Promise<T> {
   const res = await fetch(`${API_URL}/api/v1${path}`, {
     method: init?.method ?? "GET",
-    headers: { [ROLE_HEADER]: await currentRole(), ...(init?.body !== undefined ? { "content-type": "application/json" } : {}) },
+    headers: { [ROLE_HEADER]: init?.as ?? (await currentRole()), ...(init?.body !== undefined ? { "content-type": "application/json" } : {}) },
     body: init?.body !== undefined ? JSON.stringify(init.body) : undefined,
     cache: "no-store",
   })

@@ -20,7 +20,7 @@ export default async function HalfYearPage({ searchParams }: { searchParams: Pro
     <>
       <div className="print:hidden">
         <PageHeader
-          crumbs={[{ label: "สรรหาและบรรจุ" }, { label: "คำขอเปลี่ยนตำแหน่ง", href: "/org/changes" }, { label: "รายงานผลการกำหนดตำแหน่ง" }]}
+          crumbs={[{ label: "โครงสร้างและอัตรากำลัง" }, { label: "คำขอเปลี่ยนตำแหน่ง", href: "/org/changes" }, { label: "รายงานผลการกำหนดตำแหน่ง" }]}
           back={{ href: "/org/changes", label: "คำขอเปลี่ยนตำแหน่งทั้งหมด" }}
           eyebrow="รายงานต่อ ก.พ. ปีละ 2 ครั้ง"
           title={`รายงานผลการกำหนดตำแหน่ง ${f.round.label}`}

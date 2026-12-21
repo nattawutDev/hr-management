@@ -72,6 +72,8 @@ export function CommandPalette({ role }: { role: RoleKey }) {
     const t = q.trim().toLowerCase()
     const pages: Hit[] = navFor(role)
       .flatMap(pagesIn)
+      // a page the menu names twice (the executive overview) is listed once, under its first name
+      .filter((l, i, all) => all.findIndex((x) => x.href === l.href) === i)
       .filter((l) => !t || has(`${l.label} ${l.hint}`, t))
       .map((l) => ({ key: `p:${l.href}`, group: "ไปที่หน้า", label: l.label, note: l.hint, href: l.href, icon: l.icon }))
     if (!t) return pages

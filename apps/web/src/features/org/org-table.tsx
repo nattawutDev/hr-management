@@ -82,27 +82,27 @@ export function OrgTable({ index, selectedId, vacantOnly, onOpenUnit }: { index:
       </div>
 
       {rows.length ? (
-        <div className="border-line max-h-[min(640px,72vh)] overflow-auto rounded-card border">
-          <table className="w-full min-w-[820px] border-separate border-spacing-0 text-[14px]">
-            <thead className="text-muted text-xs">
-              <tr className="[&>th]:bg-surface-muted [&>th]:border-line [&>th]:sticky [&>th]:top-0 [&>th]:z-10 [&>th]:border-b [&>th]:font-semibold">
-                <th className="px-3 py-2.5 text-left">หน่วยงาน</th>
-                <th className="px-3 py-2.5 text-right" data-tip="จำนวนตำแหน่งข้าราชการตามกรอบ รวมหน่วยงานใต้สังกัด">
+        <div className="pill-sheet max-h-[min(640px,72vh)] overflow-auto">
+          <table className="pill-table min-w-[820px] text-[14px]!">
+            <thead>
+              <tr className="[&>th]:bg-surface [&>th]:sticky [&>th]:top-0 [&>th]:z-10">
+                <th>หน่วยงาน</th>
+                <th className="text-right!" data-tip="จำนวนตำแหน่งข้าราชการตามกรอบ รวมหน่วยงานใต้สังกัด">
                   กรอบ ขรก.
                 </th>
-                <th className="px-3 py-2.5 text-right" data-tip="ตำแหน่งข้าราชการที่มีผู้ครองอยู่">
+                <th className="text-right!" data-tip="ตำแหน่งข้าราชการที่มีผู้ครองอยู่">
                   ครอง
                 </th>
-                <th className="px-3 py-2.5 text-left" data-tip="ตำแหน่งข้าราชการที่ว่าง แยกสีตามสถานะ">
+                <th data-tip="ตำแหน่งข้าราชการที่ว่าง แยกสีตามสถานะ">
                   ว่าง ตามสถานะ
                 </th>
-                <th className="border-line border-l px-3 py-2.5 text-right" data-tip="พนักงานราชการ จำนวนตามแผนภูมิ">
+                <th className="border-line border-l text-right!" data-tip="พนักงานราชการ จำนวนตามแผนภูมิ">
                   พรก.
                 </th>
-                <th className="px-3 py-2.5 text-right" data-tip="ลูกจ้างประจำ จำนวนตามแผนภูมิ">
+                <th className="text-right!" data-tip="ลูกจ้างประจำ จำนวนตามแผนภูมิ">
                   ลจป.
                 </th>
-                <th className="px-3 py-2.5 text-right" data-tip="ลูกจ้างชั่วคราว จำนวนตามแผนภูมิ">
+                <th className="text-right!" data-tip="ลูกจ้างชั่วคราว จำนวนตามแผนภูมิ">
                   ลจช.
                 </th>
               </tr>
@@ -111,7 +111,7 @@ export function OrgTable({ index, selectedId, vacantOnly, onOpenUnit }: { index:
               {rows.map(({ unit: u, depth, kids, open }) => {
                 const current = u.id === selectedId
                 return (
-                  <tr key={u.id} className={cn("[&>td]:border-line group transition-colors [&>td]:border-b", current ? "bg-selected" : "hover:bg-surface-muted/60")}>
+                  <tr key={u.id} data-lit={current || undefined} className="group">
                     <td className="py-1 pr-3" style={{ paddingLeft: 8 + depth * 22 }}>
                       <span className="flex min-h-10 items-center gap-1">
                         {kids ? (

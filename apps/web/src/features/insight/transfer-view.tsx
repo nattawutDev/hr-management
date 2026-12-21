@@ -177,8 +177,8 @@ export function TransferView({ m }: { m: MatchDto }) {
         </button>
       </div>
 
-      <section className="bg-surface border-line shadow-soft rounded-card border">
-        <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-4">
+      <section className="pill-panel">
+        <div className="flex flex-wrap items-center justify-between gap-3 px-3 pt-2 pb-3">
           <div>
             <h2 className="text-[17px]">ผู้เหมาะสมรับโอน {rows.length} ราย</h2>
             <p className="text-muted text-[13px]">
@@ -190,25 +190,25 @@ export function TransferView({ m }: { m: MatchDto }) {
               ) : null}
             </p>
           </div>
-          <label className="border-line-strong focus-within:border-primary flex h-10 items-center gap-2 rounded-control border px-3">
+          <label className="pill-control focus-within:border-primary flex items-center gap-2 px-3.5">
             <Search className="text-muted size-4" aria-hidden />
             <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="ค้นหาชื่อหรือหน่วยงาน" aria-label="ค้นหาชื่อหรือหน่วยงาน" className="w-52 bg-transparent text-sm outline-none" />
           </label>
         </div>
-        <div className="border-line overflow-x-auto border-t">
-          <table className="w-full min-w-[900px] text-[13px]">
-            <thead className="bg-surface-muted text-muted text-left text-xs">
+        <div className="pill-sheet overflow-x-auto">
+          <table className="pill-table min-w-[900px]">
+            <thead>
               <tr>
-                <th className="px-5 py-2 font-semibold">ข้าราชการ</th>
-                <th className="px-3 py-2 font-semibold">ต้นสังกัดเดิม</th>
-                <th className="px-3 py-2 font-semibold">ตำแหน่งปัจจุบัน</th>
-                <th className="px-3 py-2 text-right font-semibold">อายุราชการ</th>
-                <th className="px-3 py-2 text-center font-semibold">ความเหมาะสม</th>
-                <th className="px-3 py-2 font-semibold">สถานะ</th>
-                <th className="px-3 py-2" />
+                <th>ข้าราชการ</th>
+                <th>ต้นสังกัดเดิม</th>
+                <th>ตำแหน่งปัจจุบัน</th>
+                <th className="text-right!">อายุราชการ</th>
+                <th className="text-center!">ความเหมาะสม</th>
+                <th>สถานะ</th>
+                <th />
               </tr>
             </thead>
-            <tbody className="divide-line divide-y">
+            <tbody>
               {rows.map((c) => {
                 const st = stageOf(c.nomination?.status)
                 const meta = st === "closed" ? { label: "ต้นสังกัดไม่ยินยอม", dot: "bg-danger-dot" } : STAGES.find((s) => s.key === st)!

@@ -188,27 +188,27 @@ export function MatchTable({ m, position }: { m: MatchDto; position: PositionDto
             </ul>
           ) : null}
           {rows.length ? (
-            <div className="mt-3 overflow-x-auto">
-              <table className="w-full text-[13px] md:min-w-[860px]">
-                <thead className="text-muted border-line border-y text-left text-xs">
+            <div className="pill-sheet mt-3 overflow-x-auto">
+              <table className="pill-table pill-tight md:min-w-[700px]">
+                <thead>
                   <tr>
-                    <th className="w-10 py-2 pl-5" />
-                    <th className="w-8 py-2 font-semibold">#</th>
-                    <th className="py-2 font-semibold">ข้าราชการ</th>
-                    <th className="hidden py-2 font-semibold md:table-cell">อายุ / เพศ</th>
-                    <th className="hidden py-2 font-semibold md:table-cell">ประสบการณ์</th>
-                    <th className="hidden py-2 font-semibold md:table-cell">ทักษะที่ตรง</th>
-                    <th className="hidden py-2 text-center font-semibold md:table-cell">ความเหมาะสม</th>
-                    <th className="hidden py-2 pr-5 md:table-cell" />
+                    <th className="w-10" />
+                    <th className="w-8">#</th>
+                    <th>ข้าราชการ</th>
+                    <th className="hidden md:table-cell">อายุ / เพศ</th>
+                    <th className="hidden md:table-cell">ประสบการณ์</th>
+                    <th className="hidden md:table-cell">ทักษะที่ตรง</th>
+                    <th className="hidden text-center! md:table-cell">ความเหมาะสม</th>
+                    <th className="hidden md:table-cell" />
                   </tr>
                 </thead>
-                <tbody className="divide-line divide-y">
+                <tbody>
                   {rows.map((c) => {
                     const on = picked.includes(c.key)
                     const full = !on && picked.length >= MAX_PICK
                     const matched = c.skills.filter((s) => s.held).map((s) => s.name)
                     return (
-                      <tr key={c.key} className={cn("transition-colors", on ? "bg-selected" : "hover:bg-surface-muted/60")}>
+                      <tr key={c.key} data-lit={on || undefined}>
                         <td className="py-3 pl-5">
                           <input
                             type="checkbox"

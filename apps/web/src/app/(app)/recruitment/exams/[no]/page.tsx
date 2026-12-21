@@ -23,7 +23,7 @@ export default async function ExamPage({ params }: { params: Promise<{ no: strin
   return (
     <>
       <PageHeader
-        crumbs={[{ label: "สรรหาและบรรจุ", href: "/recruitment" }, { label: "แข่งขัน", href: "/recruitment/exams" }, { label: e.position.fullTitle }]}
+        crumbs={[{ label: "สรรหาและบรรจุ", href: "/recruitment" }, { label: "สรรหา โดยสอบแข่งขัน", href: "/recruitment/exams" }, { label: e.position.fullTitle }]}
         back={{ href: "/recruitment/exams", label: "ตำแหน่งสอบทั้งหมด" }}
         eyebrow={`ตำแหน่งสอบ ${e.no} · สอบแข่งขัน`}
         title={
@@ -73,17 +73,17 @@ export default async function ExamPage({ params }: { params: Promise<{ no: strin
       <div className="grid items-start gap-4 lg:grid-cols-2">
         <Card>
           <CardHeader title="วิธีการคัดเลือกและเกณฑ์คะแนน" subtitle="ผู้สอบผ่านต้องได้คะแนนแต่ละภาคไม่ต่ำกว่าร้อยละ 60" />
-          <div className="border-line overflow-x-auto rounded-control border">
-            <table className="w-full min-w-[420px] text-[13px]">
-              <thead className="bg-surface-muted text-muted text-left text-xs">
+          <div className="pill-sheet overflow-x-auto">
+            <table className="pill-table min-w-[420px]">
+              <thead>
                 <tr>
-                  <th className="px-3 py-2 font-semibold">ภาค</th>
-                  <th className="px-3 py-2 font-semibold">วิธีการ</th>
-                  <th className="px-3 py-2 text-center font-semibold">คะแนนเต็ม</th>
-                  <th className="px-3 py-2 text-center font-semibold">เกณฑ์ผ่าน</th>
+                  <th>ภาค</th>
+                  <th>วิธีการ</th>
+                  <th className="text-center!">คะแนนเต็ม</th>
+                  <th className="text-center!">เกณฑ์ผ่าน</th>
                 </tr>
               </thead>
-              <tbody className="divide-line divide-y">
+              <tbody>
                 {e.parts.map((p) => (
                   <tr key={p.key}>
                     <td className="px-3 py-2.5">{p.name}</td>

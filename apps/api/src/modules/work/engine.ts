@@ -68,11 +68,25 @@ export interface KindDef {
   title: string
 }
 
+/**
+ * A part of a system, as the side menu's third level names it (the SA's sheet "Side Bar", 21 Dec 2026): a piece of
+ * work is in it by its kind, or by the box it waits at (the box it ended at, once done). `starts` lists the kinds whose
+ * start cards the part's page shows.
+ */
+export interface PartDef {
+  key: string
+  name: string
+  hint: string
+  kinds?: string[]
+  at?: (box: string) => boolean
+  starts: string[]
+}
 export interface SystemDef {
   key: string
   name: string
   module: string
   hint: string
+  parts?: PartDef[]
   /** Prefix of the numbers of its pieces of work. */
   prefix: string
   /** The key of its flows in the built file, when not its own; and which of those flows it walks (all when left out). */

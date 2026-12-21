@@ -123,21 +123,21 @@ export function SpecialExpert({ x, canManage, role }: { x: ExpertDto; canManage:
             subtitle={`เรียงตามคะแนนถ่วงน้ำหนัก · ไม่ผ่านเกณฑ์จำเป็น ${x.funnel.applicants - x.passed.length} คน (ซ่อนไว้)`}
             aside={<MockTag tip="ผู้สมัคร ผลงาน และคะแนนของคณะกรรมการเป็นข้อมูลสมมติเพื่อสาธิต ไม่ใช่บุคคลจริง">ผู้สมัครจำลอง</MockTag>}
           />
-          <div className="border-line overflow-x-auto rounded-control border">
-            <table className="w-full min-w-[820px] text-[13px]">
-              <thead className="bg-surface-muted text-muted text-left text-xs">
+          <div className="pill-sheet overflow-x-auto">
+            <table className="pill-table min-w-[1000px]">
+              <thead>
                 <tr>
-                  <th className="w-8 px-3 py-2 font-semibold">#</th>
-                  <th className="px-3 py-2 font-semibold">ผู้สมัคร</th>
-                  <th className="px-3 py-2 font-semibold">เกณฑ์จำเป็น</th>
-                  <th className="px-3 py-2 text-right font-semibold whitespace-nowrap">ผลงาน</th>
-                  <th className="px-3 py-2 text-right font-semibold whitespace-nowrap">ประสบการณ์</th>
-                  <th className="px-3 py-2 text-right font-semibold whitespace-nowrap">คะแนนถ่วงน้ำหนัก</th>
-                  <th className="px-3 py-2 font-semibold">สถานะ</th>
-                  <th className="px-3 py-2" />
+                  <th className="w-8">#</th>
+                  <th className="min-w-[280px]">ผู้สมัคร</th>
+                  <th>เกณฑ์จำเป็น</th>
+                  <th className="text-right! whitespace-nowrap">ผลงาน</th>
+                  <th className="text-right! whitespace-nowrap">ประสบการณ์</th>
+                  <th className="text-right! whitespace-nowrap">คะแนนถ่วงน้ำหนัก</th>
+                  <th>สถานะ</th>
+                  <th />
                 </tr>
               </thead>
-              <tbody className="divide-line divide-y">
+              <tbody>
                 {x.passed.map((p) => (
                   <tr key={p.key} className={cn(p.status === "appointed" && "bg-ok-bg/40")}>
                     <td className="px-3 py-3 font-bold tabular-nums">{p.rank}</td>
@@ -196,20 +196,20 @@ export function SpecialExpert({ x, canManage, role }: { x: ExpertDto; canManage:
 
         <Card>
           <CardHeader title={`เปรียบเทียบผู้เข้าสัมภาษณ์ ${interviewed.length} คน`} subtitle="คะแนนแต่ละเกณฑ์ (เต็ม 100) × น้ำหนัก = คะแนนถ่วงน้ำหนัก · ตัวหนาสีกรมคือสูงสุดของแถว" />
-          <div className="border-line overflow-x-auto rounded-control border">
-            <table className="w-full min-w-[560px] text-sm">
-              <thead className="bg-surface-muted text-muted text-xs">
+          <div className="pill-sheet overflow-x-auto">
+            <table className="pill-table min-w-[560px]">
+              <thead>
                 <tr>
-                  <th className="px-4 py-2 text-left font-semibold">เกณฑ์</th>
-                  <th className="px-3 py-2 text-center font-semibold">น้ำหนัก</th>
+                  <th className="text-left">เกณฑ์</th>
+                  <th className="text-center!">น้ำหนัก</th>
                   {interviewed.map((p) => (
-                    <th key={p.key} className="px-3 py-2 text-center font-semibold">
+                    <th key={p.key} className="text-center!">
                       {p.name.replace(/^(นางสาว|นาง|นาย)/, "").split(" ")[0]}
                     </th>
                   ))}
                 </tr>
               </thead>
-              <tbody className="divide-line divide-y">
+              <tbody>
                 {x.criteria.map((c, i) => {
                   const best = Math.max(...interviewed.map((p) => p.scores[i] ?? 0))
                   return (

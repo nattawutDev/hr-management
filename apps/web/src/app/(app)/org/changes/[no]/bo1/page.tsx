@@ -19,7 +19,7 @@ export default async function Bo1Page({ params }: { params: Promise<{ no: string
     <>
       <div className="print:hidden">
         <PageHeader
-          crumbs={[{ label: "สรรหาและบรรจุ" }, { label: "คำขอเปลี่ยนตำแหน่ง", href: "/org/changes" }, { label: f.no, href: `/org/changes/${f.no}` }, { label: "แบบ บอ. 1" }]}
+          crumbs={[{ label: "โครงสร้างและอัตรากำลัง" }, { label: "คำขอเปลี่ยนตำแหน่ง", href: "/org/changes" }, { label: f.no, href: `/org/changes/${f.no}` }, { label: "แบบ บอ. 1" }]}
           back={{ href: `/org/changes/${f.no}`, label: `กลับไปที่คำขอ ${f.no}` }}
           eyebrow={`คำขอ ${f.no} · ${f.kindLabel}`}
           title="แบบรายงานการปรับปรุงการกำหนดตำแหน่ง (แบบ บอ. 1)"

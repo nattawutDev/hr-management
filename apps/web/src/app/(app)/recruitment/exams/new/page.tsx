@@ -11,7 +11,7 @@ export default async function NewExamPage({ searchParams }: { searchParams: Prom
   return (
     <>
       <PageHeader
-        crumbs={[{ label: "สรรหาและบรรจุ", href: "/recruitment" }, { label: "แข่งขัน", href: "/recruitment/exams" }, { label: "สร้างตำแหน่งสอบ" }]}
+        crumbs={[{ label: "สรรหาและบรรจุ", href: "/recruitment" }, { label: "สรรหา โดยสอบแข่งขัน", href: "/recruitment/exams" }, { label: "สร้างตำแหน่งสอบ" }]}
         back={{ href: "/recruitment/exams", label: "ตำแหน่งสอบทั้งหมด" }}
         title={form.draft ? `แก้ไขร่างตำแหน่งสอบ ${form.draft.no}` : "สร้างตำแหน่งสอบแข่งขัน"}
         meta={<span>เลือกตำแหน่งว่าง แล้วกำหนดรายละเอียดการสอบ ด้านขวาสรุปและตรวจความครบถ้วนให้ตามที่กรอก</span>}

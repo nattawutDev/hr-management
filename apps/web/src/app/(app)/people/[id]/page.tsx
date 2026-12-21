@@ -2,6 +2,7 @@ import { OTHER_DEPTS, PERSONAL_ITEMS, type PersonDetailDto, type PositionDto, ho
 import { Database, FileClock, Lock, Pencil } from "lucide-react"
 import Link from "next/link"
 import type { ReactNode } from "react"
+import { PersonHub, readHubWork } from "@/features/profile/hub-person"
 import { KnowledgeGraph } from "@/features/profile/knowledge-graph"
 import { PersonalItems } from "@/features/profile/personal-items"
 import { PrintButton } from "@/features/profile/print-button"
@@ -41,7 +42,8 @@ function serviceLength(startedAt: string): string {
 /** W7 of the team's Figma (J02-2 · โปรไฟล์พนักงาน): person card · knowledge graph · career ledger, then cross-department data. */
 export default async function PersonPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ from?: string }> }) {
   const [{ id }, { from }] = await Promise.all([params, searchParams])
-  const [p, positions, role] = await Promise.all([api<PersonDetailDto>(`/profile/people/${id}`).catch(notFoundOn404), api<PositionDto[]>("/org/positions"), currentRole()])
+  // the hub's reads (every system's list, the person's evaluation forms) run beside the person's own
+  const [p, positions, role, work] = await Promise.all([api<PersonDetailDto>(`/profile/people/${id}`).catch(notFoundOn404), api<PositionDto[]>("/org/positions"), currentRole(), readHubWork(id)])
   const canSearch = can(role, "talent")
   const pos = positions.find((x) => x.occupant?.id === p.id) ?? null
   const facts: { label: string; value: ReactNode; wide?: boolean }[] = [
@@ -145,10 +147,14 @@ export default async function PersonPage({ params, searchParams }: { params: Pro
         <Banner tone="warn">ข้อมูลส่วนบุคคลยังไม่ครบ 9 รายการ ขาด: {missing.join(", ")}</Banner>
       ) : null}
 
+      <PersonHub person={p} position={pos} role={role} work={work} />
+
       <div className="grid gap-4 xl:grid-cols-[minmax(0,453fr)_minmax(0,571fr)_336px]">
         <Card className="flex flex-col gap-4 print:break-inside-avoid">
           <h2 className="text-[17px]">ข้อมูลบุคลากร</h2>
-          <div className="flex flex-col items-center gap-2 text-center">
+          {/* the photo, name and the nine items' bar are the hub's on screen (the lead, 22 Dec 2026: the page showed them
+              three times, "ดูล้นๆ"); the hub is not printed, so the paper keeps them here */}
+          <div className="hidden flex-col items-center gap-2 text-center print:flex">
             <Avatar name={p.name} src={p.avatarUrl} className="size-24 text-3xl" />
             <p className="mt-1 text-xl leading-[1.4] font-bold">{p.name}</p>
             <p className="text-muted">{pos?.fullTitle ?? "ไม่ได้ครองตำแหน่ง"}</p>
@@ -158,7 +164,7 @@ export default async function PersonPage({ params, searchParams }: { params: Pro
               <Pill tone={statusTone(p.status)}>{p.status}</Pill>
             </p>
           </div>
-          <dl className="border-line grid grid-cols-2 gap-x-4 gap-y-3.5 border-t pt-4">
+          <dl className="border-line grid grid-cols-2 gap-x-4 gap-y-3.5 print:border-t print:pt-4">
             {facts.map((f) => (
               <div key={f.label} className={f.wide ? "col-span-2 min-w-0" : "min-w-0"}>
                 <dt className="text-muted text-xs">{f.label}</dt>
@@ -182,7 +188,7 @@ export default async function PersonPage({ params, searchParams }: { params: Pro
               )}
             </p>
           </div>
-          <div className="border-line mt-auto border-t pt-4">
+          <div className="border-line mt-auto hidden border-t pt-4 print:block">
             <p className="text-muted flex items-baseline justify-between text-[13px]" data-tip="นับจากข้อมูลส่วนบุคคล 9 รายการ ที่เจ้าของประวัติบันทึกเอง (คู่มือ ว 8/2567 ข้อ 2.2.1–2.2.9)">
               ข้อมูลส่วนบุคคล 9 รายการ<span className="text-ink text-sm font-semibold tabular-nums">{9 - missing.length} / 9</span>
             </p>
@@ -193,12 +199,15 @@ export default async function PersonPage({ params, searchParams }: { params: Pro
         </Card>
 
         <Card className="flex flex-col print:break-inside-avoid">
-          <CardHeader title="Personnel Knowledge Graph" subtitle="ความเชื่อมโยงของบุคคล ตำแหน่ง ทักษะ และหน่วยงาน" aside={<MockTag />} />
+          {/* "Personnel Knowledge Graph" on the team's W7 screen; a Thai name since 22 Dec 2026 (the lead: "เขียนผิด") */}
+          <CardHeader title="ผังความเชื่อมโยงของบุคคล" subtitle={canSearch ? "ตำแหน่ง ทักษะ ภาษา สังกัด และคุณวุฒิ กดที่ทักษะเพื่อหาคนที่มีทักษะเดียวกัน" : "ตำแหน่ง ทักษะ ภาษา สังกัด และคุณวุฒิ"} aside={<MockTag />} />
           <KnowledgeGraph person={p} position={pos} canSearch={canSearch} />
         </Card>
 
-        <Card className="flex flex-col print:break-inside-avoid">
-          <CardHeader title="Career History Ledger" subtitle="บันทึกถาวร ตรวจสอบย้อนหลังได้" />
+        <div id="ledger" className="flex scroll-mt-24 flex-col">
+        <Card className="flex flex-1 flex-col print:break-inside-avoid">
+          {/* was "Career History Ledger" (W7); Thai headings on Thai screens, as the design review of 10 Dec 2026 asked (the lead, 22 Dec 2026) */}
+          <CardHeader title="ประวัติการรับราชการ" subtitle="บันทึกถาวร ตรวจสอบย้อนหลังได้" />
           <p>
             <Tag className="cursor-help" data-tip="บันทึกเพิ่มได้อย่างเดียว ไม่มีใครแก้ไขหรือลบรายการเดิมได้ เพื่อให้ตรวจสอบย้อนหลังได้">
               <Lock className="size-3" aria-hidden />
@@ -236,8 +245,10 @@ export default async function PersonPage({ params, searchParams }: { params: Pro
             </div>
           </dl>
         </Card>
+        </div>
       </div>
 
+      <div id="personal-items" className="scroll-mt-24">
       <Card className="print:break-inside-avoid">
         <CardHeader
           title="ข้อมูลส่วนบุคคล 9 รายการ"
@@ -257,11 +268,12 @@ export default async function PersonPage({ params, searchParams }: { params: Pro
         />
         <PersonalItems personal={p.personal} items={p.items} name={p.name} seesId={p.seesId} />
       </Card>
+      </div>
 
       {p.recordVerify ? <VerifyCard verify={p.recordVerify} url={`${await siteOrigin()}/verify/${p.recordVerify.code}`} documentHref={can(role, "record") ? `/records/${p.id}/document` : null} /> : null}
 
       <Card className="print:break-inside-avoid">
-        <CardHeader title="ข้อมูลเชื่อมโยงระหว่างหน่วยงาน (Cross-Department Data)" subtitle="ดึงข้อมูลจากหน่วยงานในสังกัดกระทรวงการคลังตามสิทธิ์ที่ได้รับ (PDPA)" aside={<MockTag />} />
+        <CardHeader title="ข้อมูลเชื่อมโยงระหว่างหน่วยงาน" subtitle="ดึงข้อมูลจากหน่วยงานในสังกัดกระทรวงการคลังตามสิทธิ์ที่ได้รับ (PDPA)" aside={<MockTag />} />
         <div className="grid gap-4 md:grid-cols-3">
           {Object.entries(OTHER_DEPTS).map(([key, d]) => (
             <div key={key} className="bg-bg rounded-control flex items-center gap-3 p-4">

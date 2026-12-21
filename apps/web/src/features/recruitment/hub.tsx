@@ -214,8 +214,8 @@ function Steps({ at, of }: { at: number; of: number }) {
 export function VacancyTable({ rows, role, canStart, canManage }: { rows: VacancyRowDto[]; role: RoleKey; canStart: boolean; canManage: boolean }) {
   const busy = rows.filter((r) => r.channel).length
   return (
-    <section className="bg-surface border-line shadow-soft rounded-card min-w-0 overflow-hidden border">
-      <header className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2 px-5 pt-5 pb-4">
+    <section className="pill-panel min-w-0">
+      <header className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2 px-4 pt-3.5 pb-3">
         <div className="min-w-0">
           <h2 className="text-[19px]">ตำแหน่งว่างและช่องทางที่กำลังใช้</h2>
           <p className="text-muted mt-0.5 text-[13px]">หนึ่งตำแหน่งคือหนึ่งอัตรา จึงเดินได้ทีละช่องทาง ตำแหน่งที่ยังไม่เริ่มเลือกช่องทางได้จากแถวของตัวเอง</p>
@@ -226,24 +226,24 @@ export function VacancyTable({ rows, role, canStart, canManage }: { rows: Vacanc
           </Link>
         ) : null}
       </header>
-      <div className="overflow-x-auto">
-        <table className="w-full min-w-[880px] text-[13.5px]">
-          <thead className="bg-surface-muted text-muted text-xs">
+      <div className="pill-sheet overflow-x-auto">
+        <table className="pill-table min-w-[880px] text-[13.5px]!">
+          <thead>
             <tr>
-              <th className="px-5 py-2.5 text-left font-semibold">ตำแหน่ง / หน่วยงาน</th>
-              <th className="px-3 py-2.5 text-left font-semibold">ระดับ</th>
-              <th className="px-3 py-2.5 text-left font-semibold">ความคืบหน้า</th>
-              <th className="px-3 py-2.5 text-left font-semibold">ช่องทางการสรรหา</th>
-              <th className="px-5 py-2.5 text-left font-semibold">สถานะ</th>
+              <th>ตำแหน่ง / หน่วยงาน</th>
+              <th>ระดับ</th>
+              <th>ความคืบหน้า</th>
+              <th>ช่องทางการสรรหา</th>
+              <th>สถานะ</th>
             </tr>
           </thead>
-          <tbody className="divide-line divide-y">
+          <tbody>
             {rows.map((r) => {
               const p = r.progress
               const linked = r.ref && can(role, refPage(r.ref, r.channel))
               const Icon = r.channel ? CHANNEL[r.channel].icon : r.blocked ? Lock : CircleDashed
               return (
-                <tr key={r.position.no} id={`post-${r.position.no}`} className="hover:bg-selected/45 scroll-mt-24 transition-colors duration-200">
+                <tr key={r.position.no} id={`post-${r.position.no}`} className="scroll-mt-24">
                   <td className="px-5 py-3.5">
                     <span className="flex items-center gap-3">
                       <span className={cn("grid size-10 shrink-0 place-items-center rounded-control", r.channel ? "bg-info-bg text-primary" : "border-line-strong text-faint border border-dashed")}>

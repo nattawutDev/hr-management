@@ -123,18 +123,18 @@ export default async function UpkeepItemPage({ params }: { params: Promise<{ no:
           {r && k.task?.step !== "10" ? (
             <Card>
               <CardHeader title={`รายชื่อในบัญชี ${r.rows.length} ราย`} subtitle={`ผู้ที่จะอายุครบ 60 ปีบริบูรณ์ในปีงบประมาณ พ.ศ. ${r.fiscalBe}`} />
-              <div className="border-line overflow-x-auto rounded-control border">
-                <table className="w-full min-w-[640px] text-[13px]">
-                  <thead className="bg-surface-muted text-muted text-left text-xs">
+              <div className="pill-sheet overflow-x-auto">
+                <table className="pill-table min-w-[640px]">
+                  <thead>
                     <tr>
-                      <th className="w-10 px-3 py-2 font-semibold">ลำดับ</th>
-                      <th className="px-3 py-2 font-semibold">ชื่อ - นามสกุล</th>
-                      <th className="px-3 py-2 font-semibold">เลขประจำตัวประชาชน</th>
-                      <th className="px-3 py-2 font-semibold">เกิดวันที่</th>
-                      <th className="px-3 py-2 font-semibold">หมายเหตุ</th>
+                      <th className="w-10">ลำดับ</th>
+                      <th>ชื่อ - นามสกุล</th>
+                      <th>เลขประจำตัวประชาชน</th>
+                      <th>เกิดวันที่</th>
+                      <th>หมายเหตุ</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-line divide-y">
+                  <tbody>
                     {r.rows.map((row, i) => (
                       <tr key={row.id}>
                         <td className="px-3 py-2 tabular-nums">{i + 1}</td>

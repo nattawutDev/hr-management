@@ -14,8 +14,10 @@ export type PageKey = "home" | "tasks" | "people" | "profile" | "record" | "upke
  * /work/probation but is part of the evaluation's page: the module has two entries only (the lead, 21 Dec 2026:
  * "ประเมิน มีแค่ 2 submenu").
  */
-export type WorkPage = "develop" | "perf" | "hipps" | "pay" | "discipline" | "grievance" | "appeal"
-const WORK: WorkPage[] = ["develop", "perf", "hipps", "pay", "discipline", "grievance", "appeal"]
+export type WorkPage = "develop" | "perf" | "hipps" | "pay" | "discipline" | "grievance" | "appeal" | "time" | "leave" | "career" | "qual" | "decor" | "exit" | "relocate" | "workforce"
+const WORK: WorkPage[] = ["develop", "perf", "hipps", "pay", "discipline", "grievance", "appeal", "time", "leave", "career", "qual", "decor", "exit", "relocate"]
+// บริหารกำลังคน (22 Dec 2026): the sheet "Side Bar" gives it to HR Exec and HR Admin only, so it is not among every role's WORK
+const PLANNING: WorkPage[] = ["workforce"]
 
 /** staff: the office's own side · exec: the head of the agency · partner: outside agencies · applicant: the person applying. */
 export type Space = "staff" | "exec" | "committee" | "partner" | "applicant"
@@ -33,23 +35,23 @@ export interface RoleView {
   seesOthersQueue: boolean
 }
 
-const ALL: PageKey[] = ["home", "tasks", "people", "profile", "record", "upkeep", "users", "talent", "org", "changes", "recruitment", "channels", "case", "matching", "transfer", "dashboard", ...WORK]
+const ALL: PageKey[] = ["home", "tasks", "people", "profile", "record", "upkeep", "users", "talent", "org", "changes", "recruitment", "channels", "case", "matching", "transfer", "dashboard", ...WORK, ...PLANNING]
 const FULL_CASE = { candidates: true, lists: true, history: true }
 
 export const ROLE_VIEWS: Record<RoleKey, RoleView> = {
   hr: { space: "staff", short: "สบค.", scope: "เห็นทุกส่วนของระบบ ในฐานะเจ้าของงานสรรหา", pages: ALL, caseView: FULL_CASE, seesOthersQueue: true },
   div: { space: "staff", short: "กอง / สำนัก", scope: "เห็นโครงสร้าง ตำแหน่ง บุคลากร และงานสรรหาของหน่วยงาน", pages: ["home", "tasks", "people", "profile", "record", "upkeep", "talent", "org", "changes", "recruitment", "channels", "case", ...WORK], caseView: FULL_CASE, seesOthersQueue: true },
   head: { space: "exec", short: "ผู้บริหาร", scope: "เห็นภาพรวมผู้บริหาร งานที่รออนุมัติ และข้อมูลทั้งหมดเพื่อตัดสินใจ", pages: ALL, caseView: FULL_CASE, seesOthersQueue: true },
-  board: { space: "committee", short: "คณะกรรมการ", scope: "เห็นเฉพาะงานสรรหาที่ต้องประเมิน", pages: ["home", "tasks", "recruitment", "case", "perf", "hipps", "discipline"], caseView: FULL_CASE, seesOthersQueue: false },
+  board: { space: "committee", short: "คณะกรรมการ", scope: "เห็นเฉพาะงานสรรหาที่ต้องประเมิน", pages: ["home", "tasks", "recruitment", "case", "perf", "hipps", "discipline", "career", "decor"], caseView: FULL_CASE, seesOthersQueue: false },
   owner: { space: "partner", short: "เจ้าของบัญชี", scope: "หน่วยงานภายนอก เห็นเฉพาะคำขอใช้บัญชีที่ส่งถึงหน่วยงานของคุณ", pages: ["home", "tasks", "case"], caseView: { candidates: true, lists: true, history: false }, seesOthersQueue: false },
   // ก.พ. also stands in the "หน่วยงานกลาง" lane of a request to change a post (M2B boxes 08 and 11), and changes a date
   // of birth in the record for the agency, which cannot (M1B box 06)
-  ocsc: { space: "partner", short: "ก.พ.", scope: "หน่วยงานภายนอก เห็นเฉพาะรายงานผลการคัดเลือก คำขอเปลี่ยนตำแหน่ง และคำขอแก้ไขวัน เดือน ปีเกิดที่ส่งถึง ก.พ.", pages: ["home", "tasks", "case", "changes", "upkeep", "grievance", "appeal"], caseView: { candidates: true, lists: false, history: false }, seesOthersQueue: false },
+  ocsc: { space: "partner", short: "ก.พ.", scope: "หน่วยงานภายนอก เห็นเฉพาะรายงานผลการคัดเลือก คำขอเปลี่ยนตำแหน่ง และคำขอแก้ไขวัน เดือน ปีเกิดที่ส่งถึง ก.พ.", pages: ["home", "tasks", "case", "changes", "upkeep", "grievance", "appeal", "qual"], caseView: { candidates: true, lists: false, history: false }, seesOthersQueue: false },
   // once appointed, the applicant is the owner of an e-record (M1A): they prove who they are and enter their own data;
   // afterwards they ask for a change to it (M1B box 03)
   cand: { space: "applicant", short: "ผู้สมัคร", scope: "เห็นเฉพาะขั้นตอนของตัวเอง ไม่เห็นข้อมูลของผู้สมัครคนอื่น", pages: ["home", "tasks", "case", "record", "upkeep"], caseView: { candidates: false, lists: false, history: false }, seesOthersQueue: false },
-  // a civil servant of the office acting on their own record in the seven systems of the work engine (21 Dec 2026)
-  emp: { space: "staff", short: "ข้าราชการ", scope: "เห็นงานของตัวเอง: แผนพัฒนา การประเมิน การเบิกเงิน วินัย ร้องทุกข์ และอุทธรณ์", pages: ["home", "tasks", ...WORK], caseView: { candidates: false, lists: false, history: false }, seesOthersQueue: false },
+  // a civil servant of the office acting on their own record in the systems of the work engine (21 Dec 2026)
+  emp: { space: "staff", short: "ข้าราชการ", scope: "เห็นงานของตัวเอง: เวลา การลา แผนพัฒนา การประเมิน การเบิกเงิน เครื่องราชฯ การโอนย้าย วินัย ร้องทุกข์ และอุทธรณ์", pages: ["home", "tasks", ...WORK], caseView: { candidates: false, lists: false, history: false }, seesOthersQueue: false },
 }
 
 /** Which page an address is. Unknown addresses are left to the router (404). */
@@ -73,7 +75,7 @@ export function pageOf(path: string): PageKey | null {
   if (path === "/insight/dashboard") return "dashboard"
   if (path === "/perf" || path.startsWith("/perf/") || path === "/work/probation" || path.startsWith("/work/probation/")) return "perf"
   const work = /^\/work\/([a-z]+)/.exec(path)?.[1]
-  if (work && (WORK as string[]).includes(work)) return work as WorkPage
+  if (work && ([...WORK, ...PLANNING] as string[]).includes(work)) return work as WorkPage
   return null
 }
 
@@ -105,4 +107,12 @@ export const PAGE_NAMES: Record<PageKey, string> = {
   discipline: "การดำเนินการทางวินัย",
   grievance: "ร้องทุกข์",
   appeal: "อุทธรณ์",
+  time: "ระบบบันทึกเวลา",
+  leave: "การลา",
+  career: "เส้นทางความก้าวหน้าทางอาชีพ",
+  qual: "รับรองคุณวุฒิ",
+  decor: "เครื่องราชอิสริยาภรณ์",
+  exit: "การออกจากราชการ",
+  relocate: "การโอนย้าย",
+  workforce: "บริหารกำลังคน",
 }

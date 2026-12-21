@@ -24,7 +24,7 @@ export default async function CasePage({ params }: { params: Promise<{ no: strin
   return (
     <>
       <PageHeader
-        crumbs={can(role, "recruitment") ? [{ label: "สรรหาและบรรจุ", href: "/recruitment" }, exam ? { label: "แข่งขัน", href: "/recruitment/exams" } : { label: "คัดเลือกจากบัญชี", href: back.href }, { label: k.no }] : [{ label: "งานของฉัน", href: back.href }, { label: k.no }]}
+        crumbs={can(role, "recruitment") ? [{ label: "สรรหาและบรรจุ", href: "/recruitment" }, exam ? { label: "สรรหา โดยสอบแข่งขัน", href: "/recruitment/exams" } : { label: "สรรหา โดยคัดเลือกจากบัญชี", href: back.href }, { label: k.no }] : [{ label: "งานของฉัน", href: back.href }, { label: k.no }]}
         back={back}
         eyebrow={`งานสรรหา ${k.no} · ${exam ? "สอบแข่งขัน" : "คัดเลือกจากบัญชีผู้สอบแข่งขันได้"}`}
         title={k.position.fullTitle}
@@ -77,24 +77,24 @@ export default async function CasePage({ params }: { params: Promise<{ no: strin
           {k.listsSearched && show.lists ? (
             <Card>
               <CardHeader title="บัญชีผู้สอบแข่งขันได้ที่ค้นพบ" subtitle="ผลค้นหาจากระบบของสำนักงาน ก.พ." aside={<MockTag>จำลองผลค้นหา</MockTag>} />
-              <div className="border-line overflow-x-auto rounded-control border">
-                <table className="w-full min-w-[520px] text-[13px]">
-                  <thead className="bg-surface-muted text-muted text-left text-xs">
+              <div className="pill-sheet overflow-x-auto">
+                <table className="pill-table pill-tight min-w-[520px]">
+                  <thead>
                     <tr>
-                      <th className="px-3 py-2 font-semibold">ส่วนราชการเจ้าของบัญชี</th>
-                      <th className="px-3 py-2 font-semibold">ตำแหน่ง</th>
-                      <th className="px-3 py-2 text-right font-semibold">คงเหลือ</th>
-                      <th className="px-3 py-2 font-semibold">บัญชีหมดอายุ</th>
-                      <th className="px-3 py-2" />
+                      <th>ส่วนราชการเจ้าของบัญชี</th>
+                      <th>ตำแหน่ง</th>
+                      <th className="text-right!">คงเหลือ</th>
+                      <th>บัญชีหมดอายุ</th>
+                      <th />
                     </tr>
                   </thead>
-                  <tbody className="divide-line divide-y">
+                  <tbody>
                     {k.lists.map((l, i) => (
                       <tr key={l.agency} className={cn(k.listIdx === i && "bg-selected")}>
-                        <td className="px-3 py-2.5 font-medium">{l.agency}</td>
+                        <td className="px-3 py-2.5 font-medium whitespace-nowrap">{l.agency}</td>
                         <td className="px-3 py-2.5">{l.title}</td>
-                        <td className="px-3 py-2.5 text-right tabular-nums">{l.remain} คน</td>
-                        <td className="px-3 py-2.5 tabular-nums">{thDate(l.expires)}</td>
+                        <td className="px-3 py-2.5 text-right tabular-nums whitespace-nowrap">{l.remain} คน</td>
+                        <td className="px-3 py-2.5 tabular-nums whitespace-nowrap">{thDate(l.expires)}</td>
                         <td className="px-3 py-2.5">{k.listIdx === i ? <Pill tone="ok">บัญชีที่เลือก</Pill> : null}</td>
                       </tr>
                     ))}
@@ -111,28 +111,28 @@ export default async function CasePage({ params }: { params: Promise<{ no: strin
                 subtitle={current ? `${current.status === "ขึ้นบัญชี" ? "ลำดับถัดไปที่จะเรียกรายงานตัว" : "อยู่ระหว่างเรียกรายงานตัว"}: ลำดับที่ ${current.rank} ${current.name}` : exam ? "ผู้สอบได้ต้องได้ไม่ต่ำกว่าร้อยละ 60 ทั้งภาค ข (เต็ม 200) และภาค ค (เต็ม 100)" : "5 เท่าของตำแหน่งว่าง แต่ไม่น้อยกว่า 15 คน"}
                 aside={<MockTag>ชื่อและคะแนนสมมติ</MockTag>}
               />
-              <div className="border-line overflow-x-auto rounded-control border">
-                <table className="w-full min-w-[560px] text-[13px]">
-                  <thead className="bg-surface-muted text-muted text-left text-xs">
+              <div className="pill-sheet overflow-x-auto">
+                <table className="pill-table pill-tight min-w-[560px]">
+                  <thead>
                     <tr>
-                      <th className="px-3 py-2 font-semibold">{exam ? "เลขประจำตัวสอบ" : "ลำดับในบัญชีเดิม"}</th>
-                      <th className="px-3 py-2 font-semibold">ชื่อ-นามสกุล</th>
+                      <th>{exam ? "เลขประจำตัวสอบ" : "ลำดับในบัญชีเดิม"}</th>
+                      <th>ชื่อ-นามสกุล</th>
                       {exam ? (
                         <>
-                          <th className="px-3 py-2 text-right font-semibold">ภาค ข (200)</th>
-                          <th className="px-3 py-2 text-right font-semibold">ภาค ค (100)</th>
+                          <th className="text-right!">ภาค ข (200)</th>
+                          <th className="text-right!">ภาค ค (100)</th>
                         </>
                       ) : null}
-                      <th className="px-3 py-2 text-right font-semibold">{exam ? "รวม (300)" : "คะแนนประเมิน"}</th>
-                      <th className="px-3 py-2 text-right font-semibold">ลำดับที่ขึ้นบัญชี</th>
-                      <th className="px-3 py-2 font-semibold">สถานะ</th>
+                      <th className="text-right!">{exam ? "รวม (300)" : "คะแนนประเมิน"}</th>
+                      <th className="text-right!">ลำดับที่ขึ้นบัญชี</th>
+                      <th>สถานะ</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-line divide-y">
+                  <tbody>
                     {k.candidates.map((c) => (
                       <tr key={c.no} className={cn(c.rank !== null && c.rank === k.currentRank && "bg-selected")}>
                         <td className="px-3 py-2 tabular-nums">{c.no}</td>
-                        <td className="px-3 py-2 font-medium">{c.name}</td>
+                        <td className="px-3 py-2 font-medium whitespace-nowrap">{c.name}</td>
                         {exam ? (
                           <>
                             <td className="px-3 py-2 text-right tabular-nums">{c.b ?? "—"}</td>

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Gather the flows of seven systems into one JSON for the API's work engine (built 21 Dec 2026).
+"""Gather the flows of the work engine's systems into one JSON for the API's work engine (built 21 Dec 2026).
 
 The SA's files for these systems came on 21 Dec 2569 (../SA/Flow-SA-20261221): HTML for training (M4A) and pay (M8A,
 M8B), Word swimlanes for the evaluations (KPI, Competency, Probation, OM01), HiPPS, discipline, grievance and appeal.
@@ -27,9 +27,32 @@ SYSTEMS = {
     "discipline": "disc",
     "grievance": "grieve",
     "appeal": "appeal",
+    # the systems still waiting on 21 Dec 2026, built the same night from the same folder: the timekeeping docx of
+    # 21 Dec 2569 (read by code into time.json), leave (M4.1A–E), career path (M7A), qualifications (M6A),
+    # decorations (SANHA v2) and leaving the service (SANHA, its overview "O" not walked)
+    "time": "time",
+    "leave": "leave",
+    "career": "career",
+    "qual": "qual",
+    "decor": "decor",
+    "exit": "exit",
+    # the two flows of 22 Dec 2026 (the SA's folder Flow-SA-20261222), read by scripts/read-bpf-flows.py: managing
+    # the workforce (M9A, the file's own code WFM) and transfer and relocation (M10A, TRN). Not "transfer", which is
+    # a page of recruitment.
+    "workforce": "wfm",
+    "relocate": "trn",
 }
 # the overview pictures summarise the detailed ones; kept for reference, never walked
 OVERVIEW = {"O", "V"}
+
+
+# The readers of leave (from the SVGs) and of the decorations (from the PDF pictures) wrote the links of a box as
+# "A13 | label → A12b"; the engine reads " / " between links, so " | " becomes " / " for those systems only.
+PIPE_LINKS = {"leave", "decor"}
+
+
+def next_of(key, raw):
+    return raw.replace(" | ", " / ") if key in PIPE_LINKS else raw
 
 
 def strip(screen):
@@ -48,7 +71,7 @@ def main():
                 "version": f.get("version", ""),
                 "source": f["source"],
                 "overview": f["id"] in OVERVIEW,
-                "steps": [{k: s.get(k, "") for k in ("id", "text", "lane", "kind", "next")} for s in f["steps"]],
+                "steps": [{**{k: s.get(k, "") for k in ("id", "text", "lane", "kind")}, "next": next_of(key, s.get("next", ""))} for s in f["steps"]],
                 "screens": [strip(s) for s in f.get("screens", [])],
             })
         out[key] = {"module": spec.get("module", ""), "flows": flows}

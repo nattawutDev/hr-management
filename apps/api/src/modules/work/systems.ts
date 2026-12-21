@@ -1,5 +1,7 @@
 import type { WorkSystemKey } from "@mofhr/contracts"
 import type { SystemDef } from "./engine"
+import { HR_SYSTEMS } from "./systems-hr"
+import { MOVE_SYSTEMS } from "./systems-move"
 
 /**
  * The seven systems the work engine runs (the lead, 21 Dec 2026: "SA มี update flow เข้ามาใหม่ … ให้ใส่หน้าจอตาม flow
@@ -13,12 +15,24 @@ import type { SystemDef } from "./engine"
  * the person the work is about (เจ้าของประวัติ, ผู้รับการประเมิน, ผู้ร้องทุกข์, ผู้อุทธรณ์ …) → emp. [mock] The real
  * system takes each from the person's rights; the demo has one role per kind of actor.
  */
+/** The number of a box of a picture (A07 → 7); a box of another picture counts as none. */
+const boxNo = (box: string, picture: string) => (box.startsWith(picture) ? Number.parseInt(box.slice(picture.length), 10) || 0 : 0)
+/** Boxes of parts A and B of the discipline file that give an order or decide one: they belong to its second part. */
+const ORDERS = new Set(["A09", "A15", "A17", "A19", "B16", "B17", "B18"])
+
 export const SYSTEMS: Record<WorkSystemKey, SystemDef> = {
   develop: {
     key: "develop",
     name: "พัฒนาบุคลากร",
     module: "พัฒนาและอบรม",
     hint: "แผนพัฒนารายบุคคล (IDP) คำขอไปอบรม ผลการพัฒนา และการรับรองประวัติการอบรม",
+    // the sheet's three parts, by the boxes of M4A: making the IDP (A01–A10), its approval with the plan, the budget
+    // and the order to attend (A11–A19), the training and its record (A20–A33)
+    parts: [
+      { key: "plan", name: "จัดทำแผนพัฒนาและอบรม (IDP/Course)", hint: "ดูช่องว่างสมรรถนะ แล้วจัดทำแผนพัฒนารายบุคคลและเลือกหลักสูตร", at: (b) => boxNo(b, "A") <= 10, starts: ["idp"] },
+      { key: "approve", name: "อนุมัติแผนพัฒนาและอบรม", hint: "ผู้บังคับบัญชาเห็นชอบ IDP รวมเป็นแผนประจำปีและงบประมาณ แล้วอนุมัติให้ไปอบรม", at: (b) => boxNo(b, "A") >= 11 && boxNo(b, "A") <= 19, starts: [] },
+      { key: "record", name: "บันทึกผลและประวัติการฝึกอบรม", hint: "อบรม ส่งหลักฐาน ประเมินผล แล้วรับรองประวัติการอบรมลงทะเบียนประวัติ", at: (b) => boxNo(b, "A") >= 20, starts: [] },
+    ],
     prefix: "DV",
     lanes: {
       "4 ระบบ ก.พ.": "out",
@@ -110,8 +124,11 @@ export const SYSTEMS: Record<WorkSystemKey, SystemDef> = {
   pay: {
     key: "pay",
     name: "บริหารวงเงินและค่าตอบแทน",
-    module: "เงินเดือน",
+    module: "ค่าตอบแทนและสิทธิประโยชน์",
     hint: "รอบเลื่อนเงินเดือน การเบิกจ่าย ตกเบิก หักหนี้ และส่งกรมบัญชีกลาง",
+    // the sheet's one part of this system that runs here; its other two (position allowances, the rules of the
+    // calculation) are not built, and the claims and debts stay on the system's page
+    parts: [{ key: "round", name: "จัดทำรอบการเลื่อนเงินเดือน (2 รอบ/ปี)", hint: "เปิดรอบ ตรวจสิทธิ จัดสรรวงเงิน ลงนามคำสั่ง แล้วเบิกจ่ายจนส่งกรมบัญชีกลาง", kinds: ["round"], starts: ["round"] }],
     prefix: "PY",
     lanes: {
       // B13 is drawn in its lane, but the finance staff do it in this system
@@ -149,6 +166,12 @@ export const SYSTEMS: Record<WorkSystemKey, SystemDef> = {
     name: "การดำเนินการทางวินัย",
     module: "วินัย",
     hint: "รับเรื่อง สืบสวน วินิจฉัยมูล สอบสวน ลงโทษ แจ้งคำสั่ง และรายงานตามมาตรา 103",
+    // the sheet's two parts: inquiry and investigation (parts A and B of the file) until an order is given; the order,
+    // the penalty and the report to the OCSC (the boxes that give an order, and part C)
+    parts: [
+      { key: "investigate", name: "สืบสวน/สอบสวนทางวินัย", hint: "รับเรื่อง สืบสวน วินิจฉัยมูล แจ้งข้อกล่าวหา และสอบสวน", at: (b) => /^[AB]/.test(b) && !ORDERS.has(b), starts: ["case"] },
+      { key: "punish", name: "ลงโทษและรายงานผล ก.พ.", hint: "ออกคำสั่ง แจ้งคำสั่ง บันทึกทะเบียนประวัติวินัย และรายงาน อ.ก.พ. หรือ ก.พ.", at: (b) => /^C/.test(b) || ORDERS.has(b), starts: [] },
+    ],
     prefix: "DS",
     lanes: {
       "Module อื่นของ SANHA และระบบของ ก.พ.": "sys",
@@ -220,4 +243,8 @@ export const SYSTEMS: Record<WorkSystemKey, SystemDef> = {
     usual: { U08: "รับ", U23: "ให้เปลี่ยนแปลง", U26: "ไม่ใช่" },
     does: { emp: "ผู้อุทธรณ์: ทำหนังสืออุทธรณ์ คัดค้าน แถลง และขอเยียวยา", head: "คู่กรณี (ผู้สั่งลงโทษ): ทำคำแก้อุทธรณ์ ออกคำสั่งใหม่ และเยียวยา", ocsc: "ก.พ.ค.: รับอุทธรณ์ และวินิจฉัย", hr: "กลุ่มงานวินัย: แจ้งคำสั่งใหม่ และรายงานผลต่อ ก.พ.ค." },
   },
+  // ระบบบันทึกเวลา, การลา, เส้นทางความก้าวหน้าทางอาชีพ, รับรองคุณวุฒิ, เครื่องราชอิสริยาภรณ์ and การออกจากราชการ
+  ...HR_SYSTEMS,
+  // บริหารกำลังคน and การโอนย้าย, from the SA's flows of 22 Dec 2026
+  ...MOVE_SYSTEMS,
 }

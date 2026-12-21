@@ -65,6 +65,20 @@ export type AutoRunInput = z.infer<typeof AutoRunInput>
 export type VacancyState = "ready" | "recruiting" | "blocked"
 export const VACANCY_LABEL: Record<VacancyState, string> = { ready: "พร้อมสรรหา", recruiting: "อยู่ระหว่างสรรหา", blocked: "ยังสรรหาไม่ได้" }
 
+/**
+ * The four types of a civil servant's post (พ.ร.บ. ระเบียบข้าราชการพลเรือน พ.ศ. 2551 มาตรา 45), read from the level
+ * the chart writes: "บริหาร …" and "อำนวยการ …" name their type; the levels of a knowledge worker and of general
+ * work are their own names.
+ */
+export const POST_TYPES = ["บริหาร", "อำนวยการ", "วิชาการ", "ทั่วไป"] as const
+export type PostType = (typeof POST_TYPES)[number]
+export function postTypeOf(level: string): PostType | null {
+  if (level.startsWith("บริหาร")) return "บริหาร"
+  if (level.startsWith("อำนวยการ")) return "อำนวยการ"
+  if (/^(ปฏิบัติการ|ชำนาญการ|เชี่ยวชาญ|ทรงคุณวุฒิ)/.test(level)) return "วิชาการ"
+  if (/^(ปฏิบัติงาน|ชำนาญงาน|อาวุโส|ทักษะพิเศษ)/.test(level)) return "ทั่วไป"
+  return null
+}
 export interface PositionDto {
   no: string
   title: string
@@ -1514,10 +1528,18 @@ export interface RecruitOverviewDto {
 export interface DashboardDto {
   people: number
   vacant: number
+  /** Civil servants' posts in the frame: filled + vacant. */
+  posts: number
+  /** The vacant posts by where they stand (ready + recruiting + blocked = vacant). */
+  vacancy: { ready: number; recruiting: number; blocked: number }
   openCases: number
   retiringWithinBe: number
-  retiring: { id: string; name: string; title: string; yearBe: number; retireAt: string }[]
+  retiring: { id: string; name: string; title: string; unitName: string; avatarUrl: string | null; yearBe: number; retireAt: string }[]
   byUnit: { unitName: string; filled: number; vacant: number }[]
+  /** Posts by type of post, read from the level the chart gives (บริหาร · อำนวยการ · วิชาการ · ทั่วไป). */
+  byType: { type: string; posts: number; filled: number; vacant: number }[]
+  /** Civil servants in service by age on today's date, youngest band first. */
+  ages: { label: string; count: number }[]
   cases: CaseSummaryDto[]
   mock: true
 }
@@ -1753,9 +1775,12 @@ export interface ProblemDto {
 }
 
 export * from "./qr"
+export * from "./boards"
 
 // ── the work engine: seven systems walked box by box from the SA's flows (built 21 Dec 2026) ─────────────────────
-export const WORK_SYSTEMS = ["develop", "probation", "hipps", "pay", "discipline", "grievance", "appeal"] as const
+// the last six were built on 21 Dec 2026 from the same folder of the SA (`work/systems-hr.ts`)
+// บริหารกำลังคน and การโอนย้าย from the SA's flows of 22 Dec 2026 (`work/systems-move.ts`)
+export const WORK_SYSTEMS = ["develop", "probation", "hipps", "pay", "discipline", "grievance", "appeal", "time", "leave", "career", "qual", "decor", "exit", "workforce", "relocate"] as const
 export const WorkSystemKey = z.enum(WORK_SYSTEMS)
 export type WorkSystemKey = z.infer<typeof WorkSystemKey>
 
@@ -1852,14 +1877,26 @@ export interface WorkKindDto {
   /** The role that starts it, so a role that may not can switch to it in one press. [mock] */
   starter: RoleKey
   subject: "person" | "none"
+  /** How many of this kind are under way in the whole system, in whichever part of the menu each one waits. */
+  open: number
 }
 
+/** A part of a system as the side menu's third level names it (the SA's sheet "Side Bar"), with how much work is in it. */
+export interface WorkPartDto {
+  key: string
+  name: string
+  hint: string
+  count: number
+}
 export interface WorkSystemDto {
   key: WorkSystemKey
   name: string
   module: string
   hint: string
   kinds: WorkKindDto[]
+  /** Its parts, when the menu names them; `part` is the one the list is narrowed to, if any. */
+  parts: WorkPartDto[]
+  part: WorkPartDto | null
   items: WorkSummaryDto[]
   /** The pictures of the SA's file this system walks, in order. */
   stages: string[]

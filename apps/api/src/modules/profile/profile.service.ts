@@ -72,7 +72,7 @@ export class ProfileService {
     const sort = Math.floor(Date.now() / 1000)
     await this.repo.create(
       {
-        id: input.id, name: input.name, bornBe: input.bornBe ?? 2542, bornAt: null, startedAt: toDate(input.at), education: input.education ?? "ตามหลักฐานการสมัคร (สมมติ)",
+        id: input.id, name: input.name, bornBe: input.bornBe ?? 2542, bornAt: null, startedAt: toDate(input.at), education: input.education ?? "ตามหลักฐานการสมัคร" /* [mock] */,
         skills: input.skills ?? ["ผ่านการประเมินความเหมาะสมกับตำแหน่ง"], otherDept: null, status: STATUS.probation, viaCaseNo: input.caseNo, avatarUrl: newcomerAvatar(input.name, input.id), sort: -sort,
         record: newRecord(input.at),
       },
@@ -196,7 +196,7 @@ export class ProfileService {
       const id = `nU${String(await this.repo.nextNumber("profile_new_record", tx)).padStart(3, "0")}`
       await this.repo.create(
         {
-          id, name, bornBe: 2542, bornAt: null, startedAt: toDate(input.startedAt), education: "ตามหลักฐานการสมัคร (สมมติ)", skills: [], otherDept: null,
+          id, name, bornBe: 2542, bornAt: null, startedAt: toDate(input.startedAt), education: "ตามหลักฐานการสมัคร" /* [mock] */, skills: [], otherDept: null,
           status: input.kind === "บรรจุ" ? STATUS.probation : STATUS.active, viaCaseNo: null, avatarUrl: newcomerAvatar(name, id), sort: -Math.floor(Date.now() / 1000), record: k,
         },
         tx,

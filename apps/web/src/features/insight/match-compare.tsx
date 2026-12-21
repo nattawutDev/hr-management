@@ -38,11 +38,11 @@ export function CompareTable({ cols, pick, position, keys, rankOf, weights }: { 
   return (
     <Card>
       <CardHeader title="เทียบแบบตาราง" subtitle={`${cols.length} คน · ช่องสีเขียวคือดีที่สุดในแต่ละด้าน · คลิกชื่อเพื่อดูคนนั้นด้านบน`} />
-      <div className="border-line overflow-x-auto rounded-control border">
-        <table className="w-full min-w-[720px] text-[13px]">
-          <thead className="bg-surface-muted text-left">
+      <div className="pill-sheet overflow-x-auto">
+        <table className="pill-table min-w-[720px]">
+          <thead>
             <tr>
-              <th className="text-muted w-44 px-3 py-2 text-xs font-semibold">ด้าน</th>
+              <th className="text-muted w-44 text-xs">ด้าน</th>
               {cols.map((c) => (
                 <th key={c.key} className={cn("px-3 py-2 font-normal", c.key === pick.key && "bg-selected")}>
                   <Link href={compareHref(position, keys, c.key)} scroll={false} className="group flex items-center gap-2">
@@ -58,14 +58,14 @@ export function CompareTable({ cols, pick, position, keys, rankOf, weights }: { 
               ))}
             </tr>
           </thead>
-          <tbody className="divide-line divide-y">
+          <tbody>
             {rows.map((r) => {
               const values = cols.map(r.value)
               const best = values.every((v) => v === null) ? null : Math.max(...values.map((v) => v ?? -Infinity))
               const lead = best !== null && values.filter((v) => v === best).length < cols.length
               return (
                 <tr key={r.label}>
-                  <th className="text-ink-2 px-3 py-2.5 text-left align-top text-xs font-semibold">{r.label}</th>
+                  <th className="text-ink-2 align-top text-xs">{r.label}</th>
                   {cols.map((c, i) => (
                     <td key={c.key} className={cn("px-3 py-2.5 align-top", lead && values[i] === best ? "bg-ok-bg/60" : c.key === pick.key && "bg-selected/60")}>
                       {r.show(c)}

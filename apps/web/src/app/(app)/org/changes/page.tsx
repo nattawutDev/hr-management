@@ -18,7 +18,7 @@ export default async function ChangesPage() {
   return (
     <>
       <PageHeader
-        crumbs={[{ label: "สรรหาและบรรจุ" }, { label: "คำขอเปลี่ยนตำแหน่ง" }]}
+        crumbs={[{ label: "โครงสร้างและอัตรากำลัง" }, { label: "คำขอเปลี่ยนตำแหน่ง" }]}
         back={{ href: "/org", label: "ผังองค์กร" }}
         title="คำขอเปลี่ยนตำแหน่ง"
         meta={<span>กำหนด ปรับปรุง เกลี่ย หรือเปลี่ยนชื่อตำแหน่ง ตามหลักเกณฑ์ ว 2/2558</span>}
@@ -52,19 +52,19 @@ export default async function ChangesPage() {
       <Card>
         <CardHeader title="รายการคำขอ" subtitle="คลิกแถวเพื่อเปิดคำขอและดำเนินการ" />
         {requests.length ? (
-          <div className="border-line overflow-x-auto rounded-control border">
-            <table className="w-full min-w-[860px] text-[13px]">
-              <thead className="bg-surface-muted text-muted text-left text-xs">
+          <div className="pill-sheet overflow-x-auto">
+            <table className="pill-table min-w-[860px]">
+              <thead>
                 <tr>
-                  <th className="px-3 py-2 font-semibold">เลขที่</th>
-                  <th className="px-3 py-2 font-semibold">ประเภท</th>
-                  <th className="px-3 py-2 font-semibold">ตำแหน่งเดิม → ที่ขอ</th>
-                  <th className="px-3 py-2 font-semibold">สถานะ</th>
-                  <th className="px-3 py-2 font-semibold">ยื่นเมื่อ</th>
-                  <th className="w-8 px-3 py-2" />
+                  <th>เลขที่</th>
+                  <th>ประเภท</th>
+                  <th>ตำแหน่งเดิม → ที่ขอ</th>
+                  <th>สถานะ</th>
+                  <th>ยื่นเมื่อ</th>
+                  <th className="w-8" />
                 </tr>
               </thead>
-              <tbody className="divide-line divide-y">
+              <tbody>
                 {requests.map((r) => (
                   <tr key={r.no} className="row-link group">
                     <td className="px-3 py-3">

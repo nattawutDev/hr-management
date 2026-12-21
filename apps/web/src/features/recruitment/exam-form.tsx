@@ -177,17 +177,17 @@ export function ExamForm({ form, preset }: { form: ExamFormDto; preset: string |
         </Part>
 
         <Part n={4} title="วิธีการคัดเลือกและเกณฑ์คะแนน" sub="ผู้สอบผ่านต้องได้คะแนนแต่ละภาคไม่ต่ำกว่าร้อยละ 60 เกณฑ์ผ่านคำนวณให้จากคะแนนเต็ม">
-          <div className="border-line overflow-x-auto rounded-control border">
-            <table className="w-full min-w-[560px] text-sm">
-              <thead className="bg-surface-muted text-muted text-left text-xs">
+          <div className="pill-sheet overflow-x-auto">
+            <table className="pill-table min-w-[560px]">
+              <thead>
                 <tr>
-                  <th className="px-4 py-2 font-semibold">ภาค</th>
-                  <th className="px-4 py-2 font-semibold">วิธีการ</th>
-                  <th className="w-36 px-4 py-2 text-center font-semibold">คะแนนเต็ม</th>
-                  <th className="w-28 px-4 py-2 text-center font-semibold">เกณฑ์ผ่าน</th>
+                  <th>ภาค</th>
+                  <th>วิธีการ</th>
+                  <th className="w-36 text-center!">คะแนนเต็ม</th>
+                  <th className="w-28 text-center!">เกณฑ์ผ่าน</th>
                 </tr>
               </thead>
-              <tbody className="divide-line divide-y">
+              <tbody>
                 <tr>
                   <td className="px-4 py-3">ภาค ก · ความรู้ความสามารถทั่วไป</td>
                   <td className="text-ink-2 px-4 py-3">ใช้ผลสอบผ่านของ ก.พ.</td>

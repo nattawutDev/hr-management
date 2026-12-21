@@ -1,5 +1,5 @@
 import type { RoleKey } from "@mofhr/contracts"
-import { ChartPie, FileClock, FilePenLine, FilePlus2, GitCompareArrows, LayoutGrid, ListTodo, type LucideIcon, Network, Replace, UserSearch } from "lucide-react"
+import { CalendarOff, ChartPie, Clock, FileClock, FilePenLine, FilePlus2, GitCompareArrows, LayoutGrid, ListTodo, type LucideIcon, Network, Replace, UserSearch } from "lucide-react"
 import { can, pageOf } from "@/features/shell/role-views"
 
 // The few things each role comes to the system to start, one press from the home page. An entry is shown only when
@@ -40,9 +40,10 @@ const BY_ROLE: Record<RoleKey, Shortcut[]> = {
   ],
   emp: [
     TASKS,
+    // the two things a civil servant opens most, built 21 Dec 2026 night: their time and their leave
+    { href: "/work/time/part/record", title: "เวลาปฏิบัติราชการของฉัน", note: "ลงเวลา ดูเวลาทั้งเดือน และขอแก้ไขเวลา", icon: Clock },
+    { href: "/work/leave/part/request", title: "ยื่นใบลา", note: "วันลาคงเหลือ ยื่นใบลา และติดตามผล", icon: CalendarOff },
     { href: "/work/develop", title: "แผนพัฒนารายบุคคล", note: "IDP คำขอไปอบรม และผลการพัฒนา", icon: FilePenLine },
-    { href: "/work/pay/new/claim", title: "เบิกเงินสำรองจ่าย", note: "ยื่นเบิกพร้อมใบเสร็จ", icon: FileClock },
-    { href: "/work/grievance", title: "ร้องทุกข์", note: "ยื่นและติดตามเรื่องร้องทุกข์", icon: FileClock },
   ],
 }
 

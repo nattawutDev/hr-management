@@ -65,17 +65,17 @@ export default async function FormsPage({ params }: { params: Promise<{ no: stri
               ไม่พบข้อผิดพลาด สร้างใบประเมินได้
             </p>
           )}
-          <div className="-mx-1 overflow-x-auto">
-            <table className="w-full min-w-[720px] text-[13.5px]">
+          <div className="pill-sheet overflow-x-auto">
+            <table className="pill-table min-w-[720px] text-[13.5px]!">
               <thead>
-                <tr className="text-muted border-line border-b text-left text-xs">
-                  <th className="px-1 py-2 font-medium">ชื่อ</th>
-                  <th className="px-1 py-2 font-medium">ตำแหน่ง</th>
-                  <th className="px-1 py-2 font-medium">หน่วยงาน</th>
-                  <th className="px-1 py-2 font-medium">สมรรถนะที่คาดหวัง</th>
+                <tr>
+                  <th>ชื่อ</th>
+                  <th>ตำแหน่ง</th>
+                  <th>หน่วยงาน</th>
+                  <th>สมรรถนะที่คาดหวัง</th>
                 </tr>
               </thead>
-              <tbody className="divide-line divide-y">
+              <tbody>
                 {preview.people.map((p) => (
                   <tr key={p.id}>
                     <td className="px-1 py-2 font-medium">{p.name}</td>

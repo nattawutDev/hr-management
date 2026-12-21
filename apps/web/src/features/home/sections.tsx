@@ -427,7 +427,8 @@ const BLOCKED = "bg-faint"
 function figureOf(key: string, f: HomeFacts): Figure | null {
   const t = f.chart?.totals
   if (key === "people" && t) return { value: num(t.filled), unit: "คน", caption: "ข้าราชการที่ครองตำแหน่งอยู่" }
-  if (key === "org" && t)
+  // the chart's figure, on its own card or on that of โครงสร้างและอัตรากำลัง (the SA's sheet, 21 Dec 2026)
+  if ((key === "org" || key === "structure") && t)
     return {
       value: num(t.total),
       unit: "ตำแหน่ง",

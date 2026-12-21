@@ -24,7 +24,7 @@ export default async function ExamsPage({ searchParams }: { searchParams: Promis
   return (
     <>
       <PageHeader
-        crumbs={[{ label: "สรรหาและบรรจุ", href: "/recruitment" }, { label: "แข่งขัน" }]}
+        crumbs={[{ label: "สรรหาและบรรจุ", href: "/recruitment" }, { label: "สรรหา โดยสอบแข่งขัน" }]}
         back={{ href: "/recruitment", label: "ภาพรวมสรรหา" }}
         title="แข่งขัน"
         meta={

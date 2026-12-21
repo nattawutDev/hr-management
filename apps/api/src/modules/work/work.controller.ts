@@ -1,4 +1,4 @@
-import { Body, Controller, Get, HttpCode, Param, Post } from "@nestjs/common"
+import { Body, Controller, Get, HttpCode, Param, Post, Query } from "@nestjs/common"
 import { NewWorkInput, type RoleKey, type TaskDto, WorkActInput, type WorkDetailDto, type WorkFormDto, type WorkSystemDto } from "@mofhr/contracts"
 import { Role } from "../../shared/http/role"
 import { WorkService } from "./work.service"
@@ -14,8 +14,8 @@ export class WorkController {
   }
 
   @Get(":sys")
-  system(@Role() role: RoleKey, @Param("sys") sys: string): Promise<WorkSystemDto> {
-    return this.work.system(sys, role)
+  system(@Role() role: RoleKey, @Param("sys") sys: string, @Query("part") part?: string): Promise<WorkSystemDto> {
+    return this.work.system(sys, role, part)
   }
 
   @Get(":sys/form/:kind")

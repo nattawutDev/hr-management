@@ -34,6 +34,8 @@ const leaf = (page: PageKey, href: string, label: string, hint: string, icon: Lu
  */
 export const NAV: NavEntry[] = [
   leaf("home", "/", "หน้าหลัก", "งานถัดไปของคุณ และภาพรวม", House),
+  // A role that may see the executive overview finds it first (lead, 21 Dec 2026: "ให้เอามาเป็น menu แรก").
+  leaf("dashboard", "/insight/dashboard", "ภาพรวมผู้บริหาร", "อัตรากำลัง การเกษียณ และงานสรรหา", ChartPie),
   leaf("tasks", "/tasks", "งานของฉัน", "ขั้นตอนที่รอคุณดำเนินการ", ListTodo),
   {
     kind: "group",
@@ -76,7 +78,6 @@ export const NAV: NavEntry[] = [
       leaf("transfer", "/recruitment/transfer", "รับโอน", "รับโอนข้าราชการจากกรมอื่นเข้าตำแหน่งว่าง", ArrowLeftRight),
     ],
   },
-  leaf("dashboard", "/insight/dashboard", "ภาพรวมผู้บริหาร", "อัตรากำลัง การเกษียณ และงานสรรหา", ChartPie),
 ]
 
 /** The menu one role sees: pages it may not open are dropped; a menu left with one page becomes that page. */

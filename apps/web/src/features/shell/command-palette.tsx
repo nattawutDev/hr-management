@@ -107,9 +107,12 @@ export function CommandPalette({ role }: { role: RoleKey }) {
         onClick={open}
         data-tip={"ค้นหาทุกอย่าง: หน้า คน งานสรรหา ทักษะ\nกด ⌘K หรือ Ctrl+K ได้จากทุกหน้า"}
         aria-label="ค้นหา"
-        className="text-ink-2 hover:bg-surface-muted/80 grid size-10 place-items-center rounded-full transition-colors"
+        className="text-ink-2 hover:bg-surface-muted/80 xl:bg-bg xl:border-line xl:text-muted xl:hover:border-line-strong grid size-10 place-items-center rounded-full transition-colors xl:flex xl:h-9 xl:w-[240px] 2xl:w-[320px] xl:items-center xl:gap-2 xl:rounded-lg xl:border xl:px-2.5 xl:hover:bg-bg"
       >
-        <Search className="size-5" aria-hidden />
+        <Search className="size-5 shrink-0 xl:size-4" aria-hidden />
+        {/* From 1280px the button looks like the Figma's search field: a hint and the shortcut. */}
+        <span className="hidden min-w-0 flex-1 truncate text-left text-sm xl:block">ค้นหาคน งานสรรหา ทักษะ หรือหน้า</span>
+        <kbd className="border-line bg-surface hidden shrink-0 rounded-tag border px-1.5 font-sans text-xs leading-4 xl:block">Ctrl K</kbd>
       </button>
       <dialog
         ref={dialog}

@@ -27,7 +27,7 @@ export function TaskBell({ mine, elsewhere }: { mine: TaskDto[]; elsewhere: Lane
         popoverTarget={id}
         aria-label={mine.length ? `งานของฉัน รอคุณ ${mine.length} งาน` : "งานของฉัน ไม่มีงานรอคุณ"}
         data-tip={mine.length ? `งานของฉัน\nมี ${mine.length} งานรอคุณอยู่ คลิกเพื่อดู` : "งานของฉัน\nยังไม่มีงานรอคุณ"}
-        className={cn("text-ink-2 hover:bg-surface-muted/80 relative grid size-10 place-items-center rounded-full transition-colors", open && "bg-selected text-primary")}
+        className={cn("text-ink-2 hover:bg-surface-muted/80 relative grid size-10 place-items-center rounded-full transition-colors xl:rounded-lg", open && "bg-selected text-primary")}
       >
         <Bell className={cn("size-5", mine.length > 0 && "bell-ring")} aria-hidden />
         {mine.length ? (

@@ -1,9 +1,10 @@
 import type { Metadata } from "next"
-import { IBM_Plex_Sans_Thai, Sarabun } from "next/font/google"
+import { IBM_Plex_Sans_Thai_Looped, Sarabun } from "next/font/google"
 import type { ReactNode } from "react"
 import "./globals.css"
 
-const plex = IBM_Plex_Sans_Thai({ subsets: ["thai", "latin"], weight: ["400", "500", "600", "700"], variable: "--font-plex", display: "swap" })
+// The team's Figma sets every text style in the looped Thai cut of IBM Plex (Docs page: "ยืนยันแล้ว"; checked 21 Dec 2026).
+const plex = IBM_Plex_Sans_Thai_Looped({ subsets: ["thai", "latin"], weight: ["400", "500", "600", "700"], variable: "--font-plex", display: "swap" })
 
 // Official documents are set in Sarabun (the open form of TH Sarabun, the typeface the cabinet set for official papers).
 const sarabun = Sarabun({ subsets: ["thai", "latin"], weight: ["400", "700"], variable: "--font-doc", display: "swap" })

@@ -29,6 +29,11 @@
   --red-500: #d43a47;
   --red-100: #f8d4d7;
   --sand-100: #f3e2cc;
+  /* the Figma's "highlight" blue (v3.6.0): where you are in the menu, and the active-unit card's gradient */
+  --blue-600: #0267ff;
+  --blue-500: #287eff;
+  --blue-100: #dbebff;
+  --blue-50: #f5f8ff;
 
   /* semantic */
   --bg: var(--grey-50);
@@ -46,6 +51,10 @@
   --accent: var(--periwinkle-500);
   --info-bg: var(--lavender-200);
   --selected-bg: var(--lavender-100);
+  --highlight: var(--blue-600);
+  --highlight-bg: var(--blue-50);
+  /* the card at the foot of the side menu: the unit and role in use (Figma "Side Menu B") */
+  --unit-card: linear-gradient(180deg, var(--blue-100) 0%, var(--blue-500) 50%, var(--navy-800) 100%);
   --ok: var(--green-700);
   --ok-dot: var(--green-500);
   --ok-bg: var(--green-100);

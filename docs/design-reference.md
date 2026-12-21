@@ -10,9 +10,16 @@ The Journey 03 screens were drawn before SA draft2, so their steps (ประก
 not the SA flow. Take their layout and components; take the steps from the SA flow.
 
 Shell
-- White top bar: ministry seal + "MOF-HR / สำนักงานปลัดกระทรวงการคลัง", horizontal nav
-  (หน้าหลัก · งานของฉัน · ทะเบียนประวัติ · โครงสร้างและอัตรากำลัง · สรรหาและบรรจุ · ผลการปฏิบัติงาน · รายงาน),
-  active item = navy bold text with a 2px navy underline. Right: gear, bell with red dot, avatar + name + role.
+- Since 21 Dec 2026 the side layout B of page 00 ("Direction · Side Menu B", 1024:4857; screens SMB-01–04):
+  a white side menu 280px wide (seal + "MOF-HR / สำนักงานปลัดกระทรวงการคลัง" and a round fold button on top;
+  "เมนู", then items 46px high, 22px icon, bold 14/22 label, menus opening their pages in place, indented 48px,
+  regular grey; the current item in highlight blue #0267FF on #F5F8FF; a warning pill with the count of waiting
+  work), folding to a 76px rail; at its foot a gradient card (#DBEBFF → #287EFF → navy) with the unit in use and
+  "สลับหน่วยงาน / บทบาท". Beside it a white top bar 64px high: breadcrumb (14/22 grey), search field 320×36 with
+  "Ctrl K", bell, avatar + name + role. Content padding 32. The Figma's other option A (SM-01–04) and the earlier
+  top navigation (v3.6.0, still on the screens of pages 01–07) are not used.
+- Until 21 Dec 2026: a white top bar with the seal and a horizontal menu, active item navy bold with a 2px
+  underline; bell and avatar at the right.
 - Page: light grey ground (#F6F6F6), breadcrumb (small grey), title (bold), actions right:
   outline button with icon, primary navy button with icon.
 
@@ -33,8 +40,10 @@ Components
 
 Tokens
 - Primary navy #151787 (stated in the Design Directions frame). Lavender tint for info and selection.
-- Type: IBM Plex Sans Thai. Figma text styles are set small (Body 11/18, H1 20/30, Display 28/40);
-  on the web the scale is raised two steps so Thai body text is 14px.
+- Type: IBM Plex Sans Thai Looped (the looped Thai cut; every text style of the Figma, "ยืนยันแล้ว" on its Docs page;
+  the web used the loopless cut until 21 Dec 2026). The Figma's scale since v3.6.0 is Body 14/22, Body Small 12/18,
+  Caption 12/16, H3 16/24, H2 20/28, H1 24/32, Display 30/40. Its page 00 also tries other faces (T5 Maitree,
+  T6 Google Sans, T7 Google Sans Flex + Noto Sans Thai); none is chosen.
 
 ## 2. Canva deck "MOF_HR_Ideation" (secondary) — slides 10–18
 
@@ -76,8 +85,12 @@ Where this departs from the Figma, and why:
   click). **The account menu is the only place to change role** (lead, 8 Dec 2026, after the review asked to
   remove the role-switch buttons): the bell, the home hero, the task list, the step cards and the presenter's
   shortcut no longer switch it.
-- Menu items carry icons from 1440px up; below 1280px the menu folds into a sheet with a line per item.
-  The active underline slides to the clicked item at once; "งานของฉัน" shows a count badge.
+- The side menu leaves out the Figma's ตั้งค่า, ช่วยเหลือและคู่มือ and ออกจากระบบ (no such pages, no sign-in), lists
+  ภาพรวมผู้บริหาร where the Figma has รายงาน, and its head is as tall as the top bar (64px, not 128) so their two lines
+  run on as one. Its card's "สลับหน่วยงาน / บทบาท" opens the account menu rather than a list of its own. A folded
+  menu opens its pages on a click (also from the keyboard), not on hover. Below 1280px the menu is a sheet with a
+  line per item. The search field's hint says what it finds (people, cases, skills, pages), not the Figma's
+  "ชื่อ เลขประจำตัว ตำแหน่ง".
 - Home opens with one hero: the next step for this role and a "ทำต่อ" button, or which role the flow waits
   on and a link to the waiting work (outside agencies and the applicant are only told it is not their turn yet);
   the four-step story sits beside it as frosted tiles.
@@ -100,9 +113,9 @@ office or across departments.
   on top of the bar and a pill by the avatar. Home differs by space: staff see the work path and figures, the head
   of the agency sees the numbers, outside agencies and the applicant see what their screen is for. The applicant
   never sees other applicants; outside agencies do not see the internal history.
-- **Menu** — at most six items: หน้าหลัก · งานของฉัน · บุคลากร ▾ (ทะเบียนประวัติ, ค้นหาตามทักษะ) · โครงสร้างและอัตรากำลัง ·
+- **Menu** — งานของฉัน · บุคลากร ▾ (ทะเบียนประวัติ, จัดทำ, ปรับปรุง, ผู้ใช้งานและสิทธิ์, ค้นหาตามทักษะ) · โครงสร้างและอัตรากำลัง ▾ ·
   สรรหาและบรรจุ ▾ (ภาพรวมสรรหา and one entry per channel, see §8) · ภาพรวมผู้บริหาร, filtered by role (a menu left with one page becomes
-  that page). The bar measures itself: drops icons, then moves trailing items into "เพิ่มเติม" — items never overlap.
+  that page); home is the seal. Since 21 Dec 2026 a column on the left (see §1, Shell); until then a bar across the top.
 - **Tooltips** — one `TooltipLayer`; any element with `data-tip` explains itself on hover or keyboard focus.
   The SA's source references and box numbers moved into tooltips, out of the way of the person doing the step.
 - **Search ⌘K** — Ctrl/⌘+K or "/" anywhere: pages, people, cases, skills, only what the role may see.

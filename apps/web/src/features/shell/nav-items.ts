@@ -29,8 +29,8 @@ const leaf = (page: PageKey, href: string, label: string, hint: string, icon: Lu
 
 /**
  * Every page a role can go to, sorted by what people come to do: their work first, then people, structure,
- * recruitment, and the executives' view last. The phone's drawer and the search list all of it; the bar across
- * the top shows only its menus (`barFor`).
+ * recruitment, and the executives' view last. The phone's drawer and the search list all of it; the side menu
+ * all but home (`sideFor`).
  */
 export const NAV: NavEntry[] = [
   leaf("home", "/", "หน้าหลัก", "งานถัดไปของคุณ และภาพรวม", House),
@@ -96,18 +96,15 @@ export function navFor(role: RoleKey): NavEntry[] {
   return out
 }
 
-/** Pages that stand outside the bar's menus: home is the seal, the work list is the bell, the overview an icon. */
-const OFF_BAR: PageKey[] = ["home", "tasks", "dashboard"]
+/** The cookie that keeps the side menu folded or open, so the server draws it as it was left. */
+export const NAV_COOKIE = "mofhr-nav"
 
 /**
- * What the bar across the top shows: the menus of the modules and nothing else (the lead, 11 Dec 2026: "เมนูมัน
- * เยอะไป", the three module menus "ดีแล้ว"). A role with fewer than two entries of its own (an outside agency, a
- * committee, an applicant) keeps "งานของฉัน" in the bar, because that page is where their work is.
+ * What the side menu lists (the team's Figma, "Direction · Side Menu B", 17 Dec 2569; applied 21 Dec 2026):
+ * every page of the role but home, which is the seal at its top and the first crumb of every page.
  */
-export function barFor(role: RoleKey): NavEntry[] {
-  const all = navFor(role)
-  const menus = all.filter((e) => e.kind === "group" || !OFF_BAR.includes(e.page))
-  return menus.length >= 2 ? menus : all.filter((e) => e.kind === "group" || (e.page !== "home" && e.page !== "dashboard"))
+export function sideFor(role: RoleKey): NavEntry[] {
+  return navFor(role).filter((e) => e.kind === "group" || e.page !== "home")
 }
 
 export function isActive(href: string, path: string): boolean {

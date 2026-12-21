@@ -12,32 +12,34 @@ import { resetDemo } from "./actions"
 import { ROLE_VIEWS } from "./role-views"
 import { useSwitchRole } from "./use-switch-role"
 
+type Load = Partial<Record<string, number>>
+
+/** Sent by the side menu's card to open this menu. */
+export const ACCOUNT_EVENT = "mofhr:account"
+
 /**
- * The person signed in, as on the Figma's top bar, opening a menu to act as another role. [mock] The real
- * system signs a person in and has no switcher. Each role shows how many steps wait for it, so the presenter
- * knows where the flow is.
+ * The person signed in, at the right of the top bar as on the Figma's side layout B: picture, name and role.
+ * It opens a menu to act as another role. [mock] The real system signs a person in and has no switcher. Each
+ * role shows how many steps wait for it, so the presenter knows where the flow is.
  */
-export function UserMenu({ role, load }: { role: RoleKey; load: Partial<Record<string, number>> }) {
+export function UserMenu({ role, load }: { role: RoleKey; load: Load }) {
   const { id, anchor, pop, open, close } = useAnchoredPopover()
   const info = ROLES.find((r) => r.key === role)!
   const [pending, start] = useTransition()
-  const [target, setTarget] = useState<RoleKey | null>(null)
   const [confirming, setConfirming] = useState(false)
   const router = useRouter()
-  const switchRole = useSwitchRole()
   useEffect(() => {
     if (!open) setConfirming(false)
   }, [open])
+  // The side menu's card ("สลับหน่วยงาน / บทบาท") opens this same menu: it stays the one place to change role.
+  useEffect(() => {
+    const show = () => {
+      if (pop.current && !pop.current.matches(":popover-open")) pop.current.showPopover()
+    }
+    window.addEventListener(ACCOUNT_EVENT, show)
+    return () => window.removeEventListener(ACCOUNT_EVENT, show)
+  }, [pop])
 
-  const pick = (key: RoleKey) => {
-    if (key === role) return close()
-    setTarget(key)
-    start(async () => {
-      await switchRole(key)
-      setTarget(null)
-      close()
-    })
-  }
   const reset = () =>
     start(async () => {
       await resetDemo()
@@ -53,18 +55,21 @@ export function UserMenu({ role, load }: { role: RoleKey; load: Partial<Record<s
         type="button"
         popoverTarget={id}
         data-tip={`${info.persona} · ${info.name}\nคลิกเพื่อสลับบทบาท (สาธิต)`}
-        className={cn("hover:bg-surface-muted/80 flex items-center gap-2.5 rounded-full py-1 pr-2.5 pl-1 text-left transition-colors", open && "bg-selected")}
+        className={cn("hover:bg-surface-muted/80 flex items-center gap-2 rounded-full py-1 pr-2 pl-1 text-left transition-colors sm:rounded-control", open && "bg-selected")}
       >
-        <Avatar name={info.persona} src={info.avatar} className="ring-surface size-9 ring-2" />
-        {/* Whose screen this is, in the role's colour; the full name and role are in the tooltip and the menu. */}
-        <span className="border-line bg-surface/70 hidden items-center gap-1.5 rounded-full border px-2 py-0.5 text-xs font-semibold whitespace-nowrap sm:flex">
-          <span className="size-2 rounded-full bg-[var(--role)]" aria-hidden />
-          {ROLE_VIEWS[role].short}
+        <Avatar name={info.persona} src={info.avatar} className="ring-surface size-[34px] ring-2" />
+        <span className="hidden max-w-[180px] min-w-0 flex-col sm:flex">
+          <span className="truncate text-sm leading-[22px] font-semibold">{info.persona}</span>
+          {/* Whose screen this is, in the role's colour. */}
+          <span className="text-muted flex items-center gap-1.5 truncate text-xs leading-4">
+            <span className="size-2 shrink-0 rounded-full bg-[var(--role)]" aria-hidden />
+            <span className="truncate">{ROLE_VIEWS[role].short}</span>
+          </span>
         </span>
         <span className="sr-only">
           {info.persona} · {info.name} · เปลี่ยนบทบาท
         </span>
-        <ChevronDown className={cn("text-muted size-4 transition-transform duration-200", open && "rotate-180")} aria-hidden />
+        <ChevronDown className={cn("text-muted size-4 shrink-0 transition-transform duration-200", open && "rotate-180")} aria-hidden />
       </button>
 
       <div ref={pop} id={id} popover="auto" className="pop">
@@ -79,43 +84,7 @@ export function UserMenu({ role, load }: { role: RoleKey; load: Partial<Record<s
           </div>
 
           <div className="border-glass-line border-t px-1.5 pt-2.5 pb-1.5">
-            <p className="text-muted flex items-center gap-2 px-2.5 pb-1.5 text-xs font-semibold">
-              สาธิตในฐานะ <MockTag />
-            </p>
-            <ul className="flex max-h-[52vh] flex-col overflow-y-auto">
-              {ROLES.map((r) => {
-                const on = r.key === role
-                const count = load[r.key] ?? 0
-                return (
-                  <li key={r.key}>
-                    <button
-                      type="button"
-                      onClick={() => pick(r.key)}
-                      disabled={pending}
-                      aria-current={on ? "true" : undefined}
-                      className={cn("group flex w-full items-center gap-3 rounded-control px-2.5 py-2 text-left transition-colors disabled:cursor-wait", on ? "bg-selected" : "hover:bg-surface-muted/80")}
-                    >
-                      <span className="relative shrink-0">
-                        <Avatar name={r.persona} src={r.avatar} className="size-8" />
-                        <span className="ring-surface absolute -right-0.5 -bottom-0.5 size-2.5 rounded-full ring-2" style={{ background: `var(--lane-${r.key})` }} aria-hidden />
-                      </span>
-                      <span className="min-w-0 flex-1">
-                        <span className={cn("block truncate text-[13px]", on ? "text-primary font-semibold" : "font-medium")}>{r.name}</span>
-                        <span className="text-muted block truncate text-xs">{r.persona}</span>
-                      </span>
-                      {count ? <span className="bg-warn-bg text-warn rounded-full px-2 py-0.5 text-[11px] font-bold whitespace-nowrap">รอ {count} งาน</span> : null}
-                      <span className="grid size-5 shrink-0 place-items-center">
-                        {pending && target === r.key ? (
-                          <LoaderCircle className="text-primary size-4 animate-spin" aria-label="กำลังสลับ" />
-                        ) : on ? (
-                          <Check className="text-primary size-4" aria-label="บทบาทปัจจุบัน" />
-                        ) : null}
-                      </span>
-                    </button>
-                  </li>
-                )
-              })}
-            </ul>
+            <RoleList role={role} load={load} onDone={close} />
           </div>
 
           <div className="border-glass-line border-t p-1.5">
@@ -142,6 +111,65 @@ export function UserMenu({ role, load }: { role: RoleKey; load: Partial<Record<s
           </div>
         </div>
       </div>
+    </>
+  )
+}
+
+/** [mock] The roles to act as, each with the steps waiting for it; `onDone` closes the menu. */
+function RoleList({ role, load, onDone }: { role: RoleKey; load: Load; onDone: () => void }) {
+  const [pending, start] = useTransition()
+  const [target, setTarget] = useState<RoleKey | null>(null)
+  const switchRole = useSwitchRole()
+
+  const pick = (key: RoleKey) => {
+    if (key === role) return onDone()
+    setTarget(key)
+    start(async () => {
+      await switchRole(key)
+      setTarget(null)
+      onDone()
+    })
+  }
+
+  return (
+    <>
+      <p className="text-muted flex items-center gap-2 px-2.5 pb-1.5 text-xs font-semibold">
+        สาธิตในฐานะ <MockTag />
+      </p>
+      <ul className="flex max-h-[52vh] flex-col overflow-y-auto">
+        {ROLES.map((r) => {
+          const on = r.key === role
+          const count = load[r.key] ?? 0
+          return (
+            <li key={r.key}>
+              <button
+                type="button"
+                onClick={() => pick(r.key)}
+                disabled={pending}
+                aria-current={on ? "true" : undefined}
+                className={cn("group flex w-full items-center gap-3 rounded-control px-2.5 py-2 text-left transition-colors disabled:cursor-wait", on ? "bg-selected" : "hover:bg-surface-muted/80")}
+              >
+                <span className="relative shrink-0">
+                  <Avatar name={r.persona} src={r.avatar} className="size-8" />
+                  <span className="ring-surface absolute -right-0.5 -bottom-0.5 size-2.5 rounded-full ring-2" style={{ background: `var(--lane-${r.key})` }} aria-hidden />
+                </span>
+                <span className="min-w-0 flex-1">
+                  <span className={cn("block truncate text-[13px]", on ? "text-primary font-semibold" : "font-medium")}>{r.name}</span>
+                  <span className="text-muted block truncate text-xs">{r.persona}</span>
+                </span>
+                {count ? <span className="bg-warn-bg text-warn rounded-full px-2 py-0.5 text-[11px] font-bold whitespace-nowrap">รอ {count} งาน</span> : null}
+                <span className="grid size-5 shrink-0 place-items-center">
+                  {pending && target === r.key ? (
+                    <LoaderCircle className="text-primary size-4 animate-spin" aria-label="กำลังสลับ" />
+                  ) : on ? (
+                    <Check className="text-primary size-4" aria-label="บทบาทปัจจุบัน" />
+                  ) : null}
+                </span>
+              </button>
+            </li>
+          )
+        })}
+      </ul>
     </>
   )
 }

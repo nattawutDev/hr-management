@@ -18,6 +18,8 @@
   --color-accent: var(--accent);
   --color-info-bg: var(--info-bg);
   --color-selected: var(--selected-bg);
+  --color-highlight: var(--highlight);
+  --color-highlight-bg: var(--highlight-bg);
   --color-lavender-300: var(--lavender-300);
   --color-ok: var(--ok);
   --color-ok-dot: var(--ok-dot);
@@ -61,6 +63,14 @@
   background-color: var(--glass-strong);
   -webkit-backdrop-filter: blur(28px) saturate(190%);
   backdrop-filter: blur(28px) saturate(190%);
+}
+/* The side menu's card of the unit in use (tokens.css --unit-card). */
+@utility bg-unit-card {
+  background-image: var(--unit-card);
+}
+/* The top bar shows the page's own breadcrumb once the page has put it there (shared/ui/top-crumbs.tsx). */
+#top-crumbs:has([data-page-crumbs]) > [data-crumbs-fallback] {
+  display: none;
 }
 @utility glass-dark {
   background-color: var(--glass-dark);

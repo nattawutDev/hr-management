@@ -15,7 +15,12 @@ Shell
   "เมนู", then items 46px high, 22px icon, bold 14/22 label, menus opening their pages in place, indented 48px,
   regular grey; the current item in highlight blue #0267FF on #F5F8FF; a warning pill with the count of waiting
   work), folding to a 76px rail; at its foot a gradient card (#DBEBFF → #287EFF → navy) with the unit in use and
-  "สลับหน่วยงาน / บทบาท". Beside it a white top bar 64px high: breadcrumb (14/22 grey), search field 320×36 with
+  "สลับหน่วยงาน / บทบาท". Same day, at the lead's word (the menu "ยังไม่สวยมากพอ", and "เอาอันนี้ใต้ sidebar ออก"),
+  it departs from the Figma: the card at the foot is gone; "เมนูหลัก" over items 44px high with a 20px icon and a
+  medium 14/22 label, bold only on the page you are on; that page navy on lavender (#151787 on #EBEBF7) with a 3px
+  bar at its left edge, since the bright blue fought the navy brand; a menu's pages hang on a 1px guide line under
+  its icon, the current one marked on the line; the menus are an accordion, one open at a time ("จะได้ไม่รก").
+  Beside it a white top bar 64px high: breadcrumb (14/22 grey), search field 320×36 with
   "Ctrl K", bell, avatar + name + role. Content padding 32. The Figma's other option A (SM-01–04) and the earlier
   top navigation (v3.6.0, still on the screens of pages 01–07) are not used.
 - Until 21 Dec 2026: a white top bar with the seal and a horizontal menu, active item navy bold with a 2px
@@ -40,10 +45,13 @@ Components
 
 Tokens
 - Primary navy #151787 (stated in the Design Directions frame). Lavender tint for info and selection.
-- Type: IBM Plex Sans Thai Looped (the looped Thai cut; every text style of the Figma, "ยืนยันแล้ว" on its Docs page;
-  the web used the loopless cut until 21 Dec 2026). The Figma's scale since v3.6.0 is Body 14/22, Body Small 12/18,
-  Caption 12/16, H3 16/24, H2 20/28, H1 24/32, Display 30/40. Its page 00 also tries other faces (T5 Maitree,
-  T6 Google Sans, T7 Google Sans Flex + Noto Sans Thai); none is chosen.
+- Type: **Sarabun** on every screen and every official paper (one `next/font` instance, `--font-sarabun`), chosen by
+  the lead on 21 Dec 2026 from the Figma's option T1 on page 00 ("สุภาพ คุ้นตาราชการ"), after the web had used IBM
+  Plex Sans Thai (loopless until that morning, then looped, as every text style of the Figma) and the lead found it
+  "ติดเล่นเกินไป" and wanted it "ทางการกว่านี้ แต่ยังคง modern". The other options compared on real pages that day:
+  T2 Anuphan + Sarabun, T5 Maitree, Noto Sans Thai Looped, Noto Serif Thai headings (`.scratch/mof-hr-poc/
+  font-compare/`). The Figma's text styles still say Plex Looped: the team's file has to follow. The Figma's scale
+  since v3.6.0 is Body 14/22, Body Small 12/18, Caption 12/16, H3 16/24, H2 20/28, H1 24/32, Display 30/40.
 
 ## 2. Canva deck "MOF_HR_Ideation" (secondary) — slides 10–18
 

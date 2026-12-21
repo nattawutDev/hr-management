@@ -1,25 +1,27 @@
 "use client"
 
-import { ROLES, type RoleKey } from "@mofhr/contracts"
-import { Building2, ChevronDown, ChevronLeft, ChevronRight } from "lucide-react"
+import type { RoleKey } from "@mofhr/contracts"
+import { ChevronDown, ChevronLeft, ChevronRight } from "lucide-react"
 import Image from "next/image"
 import Link from "next/link"
 import { usePathname } from "next/navigation"
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react"
 import { cn } from "@/shared/lib/cn"
 import { NAV_COOKIE, type NavGroup, type NavLeaf, entryActive, leafActive, sideFor } from "./nav-items"
-import { ROLE_VIEWS } from "./role-views"
-import { ACCOUNT_EVENT } from "./user-menu"
 
 type Badges = Record<string, number>
 
 /**
- * The side menu of the team's Figma, "Direction · Side Menu B" (page 00, 17 Dec 2569; applied 21 Dec 2026):
- * a white column of 280px with the seal on top, the role's pages in bold under "เมนู", the page you are on in the
- * highlight blue, and a card at the foot that names the unit and role in use. It folds to a 76px rail of icons
- * (the choice is kept in a cookie so the server draws it folded too); a folded menu opens its pages beside it.
- * Settings, help and sign-out of the Figma's "บัญชี" group are left out: the prototype has none of those pages.
- * Below 1280px the column gives way to the drawer of `MobileNav`.
+ * The side menu, laid out after the team's Figma "Direction · Side Menu B" (page 00, 17 Dec 2569; applied 21 Dec
+ * 2026): a white column of 280px with the seal on top and the role's pages under "เมนูหลัก". Restyled the same day
+ * at the lead's word ("side menu ยังไม่สวยมากพอ"): the page you are on is marked in navy on a lavender tint with a
+ * bar at its left edge (the Figma's bright blue fought the navy brand), labels are medium weight and only the page
+ * you are on is bold, and a menu's pages hang on a thin guide line under its icon. The Figma's card of the unit in
+ * use at the foot was taken out (lead, 21 Dec 2026); the role is still named and changed in the profile menu.
+ * The module menus work as an accordion: one open at a time.
+ * It folds to a 76px rail of icons (the choice is kept in a cookie so the server draws it folded too); a folded menu
+ * opens its pages beside it. Settings, help and sign-out of the Figma's "บัญชี" group are left out: the prototype has
+ * none of those pages. Below 1280px the column gives way to the drawer of `MobileNav`.
  */
 export function SideNav({ role, badges, folded: foldedAtFirst }: { role: RoleKey; badges: Badges; folded: boolean }) {
   const path = usePathname()
@@ -31,19 +33,15 @@ export function SideNav({ role, badges, folded: foldedAtFirst }: { role: RoleKey
     document.cookie = `${NAV_COOKIE}=${next ? "folded" : "open"}; path=/; max-age=31536000; samesite=lax`
   }
 
-  // A menu holding the page you are on opens by itself; others open and close by hand and stay as left.
-  const [opened, setOpened] = useState<Set<string>>(() => new Set(entries.filter((e) => e.kind === "group" && entryActive(e, path)).map((e) => (e as NavGroup).id)))
+  // An accordion (lead, 21 Dec 2026: "accordion menu ... จะได้ไม่รก"): one menu open at a time. The menu holding the
+  // page you are on opens by itself when you arrive, closing any other; opening a menu by hand closes the one open.
+  const groupHere = (p: string) => entries.find((e): e is NavGroup => e.kind === "group" && entryActive(e, p))?.id ?? null
+  const [opened, setOpened] = useState<string | null>(() => groupHere(path))
   useEffect(() => {
     const here = entries.find((e): e is NavGroup => e.kind === "group" && entryActive(e, path))
-    if (here) setOpened((s) => (s.has(here.id) ? s : new Set(s).add(here.id)))
+    if (here) setOpened(here.id)
   }, [path, entries])
-  const toggle = (id: string) =>
-    setOpened((s) => {
-      const next = new Set(s)
-      if (next.has(id)) next.delete(id)
-      else next.add(id)
-      return next
-    })
+  const toggle = (id: string) => setOpened((o) => (o === id ? null : id))
 
   return (
     <aside
@@ -67,28 +65,24 @@ export function SideNav({ role, badges, folded: foldedAtFirst }: { role: RoleKey
           aria-label={folded ? "ขยายเมนู" : "พับเมนู"}
           aria-expanded={!folded}
           data-tip={folded ? "ขยายเมนู" : "พับเมนูให้เหลือแต่ไอคอน"}
-          className="bg-surface-muted text-ink hover:bg-line grid size-7 shrink-0 place-items-center rounded-full transition-colors"
+          className="text-muted hover:bg-surface-muted hover:text-ink grid size-7 shrink-0 place-items-center rounded-full transition-colors"
         >
           {folded ? <ChevronRight className="size-4" aria-hidden /> : <ChevronLeft className="size-4" aria-hidden />}
         </button>
       </div>
 
-      <nav aria-label="หน้าในระบบ" className={cn("flex min-h-0 flex-1 flex-col overflow-x-hidden overflow-y-auto", folded ? "items-center gap-1 px-3 pt-3" : "gap-0.5 px-4")}>
-        {folded ? null : <p className="text-muted px-3 pt-3.5 pb-1.5 text-xs">เมนู</p>}
+      <nav aria-label="หน้าในระบบ" className={cn("flex min-h-0 flex-1 flex-col overflow-x-hidden overflow-y-auto pb-4", folded ? "items-center gap-1 px-3 pt-4" : "gap-1 px-3")}>
+        {folded ? null : <p className="text-faint px-3 pt-5 pb-2 text-xs leading-4 font-medium tracking-wide">เมนูหลัก</p>}
         {entries.map((e) =>
           e.kind === "leaf" ? (
             <LeafItem key={e.href} leaf={e} on={leafActive(e, path)} badge={badges[e.href] ?? 0} folded={folded} />
           ) : folded ? (
             <FoldedGroup key={e.id} group={e} on={entryActive(e, path)} path={path} badges={badges} />
           ) : (
-            <GroupItem key={e.id} group={e} on={entryActive(e, path)} open={opened.has(e.id)} onToggle={() => toggle(e.id)} path={path} badges={badges} />
+            <GroupItem key={e.id} group={e} on={entryActive(e, path)} open={opened === e.id} onToggle={() => toggle(e.id)} path={path} badges={badges} />
           ),
         )}
       </nav>
-
-      <div className={cn("shrink-0", folded ? "flex justify-center px-3 pt-2 pb-3" : "px-4 pt-2 pb-4")}>
-        <UnitCard role={role} folded={folded} />
-      </div>
     </aside>
   )
 }
@@ -114,19 +108,25 @@ function LeafItem({ leaf, on, badge, folded }: { leaf: NavLeaf; on: boolean; bad
       aria-label={folded ? leaf.label : undefined}
       data-tip={folded ? `${leaf.label}\n${leaf.hint}` : leaf.hint}
       className={cn(
-        "relative flex shrink-0 items-center rounded-control transition-colors",
-        folded ? "size-11 justify-center" : "h-[46px] gap-3.5 px-3",
-        on ? "bg-highlight-bg text-highlight" : "text-ink hover:bg-surface-muted",
+        "relative flex shrink-0 items-center rounded-lg transition-colors",
+        folded ? "size-11 justify-center" : "h-11 gap-3 px-3",
+        on ? "bg-highlight-bg text-highlight" : "text-ink-2 hover:bg-surface-muted hover:text-ink",
       )}
     >
-      <Icon className="size-[22px] shrink-0" strokeWidth={1.6} aria-hidden />
-      {folded ? null : <span className="min-w-0 flex-1 truncate text-sm leading-[22px] font-semibold">{leaf.label}</span>}
+      {on && !folded ? <EdgeBar /> : null}
+      <Icon className="size-5 shrink-0" strokeWidth={on ? 2 : 1.75} aria-hidden />
+      {folded ? null : <span className={cn("min-w-0 flex-1 truncate text-sm leading-[22px]", on ? "font-semibold" : "font-medium")}>{leaf.label}</span>}
       <CountBadge n={badge} small={folded} />
     </Link>
   )
 }
 
-/** A menu of pages: a bold row that opens and closes the pages under it. */
+/** The mark of the page you are on: a short navy bar at the row's left edge. */
+function EdgeBar() {
+  return <span className="bg-highlight absolute inset-y-2.5 left-0 w-[3px] rounded-r-full" aria-hidden />
+}
+
+/** A menu of pages: a row that opens and closes the pages under it, which hang on a guide line under its icon. */
 function GroupItem({ group, on, open, onToggle, path, badges }: { group: NavGroup; on: boolean; open: boolean; onToggle: () => void; path: string; badges: Badges }) {
   const Icon = group.icon
   const panel = useId()
@@ -138,24 +138,31 @@ function GroupItem({ group, on, open, onToggle, path, badges }: { group: NavGrou
         aria-expanded={open}
         aria-controls={panel}
         data-tip={group.hint}
-        className={cn("flex h-[46px] items-center gap-3.5 rounded-control px-3 text-left transition-colors", on ? "text-highlight" : "text-ink", on && !open ? "bg-highlight-bg" : "hover:bg-surface-muted")}
+        className={cn(
+          "relative flex h-11 items-center gap-3 rounded-lg px-3 text-left transition-colors",
+          on ? "text-highlight" : "text-ink-2 hover:text-ink",
+          on && !open ? "bg-highlight-bg" : "hover:bg-surface-muted",
+        )}
       >
-        <Icon className="size-[22px] shrink-0" strokeWidth={1.6} aria-hidden />
-        <span className="min-w-0 flex-1 truncate text-sm leading-[22px] font-semibold">{group.label}</span>
-        <ChevronDown className={cn("-ml-1.5 size-4 shrink-0 transition-transform duration-200", on ? "text-highlight" : "text-muted", open && "rotate-180")} aria-hidden />
+        {on && !open ? <EdgeBar /> : null}
+        <Icon className="size-5 shrink-0" strokeWidth={on ? 2 : 1.75} aria-hidden />
+        <span className={cn("min-w-0 flex-1 truncate text-sm leading-[22px]", on ? "font-semibold" : "font-medium")}>{group.label}</span>
+        <ChevronDown className={cn("size-4 shrink-0 transition-transform duration-200", on ? "text-highlight" : "text-faint", open && "rotate-180")} aria-hidden />
       </button>
       {/* Opens by its height, from nothing to what it holds. */}
       <div id={panel} className={cn("ease-fluid grid transition-[grid-template-rows] duration-[260ms]", open ? "grid-rows-[1fr]" : "grid-rows-[0fr]")}>
-        <ul className="flex min-h-0 flex-col gap-0.5 overflow-hidden" inert={!open}>
+        {/* The guide line runs under the menu's icon (12px padding + half of a 20px icon). */}
+        <ul className="ml-[22px] flex min-h-0 flex-col gap-0.5 overflow-hidden" inert={!open}>
           {group.children.map((c, i) => {
             const here = leafActive(c, path)
             return (
-              <li key={c.href} className={i === 0 ? "pt-0.5" : undefined}>
+              <li key={c.href} className={cn("border-line relative border-l pl-3", i === 0 && "mt-0.5", i === group.children.length - 1 && "mb-1")}>
+                {here ? <span className="bg-highlight absolute inset-y-1.5 -left-px w-0.5 rounded-full" aria-hidden /> : null}
                 <Link
                   href={c.href}
                   aria-current={here ? "page" : undefined}
                   data-tip={c.hint}
-                  className={cn("flex h-[38px] items-center gap-2 rounded-lg pr-3 pl-12 text-sm leading-[22px] transition-colors", here ? "bg-highlight-bg text-highlight font-semibold" : "text-muted hover:bg-surface-muted hover:text-ink")}
+                  className={cn("flex h-9 items-center gap-2 rounded-lg px-3 text-sm leading-[22px] transition-colors", here ? "bg-highlight-bg text-highlight font-semibold" : "text-muted hover:bg-surface-muted hover:text-ink")}
                 >
                   <span className="min-w-0 flex-1 truncate">{c.label}</span>
                   <CountBadge n={badges[c.href] ?? 0} />
@@ -229,9 +236,9 @@ function FoldedGroup({ group, on, path, badges }: { group: NavGroup; on: boolean
         aria-expanded={open}
         aria-label={group.label}
         data-tip={group.label}
-        className={cn("relative grid size-11 shrink-0 place-items-center rounded-control transition-colors", on || open ? "bg-highlight-bg text-highlight" : "text-ink hover:bg-surface-muted")}
+        className={cn("relative grid size-11 shrink-0 place-items-center rounded-lg transition-colors", on || open ? "bg-highlight-bg text-highlight" : "text-ink-2 hover:bg-surface-muted hover:text-ink")}
       >
-        <Icon className="size-[22px]" strokeWidth={1.6} aria-hidden />
+        <Icon className="size-5" strokeWidth={on || open ? 2 : 1.75} aria-hidden />
         <CountBadge n={count} small />
       </button>
       <div ref={pop} id={id} popover="auto" className="pop">
@@ -255,49 +262,5 @@ function FoldedGroup({ group, on, path, badges }: { group: NavGroup; on: boolean
         </div>
       </div>
     </>
-  )
-}
-
-/**
- * The unit and role in use, at the foot of the menu, with a button to change them. [mock] The prototype has no
- * sign-in: the button opens the profile menu at the top right, whose list of roles stays the one place to change
- * role (the lead, 8 Dec 2026).
- */
-function UnitCard({ role, folded }: { role: RoleKey; folded: boolean }) {
-  const desk = ROLE_VIEWS[role].desk
-  const name = ROLES.find((r) => r.key === role)?.name ?? ""
-  const openAccount = () => window.dispatchEvent(new Event(ACCOUNT_EVENT))
-
-  if (folded)
-    return (
-      <button
-        type="button"
-        onClick={openAccount}
-        aria-label={`หน่วยงานที่ใช้งานอยู่ ${desk.unit} · สลับหน่วยงาน / บทบาท`}
-        data-tip={`${desk.unit}\n${name}\nคลิกเพื่อสลับบทบาท (สาธิต)`}
-        className="bg-unit-card grid size-[52px] place-items-center rounded-[14px] transition-opacity hover:opacity-90"
-      >
-        <span className="bg-surface/35 border-surface grid size-9 place-items-center rounded-full border">
-          <Building2 className="text-highlight size-[18px]" aria-hidden />
-        </span>
-      </button>
-    )
-
-  return (
-    <section aria-label="หน่วยงานที่ใช้งานอยู่" className="bg-unit-card flex flex-col gap-3 rounded-2xl p-4">
-      <div className="flex items-center gap-3">
-        <span className="bg-surface/35 border-surface grid size-10 shrink-0 place-items-center rounded-full border">
-          <Building2 className="text-highlight size-5" aria-hidden />
-        </span>
-        <span className="text-ink min-w-0 flex-1">
-          <span className="block text-xs leading-4">หน่วยงานที่ใช้งานอยู่ :</span>
-          <span className="block truncate text-base leading-6 font-semibold">{desk.unit}</span>
-        </span>
-      </div>
-      <p className="text-primary-fg text-xs leading-[18px]">{desk.line}</p>
-      <button type="button" onClick={openAccount} data-tip="เปิดเมนูโปรไฟล์มุมขวาบน เพื่อสลับบทบาท (สาธิต)" className="bg-surface text-ink hover:bg-surface-muted h-11 rounded-full text-sm font-semibold transition-colors">
-        สลับหน่วยงาน / บทบาท
-      </button>
-    </section>
   )
 }

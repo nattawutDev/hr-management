@@ -41,7 +41,7 @@
   --color-glass-dark: var(--glass-dark);
   --color-glass-dark-hover: var(--glass-dark-hover);
   --color-glass-dark-edge: var(--glass-dark-edge);
-  --font-sans: var(--font-plex), "Noto Sans Thai", "Leelawadee UI", Tahoma, sans-serif;
+  --font-sans: var(--font-sarabun), "TH Sarabun New", "Leelawadee UI", Tahoma, sans-serif;
   --font-mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
   --radius-card: 14px;
   --radius-control: 10px;
@@ -63,10 +63,6 @@
   background-color: var(--glass-strong);
   -webkit-backdrop-filter: blur(28px) saturate(190%);
   backdrop-filter: blur(28px) saturate(190%);
-}
-/* The side menu's card of the unit in use (tokens.css --unit-card). */
-@utility bg-unit-card {
-  background-image: var(--unit-card);
 }
 /* The top bar shows the page's own breadcrumb once the page has put it there (shared/ui/top-crumbs.tsx). */
 #top-crumbs:has([data-page-crumbs]) > [data-crumbs-fallback] {
@@ -471,7 +467,7 @@ tr:target {
   color: var(--paper-ink);
   border: 1px solid var(--line);
   box-shadow: var(--elev-soft);
-  font-family: var(--font-doc), "Sarabun", "TH Sarabun New", sans-serif;
+  font-family: var(--font-sarabun), "TH Sarabun New", sans-serif;
   font-size: calc(var(--cm) * 0.46);
   line-height: 1.5;
   font-weight: 400;

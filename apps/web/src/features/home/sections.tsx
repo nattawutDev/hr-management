@@ -56,7 +56,7 @@ export function Welcome({ role }: { role: RoleKey }) {
           {greeting} <span className="text-primary">{info.persona}</span>
         </h1>
         <p className="mt-1.5 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[13.5px]">
-          <span className="bg-surface border-line inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 font-semibold" data-tip={"บทบาทที่ใช้อยู่ตอนนี้\nสลับบทบาทได้จากเมนูรูปโปรไฟล์มุมขวาบน (สาธิต)"}>
+          <span className="bg-surface border-line inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 font-semibold" data-tip="บทบาทที่ใช้อยู่ตอนนี้">
             <span className="size-2 rounded-full" style={{ background: `var(--lane-${role})` }} aria-hidden />
             {info.name}
           </span>

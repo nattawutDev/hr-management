@@ -44,8 +44,9 @@ export class WorkRepository {
     })
     return done.count === 1
   }
-  count(): Promise<number> {
-    return this.prisma.workCase.count()
+  /** The systems that hold any work. */
+  async systems(): Promise<string[]> {
+    return (await this.prisma.workCase.findMany({ distinct: ["system"], select: { system: true } })).map((r) => r.system)
   }
   clear(tx: Tx) {
     return tx.workCase.deleteMany({})

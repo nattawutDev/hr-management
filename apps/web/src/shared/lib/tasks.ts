@@ -2,7 +2,7 @@ import "server-only"
 import type { TaskDto } from "@mofhr/contracts"
 import { api } from "./api"
 
-const FEEDS = ["/recruitment/tasks", "/profile/records/tasks", "/profile/upkeep/tasks", "/org/changes/tasks", "/work/tasks"]
+const FEEDS = ["/recruitment/tasks", "/profile/records/tasks", "/profile/upkeep/tasks", "/org/changes/tasks", "/work/tasks", "/perf/tasks"]
 
 /** The same list, with how many of its feeds could not be read: a page that says "nothing waits" must know it is so. */
 export async function tasksWithHealth(): Promise<{ tasks: TaskDto[]; failed: number; feeds: number }> {

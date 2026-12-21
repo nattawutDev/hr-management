@@ -36,7 +36,8 @@ export default async function NewWorkPage({ params }: { params: Promise<{ system
         </Card>
       ) : (
         <Card>
-          <p className="text-ink-2 text-[14px]">งานประเภทนี้เริ่มโดย {f.kind.startedBy} เปลี่ยนบทบาทที่มุมขวาบนเพื่อเริ่มงาน</p>
+          {/* says who starts it, never how to become them (lead, 21 Dec 2026: "ห้ามมีสลับบทบาท ในหน้าจอการทำงานเด็ดขาด ยกเว้นมุมบนขวาที่เดิม") */}
+          <p className="text-ink-2 text-[14px]">งานประเภทนี้เริ่มโดย {f.kind.startedBy}</p>
         </Card>
       )}
     </>

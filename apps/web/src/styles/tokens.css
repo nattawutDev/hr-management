@@ -84,6 +84,15 @@
   --lane-sys: #475569;
   --lane-auto: var(--grey-400);
 
+  /* A series of the evaluation's timeline (the lead's picture of 21 Dec 2026: blue, violet, magenta, amber bars), one
+     per indicator in the library's order; toned down to sit beside the navy brand. */
+  --series-1: #2f5bea;
+  --series-2: #7a4fd6;
+  --series-3: #c2479a;
+  --series-4: #d98a1f;
+  --series-5: #1f8f83;
+  --series-6: #4f63c9;
+
   /* depth: frosted glass, soft light behind the page, layered shadows.
      The lead asked for "สีเบลอๆ ... ดูมีมิติ คล้ายๆ apple" on 3 Dec 2026 — glass sits on the chrome
      (top bar, menus, hero, stat cards); reading surfaces stay solid white. */

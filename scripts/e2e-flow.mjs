@@ -890,8 +890,9 @@ await scenario("14. กำหนดเวลาของขั้นตอน (M
   check((await step("hr", ok, "B39", { by: "EMS", sentAt: day, reportAt: plus(day, 7) })).status === 204 && (await detail(ok)).active.find((x) => x.id === "B40")?.due?.date === plus(day, 7), "by EMS seven days is accepted, and box B40 shows the day to report")
 })
 
-await scenario("15. เจ็ดระบบใหม่ (21 ธ.ค. 2569): พัฒนาบุคลากร · ประเมินการปฏิบัติราชการ · HiPPS · บริหารวงเงินฯ · วินัย · ร้องทุกข์ · อุทธรณ์ เดินทุกประเภทงานจนจบ", async () => {
-  const SYSTEMS = ["develop", "perf", "hipps", "pay", "discipline", "grievance", "appeal"]
+await scenario("15. เจ็ดระบบใหม่ (21 ธ.ค. 2569): พัฒนาบุคลากร · ทดลองปฏิบัติหน้าที่ราชการ · HiPPS · บริหารวงเงินฯ · วินัย · ร้องทุกข์ · อุทธรณ์ เดินทุกประเภทงานจนจบ", async () => {
+  // ประเมินการปฏิบัติราชการ has its own pages since 21 Dec 2026 (scenario 16); its probation stays in this engine
+  const SYSTEMS = ["develop", "probation", "hipps", "pay", "discipline", "grievance", "appeal"]
   const ALL = [...ROLES, "emp"]
   // the screens never name the SA's own systems or the SA (poc/CLAUDE.md rule 5); file names in `source` are not shown
   const leaks = (x) => JSON.stringify({ ...x, source: undefined }).match(/SANHA|\[เสนอ\]|\bSA\b/g) ?? []
@@ -944,6 +945,92 @@ await scenario("15. เจ็ดระบบใหม่ (21 ธ.ค. 2569): พ
   const feed = (await call("emp", "GET", "/work/tasks")).json
   check(feed.some((t) => t.mine) && feed.every((t) => t.href.startsWith("/work/") && leaks(t).length === 0), "the civil servant has steps waiting in the feed, each opening its work page")
   check((await call("hr", "GET", "/work/nothing")).status === 404 && (await call("hr", "GET", "/work/pay/XX999")).status === 404, "an unknown system or piece of work is a 404")
+})
+
+await scenario("16. ประเมินการปฏิบัติราชการ (21 ธ.ค. 2569): ตั้งรอบ → ตั้งตัวชี้วัด → ตั้งสมรรถนะ → สร้างใบประเมิน → ใบของหนึ่งคนจนจบ แล้วขั้นของรอบ KPI-17…20", async () => {
+  await call("hr", "POST", "/demo/reset")
+  const leaks = (x) => JSON.stringify(x).match(/SANHA|\bSA\b/g) ?? []
+  const list = (await call("hr", "GET", "/perf")).json
+  check(list.canCreate && list.rounds.some((x) => x.no === "PR2569-2") && list.rounds.some((x) => x.no === "PR2570-1"), "the demo has round 2/2569 and round 1/2570, and สบค. may set up a new one")
+  const base = (await call("hr", "GET", "/perf/PR2570-1")).json
+  check(base.board.units.length === 8 && base.board.kpis.length === 5 && base.board.columns.length === 4 && leaks(base).length === 0, `the board of 1/2570 shows 8 units, 5 indicators and 4 columns of forms (${base.board.units.length}, ${base.board.kpis.length}, ${base.board.columns.length})`)
+  // KPI-01, with KPI R2 and R4
+  const round = { fiscalYear: 2570, round: 2, kpiShare: 70, mins: [90, 80, 70, 60] }
+  check((await call("board", "POST", "/perf", round)).status === 403, "only สบค. sets up a round")
+  check((await call("hr", "POST", "/perf", { ...round, kpiShare: 60 })).json?.code === "share_rule", "R2: the result of work weighs 70 or more")
+  check((await call("hr", "POST", "/perf", { ...round, mins: [90, 80, 70, 55] })).json?.code === "levels_rule", "R4: พอใช้ starts at 60 or higher")
+  const made = await call("hr", "POST", "/perf", round)
+  check(made.json?.no === "PR2570-2", `สบค. sets up round 2/2570 (${made.status} ${made.json?.no})`)
+  const no = made.json.no
+  let r = (await call("hr", "GET", `/perf/${no}`)).json
+  check(r.kpis.length === 5 && r.kpis.every((k) => k.from >= "2027-04-01" && k.to <= "2027-09-30"), "the new round carries the indicators of the last one, each inside its own dates")
+  // KPI-02
+  const units = base.units.filter((u) => u.inRound).map((u) => u.id)
+  const kpis = r.kpis.map(({ group, name, target, criteria, weight, unit, from, to }) => ({ group, name, target, criteria, weight, unit, from, to }))
+  check((await call("hr", "POST", `/perf/${no}/kpis`, { units, kpis: [{ ...kpis[0], from: "2027-09-01", to: "2027-05-01" }, ...kpis.slice(1)] })).json?.code === "kpi_period", "an indicator cannot end before it starts")
+  check((await call("div", "POST", `/perf/${no}/kpis`, { units, kpis })).status === 403, "a division cannot set the indicators")
+  check((await call("hr", "POST", `/perf/${no}/kpis`, { units, kpis })).status === 204, `สบค. saves 5 indicators passed down to ${units.length} units`)
+  // CMP-01 and CMP-02, with CMP R2
+  const comps = r.competencies.map(({ kind, name, behavior }) => ({ kind, name, behavior }))
+  check((await call("hr", "POST", `/perf/${no}/competencies`, { scale: r.scale, competencies: comps.filter((c) => c.kind !== r.competencies[0].kind), expected: r.expected })).json?.code === "core_required", "CMP R2: no round without a core competency")
+  check((await call("hr", "POST", `/perf/${no}/competencies`, { scale: r.scale, competencies: comps, expected: r.expected })).status === 204, "สบค. saves the competencies and the levels expected")
+  // OM01, KPI-03, CMP-03
+  const preview = (await call("hr", "GET", `/perf/${no}/import`)).json
+  const forms = (await call("hr", "POST", `/perf/${no}/forms`)).json
+  check(forms?.forms > 0 && forms.forms === preview.people?.length, `the import lists the people and a form is made for each (${forms?.forms} of ${preview.people?.length})`)
+  r = (await call("hr", "GET", `/perf/${no}`)).json
+  check(Object.values(r.setup).every(Boolean) && r.board.columns[0].cards.length > 0, "every set-up step is done and the forms wait for their agreement")
+  // one person's form, KPI-04 to KPI-16
+  const fno = `${no}-p05`
+  const form = async () => (await call("emp", "GET", `/perf/forms/${fno}`)).json
+  const act = (role, body) => call(role, "POST", `/perf/forms/${fno}/act`, body)
+  let f = await form()
+  check(f.waiting.map((w) => w.boxes[0]).join() === "KPI-04", `p05's form waits for the evaluator to assign work (${f.waiting.map((w) => w.boxes[0])})`)
+  check((await act("emp", { step: "assign", kpiIds: [f.choices[0].id] })).status === 403, "the person cannot assign their own work")
+  check((await act("div", { step: "assign", kpiIds: f.choices.slice(0, 3).map((k) => k.id), note: "งานของฝ่าย" })).status === 204, "the evaluator assigns three indicators")
+  f = await form()
+  const rows = (ws) => f.rows.map((x, i) => ({ name: x.name, target: x.target, weight: ws[i] }))
+  check((await act("emp", { step: "agree", rows: rows([30, 30, 30]), choice: "ถูกต้อง" })).json?.code === "weight_rule", "R3: weights that add up to 90 are refused")
+  check((await act("emp", { step: "agree", rows: rows([40, 30, 30]), choice: "ถูกต้อง" })).status === 204, "the person sends an agreement weighing 100")
+  check((await act("div", { step: "approve", choice: "ไม่เห็นชอบ" })).json?.code === "reason_required", "sending an agreement back needs a reason")
+  check((await act("div", { step: "approve", choice: "ไม่เห็นชอบ", note: "เป้าหมายต่ำไป" })).status === 204 && (await form()).returned?.reason === "เป้าหมายต่ำไป", "the evaluator sends it back with a reason the person sees")
+  f = await form()
+  check((await act("emp", { step: "agree", rows: rows([50, 25, 25]) })).status === 204 && (await act("div", { step: "approve", choice: "เห็นชอบ" })).status === 204, "the person corrects it and the evaluator agrees")
+  f = await form()
+  check(f.waiting.map((w) => w.boxes[0]).join() === "KPI-07", "agreed, the form waits for a progress report")
+  check((await act("emp", { step: "progress", rows: f.rows.map(() => ({ progress: "ครึ่งทาง", pct: 50 })) })).status === 204 && (await act("div", { step: "follow", choice: "ไม่เปลี่ยน" })).status === 204, "the person reports 50 percent and the evaluator follows it up")
+  f = await form()
+  check(f.waitEnd && f.waiting.length === 0, "the form waits for the end of the round")
+  const k = f.rows[0].kpiId
+  const detail = (await call("div", "GET", `/perf/${no}/kpi/${k}`)).json
+  check(detail.people.some((x) => x.personId === "p05" && x.pct === 50) && detail.units.length > 0, "the indicator's page lists p05 at 50 percent")
+  check((await call("div", "POST", `/perf/${no}/act`, { step: "close" })).status === 403, "only สบค. opens the end-of-round forms early [mock]")
+  check((await call("hr", "POST", `/perf/${no}/act`, { step: "close" })).status === 204, "KPI-09 opens the end-of-round forms")
+  check((await call("hr", "POST", `/perf/${no}/act`, { step: "close" })).status === 422, "they open once")
+  f = await form()
+  check(f.waiting.flatMap((w) => w.boxes).sort().join() === "CMP-06,KPI-10", `the person reports and rates themself, on one card (${f.waiting.flatMap((w) => w.boxes)})`)
+  check((await act("emp", { step: "report", rows: f.rows.map(() => ({ result: "ได้ตามเป้า", pct: 100 })), comps: f.comps.map(() => ({ self: 3 })) })).status === 204, "the person reports the results")
+  f = await form()
+  const evaluate = { step: "evaluate", rows: f.rows.map(() => ({ score: 4 })), comps: f.comps.map((c) => ({ level: c.expected })), idp: "อบรมการวิเคราะห์ข้อมูล" }
+  check((await act("div", { ...evaluate, idp: "" })).json?.code === "idp_required", "no evaluation without a development plan")
+  check((await act("div", evaluate)).status === 204, "the evaluator scores the work and the competencies")
+  f = await form()
+  check(f.total === 86 && f.level === "ดีมาก", `KPI-12: 80 × 0.7 + 100 × 0.3 = 86, ดีมาก (${f.total} ${f.level})`)
+  check((await act("div", { step: "notify" })).status === 204 && (await act("emp", { step: "ack", choice: "ไม่ลงชื่อ", review: "ขอทบทวนคะแนนตัวชี้วัดแรก" })).status === 204, "the result is told and the person does not sign")
+  check((await act("div", { step: "witness" })).json?.code === "witness_required", "R5: an unsigned result needs a witness")
+  check((await act("div", { step: "witness", witness: "นางสาวพยาน ทดสอบ" })).status === 204, "a witness signs")
+  check((await act("head", { step: "confirm" })).json?.code === "reason_required", "a review asked for is answered before agreeing")
+  check((await act("head", { step: "confirm", note: "คงผลเดิม" })).status === 204 && (await form()).status === "done", "the head agrees and the form is through")
+  check((await call("board", "POST", `/perf/${no}/act`, { step: "screen" })).status === 422, "the committee waits until every form is through")
+  const tasks = (await call("emp", "GET", "/perf/tasks")).json
+  check(tasks.every((t) => t.href.startsWith("/perf/") && leaks(t).length === 0), "the evaluation's steps in the feed open its own pages")
+  // KPI-17 to KPI-20 on round 2/2569, whose forms are all through
+  const old = "PR2569-2"
+  check((await call("head", "POST", `/perf/${old}/act`, { step: "approve" })).json?.code === "screen_first", "R6: the Permanent Secretary sees the results only after the committee")
+  check((await call("div", "POST", `/perf/${old}/act`, { step: "screen" })).status === 403, "only the committee screens")
+  for (const [role, step] of [["board", "screen"], ["head", "approve"], ["hr", "file"], ["div", "announce"]]) check((await call(role, "POST", `/perf/${old}/act`, { step, note: "" })).status === 204, `${old}: ${role} does ${step}`)
+  const done = (await call("hr", "GET", `/perf/${old}`)).json
+  check(done.stage === "done" && done.results?.best.length > 0 && done.board.columns[3].cards.length === 8, `round 2/2569 is through, with ${done.results?.best.length} names announced`)
 })
 
 const reset = await call("hr", "POST", "/demo/reset")

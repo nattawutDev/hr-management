@@ -1,4 +1,4 @@
-import { type PositionDto, RECORD_LANES, type RecordDto } from "@mofhr/contracts"
+import { type PositionDto, type RecordDto } from "@mofhr/contracts"
 import { CircleCheckBig, FileText, MailCheck } from "lucide-react"
 import Link from "next/link"
 import { AccountFacts } from "@/features/profile/account-facts"
@@ -167,10 +167,8 @@ export default async function RecordPage({ params }: { params: Promise<{ id: str
           </Card>
         </div>
       </div>
-      <p className="text-muted flex flex-wrap items-center gap-2 text-xs">
-        <MockTag tip="ต้นแบบยังไม่มีการเข้าสู่ระบบ บทบาท ผู้สมัคร / ผู้ได้รับการคัดเลือก จึงใช้แทนเจ้าของประวัติทุกคน ในระบบจริงเจ้าของประวัติเห็นเฉพาะทะเบียนของตนเอง">บทบาทจำลอง</MockTag>
-        ผู้รับผิดชอบแต่ละขั้น: {RECORD_LANES.hr} ใช้บทบาท สบค. · {RECORD_LANES.cand} ใช้บทบาท ผู้สมัคร / ผู้ได้รับการคัดเลือก · {RECORD_LANES.head} ใช้บทบาท ผู้บริหาร
-      </p>
+      {/* [mock] which demo role plays which party: ผู้รับผิดชอบแต่ละขั้น: the registrar ใช้บทบาท สบค. · the owner ใช้บทบาท ผู้สมัคร / ผู้ได้รับการคัดเลือก · the controller ใช้บทบาท ผู้บริหาร. Not shown on the page (lead, 21 Dec 2026: "ห้ามมีสลับบทบาท ในหน้าจอการทำงานเด็ดขาด ยกเว้นมุมบนขวาที่เดิม"). */}
+      <MockTag tip="ต้นแบบยังไม่มีการเข้าสู่ระบบ บทบาท ผู้สมัคร / ผู้ได้รับการคัดเลือก จึงใช้แทนเจ้าของประวัติทุกคน ในระบบจริงเจ้าของประวัติเห็นเฉพาะทะเบียนของตนเอง">บทบาทจำลอง</MockTag>
     </>
   )
 }

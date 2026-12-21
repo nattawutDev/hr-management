@@ -1,7 +1,7 @@
 import type { WorkSystemDto } from "@mofhr/contracts"
-import { ChevronRight, Plus, Repeat } from "lucide-react"
+import { ChevronRight, Plus } from "lucide-react"
 import Link from "next/link"
-import { actAs } from "@/features/work/actions"
+import { PerfTabs } from "@/features/perf/perf-tabs"
 import { api, notFoundOn404 } from "@/shared/lib/api"
 import { cn } from "@/shared/lib/cn"
 import { thDate } from "@/shared/lib/format"
@@ -11,7 +11,6 @@ import { Card, CardHeader } from "@/shared/ui/card"
 import { LaneTag } from "@/shared/ui/lane"
 import { PageHeader } from "@/shared/ui/page-header"
 import { Pill } from "@/shared/ui/pill"
-import { SubmitButton } from "@/shared/ui/submit-button"
 
 /**
  * The page of one of the seven systems of the work engine (21 Dec 2026): the kinds of work it has, who may start
@@ -31,7 +30,9 @@ export default async function WorkSystemPage({ params, searchParams }: { params:
   ]
   return (
     <>
-      <PageHeader crumbs={[{ label: s.module }, { label: s.name }]} title={s.name} meta={<span>{s.hint}</span>} />
+      <PageHeader crumbs={[{ label: s.module }, ...(s.key === "probation" ? [{ label: "ประเมินการปฏิบัติราชการ", href: "/perf" }] : []), { label: s.name }]} title={s.key === "probation" ? "ประเมินการปฏิบัติราชการ" : s.name} meta={<span>{s.hint}</span>} />
+      {/* probation is a tab of the evaluation's page, which has one menu entry (the lead, 21 Dec 2026) */}
+      {s.key === "probation" ? <PerfTabs at="probation" /> : null}
 
       <div className={cn("grid gap-4", s.kinds.length > 1 ? "md:grid-cols-2 xl:grid-cols-3" : "")}>
         {s.kinds.map((k) => (
@@ -49,14 +50,8 @@ export default async function WorkSystemPage({ params, searchParams }: { params:
                   เริ่ม{k.name}
                 </LinkButton>
               ) : (
-                // [mock] testers play every role: one press becomes the role that starts it and opens the form
-                <form action={actAs.bind(null, k.starter, `/work/${s.key}/new/${k.key}`)} className="flex flex-col items-end gap-1">
-                  <SubmitButton variant="outline" size="sm" pendingLabel="กำลังสลับ…">
-                    <Repeat className="size-4" aria-hidden />
-                    เริ่ม{k.name}
-                  </SubmitButton>
-                  <span className="text-muted text-xs">สลับเป็น{k.startedBy}</span>
-                </form>
+                // whoever may not start it is told who does; the role is changed only in the profile menu (lead, 21 Dec 2026)
+                <span className="text-muted text-xs">เริ่มโดย{k.startedBy}</span>
               )}
             </div>
           </Card>

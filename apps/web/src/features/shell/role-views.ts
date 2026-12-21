@@ -8,7 +8,12 @@ import type { RoleKey } from "@mofhr/contracts"
  * Kept in one place so the lead can move a page in or out of a role in one line.
  */
 export type PageKey = "home" | "tasks" | "people" | "profile" | "record" | "upkeep" | "users" | "talent" | "org" | "changes" | "recruitment" | "channels" | "case" | "matching" | "transfer" | "dashboard" | WorkPage
-/** The seven systems of the work engine (21 Dec 2026), each a page at /work/<key>. */
+/**
+ * The systems of the work engine (21 Dec 2026), each a page at /work/<key>, and the evaluation, rebuilt the same day as
+ * its own pages at /perf (rounds, indicators, competencies, one form per person). Probation runs in the work engine at
+ * /work/probation but is part of the evaluation's page: the module has two entries only (the lead, 21 Dec 2026:
+ * "ประเมิน มีแค่ 2 submenu").
+ */
 export type WorkPage = "develop" | "perf" | "hipps" | "pay" | "discipline" | "grievance" | "appeal"
 const WORK: WorkPage[] = ["develop", "perf", "hipps", "pay", "discipline", "grievance", "appeal"]
 
@@ -66,6 +71,7 @@ export function pageOf(path: string): PageKey | null {
   if (path.startsWith("/recruitment/")) return "case"
   if (path === "/insight/matching" || path.startsWith("/insight/matching/")) return "matching"
   if (path === "/insight/dashboard") return "dashboard"
+  if (path === "/perf" || path.startsWith("/perf/") || path === "/work/probation" || path.startsWith("/work/probation/")) return "perf"
   const work = /^\/work\/([a-z]+)/.exec(path)?.[1]
   if (work && (WORK as string[]).includes(work)) return work as WorkPage
   return null

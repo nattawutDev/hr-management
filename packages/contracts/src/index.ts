@@ -1755,7 +1755,7 @@ export interface ProblemDto {
 export * from "./qr"
 
 // ── the work engine: seven systems walked box by box from the SA's flows (built 21 Dec 2026) ─────────────────────
-export const WORK_SYSTEMS = ["develop", "perf", "hipps", "pay", "discipline", "grievance", "appeal"] as const
+export const WORK_SYSTEMS = ["develop", "probation", "hipps", "pay", "discipline", "grievance", "appeal"] as const
 export const WorkSystemKey = z.enum(WORK_SYSTEMS)
 export type WorkSystemKey = z.infer<typeof WorkSystemKey>
 
@@ -1895,3 +1895,265 @@ export const WorkActInput = z.object({
   note: z.string().max(2000).optional(),
 })
 export type WorkActInput = z.infer<typeof WorkActInput>
+
+// ── performance evaluation: ประเมินการปฏิบัติราชการ (rebuilt 21 Dec 2026) ────────────────────────────────────────────
+// After the SA's "Work Flow KPI v1" (KPI-01–KPI-20) and "Work Flow Competency v1" (CMP-01–CMP-10), with the import of
+// "Work Flow OM01": ส่วนบริหารงานบุคคล sets up a round once (its criteria, the library of indicators, the library of
+// competencies), the system makes one evaluation form per civil servant of the units in the round, each form walks its
+// own steps, and the round as a whole is screened, approved, filed and announced. The lead, 21 Dec 2026: "ต้องตั้งรอบ
+// การประเมินก่อน ตั้งตัวชี้วัด ตั้งสมรรถนะ และจะมีใบประเมินเพื่อประเมินแต่ละคน … เน้นให้ทำงานได้ตาม flow SA".
+
+/** The five levels of a result, best first (ว 20/2552 ข้อ 5: at least five; พอใช้ starts at 60 or higher). */
+export const PERF_LEVEL_NAMES = ["ดีเด่น", "ดีมาก", "ดี", "พอใช้", "ต้องปรับปรุง"] as const
+/** Levels of posts, for the competency level each is expected to show (CMP-02). */
+export const PERF_POST_LEVELS = [
+  "ปฏิบัติงาน", "ชำนาญงาน", "อาวุโส", "ทักษะพิเศษ", "ปฏิบัติการ", "ชำนาญการ", "ชำนาญการพิเศษ", "เชี่ยวชาญ", "ทรงคุณวุฒิ",
+  "อำนวยการ ระดับต้น", "อำนวยการ ระดับสูง", "บริหาร ระดับต้น", "บริหาร ระดับสูง",
+] as const
+export const PERF_COMP_KINDS = ["สมรรถนะหลัก", "สมรรถนะที่ สป.กค. กำหนด"] as const
+
+export interface PerfLevelDto { name: string; min: number }
+export interface PerfCriteriaDto {
+  /** Share of the result of work in percent (KPI-01; ว 20/2552 ข้อ 4: 70 or more); competencies are the rest. */
+  kpiShare: number
+  /** Best first; the last starts at 0. */
+  levels: PerfLevelDto[]
+  agreeFrom: string
+  agreeTo: string
+  evalFrom: string
+  evalTo: string
+}
+export interface PerfKpiDto {
+  id: string
+  group: string
+  name: string
+  target: string
+  /** How a result scores 1 to 5. */
+  criteria: string
+  /** Suggested weight in an agreement, percent. */
+  weight: number
+  /** The unit it is passed down to; null: every unit of the round. */
+  unit: string | null
+  /** The period it is worked in, inside the round: a bar of the round's timeline. */
+  from: string
+  to: string
+}
+export interface PerfCompetencyDto { id: string; kind: string; name: string; behavior: string }
+/** A unit of the chart with how many hold a post in it; `inRound` when the round's indicators are passed down to it. */
+export interface PerfUnitDto { id: string; name: string; people: number; inRound: boolean }
+export interface PerfLogDto { box: string; title: string; by: string; at: string; note: string }
+/** A step waiting now, of a round or of a form: its boxes, who does it, and whether that is the role reading it. */
+export interface PerfStepDto {
+  key: string
+  boxes: string[]
+  title: string
+  purpose: string
+  lane: LaneKey
+  laneName: string
+  mine: boolean
+}
+export interface PerfFormSummaryDto {
+  no: string
+  person: { id: string; name: string; title: string; unit: string; photo: string | null }
+  /** What waits now: "" once the form is through. */
+  waiting: PerfStepDto[]
+  stage: string
+  status: "open" | "done"
+  total: number | null
+  level: string | null
+}
+export type PerfRoundStage = "setup" | "running" | "screening" | "approval" | "filing" | "announce" | "done"
+export interface PerfRoundSummaryDto {
+  no: string
+  title: string
+  from: string
+  to: string
+  stage: PerfRoundStage
+  stageName: string
+  forms: number
+  formsDone: number
+  waiting: PerfStepDto[]
+}
+export interface PerfRoundDto extends PerfRoundSummaryDto {
+  fiscalYear: number
+  round: 1 | 2
+  criteria: PerfCriteriaDto
+  kpis: PerfKpiDto[]
+  competencies: PerfCompetencyDto[]
+  /** The meaning of each level of the competency scale, 1 to 5 (CMP-01). */
+  scale: string[]
+  /** The competency level each level of post is expected to show (CMP-02). */
+  expected: Record<string, number>
+  units: PerfUnitDto[]
+  /** Which of the set-up steps are done, in their order. */
+  setup: { criteria: boolean; kpis: boolean; competencies: boolean; forms: boolean }
+  closingOpen: boolean
+  formsList: PerfFormSummaryDto[]
+  /** Results by unit and the names of the two best levels, once every form is through. */
+  results: { byUnit: { unit: string; count: number; avg: number; levels: Record<string, number> }[]; best: { name: string; unit: string; level: string; total: number }[] } | null
+  log: PerfLogDto[]
+  /** The SA's text of each box the round's pages name, for "รายละเอียดขั้นตอน". */
+  boxes: Record<string, string>
+  /** The round at a glance (the lead's meeting of 21 Dec 2026): every unit, or the one chosen. */
+  board: PerfBoardDto
+}
+
+/**
+ * The display the lead's meeting of 21 Dec 2026 asked for ("เหมือนเป็น display เลยว่า 7 8 9 หน่วยงานเนี้ยประเมินคนไปแล้ว
+ * เท่าไหร่ มีตัวชี้วัดอะไรบ้างที่เป็นตัวชี้วัดมาสเตอร์ ... success ไม่ success เท่าไหร่ หน้าตามันจะคล้าย ๆ Gantt chart"), laid out
+ * after the picture the lead gave: the indicators on a timeline, filled to the share of their target reached; the forms in
+ * columns by where they are; how far each unit has got.
+ */
+export interface PerfBoardKpiDto {
+  id: string
+  /** A, B, C… in the library's order. */
+  letter: string
+  name: string
+  group: string
+  target: string
+  from: string
+  to: string
+  unit: string | null
+  /** People whose agreement has this indicator. */
+  people: number
+  /** Average share of the target reached, of those who reported; null while nobody has. */
+  pct: number | null
+  /** Share of the indicator's period gone today, percent: where the work should be by now. */
+  planned: number
+  /** Met (a score of 3 or more once scored; before that, at or ahead of the share of the period gone), did not, not reported yet. */
+  reached: number
+  missed: number
+  pending: number
+}
+export interface PerfBoardUnitDto {
+  id: string
+  name: string
+  forms: number
+  /** Forms per column of the board. */
+  columns: number[]
+  /** The evaluator has followed up the work in the round (KPI-08 done). */
+  followed: number
+  /** Scored at the end of the round (KPI-11 done). */
+  evaluated: number
+  pct: number | null
+  reached: number
+  missed: number
+}
+export type PerfBoardCardDto =
+  | { kind: "unit"; id: string; name: string; count: number; photos: string[]; pct: number | null }
+  | { kind: "form"; no: string; personId: string; name: string; title: string; photo: string | null; step: string; mine: boolean; pct: number | null; level: string | null }
+export interface PerfBoardDto {
+  /** The unit chosen, or null for every unit of the round. */
+  unit: string | null
+  today: string
+  /** Whether any form has been scored: "reached" then means a score of 3 or more. */
+  scored: boolean
+  kpis: PerfBoardKpiDto[]
+  units: PerfBoardUnitDto[]
+  columns: { key: string; name: string; cards: PerfBoardCardDto[] }[]
+}
+/** One indicator of a round, unit by unit and person by person. */
+export interface PerfKpiDetailDto {
+  round: { no: string; title: string; from: string; to: string }
+  kpi: PerfBoardKpiDto & { criteria: string; weight: number }
+  scored: boolean
+  units: { id: string; name: string; people: number; pct: number | null; reached: number; missed: number; pending: number }[]
+  people: { personId: string; no: string; name: string; title: string; unit: string; photo: string | null; pct: number | null; score: number | null; progress: string; result: string; reached: boolean | null }[]
+}
+export interface PerfRowDto {
+  kpiId: string | null
+  name: string
+  target: string
+  weight: number
+  progress: string
+  result: string
+  evidence: string
+  score: number | null
+  /** Share of the target reached, percent, as last reported (KPI-07, KPI-10). */
+  pct: number | null
+}
+export interface PerfCompRowDto {
+  id: string
+  kind: string
+  name: string
+  behavior: string
+  expected: number
+  self: number | null
+  selfNote: string
+  level: number | null
+  note: string
+  gap: number | null
+}
+export interface PerfFormDto {
+  no: string
+  round: { no: string; title: string; from: string; to: string; closingOpen: boolean; criteria: PerfCriteriaDto; scale: string[] }
+  person: { id: string; name: string; title: string; level: string; unit: string; photo: string | null }
+  status: "open" | "done"
+  /** 0–4: ข้อตกลง · ระหว่างรอบ · ประเมินสิ้นรอบ · แจ้งผลและรับทราบ · เห็นชอบ; 5 once through. */
+  stage: number
+  waiting: PerfStepDto[]
+  /** The indicators of the round passed down to this person's unit, for KPI-04. */
+  choices: PerfKpiDto[]
+  assigned: string
+  rows: PerfRowDto[]
+  comps: PerfCompRowDto[]
+  idp: string
+  kpiPct: number | null
+  cmpPct: number | null
+  total: number | null
+  level: string | null
+  ack: { signed: boolean; comment: string; review: string; witness: string } | null
+  confirmNote: string
+  /** The last time a step was sent back, and why. */
+  returned: { box: string; reason: string } | null
+  /** Waiting for the end of the round (KPI-08 "ไม่เปลี่ยน", before KPI-09 opens the forms). */
+  waitEnd: boolean
+  log: PerfLogDto[]
+  boxes: Record<string, string>
+}
+
+const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/)
+export const NewPerfRoundInput = z.object({
+  fiscalYear: z.coerce.number().int().min(2560).max(2600),
+  round: z.coerce.number().int().min(1).max(2),
+  kpiShare: z.coerce.number().int(),
+  /** Lowest score of ดีเด่น, ดีมาก, ดี and พอใช้. */
+  mins: z.array(z.coerce.number()).length(4),
+  /** The periods of the agreement and of the evaluation; a new round takes its defaults when they are left out. */
+  agreeFrom: day.optional(),
+  agreeTo: day.optional(),
+  evalFrom: day.optional(),
+  evalTo: day.optional(),
+})
+export type NewPerfRoundInput = z.infer<typeof NewPerfRoundInput>
+export const PerfKpisInput = z.object({
+  units: z.array(z.string()).default([]),
+  kpis: z.array(z.object({ group: z.string().max(200), name: z.string().max(300), target: z.string().max(200), criteria: z.string().max(500), weight: z.coerce.number().int().min(0).max(100), unit: z.string().nullable(), from: day.optional(), to: day.optional() })).max(40),
+})
+export type PerfKpisInput = z.infer<typeof PerfKpisInput>
+export const PerfCompetenciesInput = z.object({
+  scale: z.array(z.string().max(200)).length(5),
+  competencies: z.array(z.object({ kind: z.string().max(100), name: z.string().max(200), behavior: z.string().max(500) })).max(30),
+  expected: z.record(z.string(), z.coerce.number().int().min(1).max(5)),
+})
+export type PerfCompetenciesInput = z.infer<typeof PerfCompetenciesInput>
+/** One sitting of a round: the steps of the round after its set-up. */
+export const PerfRoundActInput = z.object({
+  step: z.enum(["close", "screen", "approve", "file", "announce", "confirmAll"]),
+  note: z.string().max(2000).default(""),
+})
+export type PerfRoundActInput = z.infer<typeof PerfRoundActInput>
+/** One sitting of a form: the boxes one person answers at once (`PerfStepDto.key`). */
+export const PerfActInput = z.object({
+  step: z.enum(["assign", "agree", "approve", "fixcmp", "progress", "follow", "report", "evaluate", "notify", "ack", "witness", "confirm"]),
+  choice: z.string().optional(),
+  note: z.string().max(2000).default(""),
+  kpiIds: z.array(z.string()).default([]),
+  rows: z.array(z.object({ name: z.string().max(300).default(""), target: z.string().max(200).default(""), weight: z.coerce.number().int().min(0).max(100).default(0), progress: z.string().max(1000).default(""), result: z.string().max(1000).default(""), evidence: z.string().max(300).default(""), score: z.coerce.number().int().min(0).max(5).default(0), pct: z.number().min(0).max(300).nullable().default(null) })).default([]),
+  comps: z.array(z.object({ expected: z.coerce.number().int().min(0).max(5).default(0), self: z.coerce.number().int().min(0).max(5).default(0), selfNote: z.string().max(1000).default(""), level: z.coerce.number().int().min(0).max(5).default(0), note: z.string().max(1000).default("") })).default([]),
+  idp: z.string().max(2000).default(""),
+  comment: z.string().max(2000).default(""),
+  review: z.string().max(2000).default(""),
+  witness: z.string().max(300).default(""),
+})
+export type PerfActInput = z.infer<typeof PerfActInput>

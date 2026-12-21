@@ -1,8 +1,6 @@
 "use server"
 
-import { ROLE_COOKIE, RoleKey } from "@mofhr/contracts"
 import { revalidatePath } from "next/cache"
-import { cookies } from "next/headers"
 import { redirect } from "next/navigation"
 import { ApiError, api } from "@/shared/lib/api"
 import type { ActionResult } from "@/shared/ui/action-form"
@@ -48,16 +46,4 @@ export async function workAct(system: string, no: string, box: string, form: For
   }
   revalidatePath("/", "layout")
   return { ok: "บันทึกแล้ว งานส่งต่อไปยังขั้นถัดไป" }
-}
-
-/**
- * [mock] Become the role a step or a start waits for, then open the page where it is done: the demo's testers play
- * every role, and a card that only said "switch role at the top right" left them stuck.
- */
-export async function actAs(role: string, href: string): Promise<void> {
-  const parsed = RoleKey.safeParse(role)
-  if (!parsed.success || !href.startsWith("/work/")) return
-  ;(await cookies()).set(ROLE_COOKIE, parsed.data, { httpOnly: true, sameSite: "lax", path: "/" })
-  revalidatePath("/", "layout")
-  redirect(href)
 }

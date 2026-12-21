@@ -123,7 +123,8 @@ export const NAV: NavEntry[] = [
     hint: "ประเมินการปฏิบัติราชการ และระบบ HiPPS",
     icon: ClipboardCheck,
     children: [
-      leaf("perf", "/work/perf", "ประเมินการปฏิบัติราชการ", "KPI · Competency · ทดลองปฏิบัติหน้าที่ราชการ", ClipboardCheck),
+      // two entries only (the lead, 21 Dec 2026); probation is a tab of the evaluation's page
+      leaf("perf", "/perf", "ประเมินการปฏิบัติราชการ", "KPI · Competency · ทดลองปฏิบัติหน้าที่ราชการ", ClipboardCheck),
       leaf("hipps", "/work/hipps", "ระบบ HiPPS", "ระบบข้าราชการผู้มีผลสัมฤทธิ์สูง", Star),
     ],
   },

@@ -219,7 +219,8 @@ export class WorkService {
     // the feed is read on every page: names only, not the posts
     const [rows, list] = await Promise.all([this.repo.all(), this.profile.list()])
     const people = new Map(list.map((p) => [p.id, p]))
-    return rows.flatMap((r) => {
+    // the table also keeps the rounds and forms of the evaluation (`perf/`), which have their own feed
+    return rows.filter((r) => GRAPHS.has(r.system)).flatMap((r) => {
       const g = graph(r.system)
       const s = r.data as Stored
       const p = r.personId ? people.get(r.personId) : undefined
@@ -318,31 +319,33 @@ export class WorkService {
     return this.repo.clear(tx)
   }
 
-  /** Whether the table holds no work at all: a database seeded before the engine was built gets its demo work on start. */
-  async isEmpty(): Promise<boolean> {
-    return (await this.repo.count()) === 0
+  /** The systems with no work at all: a database seeded before a system was added gets that system's demo work on start. */
+  async unseeded(): Promise<WorkSystemKey[]> {
+    const have = new Set(await this.repo.systems())
+    return WORK_SYSTEMS.filter((k) => !have.has(k))
   }
 
   /**
    * [mock] Demo work: each kind of each system once, moved on by the usual way a few steps so every role has
    * something waiting. Work about a civil servant whose own steps come up is about the role's persona (`EMP_PERSON`).
    * Worked out in memory and written in one statement: the database is ~200 ms away, and a reset must stay quick.
-   * Runs on an empty table only (after a reset, or on a database seeded before the engine), so numbers start at 001.
+   * Runs on systems with no work only (all of them after a reset; on start, those a database has none of), so numbers
+   * start at 001.
    */
-  async seed(tx: Tx): Promise<void> {
+  async seed(tx: Tx, only: readonly WorkSystemKey[] = WORK_SYSTEMS): Promise<void> {
     const people = [...(await this.people(tx)).values()].filter((p) => p.status !== STATUS.left && p.unit)
     if (!people.length) return
     // the persona's own record; any person in service if the data were changed and it is gone
     const self = people.find((p) => p.id === EMP_PERSON) ?? people[0]!
-    const steps: Record<string, number> = { "develop/idp": 4, "perf/kpi": 2, "perf/cmp": 1, "perf/prb": 3, "perf/om01": 0, "hipps/join": 0, "hipps/leave": 0, "pay/round": 7, "pay/claim": 0, "pay/defer": 0, "discipline/case": 5, "grievance/case": 1, "appeal/case": 3 }
+    const steps: Record<string, number> = { "develop/idp": 4, "probation/prb": 3, "hipps/join": 0, "hipps/leave": 0, "pay/round": 7, "pay/claim": 0, "pay/defer": 0, "discipline/case": 5, "grievance/case": 1, "appeal/case": 3 }
     const day = today()
     const rows: Parameters<WorkRepository["createMany"]>[0] = []
     let i = 0
-    for (const key of WORK_SYSTEMS) {
+    for (const key of only) {
       const g = graph(key)
       g.sys.kinds.forEach((kind, n) => {
         const starter = kind.starts[0]!
-        const p = kind.subject === "person" ? (starter === "emp" || key === "discipline" || key === "perf" || key === "hipps" ? self : people[(++i * 7) % people.length]!) : undefined
+        const p = kind.subject === "person" ? (starter === "emp" || key === "discipline" || key === "probation" || key === "hipps" ? self : people[(++i * 7) % people.length]!) : undefined
         let s = start(g, kind, starter, day, { values: {}, checks: {}, byName: persona(starter) })
         for (let step = 0; step < (steps[`${key}/${kind.key}`] ?? 0) && s.active[0]; step++) {
           const b = s.active[0]

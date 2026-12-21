@@ -75,6 +75,9 @@ export interface SystemDef {
   hint: string
   /** Prefix of the numbers of its pieces of work. */
   prefix: string
+  /** The key of its flows in the built file, when not its own; and which of those flows it walks (all when left out). */
+  file?: string
+  only?: string[]
   /** Every lane and screen role of its flows → the demo role that acts in it, or the system, or an outside agency. */
   lanes: Record<string, Who>
   kinds: KindDef[]
@@ -139,14 +142,14 @@ export function parseNext(raw: string, ids: Set<string>): Edge[] {
 
 /** The graph of one system: every box of its flows but the overview pictures. */
 export function graphOf(sys: SystemDef): Graph {
-  const file = (FLOWS as unknown as Record<string, { flows: FlowFile[] }>)[sys.key]
+  const file = (FLOWS as unknown as Record<string, { flows: FlowFile[] }>)[sys.file ?? sys.key]
   if (!file) throw new Error(`no flows for ${sys.key}`)
   const boxes = new Map<string, Box>()
   const order: string[] = []
   const screens = new Map<string, Screen>()
   const flows: Graph["flows"] = []
   for (const f of file.flows) {
-    if (f.overview) continue
+    if (f.overview || (sys.only && !sys.only.includes(f.id))) continue
     flows.push({ id: f.id, title: f.title, source: f.source, version: f.version })
     for (const s of f.steps) {
       boxes.set(s.id, { ...s, flow: f.id })

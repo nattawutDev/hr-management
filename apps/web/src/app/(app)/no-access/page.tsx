@@ -17,9 +17,8 @@ export default async function NoAccessPage({ searchParams }: { searchParams: Pro
       </span>
       <h1 className="text-xl font-bold">{info.name} ไม่มีสิทธิ์เปิด{name === "หน้านี้" ? "หน้านี้" : `หน้า “${name}”`}</h1>
       <p className="text-muted text-[13px]">{ROLE_VIEWS[role].scope}</p>
-      <p className="text-muted flex items-center gap-2 text-xs">
-        <MockTag>สาธิต</MockTag> สลับบทบาทได้จากรูปโปรไฟล์มุมขวาบน
-      </p>
+      {/* [mock] the role is changed only in the profile menu at the top right; no page points to it (lead, 21 Dec 2026: "ห้ามมีสลับบทบาท ในหน้าจอการทำงานเด็ดขาด ยกเว้นมุมบนขวาที่เดิม") */}
+      <MockTag>สาธิต</MockTag>
       <LinkButton href="/" variant="primary" className="mt-2">
         <House className="size-4" aria-hidden />
         กลับหน้าหลัก

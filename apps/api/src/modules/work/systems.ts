@@ -45,54 +45,38 @@ export const SYSTEMS: Record<WorkSystemKey, SystemDef> = {
     does: { emp: "ทำ IDP ขอไปอบรม ส่งหลักฐาน และยืนยันประวัติ", div: "เห็นชอบ IDP และประเมินผลการพัฒนา", hr: "ทำแผนและงบ ตรวจคำขอ และรับรองประวัติการอบรม", head: "อนุมัติแผน งบ และคำสั่งไปอบรม" },
   },
 
-  perf: {
-    key: "perf",
-    name: "ประเมินการปฏิบัติราชการ",
+  // The SA's folder "ประเมินการปฏิบัติราชการ (KPI_Competency_Probation)" holds three flows. KPI and Competency, with the
+  // import of OM01, are their own pages since 21 Dec 2026 (`perf/`: a round set up once, then one form per person); the
+  // probation of a newly appointed civil servant is a piece of work about one person, walked here.
+  probation: {
+    key: "probation",
+    name: "ทดลองปฏิบัติหน้าที่ราชการ",
     module: "ประเมินผลและผลงาน",
-    hint: "ผลสัมฤทธิ์ของงาน (KPI) สมรรถนะ (Competency) การทดลองปฏิบัติหน้าที่ราชการ และการนำเข้าข้อมูลจาก DPIS",
-    prefix: "PF",
+    hint: "ผู้บรรจุใหม่: มอบหมายงาน พัฒนา บันทึกผล ประเมิน จนมีคำสั่งให้รับราชการต่อหรือให้ออก",
+    prefix: "PB",
+    file: "perf",
+    only: ["PRB"],
     lanes: {
-      คณะกรรมการกลั่นกรอง: "board",
       "คณะกรรมการประเมินผลฯ": "board",
       ประธานกรรมการ: "board",
-      ปลัดกระทรวงการคลัง: "head",
       "ผู้ดูแลการทดลองฯ": "div",
-      "ผู้ดูแลระบบ (User Admin)": "hr",
       "ผู้ทดลองฯ": "emp",
       ผู้บังคับบัญชา: "div",
-      ผู้บังคับบัญชาเหนือขึ้นไป: "head",
-      ผู้ประเมิน: "div",
-      "ผู้ประเมิน ร่วมกับผู้รับการประเมิน": "div",
       ผู้มีอำนาจสั่งบรรจุ: "head",
-      ผู้รับการประเมิน: "emp",
       "ระบบ DPIS 6": "out",
       "ระบบ PMS": "sys",
       ส่วนบริหารงานบุคคล: "hr",
     },
-    kinds: [
-      { key: "kpi", name: "ประเมินผลสัมฤทธิ์ของงาน (KPI)", hint: "ตั้งรอบ ทำข้อตกลง ติดตาม ประเมิน แจ้งผล กลั่นกรอง จนประกาศผล", entry: "KPI-01", starts: ["hr"], subject: "person", title: "KPI รอบ {year} · {person}" },
-      { key: "cmp", name: "ประเมินสมรรถนะ (Competency)", hint: "ตั้งรอบ ตรวจแบบ ประเมินตนเอง ผู้ประเมินประเมิน และวางแผนพัฒนา", entry: "CMP-01", starts: ["hr"], subject: "person", title: "สมรรถนะ รอบ {year} · {person}" },
-      { key: "prb", name: "ทดลองปฏิบัติหน้าที่ราชการ", hint: "ผู้บรรจุใหม่: มอบหมายงาน พัฒนา บันทึกผล ประเมิน จนมีคำสั่ง", entry: "PRB-01", starts: ["hr"], subject: "person", title: "ทดลองปฏิบัติหน้าที่ราชการ · {person}" },
-      { key: "om01", name: "นำเข้าข้อมูลโครงสร้างและบุคลากรจาก DPIS", hint: "นำเข้า ตรวจข้อผิดพลาด แล้วยืนยันการนำเข้า", entry: "OM01-01", starts: ["hr"], subject: "none", title: "นำเข้าข้อมูลจาก DPIS 6 ปีงบประมาณ {year}" },
-    ],
+    kinds: [{ key: "prb", name: "ทดลองปฏิบัติหน้าที่ราชการ", hint: "ผู้บรรจุใหม่: มอบหมายงาน พัฒนา บันทึกผล ประเมิน จนมีคำสั่ง", entry: "PRB-01", starts: ["hr"], subject: "person", title: "ทดลองปฏิบัติหน้าที่ราชการ · {person}" }],
     edges: {
-      // "ไม่เปลี่ยน → ไปส่วนที่ 2/2 เมื่อสิ้นรอบ": part 2/2 begins at KPI-09
-      "KPI-08-D": [
-        { to: "KPI-05", label: "เปลี่ยน", dashed: false },
-        { to: "KPI-09", label: "ไม่เปลี่ยน", dashed: false },
-      ],
-      // "ไป Work Flow KPI ขั้น KPI-12 / CMP-10": the score joins the KPI round of the same person; this work goes on to CMP-10
-      "CMP-09": [{ to: "CMP-10", label: "", dashed: false }],
       // "ไม่ต่ำกว่า → ดูว่าครบระยะเวลาทดลองฯ หรือยัง / ต่ำกว่า → พิจารณาว่าควรให้ทดลองต่อหรือขยายเวลาหรือไม่"
       "PRB-13-D1": [
         { to: "PRB-13-D2", label: "ไม่ต่ำกว่า", dashed: false },
         { to: "PRB-14-D", label: "ต่ำกว่า", dashed: false },
       ],
-      // "จุดตัดสินใจ": the decision drawn right after it
-      "OM01-04": [{ to: "OM01-04-D", label: "", dashed: false }],
     },
-    usual: { "PRB-13-D1": "ไม่ต่ำกว่า", "OM01-04-D": "ไม่พบ", "PRB-14-D": "ควร" },
-    does: { hr: "ตั้งรอบและเกณฑ์ ออกรายงาน และดูแลการทดลองงาน", div: "ผู้ประเมิน ผู้บังคับบัญชา และผู้ดูแลการทดลองฯ", emp: "ทำข้อตกลง รายงานผลงาน ประเมินตนเอง และรับทราบผล", head: "ให้ความเห็นชอบ และมีคำสั่งผลการทดลองงาน", board: "กลั่นกรองผล และคณะกรรมการประเมินผลการทดลองงาน" },
+    usual: { "PRB-13-D1": "ไม่ต่ำกว่า", "PRB-14-D": "ควร" },
+    does: { hr: "เปิดทะเบียน กำหนดระยะเวลา ปฐมนิเทศ และแจ้งคำสั่ง", div: "ผู้บังคับบัญชาและผู้ดูแลการทดลองฯ", emp: "รับทราบงาน เข้ารับการพัฒนา และรับทราบผล", head: "ผู้มีอำนาจสั่งบรรจุ: มีคำสั่งผลการทดลองงาน", board: "คณะกรรมการประเมินผลการทดลองงาน" },
   },
 
   hipps: {

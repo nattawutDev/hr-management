@@ -1,5 +1,5 @@
 import type { WorkFieldDto, WorkTaskDto } from "@mofhr/contracts"
-import { Cpu, Info, ListChecks, Repeat } from "lucide-react"
+import { Cpu, Info, ListChecks } from "lucide-react"
 import { FileField } from "@/features/recruitment/file-field"
 import { ActionForm, type ActionResult } from "@/shared/ui/action-form"
 import { LaneTag } from "@/shared/ui/lane"
@@ -93,7 +93,9 @@ export function StepInputs({ t, send }: { t: WorkTaskDto; send?: string }) {
 }
 
 /** A step waiting for someone, as a task: what to do, what was recorded before it, the inputs and the buttons. */
-export function WorkTask({ t, action, switchTo }: { t: WorkTaskDto; action: (form: FormData) => Promise<ActionResult>; switchTo?: () => Promise<void> }) {
+// No button on the card turns you into the role a step waits for (lead, 21 Dec 2026: "ไม่ต้องให้สลับ role ในหน้าปกติ ...
+// ไม่ให้สลับได้ในหน้าที่แสดงรายละเอียดของแต่ละหน้า"): the profile menu at the top right stays the one place to change role.
+export function WorkTask({ t, action }: { t: WorkTaskDto; action: (form: FormData) => Promise<ActionResult> }) {
   return (
     <article className={t.mine ? "bg-surface border-lavender-300 shadow-raised ring-selected rounded-card flex flex-col gap-4 border p-5 ring-4" : "bg-surface border-line shadow-soft rounded-card flex flex-col gap-4 border p-5"}>
       <header className="flex flex-col gap-2">
@@ -134,18 +136,7 @@ export function WorkTask({ t, action, switchTo }: { t: WorkTaskDto; action: (for
           <StepInputs t={t} />
         </ActionForm>
       ) : (
-        <div className="flex flex-wrap items-center gap-3">
-          <p className="text-muted text-[13px]">ขั้นนี้รอ{t.laneName}</p>
-          {switchTo ? (
-            // [mock] testers play every role; the real system has no switcher
-            <form action={switchTo}>
-              <SubmitButton variant="outline" size="sm" pendingLabel="กำลังสลับ…">
-                <Repeat className="size-4" aria-hidden />
-                สลับเป็น{t.laneName}เพื่อทำขั้นนี้
-              </SubmitButton>
-            </form>
-          ) : null}
-        </div>
+        <p className="text-muted text-[13px]">ขั้นนี้รอ{t.laneName}</p>
       )}
 
       <details className="text-[13px]">

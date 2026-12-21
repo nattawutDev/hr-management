@@ -194,7 +194,7 @@ export class WorkService {
   }
 
   private kindDto(k: KindDef, role: RoleKey): WorkKindDto {
-    return { key: k.key, name: k.name, hint: k.hint, canStart: k.starts.includes(role), startedBy: k.starts.map(laneName).join(" หรือ "), subject: k.subject }
+    return { key: k.key, name: k.name, hint: k.hint, canStart: k.starts.includes(role), startedBy: k.starts.map(laneName).join(" หรือ "), starter: k.starts[0]!, subject: k.subject }
   }
 
   async system(key: string, role: RoleKey): Promise<WorkSystemDto> {

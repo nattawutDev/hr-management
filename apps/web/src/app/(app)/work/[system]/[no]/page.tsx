@@ -1,6 +1,6 @@
 import type { WorkDetailDto } from "@mofhr/contracts"
 import { ArrowRight, CircleCheckBig, Cpu, History } from "lucide-react"
-import { workAct } from "@/features/work/actions"
+import { actAs, workAct } from "@/features/work/actions"
 import { WorkTask } from "@/features/work/work-task"
 import { StageStepper } from "@/features/recruitment/stage-stepper"
 import { api, notFoundOn404 } from "@/shared/lib/api"
@@ -59,7 +59,7 @@ export default async function WorkPage({ params }: { params: Promise<{ system: s
             <h2 className="text-ink-2 -mb-1 text-[13px] font-semibold">สิ่งที่ต้องทำตอนนี้{w.tasks.length > 1 ? ` (${w.tasks.length} ขั้นทำคู่กันได้)` : ""}</h2>
           )}
           {w.tasks.toSorted((a, b) => Number(b.mine) - Number(a.mine)).map((t) => (
-            <WorkTask key={t.box} t={t} action={workAct.bind(null, system, w.no, t.box)} />
+            <WorkTask key={t.box} t={t} action={workAct.bind(null, system, w.no, t.box)} switchTo={t.lane === "sys" || t.lane === "auto" ? undefined : actAs.bind(null, t.lane, `/work/${system}/${w.no}`)} />
           ))}
         </div>
 

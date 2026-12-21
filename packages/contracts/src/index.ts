@@ -1849,6 +1849,8 @@ export interface WorkKindDto {
   canStart: boolean
   /** Who may start it, when this role may not. */
   startedBy: string
+  /** The role that starts it, so a role that may not can switch to it in one press. [mock] */
+  starter: RoleKey
   subject: "person" | "none"
 }
 

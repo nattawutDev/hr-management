@@ -1,5 +1,5 @@
 import type { RoleKey } from "@mofhr/contracts"
-import { ArrowLeftRight, ArrowUpDown, Award, BadgeCheck, Bell, BriefcaseBusiness, CalendarClock, CalendarOff, ChartPie, CircleHelp, ClipboardCheck, Clock, Database, FileClock, FilePenLine, Gauge, GitCompareArrows, GraduationCap, House, IdCard, LayoutGrid, ListChecks, ListTodo, LogOut, type LucideIcon, Medal, MessageSquareWarning, Network, Plug, Replace, Route, Scale, Settings, ShieldCheck, Sparkles, Star, Trophy, UserCog, UserSearch, Users, Wallet } from "lucide-react"
+import { ArrowLeftRight, ArrowUpDown, Award, BadgeCheck, Bell, BriefcaseBusiness, CalendarClock, CalendarOff, ChartPie, CircleHelp, ClipboardCheck, Clock, Database, FileClock, FilePenLine, Gauge, GitCompareArrows, GraduationCap, House, IdCard, LayoutGrid, ListChecks, ListTodo, LogOut, type LucideIcon, Medal, MessageSquareWarning, Network, Plug, Replace, Route, Scale, Settings, Sparkles, Star, Trophy, UserCog, UserSearch, Users, Wallet } from "lucide-react"
 import { type PageKey, ROLE_VIEWS, can } from "./role-views"
 
 export interface NavLeaf {
@@ -169,14 +169,9 @@ export const NAV: NavEntry[] = [
       leaf("appeal", "/work/appeal", "อุทธรณ์", "ยื่นและติดตามเรื่องอุทธรณ์คำสั่งลงโทษ", Scale),
     ],
   },
-  {
-    kind: "group",
-    id: "ethics",
-    label: "มาตรฐานทางจริยธรรม",
-    hint: "มาตรฐานทางจริยธรรม",
-    icon: ShieldCheck,
-    children: [soon("มาตรฐานทางจริยธรรม", "ประมวลจริยธรรม และการรายงานผล", ShieldCheck)],
-  },
+  // The table's last module, มาตรฐานทางจริยธรรม (one system of the same name, not built), was taken out of the menu at
+  // the lead's word (21 Dec 2026, "เอาออกก่อน"): it read as the same name twice and opened nothing. Put it back here,
+  // after วินัย, when its system is built.
 ]
 
 /** The menu one role sees: pages it may not open are dropped; a menu left with one page becomes that page. */

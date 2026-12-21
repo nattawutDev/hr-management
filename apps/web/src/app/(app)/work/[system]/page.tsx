@@ -1,6 +1,7 @@
 import type { WorkSystemDto } from "@mofhr/contracts"
-import { ChevronRight, Plus } from "lucide-react"
+import { ChevronRight, Plus, Repeat } from "lucide-react"
 import Link from "next/link"
+import { actAs } from "@/features/work/actions"
 import { api, notFoundOn404 } from "@/shared/lib/api"
 import { cn } from "@/shared/lib/cn"
 import { thDate } from "@/shared/lib/format"
@@ -10,6 +11,7 @@ import { Card, CardHeader } from "@/shared/ui/card"
 import { LaneTag } from "@/shared/ui/lane"
 import { PageHeader } from "@/shared/ui/page-header"
 import { Pill } from "@/shared/ui/pill"
+import { SubmitButton } from "@/shared/ui/submit-button"
 
 /**
  * The page of one of the seven systems of the work engine (21 Dec 2026): the kinds of work it has, who may start
@@ -47,7 +49,14 @@ export default async function WorkSystemPage({ params, searchParams }: { params:
                   เริ่ม{k.name}
                 </LinkButton>
               ) : (
-                <span className="text-muted text-xs">เริ่มโดย {k.startedBy}</span>
+                // [mock] testers play every role: one press becomes the role that starts it and opens the form
+                <form action={actAs.bind(null, k.starter, `/work/${s.key}/new/${k.key}`)} className="flex flex-col items-end gap-1">
+                  <SubmitButton variant="outline" size="sm" pendingLabel="กำลังสลับ…">
+                    <Repeat className="size-4" aria-hidden />
+                    เริ่ม{k.name}
+                  </SubmitButton>
+                  <span className="text-muted text-xs">สลับเป็น{k.startedBy}</span>
+                </form>
               )}
             </div>
           </Card>
@@ -108,19 +117,6 @@ export default async function WorkSystemPage({ params, searchParams }: { params:
         )}
       </Card>
 
-      {s.lanes.length ? (
-        <Card>
-          <CardHeader title="ใครทำอะไรในระบบนี้" />
-          <ul className="grid gap-2.5 text-[13.5px] sm:grid-cols-2">
-            {s.lanes.map((l) => (
-              <li key={l.lane} className="flex flex-col gap-0.5">
-                <LaneTag lane={l.lane} name={l.laneName} />
-                <span className="text-ink-2 pl-3.5">{l.does}</span>
-              </li>
-            ))}
-          </ul>
-        </Card>
-      ) : null}
     </>
   )
 }

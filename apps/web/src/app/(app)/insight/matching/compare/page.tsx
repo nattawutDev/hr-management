@@ -5,7 +5,7 @@ import { MatchCenter } from "@/features/insight/match-center"
 import { CompareTable } from "@/features/insight/match-compare"
 import { Breakdown, Checks, Develop } from "@/features/insight/match-facts"
 import { GrowthPanel } from "@/features/insight/match-growth"
-import { ImportButton } from "@/features/insight/match-import"
+import { ConfirmDock } from "@/features/insight/match-dock"
 import { MatchSteps } from "@/features/insight/match-steps"
 import { compareHref, importBlock, listHref, personHref } from "@/features/insight/match-ui"
 import { PrintButton } from "@/features/profile/print-button"
@@ -55,7 +55,6 @@ export default async function MatchComparePage({ searchParams }: { searchParams:
         actions={
           <>
             <PrintButton label="ดาวน์โหลด PDF" tip="พิมพ์หรือบันทึกผลการจับคู่เป็น PDF" />
-            <ImportButton position={position} c={pick} block={importBlock(m, pick)} />
           </>
         }
       />
@@ -75,6 +74,7 @@ export default async function MatchComparePage({ searchParams }: { searchParams:
         </div>
       </div>
       <CompareTable cols={list} pick={pick} position={position.no} keys={listKeys} rankOf={rankOf} weights={m.weights} />
+      {m.canNominate ? <ConfirmDock position={position} c={pick} block={importBlock(m, pick)} /> : null}
     </>
   )
 }

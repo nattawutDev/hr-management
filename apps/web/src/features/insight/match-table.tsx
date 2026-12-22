@@ -8,6 +8,7 @@ import { cn } from "@/shared/lib/cn"
 import { Avatar } from "@/shared/ui/avatar"
 import { buttonClass } from "@/shared/ui/button"
 import { Card } from "@/shared/ui/card"
+import { Dock } from "@/shared/ui/dock"
 import { Pill } from "@/shared/ui/pill"
 import { ImportButton } from "./match-import"
 import { NOMINATION, TIER, compareHref, deptShort, importBlock, personHref } from "./match-ui"
@@ -336,12 +337,8 @@ export function MatchTable({ m, position }: { m: MatchDto; position: PositionDto
 
         {/* ── the people ticked (SANHA 01 ⑧) ── */}
         {picked.length ? (
-          <div className="bg-primary text-primary-fg shadow-float sticky bottom-4 z-10 flex flex-wrap items-center gap-3 rounded-card px-5 py-3.5">
-            <div className="min-w-0 flex-1">
-              <p className="font-semibold">เลือกแล้ว {picked.length} คน</p>
-              <p className="text-xs opacity-80">ตำแหน่งนี้มี 1 อัตรา ยืนยันได้ทีละ 1 คน · เลือกเปรียบเทียบได้สูงสุด {MAX_PICK} คน</p>
-            </div>
-            <button type="button" onClick={() => setPicked([])} className="hover:bg-glass-dark-hover rounded-full px-3 py-1.5 text-[13px] font-semibold">
+          <Dock title={`เลือกแล้ว ${picked.length} คน`} note={`ตำแหน่งนี้มี 1 อัตรา ยืนยันได้ทีละ 1 คน · เลือกเปรียบเทียบได้สูงสุด ${MAX_PICK} คน`}>
+            <button type="button" onClick={() => setPicked([])} className={buttonClass("inverse-quiet")}>
               ล้างที่เลือก
             </button>
             <Link href={compareHref(position.no, picked, picked[0])} className={buttonClass("inverse", "md")}>
@@ -349,7 +346,7 @@ export function MatchTable({ m, position }: { m: MatchDto; position: PositionDto
               เปรียบเทียบผู้สมัคร
             </Link>
             <ImportButton position={position} c={one} block={one ? importBlock(m, one) : "เลือก 1 คนเพื่อยืนยันตำแหน่ง"} variant="inverse" />
-          </div>
+          </Dock>
         ) : null}
       </div>
     </div>

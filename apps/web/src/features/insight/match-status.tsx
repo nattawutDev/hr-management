@@ -3,17 +3,13 @@ import { Check, Flag, X } from "lucide-react"
 import { cn } from "@/shared/lib/cn"
 import { thDate } from "@/shared/lib/format"
 import { Card } from "@/shared/ui/card"
-import { MockTag } from "@/shared/ui/pill"
-import { SubmitButton } from "@/shared/ui/submit-button"
-import { importNomination, replyNomination, withdrawNomination } from "./actions"
-import { ImportButton } from "./match-import"
-import { consentFrom, importBlock } from "./match-ui"
+import { consentFrom } from "./match-ui"
 
 type State = "done" | "now" | "todo" | "stop"
 
 /**
  * Where the person stands for this post (SANHA 01c ⑧): system screening → added to the list → consent from the home
- * agency → into the post. Each step that waits on someone carries its action here, so nobody has to look for it.
+ * agency → into the post. The action of the step it is at floats at the foot of the page (`StatusDock`).
  */
 export function StatusCard({ p }: { p: MatchPersonDto }) {
   const c = p.candidate
@@ -29,7 +25,6 @@ export function StatusCard({ p }: { p: MatchPersonDto }) {
     },
     { title: "ยืนยันตำแหน่ง", note: `${p.position.fullTitle} · ${p.position.unitName}`, state: n?.status === "approved" ? "now" : n?.status === "imported" ? "done" : "todo" },
   ]
-  const block = importBlock(p, c)
   return (
     <Card>
       <div id="status" className="scroll-mt-24" />
@@ -56,59 +51,7 @@ export function StatusCard({ p }: { p: MatchPersonDto }) {
           </li>
         ))}
       </ol>
-
-      <div className="border-line mt-4 border-t pt-4">
-        {!p.canNominate ? (
-          <p className="text-muted text-[13px]">ขั้นตอนนี้ดำเนินการโดย ส่วนบริหารงานบุคคล (สบค.)</p>
-        ) : !n || n.status === "declined" ? (
-          <div className="flex flex-col gap-2">
-            <p className="text-[13px]">{n ? "ต้นสังกัดไม่ยินยอม เสนอชื่อใหม่ได้ หรือเลือกคนอื่นจากรายชื่อ" : "ขั้นต่อไป: ยืนยันตำแหน่ง ระบบจะส่งคำขอความยินยอมถึงต้นสังกัด"}</p>
-            <ImportButton position={p.position} c={c} block={block} className="w-full" />
-            {block ? <p className="text-muted text-xs">{block}</p> : null}
-          </div>
-        ) : n.status === "consent" ? (
-          <div className="flex flex-col gap-2">
-            <p className="flex flex-wrap items-center gap-2 text-[13px]">
-              ระบบจริงจะรับคำตอบจาก{from}ผ่าน Integration Hub
-              <MockTag tip="ต้นแบบยังไม่เชื่อมระบบของต้นสังกัด ใช้ปุ่มนี้ตอบแทนเพื่อสาธิต">ตอบแทนต้นสังกัด (จำลอง)</MockTag>
-            </p>
-            <div className="grid grid-cols-2 gap-2">
-              <form action={replyNomination.bind(null, n.id, true)}>
-                <SubmitButton size="sm" className="w-full" pendingLabel="กำลังบันทึก…">
-                  ต้นสังกัดยินยอม
-                </SubmitButton>
-              </form>
-              <form action={replyNomination.bind(null, n.id, false)}>
-                <SubmitButton size="sm" variant="outline" className="w-full" pendingLabel="กำลังบันทึก…">
-                  ไม่ยินยอม
-                </SubmitButton>
-              </form>
-            </div>
-            <form action={withdrawNomination.bind(null, n.id)}>
-              <SubmitButton size="sm" variant="quiet" className="w-full" pendingLabel="กำลังยกเลิก…">
-                ยกเลิกคำขอ
-              </SubmitButton>
-            </form>
-          </div>
-        ) : n.status === "approved" ? (
-          <div className="flex flex-col gap-2">
-            <p className="text-[13px]">
-              ต้นสังกัดยินยอมแล้ว กดยืนยันตำแหน่งเพื่อให้ {c.name} ดำรงตำแหน่งนี้
-              <span className="text-muted block text-xs">{c.inOrg ? `ตำแหน่งเดิมที่${c.unitName}จะกลายเป็นตำแหน่งว่าง และบันทึกการย้ายในทะเบียนประวัติ` : `ระบบสร้างทะเบียนประวัติรับโอนจาก${c.deptName} (ข้อมูลจำลอง)`}</span>
-            </p>
-            <form action={importNomination.bind(null, n.id)}>
-              <SubmitButton className="w-full" pendingLabel="กำลังยืนยัน…">
-                ยืนยันตำแหน่ง
-              </SubmitButton>
-            </form>
-            <form action={withdrawNomination.bind(null, n.id)}>
-              <SubmitButton size="sm" variant="quiet" className="w-full" pendingLabel="กำลังยกเลิก…">
-                ยกเลิกคำขอ
-              </SubmitButton>
-            </form>
-          </div>
-        ) : null}
-      </div>
+      {p.canNominate ? null : <p className="text-muted border-line mt-4 border-t pt-4 text-[13px]">ขั้นตอนนี้ดำเนินการโดย ส่วนบริหารงานบุคคล (สบค.)</p>}
     </Card>
   )
 }

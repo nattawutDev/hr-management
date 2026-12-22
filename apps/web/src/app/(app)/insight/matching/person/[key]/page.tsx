@@ -3,11 +3,11 @@ import { Scale } from "lucide-react"
 import { notFound } from "next/navigation"
 import { Checks, Develop } from "@/features/insight/match-facts"
 import { Ladder, SkillGap } from "@/features/insight/match-growth"
-import { ImportButton } from "@/features/insight/match-import"
+import { StatusDock } from "@/features/insight/match-dock"
 import { ProfileCard, ScorePanel, SkillsCard, WorkHistory } from "@/features/insight/match-person"
 import { StatusCard } from "@/features/insight/match-status"
 import { MatchSteps } from "@/features/insight/match-steps"
-import { compareHref, importBlock, listHref, personHref } from "@/features/insight/match-ui"
+import { compareHref, listHref, personHref } from "@/features/insight/match-ui"
 import { can } from "@/features/shell/role-views"
 import { api, currentRole, notFoundOn404 } from "@/shared/lib/api"
 import { LinkButton } from "@/shared/ui/button"
@@ -50,7 +50,6 @@ export default async function MatchPersonPage({ params, searchParams }: { params
               <Scale className="size-4" aria-hidden />
               เปรียบเทียบกับผู้อื่น
             </LinkButton>
-            <ImportButton position={pos} c={c} block={importBlock(p, c)} />
           </>
         }
       />
@@ -82,6 +81,7 @@ export default async function MatchPersonPage({ params, searchParams }: { params
           </div>
         </div>
       </div>
+      <StatusDock p={p} />
     </>
   )
 }

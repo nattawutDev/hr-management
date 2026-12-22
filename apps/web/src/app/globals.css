@@ -835,6 +835,23 @@ tr:target,
     animation: none;
   }
 }
+/* ── The bar at the foot of the screen with the next thing to do (shared/ui/dock.tsx): it rises in as a toast ── */
+.dock,
+.page > .dock {
+  animation: dock-in 320ms cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
+}
+@keyframes dock-in {
+  from {
+    opacity: 0;
+    translate: 0 28px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .dock,
+  .page > .dock {
+    animation: none;
+  }
+}
 /* A day away on duty in the month view (month-calendar.tsx): teal, the evaluation's fifth series, apart from leave's
    lavender */
 .day-duty {

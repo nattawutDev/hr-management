@@ -2,7 +2,7 @@ import Link from "next/link"
 import type { ButtonHTMLAttributes, ReactNode } from "react"
 import { cn } from "@/shared/lib/cn"
 
-export type Variant = "primary" | "outline" | "danger" | "quiet" | "inverse"
+export type Variant = "primary" | "outline" | "danger" | "quiet" | "inverse" | "inverse-outline" | "inverse-quiet"
 export type Size = "md" | "sm" | "lg"
 
 const BASE =
@@ -14,6 +14,9 @@ const VARIANT: Record<Variant, string> = {
   quiet: "text-primary hover:bg-selected border border-transparent",
   // White on the navy hero.
   inverse: "bg-surface text-primary border border-surface hover:bg-selected shadow-raised",
+  // Beside it on navy: the second choice, and the way out.
+  "inverse-outline": "text-primary-fg border border-glass-dark-edge hover:bg-glass-dark-hover",
+  "inverse-quiet": "text-primary-fg border border-transparent hover:bg-glass-dark-hover",
 }
 const SIZE: Record<Size, string> = { lg: "h-11 px-5 text-[15px]", md: "h-10 px-4 text-sm", sm: "h-8 px-3 text-[13px]" }
 

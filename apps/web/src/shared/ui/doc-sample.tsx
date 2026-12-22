@@ -18,18 +18,18 @@ const gap = (n: number): CSSProperties => ({ marginTop: cm(n) })
  * centre). Made from the case's own data, so the paper shown is this case's paper. [mock] No file is read and nothing
  * is sent; signers' names and telephone numbers are invented, which the small tag beside the sheet says.
  */
-export function DocSamples({ docs }: { docs: DocSampleDto[] }) {
+export function DocSamples({ docs, title }: { docs: DocSampleDto[]; title?: string }) {
   const [at, setAt] = useState(0)
   const doc = docs[at] ?? docs[0]
   if (!doc) return null
   const incoming = doc.dir === "in"
   const Icon = incoming ? FileInput : FileOutput
   return (
-    <section aria-label={incoming ? "หนังสือที่รับเข้า" : "เอกสารที่จัดทำในขั้นนี้"} className="bg-surface-muted/70 border-line rounded-control border p-3 sm:p-4">
+    <section aria-label={title ?? (incoming ? "หนังสือที่รับเข้า" : "เอกสารที่จัดทำในขั้นนี้")} className="bg-surface-muted/70 border-line rounded-control border p-3 sm:p-4">
       <div className="mb-3 flex flex-wrap items-center gap-x-3 gap-y-2">
         <span className="text-ink-2 inline-flex items-center gap-1.5 text-[13px] font-semibold">
           <Icon className="text-primary size-4" aria-hidden />
-          {incoming ? "หนังสือที่รับเข้า" : "เอกสารที่จัดทำในขั้นนี้"}
+          {title ?? (incoming ? "หนังสือที่รับเข้า" : "เอกสารที่จัดทำในขั้นนี้")}
         </span>
         <MockTag tip="ระบบจัดทำเอกสารนี้จากข้อมูลของงานนี้ ตามระเบียบงานสารบรรณ ชื่อผู้ลงนามและเลขโทรศัพท์เป็นข้อมูลสมมติของต้นแบบ">ชื่อผู้ลงนามสมมติ</MockTag>
         {docs.length > 1 ? (
@@ -75,7 +75,7 @@ function Field({ label, children }: { label: string; children: ReactNode }) {
 
 /** The signature at the centre of the page: the ink (on a paper that came in signed), the name in brackets, the post. */
 function Sign({ doc, close }: { doc: DocSampleDto; close?: string }) {
-  const signed = doc.dir === "in"
+  const signed = doc.dir === "in" || !!doc.signed
   return (
     <div className="paper-sign" style={gap(0.6)}>
       {close ? <p>{close}</p> : null}
@@ -83,6 +83,56 @@ function Sign({ doc, close }: { doc: DocSampleDto; close?: string }) {
       <p>({doc.signerName ?? "........................................"})</p>
       <p>{docText(doc.signer)}</p>
     </div>
+  )
+}
+
+/** The boxes under a form's signature, side by side: a superior's comment, the order that allows it. */
+function Boxes({ doc }: { doc: DocSampleDto }) {
+  if (!doc.boxes?.length) return null
+  return (
+    <div className="grid grid-cols-2" style={{ ...gap(0.6), columnGap: cm(0.8), rowGap: cm(0.5) }}>
+      {doc.boxes.map((b) => (
+        <div key={b.title} style={{ border: "1px solid var(--paper-ink)", padding: cm(0.3) }}>
+          <p className="font-bold underline">{docText(b.title)}</p>
+          {b.lines.map((l) => (
+            <p key={l}>{docText(l)}</p>
+          ))}
+          <div className="text-center" style={gap(0.2)}>
+            {(b.signed ?? (doc.dir === "in" || !!doc.signed)) ? <SignatureMark seed={b.signer.length} /> : <div style={{ height: cm(1.2) }} aria-hidden />}
+            <p>({b.signerName ?? "........................................"})</p>
+            <p>{docText(b.signer)}</p>
+          </div>
+        </div>
+      ))}
+    </div>
+  )
+}
+
+/** A list attached to an order or an announcement, on a sheet of its own. */
+function Annex({ doc }: { doc: DocSampleDto }) {
+  if (!doc.annex) return null
+  return (
+    <PaperPage className="paper-page-wide">
+      <p className="text-center font-bold">{docText(doc.annex.title)}</p>
+      <table className="paper-table" style={gap(0.5)}>
+        <thead>
+          <tr>
+            {doc.annex.head.map((h) => (
+              <th key={h}>{docText(h)}</th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {doc.annex.rows.map((row) => (
+            <tr key={row.join("|")}>
+              {row.map((cell, i) => (
+                <td key={`${i}-${cell}`}>{docText(cell)}</td>
+              ))}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </PaperPage>
   )
 }
 
@@ -143,6 +193,7 @@ function Sheet({ doc }: { doc: DocSampleDto }) {
   if (doc.form === "order" || doc.form === "notice") {
     const order = doc.form === "order"
     return (
+      <>
       <PaperPage>
         {head}
         <Garuda className="mx-auto" />
@@ -161,22 +212,35 @@ function Sheet({ doc }: { doc: DocSampleDto }) {
         </p>
         <Sign doc={doc} />
       </PaperPage>
+      <Annex doc={doc} />
+      </>
     )
   }
 
   if (doc.form === "form") {
+    // a form of the office has its name as the title; a paper a person writes has "เขียนที่" and a "เรื่อง" line
+    const title = doc.heading ?? (doc.place ? null : doc.subject)
+    const topic = doc.heading || doc.place ? doc.subject : null
     return (
       <PaperPage>
         {head}
-        <p className="text-right" style={{ fontSize: "0.85em" }}>
-          {docText(doc.no)}
-        </p>
-        <p className="text-center font-bold" style={{ ...gap(0.2), fontSize: "1.15em" }}>
-          {docText(doc.subject)}
-        </p>
-        <p className="text-right" style={gap(0.4)}>
-          วันที่&nbsp;&nbsp;{docText(doc.date)}
-        </p>
+        {doc.no ? (
+          <p className="text-right" style={{ fontSize: "0.85em" }}>
+            {docText(doc.no)}
+          </p>
+        ) : null}
+        {title ? (
+          <p className="text-center font-bold" style={{ ...gap(0.2), fontSize: "1.15em" }}>
+            {docText(title)}
+          </p>
+        ) : null}
+        {/* the registry's stamp sits at the top right, where a person's letter has its place and date: leave it room */}
+        {doc.stamp && doc.place ? <div style={{ height: cm(2.2) }} aria-hidden /> : null}
+        {doc.place ? (
+          <p style={{ ...gap(0.4), marginLeft: "50%" }}>เขียนที่&nbsp;&nbsp;{docText(doc.place)}</p>
+        ) : null}
+        <p style={{ ...gap(doc.place ? 0.1 : 0.4), marginLeft: "50%" }}>วันที่&nbsp;&nbsp;{docText(doc.date)}</p>
+        {topic ? <p style={gap(0.35)}>เรื่อง&nbsp;&nbsp;{docText(topic)}</p> : null}
         <p style={gap(0.2)}>เรียน&nbsp;&nbsp;{docText(doc.to)}</p>
         <Body doc={doc} />
         {doc.table ? (
@@ -199,7 +263,8 @@ function Sheet({ doc }: { doc: DocSampleDto }) {
             </tbody>
           </table>
         ) : null}
-        <Sign doc={doc} />
+        <Sign doc={doc} close={doc.close} />
+        <Boxes doc={doc} />
       </PaperPage>
     )
   }

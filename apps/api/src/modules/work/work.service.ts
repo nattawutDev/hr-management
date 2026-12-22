@@ -11,6 +11,7 @@ import { ProfileService, STATUS } from "../profile"
 import {
   type Graph, type KindDef, type LogEntry, type SystemDef, type WorkState, WorkError, act, aheadOf, box, checksAfter, choicesOf, decidedWith, graphOf, isPerson, stagesOf, start, usualOf, who, type PartDef,
 } from "./engine"
+import { type PaperCtx, papersOf, postTitle } from "./papers"
 import { SYSTEMS } from "./systems"
 import { WorkRepository, type WorkRow } from "./work.repository"
 
@@ -161,13 +162,38 @@ export class WorkService {
   ) {}
 
   /** Each person's name, picture and the post they hold, read once per request (inside the transaction that seeds, if any). */
-  private async people(tx?: Tx): Promise<Map<string, { id: string; name: string; title: string; unit: string; photo: string | null; status: string }>> {
+  private async people(tx?: Tx): Promise<Map<string, { id: string; name: string; title: string; unit: string; photo: string | null; status: string; level: string; postNo: string }>> {
     const [list, posts] = await Promise.all([this.profile.list(tx), this.org.positions(tx)])
     const post = new Map(posts.filter((p) => p.occupant).map((p) => [p.occupant!.id, p]))
-    return new Map(list.map((p) => [p.id, { id: p.id, name: p.name, title: post.get(p.id)?.title ?? p.status, unit: post.get(p.id)?.unitName ?? "", photo: p.avatarUrl, status: p.status }]))
+    return new Map(list.map((p) => [p.id, { id: p.id, name: p.name, title: post.get(p.id)?.title ?? p.status, unit: post.get(p.id)?.unitName ?? "", photo: p.avatarUrl, status: p.status, level: post.get(p.id)?.level ?? "", postNo: post.get(p.id)?.no ?? "" }]))
   }
 
-  private task(g: Graph, s: Stored, id: string, role: RoleKey, acts = true): WorkTaskDto {
+  /** What the papers of a piece of work are made from: the person, what was recorded, the day each box was taken. */
+  private paperCtx(row: Pick<WorkRow, "no" | "system" | "kind" | "personId">, s: Stored, people: Awaited<ReturnType<WorkService["people"]>>, done: boolean): PaperCtx {
+    const g = graph(row.system)
+    const p = row.personId ? people.get(row.personId) : undefined
+    const now = today()
+    return {
+      no: row.no,
+      kind: row.kind,
+      kindName: g.sys.kinds.find((k) => k.key === row.kind)?.name ?? row.kind,
+      person: p ? { name: p.name, title: postTitle(p.title, p.level), unit: p.unit, level: p.level, postNo: p.postNo } : null,
+      roster: [...people.values()]
+        // the staff of operational and professional posts, not the executives at the head of the chart
+        .filter((x) => x.postNo && x.status !== STATUS.left && x.id !== row.personId && /(ปฏิบัติงาน|ชำนาญงาน|ปฏิบัติการ|ชำนาญการ)/.test(`${x.title}${x.level}`))
+        .sort((a, b) => a.postNo.localeCompare(b.postNo, "th", { numeric: true }))
+        .slice(0, 6)
+        .map((x) => ({ name: x.name, title: postTitle(x.title, x.level), unit: x.unit, level: x.level, postNo: x.postNo })),
+      values: s.values,
+      day: (b) => s.log.findLast((e) => e.box === b)?.at.slice(0, 10) ?? now,
+      today: now,
+      passed: (b) => s.log.some((e) => e.box === b),
+      choice: (b) => s.log.findLast((e) => e.box === b)?.choice,
+      done,
+    }
+  }
+
+  private task(g: Graph, s: Stored, id: string, role: RoleKey, acts = true, paper?: PaperCtx): WorkTaskDto {
     const sc = g.screens.get(id)
     const decider = decidedWith(g, id)
     const type = sc?.type ?? "form"
@@ -188,6 +214,7 @@ export class WorkService {
       send: sendOf(g, id),
       checks: checksAfter(g, id).map((c) => ({ box: c, text: plain(box(g, c).text), options: choicesOf(g, c), usual: usualOf(g, c) })),
       boxes: [id, ...(decider && decider !== id ? [decider] : [])].map((b) => ({ id: b, text: plain(box(g, b).text) })),
+      docs: paper ? papersOf(g.sys.key as WorkSystemKey, id, paper) : [],
     }
   }
 
@@ -280,7 +307,7 @@ export class WorkService {
     const kind = kindOf(g.sys, kindKey)
     const people = [...(await this.people()).values()].filter((p) => p.status !== STATUS.left && p.unit)
     const blank: Stored = { active: [], status: "open", log: [], values: {}, v: 0 }
-    const first = isPerson(who(g, kind.entry)) && who(g, kind.entry) === role ? this.task(g, blank, kind.entry, role) : null
+    const first = isPerson(who(g, kind.entry)) && who(g, kind.entry) === role ? this.task(g, blank, kind.entry, role, true, this.paperCtx({ no: `${g.sys.prefix}…`, system: key, kind: kind.key, personId: role === "emp" ? EMP_PERSON : null }, blank, await this.people(), false)) : null
     // [mock] a civil servant starts work about themself
     const pool = role === "emp" ? people.filter((p) => p.id === EMP_PERSON) : people
     return { system: key as WorkSystemKey, systemName: g.sys.name, kind: this.kindDto(kind, role), people: pool.map(({ status: _, ...p }) => p), first }
@@ -325,13 +352,32 @@ export class WorkService {
     }))
     return {
       ...this.summary(row, people, role),
-      tasks: s.active.map((b) => this.task(g, s, b, role, actsFor(role, row.personId))),
+      tasks: s.active.map((b) => this.task(g, s, b, role, actsFor(role, row.personId), this.paperCtx(row, s, people, false))),
       log,
       stages: flows.length > 1 ? flows.map((f, i) => ({ title: stageTitle(g, f), state: s.status === "done" || i < at ? "done" : i === at ? "now" : "next" })) : [],
       // boxes on one screen share its title: each is listed once
       ahead: s.status === "done" ? [] : [...new Map(aheadOf(g, s, 8).map((b) => [titleOf(g, b), { title: titleOf(g, b), laneName: laneText(g, b) }])).values()].filter((a) => !s.active.some((b) => titleOf(g, b) === a.title)).slice(0, 5),
       source: [...new Set(g.flows.filter((f) => flows.includes(f.id)).map((f) => f.source))],
+      papers: this.papersSoFar(g, row, s, people),
     }
+  }
+
+  /** The papers of the boxes passed so far, oldest first, each as signed. */
+  private papersSoFar(g: Graph, row: WorkRow, s: Stored, people: Awaited<ReturnType<WorkService["people"]>>): WorkDetailDto["papers"] {
+    const ctx = this.paperCtx(row, s, people, true)
+    // a paper that several steps show (a leave form, then its comment, then its approval) is listed once
+    // a paper the waiting step still works on (a draft order awaiting its signature) is shown there, not here
+    const draft = new Set(s.active.flatMap((b) => papersOf(g.sys.key as WorkSystemKey, b, this.paperCtx(row, s, people, false)).map((d) => d.label)))
+    const seen = new Map<string, WorkDetailDto["papers"][number]>()
+    for (const e of s.log) {
+      for (const doc of papersOf(g.sys.key as WorkSystemKey, e.box, ctx)) {
+        if (draft.has(doc.label)) continue
+        // named by the step that first made or took it in; drawn as the last step showed it
+        const first = seen.get(doc.label)
+        seen.set(doc.label, first ? { ...first, docs: [{ ...doc, signed: true }] } : { box: e.box, title: e.auto ? plain(box(g, e.box).text) : titleOf(g, e.box), at: e.at, docs: [{ ...doc, signed: true }] })
+      }
+    }
+    return [...seen.values()]
   }
 
   async act(key: string, no: string, input: WorkActInput, role: RoleKey, tx?: Tx): Promise<void> {

@@ -1,6 +1,7 @@
 import type { WorkDetailDto } from "@mofhr/contracts"
 import { ArrowRight, CircleCheckBig, Cpu, History } from "lucide-react"
 import { workAct } from "@/features/work/actions"
+import { WorkPapers } from "@/features/work/work-papers"
 import { WorkTask } from "@/features/work/work-task"
 import { StageStepper } from "@/features/recruitment/stage-stepper"
 import { api, notFoundOn404 } from "@/shared/lib/api"
@@ -69,6 +70,7 @@ export default async function WorkPage({ params }: { params: Promise<{ system: s
           {w.tasks.toSorted((a, b) => Number(b.mine) - Number(a.mine)).map((t) => (
             <WorkTask key={t.box} t={t} action={workAct.bind(null, system, w.no, t.box)} />
           ))}
+          {w.papers?.length ? <WorkPapers papers={w.papers} /> : null}
         </div>
 
         <div className="flex min-w-0 flex-col gap-4">

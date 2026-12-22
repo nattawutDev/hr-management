@@ -2,6 +2,7 @@ import type { WorkFieldDto, WorkTaskDto } from "@mofhr/contracts"
 import { Cpu, Info, ListChecks } from "lucide-react"
 import { FileField } from "@/features/recruitment/file-field"
 import { ActionForm, type ActionResult } from "@/shared/ui/action-form"
+import { DocSamples } from "@/shared/ui/doc-sample"
 import { LaneTag } from "@/shared/ui/lane"
 import { MockTag, Pill } from "@/shared/ui/pill"
 import { SubmitButton } from "@/shared/ui/submit-button"
@@ -130,6 +131,8 @@ export function WorkTask({ t, action }: { t: WorkTaskDto; action: (form: FormDat
           </dl>
         </section>
       ) : null}
+
+      {t.docs?.length ? <DocSamples docs={t.docs} /> : null}
 
       {t.mine ? (
         <ActionForm action={action} className="flex flex-col gap-4">

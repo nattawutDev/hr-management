@@ -1,54 +1,56 @@
 import { type MatchDto, type PositionDto, holdLabel } from "@mofhr/contracts"
-import { ArrowRight, ChevronDown, Sparkles, Target } from "lucide-react"
+import { ArrowRight, ChevronDown, Sparkles } from "lucide-react"
 import Link from "next/link"
+import { cn } from "@/shared/lib/cn"
 import { Banner } from "@/shared/ui/banner"
-import { Tag } from "@/shared/ui/pill"
 import { ChannelTiles } from "./match-channels"
 import { NOMINATION, personHref } from "./match-ui"
-import { VacancyPicker } from "./vacancy-picker"
 
 /**
  * The post being filled (the SANHA guide's "ตำแหน่งเป้าหมาย", screen 01 ①): what it is, what it asks for, its
- * numbers, the switch to another post, the recommended way to fill it, and anything that holds it up.
+ * numbers as a strip of figures, the recommended way to fill it, and anything that holds it up. Another post is
+ * picked from the row above it (`vacancy-rail.tsx`; until 22 Dec 2026 a menu behind "เปลี่ยนตำแหน่ง", which the lead
+ * found old-fashioned).
  */
 export function MatchTarget({ m, position, canStart }: { m: MatchDto; position: PositionDto; canStart: boolean }) {
   const fits = m.candidates.filter((c) => c.score >= 65).length
   const pick = m.channels.find((c) => c.recommended)
   return (
-    <section aria-label="ตำแหน่งเป้าหมาย" className="bg-surface border-line shadow-soft rounded-card border p-5">
-      <div className="flex flex-wrap items-start gap-4">
-        <span className="bg-primary text-primary-fg grid size-12 shrink-0 place-items-center rounded-control">
-          <Target className="size-6" aria-hidden />
-        </span>
-        <div className="min-w-0 flex-1">
-          <p className="text-muted text-xs">ตำแหน่งเป้าหมายที่กำลังจับคู่</p>
-          <h2 className="text-[20px] leading-snug font-bold">{position.fullTitle}</h2>
-          <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
-            <Tag tone="info">{position.unitName}</Tag>
-            <Tag tone="neutral">เลขที่ {position.no}</Tag>
-            {m.need ? <Tag tone="neutral">{m.need.kind}</Tag> : null}
-            {m.need?.core.map((k) => (
-              <Tag key={k} tone="accent" data-tip="ทักษะหลักที่ตำแหน่งนี้ต้องการ">
-                {k}
-              </Tag>
-            ))}
-          </div>
+    <section aria-label="ตำแหน่งเป้าหมาย" className="bg-surface border-line shadow-soft rounded-card border p-5 sm:p-6">
+      <div className="flex flex-wrap items-start gap-x-8 gap-y-5">
+        <div className="min-w-0 flex-1 basis-[22rem]">
+          <p className="text-primary text-xs font-semibold">ตำแหน่งที่กำลังจับคู่</p>
+          <h2 className="mt-1 text-[22px] leading-snug font-bold">{position.fullTitle}</h2>
+          <p className="text-ink-2 mt-1 text-[13.5px]">
+            {position.unitName} · เลขที่ {position.no}
+            {m.need ? ` · ${m.need.kind}` : ""}
+          </p>
+          {m.need?.core.length ? (
+            <div className="mt-3 flex flex-wrap items-center gap-1.5">
+              <span className="text-muted mr-1 text-xs">ทักษะหลักที่ต้องการ</span>
+              {m.need.core.map((k) => (
+                <span key={k} className="border-primary/25 text-primary bg-surface rounded-full border px-2.5 py-0.5 text-xs font-medium">
+                  {k}
+                </span>
+              ))}
+            </div>
+          ) : null}
         </div>
-        <dl className="flex items-stretch gap-5 text-center">
+        <dl className="border-line bg-line grid w-full grid-cols-3 gap-px overflow-hidden rounded-card border sm:w-auto">
           {(
             [
-              ["อัตราว่าง", 1, "ตำแหน่งนี้มี 1 อัตรา นำเข้าได้ทีละ 1 คน"],
-              ["ผู้เข้าเกณฑ์", m.candidates.length, "ผ่านเงื่อนไขพื้นฐานและได้คะแนน"],
-              ["เหมาะสม 65%+", fits, "คะแนนตั้งแต่ 65 ขึ้นไป"],
+              ["อัตราว่าง", 1, "นำเข้าได้ 1 คน"],
+              ["ผู้เข้าเกณฑ์", m.candidates.length, "ผ่านเงื่อนไขพื้นฐาน"],
+              ["เหมาะสม 65%+", fits, "คะแนน 65 ขึ้นไป"],
             ] as const
-          ).map(([label, value, tip]) => (
-            <div key={label} data-tip={tip} className="flex min-w-[72px] flex-col-reverse">
-              <dt className="text-muted mt-1 text-xs">{label}</dt>
-              <dd className="text-[26px] leading-none font-bold tabular-nums">{value}</dd>
+          ).map(([label, value, note], i) => (
+            <div key={label} className="bg-surface flex flex-col px-3.5 py-3 sm:min-w-[8.5rem] sm:px-5">
+              <dt className="text-muted text-xs">{label}</dt>
+              <dd className={cn("mt-1 text-[26px] leading-none font-bold tabular-nums", i === 2 && "text-primary")}>{value}</dd>
+              <span className="text-muted mt-1.5 text-[11.5px] max-sm:hidden">{note}</span>
             </div>
           ))}
         </dl>
-        <VacancyPicker vacancies={m.vacancies} at={position.no} />
       </div>
 
       {m.active ? (
@@ -76,7 +78,7 @@ export function MatchTarget({ m, position, canStart }: { m: MatchDto; position: 
       ) : null}
 
       {pick ? (
-        <details className="group border-line mt-4 border-t pt-3">
+        <details className="group bg-bg mt-5 rounded-[14px] px-4 py-3">
           <summary className="flex cursor-pointer list-none flex-wrap items-center gap-2 text-[13px] [&::-webkit-details-marker]:hidden">
             <Sparkles className="text-primary size-4" aria-hidden />
             <span className="font-semibold">
@@ -88,7 +90,7 @@ export function MatchTarget({ m, position, canStart }: { m: MatchDto; position: 
               <ChevronDown className="size-4 transition-transform group-open:rotate-180" aria-hidden />
             </span>
           </summary>
-          <div className="pt-4">
+          <div className="pt-4 pb-1">
             <ChannelTiles channels={m.channels} position={position} canStart={canStart} />
           </div>
         </details>

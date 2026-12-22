@@ -1081,6 +1081,18 @@ export interface DocSampleDto {
   tel?: string
   /** "ด่วนที่สุด", "ด่วนมาก" or "ด่วน", in red above the reference. */
   urgency?: string
+  /** The printed name of a form, above its "เรื่อง": "แบบใบลาป่วย ลาคลอดบุตร ลากิจส่วนตัว". */
+  heading?: string
+  /** "เขียนที่" of a paper a person writes (a leave form, a letter of resignation, an appeal), at the top right. */
+  place?: string
+  /** The closing above the signature of a form: "ขอแสดงความนับถือ". */
+  close?: string
+  /** The paper as signed: the ink shows though this office issued it (a paper in the work's history). */
+  signed?: boolean
+  /** Boxes under the signature, each signed: "ความเห็นผู้บังคับบัญชา", "คำสั่ง" on a leave form. */
+  boxes?: { title: string; lines: string[]; signer: string; signerName?: string; signed?: boolean }[]
+  /** A list attached to an order or an announcement, drawn on its own sheet: "บัญชีรายละเอียดแนบท้ายคำสั่ง…". */
+  annex?: { title: string; head: string[]; rows: string[][] }
 }
 export interface StepFieldDto {
   key: string
@@ -1840,6 +1852,12 @@ export interface WorkTaskDto {
   checks: { box: string; text: string; options: string[]; usual: string }[]
   /** The box as the SA's flow words it, and its number, for "รายละเอียดขั้นตอน". */
   boxes: { id: string; text: string }[]
+  /**
+   * The official papers of this step, drawn as the documents they are (the lead, 22 Dec 2026: "เอกสารต้องเป็นเอกสาร
+   * เหมือนจริง ทุกจุดที่เป็นเอกสารราชการ"): a paper the step receives, or the draft of one it issues, made from the work's
+   * own data. Empty for a step with no paper.
+   */
+  docs: DocSampleDto[]
 }
 
 export interface WorkLogDto {
@@ -1865,6 +1883,8 @@ export interface WorkDetailDto extends WorkSummaryDto {
   /** The next steps by the usual way, after what waits now. */
   ahead: { title: string; laneName: string }[]
   source: string[]
+  /** The papers issued or received so far, oldest first: each step that has passed, with its papers as signed. */
+  papers: { box: string; title: string; at: string; docs: DocSampleDto[] }[]
 }
 
 export interface WorkKindDto {

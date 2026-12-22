@@ -4,6 +4,7 @@ import { MatchSteps } from "@/features/insight/match-steps"
 import { MatchTable } from "@/features/insight/match-table"
 import { MatchTarget } from "@/features/insight/match-target"
 import { listHref } from "@/features/insight/match-ui"
+import { VacancyRail } from "@/features/insight/vacancy-rail"
 import { PrintButton } from "@/features/profile/print-button"
 import { can } from "@/features/shell/role-views"
 import { api, currentRole } from "@/shared/lib/api"
@@ -38,6 +39,7 @@ export default async function MatchingPage({ searchParams }: { searchParams: Pro
       {m.position ? (
         <>
           <MatchSteps at={0} hrefs={[listHref(m.position.no), null, null]} />
+          <VacancyRail vacancies={m.vacancies} at={m.position.no} />
           <MatchTarget m={m} position={m.position} canStart={MAY_START.includes(role)} />
           <MatchTable m={m} position={m.position} />
         </>

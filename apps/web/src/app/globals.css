@@ -41,7 +41,7 @@
   --color-glass-dark: var(--glass-dark);
   --color-glass-dark-hover: var(--glass-dark-hover);
   --color-glass-dark-edge: var(--glass-dark-edge);
-  --font-sans: var(--font-sarabun), "TH Sarabun New", "Leelawadee UI", Tahoma, sans-serif;
+  --font-sans: var(--font-plex), "Noto Sans Thai", "Leelawadee UI", Tahoma, sans-serif;
   --font-mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
   --radius-card: 14px;
   --radius-control: 10px;
@@ -783,6 +783,13 @@ tr:target,
   max-width: 1075px;
 }
 .paper-landscape .paper-page {
+  --cm: calc(100cqw / 29.7);
+  min-height: calc(var(--cm) * 21);
+  padding: calc(var(--cm) * 1.5) calc(var(--cm) * 2) calc(var(--cm) * 1.5) calc(var(--cm) * 2.5);
+  page: landscape;
+}
+/* one landscape sheet among portrait ones: a list attached to an order, as wide as the order, scaled to 29.7 cm */
+.paper-page.paper-page-wide {
   --cm: calc(100cqw / 29.7);
   min-height: calc(var(--cm) * 21);
   padding: calc(var(--cm) * 1.5) calc(var(--cm) * 2) calc(var(--cm) * 1.5) calc(var(--cm) * 2.5);

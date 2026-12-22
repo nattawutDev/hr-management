@@ -45,7 +45,10 @@ Components
 
 Tokens
 - Primary navy #151787 (stated in the Design Directions frame). Lavender tint for info and selection.
-- Type: **Sarabun** on every screen and every official paper (one `next/font` instance, `--font-sarabun`), chosen by
+- Type: **IBM Plex Sans Thai** (without loops) on the screens and **Sarabun** on the official papers since 22 Dec 2026
+  (`--font-plex` as `--font-sans`; `.paper-page` sets `--font-sarabun`). The lead: "ตัวอักษรบนเว็บ ยกเว้นหนังสือราชการ
+  ให้ลองเอากลับมาใช้ font แบบแรกที่เราทำกันมาหน่อย", the first typeface back on the screens, a day after this:
+- Until then, **Sarabun** on every screen and every official paper (one `next/font` instance, `--font-sarabun`), chosen by
   the lead on 21 Dec 2026 from the Figma's option T1 on page 00 ("สุภาพ คุ้นตาราชการ"), after the web had used IBM
   Plex Sans Thai (loopless until that morning, then looped, as every text style of the Figma) and the lead found it
   "ติดเล่นเกินไป" and wanted it "ทางการกว่านี้ แต่ยังคง modern". The other options compared on real pages that day:

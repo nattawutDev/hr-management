@@ -18,7 +18,7 @@ import { TimeMonth } from "./time-month"
  */
 
 /** The systems that have a board. */
-export const BOARD_SYSTEMS = new Set(["time", "leave", "career", "qual", "decor", "exit", "workforce", "relocate"])
+export const BOARD_SYSTEMS = new Set(["time", "leave", "career", "qual", "decor", "exit", "workforce", "relocate", "overtime"])
 
 export const FILL: Record<BoardTone, string> = { ok: "bg-ok-dot", warn: "bg-warn-dot", danger: "bg-danger-dot", info: "bg-primary", neutral: "bg-faint" }
 export const INK: Record<BoardTone, string> = { ok: "text-ok", warn: "text-warn", danger: "text-danger", info: "text-primary", neutral: "text-ink-2" }

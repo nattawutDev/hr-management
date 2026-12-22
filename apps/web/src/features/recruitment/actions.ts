@@ -20,7 +20,9 @@ export async function startCase(positionNo: string): Promise<void> {
 export async function reportVacancy(positionNo: string, form: FormData): Promise<void> {
   const fields: Record<string, string> = {}
   for (const [key, value] of form.entries()) if (key.startsWith("f.") && typeof value === "string" && value.trim()) fields[key.slice(2)] = value.trim().slice(0, 240)
-  const created = await api<{ no: string }>("/recruitment/cases", { method: "POST", body: { positionNo, fields } })
+  // a case of channel (ก) started from its own page: the system passes stages 1 and 2 (the SA team, 22 Dec 2569)
+  const channel = form.get("channel") === "list" ? "list" : undefined
+  const created = await api<{ no: string }>("/recruitment/cases", { method: "POST", body: { positionNo, ...(channel ? { channel } : { fields }) } })
   revalidatePath("/", "layout")
   redirect(`/recruitment/${created.no}`)
 }

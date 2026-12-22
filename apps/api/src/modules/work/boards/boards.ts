@@ -3,6 +3,7 @@ import { addDays, thDate } from "../../../shared/dates"
 import {
   CLASSES, CODES, LEAVE_TYPES, type LeaveType, ROUND, type Stamp, TRACKS, clock, daysIn, fiscalOf, hash, isWorkday, levelSince, monthsBetween, shiftYears, span, stampOf, trackOf, weekdayName,
 } from "./board.data"
+import { overtimeBoard } from "./ot-board"
 import { AXIS, DAY_LEGEND, LUNCH, byType, leaveTaken, monthDays, monthFigures, rosterOrder, vacationOf } from "./person-month"
 
 /**
@@ -87,6 +88,8 @@ export const BOARDS: Record<string, (c: Ctx) => BoardDto> = {
   // the two of 22 Dec 2026: the workforce is the office's whatever the role (only สบค. and the executive open it)
   workforce: (c) => workforceBoard(c),
   relocate: (c) => (c.role === "emp" ? relocateMine(c) : relocateUnit(c)),
+  // ค่าล่วงเวลา (22 Dec 2026) is drawn in its own file
+  overtime: (c) => overtimeBoard(c),
 }
 
 // ── ระบบบันทึกเวลา ─────────────────────────────────────────────────────────────────────────────────────

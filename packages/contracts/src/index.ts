@@ -47,6 +47,12 @@ export const StartCaseInput = z.object({
   positionNo: z.string().min(1).max(12),
   /** What the unit records when it reports the vacancy (box A01): the cause, its memo and the files it attaches. */
   fields: z.record(z.string().max(40), z.string().trim().max(240)).optional(),
+  /**
+   * "list": a case of channel (ก), started from its own page. The SA team asked on 22 Dec 2569 that such a case begin
+   * at stage 3: the system passes stages 1 and 2 (the vacancy, the budget, the executive's choice of channel) and the
+   * presenter tells what they do.
+   */
+  channel: z.enum(["list"]).optional(),
 })
 export type StartCaseInput = z.infer<typeof StartCaseInput>
 
@@ -1791,8 +1797,9 @@ export * from "./boards"
 
 // ── the work engine: seven systems walked box by box from the SA's flows (built 21 Dec 2026) ─────────────────────
 // the last six were built on 21 Dec 2026 from the same folder of the SA (`work/systems-hr.ts`)
-// บริหารกำลังคน and การโอนย้าย from the SA's flows of 22 Dec 2026 (`work/systems-move.ts`)
-export const WORK_SYSTEMS = ["develop", "probation", "hipps", "pay", "discipline", "grievance", "appeal", "time", "leave", "career", "qual", "decor", "exit", "workforce", "relocate"] as const
+// บริหารกำลังคน and การโอนย้าย from the SA's flows of 22 Dec 2026 (`work/systems-move.ts`); ค่าล่วงเวลา from the SA's flows
+// M4.3A–C brought the same day in Flow-SA-20261222_2 (`work/systems-ot.ts`)
+export const WORK_SYSTEMS = ["develop", "probation", "hipps", "pay", "discipline", "grievance", "appeal", "time", "leave", "career", "qual", "decor", "exit", "workforce", "relocate", "overtime"] as const
 export const WorkSystemKey = z.enum(WORK_SYSTEMS)
 export type WorkSystemKey = z.infer<typeof WorkSystemKey>
 

@@ -11,10 +11,11 @@ import { SubmitButton } from "@/shared/ui/submit-button"
 import { nominate } from "./actions"
 import { consentFrom, isLive, personHref } from "./match-ui"
 
-const NEXT_STEPS = ["คัดกรองโดยระบบ", "เพิ่มในรายชื่อคัดสรร", "ขอความยินยอมจากต้นสังกัด", "นำเข้าตำแหน่งว่าง"]
+const NEXT_STEPS = ["คัดกรองโดยระบบ", "เพิ่มในรายชื่อคัดสรร", "ขอความยินยอมจากต้นสังกัด", "ยืนยันตำแหน่ง"]
 
 /**
- * "นำเข้าตำแหน่งว่าง" (the SANHA guide's button on 01, 01b and 01c): a confirm dialog that says who goes into which
+ * "ยืนยันตำแหน่ง" (the SANHA guide's "นำเข้าตำแหน่งว่าง" on 01, 01b and 01c, renamed at the SA team's word of 22 Dec
+ * 2569): a confirm dialog that says who goes into which
  * post and what happens next, then sends the consent request. A person already under way gets "ติดตามสถานะ" instead.
  */
 export function ImportButton({ position, c, block, size = "md", variant = "primary", className }: { position: PositionDto; c: MatchCandidateDto | null; block: string | null; size?: Size; variant?: "primary" | "inverse"; className?: string }) {
@@ -26,7 +27,7 @@ export function ImportButton({ position, c, block, size = "md", variant = "prima
         <ArrowRight className="size-4" aria-hidden />
       </Link>
     )
-  const reason = !c ? "เลือก 1 คนเพื่อนำเข้าตำแหน่งว่าง" : block
+  const reason = !c ? "เลือก 1 คนเพื่อยืนยันตำแหน่ง" : block
   const button = (
     <button
       type="button"
@@ -35,7 +36,7 @@ export function ImportButton({ position, c, block, size = "md", variant = "prima
       onClick={() => dialog.current?.showModal()}
       className={buttonClass(variant, size, className)}
     >
-      นำเข้าตำแหน่งว่าง
+      ยืนยันตำแหน่ง
       <ArrowRight className="size-4" aria-hidden />
     </button>
   )
@@ -43,7 +44,7 @@ export function ImportButton({ position, c, block, size = "md", variant = "prima
     <>
       {/* A disabled button gets no pointer events, so the reason sits on a wrapper the tooltip can find. */}
       {reason ? (
-        <span data-tip={reason} className="inline-flex cursor-not-allowed" tabIndex={0} aria-label={`นำเข้าตำแหน่งว่างไม่ได้: ${reason}`}>
+        <span data-tip={reason} className="inline-flex cursor-not-allowed" tabIndex={0} aria-label={`ยืนยันตำแหน่งไม่ได้: ${reason}`}>
           {button}
         </span>
       ) : (
@@ -60,7 +61,7 @@ export function ImportButton({ position, c, block, size = "md", variant = "prima
             <header className="flex items-start justify-between gap-3">
               <div>
                 <h2 id={`import-${c.key}`} className="text-[18px]">
-                  นำเข้าตำแหน่งว่าง
+                  ยืนยันตำแหน่ง
                 </h2>
                 <p className="text-muted mt-0.5 text-[13px]">ตรวจรายละเอียดก่อนส่งคำขอความยินยอม</p>
               </div>

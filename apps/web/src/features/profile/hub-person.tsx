@@ -19,7 +19,7 @@ import { Pill, Tag, statusTone } from "@/shared/ui/pill"
  */
 
 /** The systems of the work engine whose work is about one person (บริหารกำลังคน is about posts, so it is left out). */
-const HUB_SYSTEMS = ["time", "leave", "career", "qual", "decor", "develop", "probation", "hipps", "pay", "relocate", "exit", "discipline", "grievance", "appeal"] as const
+const HUB_SYSTEMS = ["time", "leave", "career", "qual", "decor", "develop", "probation", "hipps", "pay", "overtime", "relocate", "exit", "discipline", "grievance", "appeal"] as const
 type HubSystem = (typeof HUB_SYSTEMS)[number]
 /** Probation is a tab of the evaluation's page, so it opens as "perf"; every other system is its own page. */
 const pageOfSystem = (s: HubSystem): WorkPage => (s === "probation" ? "perf" : s)
@@ -34,6 +34,7 @@ const SHORT: Record<HubSystem | "perf", string> = {
   probation: "ทดลองงาน",
   hipps: "HiPPS",
   pay: "ค่าตอบแทน",
+  overtime: "ค่าล่วงเวลา",
   relocate: "โอนย้าย",
   exit: "ออกจากราชการ",
   discipline: "วินัย",

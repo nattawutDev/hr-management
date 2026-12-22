@@ -15,7 +15,7 @@ type Stage = "fit" | "consent" | "approved" | "closed"
 const STAGES: { key: Stage; label: string; dot: string }[] = [
   { key: "fit", label: "เหมาะสม ยังไม่เสนอ", dot: "bg-faint" },
   { key: "consent", label: "รอต้นสังกัดยินยอม", dot: "bg-warn-dot" },
-  { key: "approved", label: "ยินยอมแล้ว รอนำเข้า", dot: "bg-primary" },
+  { key: "approved", label: "ยินยอมแล้ว รอยืนยันตำแหน่ง", dot: "bg-primary" },
 ]
 const stageOf = (s: NominationStatus | undefined): Stage => (s === "consent" ? "consent" : s === "approved" ? "approved" : s === "declined" ? "closed" : "fit")
 

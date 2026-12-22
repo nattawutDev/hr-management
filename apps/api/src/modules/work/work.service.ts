@@ -114,9 +114,13 @@ function fieldKind(label: string): WorkFieldDto["kind"] {
   return "text"
 }
 
-/** The title of a new piece of work: the person, and the fiscal year (from October) in the Buddhist era. */
+const TH_MONTHS = ["มกราคม", "กุมภาพันธ์", "มีนาคม", "เมษายน", "พฤษภาคม", "มิถุนายน", "กรกฎาคม", "สิงหาคม", "กันยายน", "ตุลาคม", "พฤศจิกายน", "ธันวาคม"]
+/** The title of a new piece of work: the person, the fiscal year (from October) and the month, in the Buddhist era. */
 const titleFor = (kind: KindDef, person: string | undefined, day: string) =>
-  kind.title.replace("{person}", person ?? "").replace("{year}", String(Number(day.slice(0, 4)) + 543 + (Number(day.slice(5, 7)) >= 10 ? 1 : 0)))
+  kind.title
+    .replace("{person}", person ?? "")
+    .replace("{year}", String(Number(day.slice(0, 4)) + 543 + (Number(day.slice(5, 7)) >= 10 ? 1 : 0)))
+    .replace("{month}", `${TH_MONTHS[Number(day.slice(5, 7)) - 1]} ${Number(day.slice(0, 4)) + 543}`)
 /** Newest first: seconds since 2026, which fits the column's 32 bits for decades. */
 const sortKey = () => Math.floor(Date.now() / 1000) - 1_767_225_600
 
@@ -183,7 +187,9 @@ export class WorkService {
         .filter((x) => x.postNo && x.status !== STATUS.left && x.id !== row.personId && /(ปฏิบัติงาน|ชำนาญงาน|ปฏิบัติการ|ชำนาญการ)/.test(`${x.title}${x.level}`))
         .sort((a, b) => a.postNo.localeCompare(b.postNo, "th", { numeric: true }))
         .slice(0, 6)
-        .map((x) => ({ name: x.name, title: postTitle(x.title, x.level), unit: x.unit, level: x.level, postNo: x.postNo })),
+        .map((x) => ({ id: x.id, name: x.name, title: postTitle(x.title, x.level), unit: x.unit, level: x.level, postNo: x.postNo })),
+      // everyone holding a post, as the boards count the office (the month's evidence of ค่าล่วงเวลา lists them)
+      staff: [...people.values()].filter((x) => x.postNo && x.status !== STATUS.left).map((x) => ({ id: x.id, name: x.name, title: postTitle(x.title, x.level), unit: x.unit, level: x.level, postNo: x.postNo })),
       values: s.values,
       day: (b) => s.log.findLast((e) => e.box === b)?.at.slice(0, 10) ?? now,
       today: now,
@@ -429,6 +435,10 @@ export class WorkService {
       // structure waits at its model (W02), the plan at the executive's approval (W10); the persona's own request waits
       // at สบค. (T02), a letting-go at the director (T08), a taking-in at the executive (T12)
       "workforce/structure": 0, "workforce/plan": 2, "relocate/request": 0, "relocate/outgoing": 0, "relocate/incoming": 1,
+      // ค่าล่วงเวลา (22 Dec 2026): the persona's own request approved and waiting for them to work and stamp (B09), their
+      // day away on duty at their own answer (B18), the month's evidence at สบค.'s cut of duplicates (C11), the year's
+      // settings in force
+      "overtime/request": 1, "overtime/travel": 0, "overtime/claim": 0, "overtime/setup": 99,
     }
     // [mock] who the seeded work is about, where the starter's own person would not fit: leave for a birth, a
     // call-up or an ordination is a man's or a woman's; the persona's own resignation would end the demo's person
@@ -436,12 +446,16 @@ export class WorkService {
       "leave/maternity": "woman", "leave/paternity": "man", "leave/spouse": "woman", "leave/ordain": "man", "leave/military": "man", "leave/intl": "other", "leave/rehab": "other", "leave/recall": "other",
       "career/promote": "self", "decor/nominate": "self", "exit/resign": "other",
       "relocate/request": "self", "relocate/outgoing": "other",
+      "overtime/request": "self", "overtime/travel": "self",
     }
     const day = today()
     const rows: Parameters<WorkRepository["createMany"]>[0] = []
     // [mock] one more piece of work in each part of the menu's third level that the first would leave empty, about
     // another person, walked by the usual choices until it waits in that part
     const extra: Record<string, string[]> = { "develop/idp": ["plan", "record"], "discipline/case": ["punish"], "decor/nominate": ["nominate"] }
+    // [mock] more pieces of a kind about other people, each walked the given number of steps: requests to work overtime
+    // waiting at the executive's approval (B06) and at the requester's report (B11), so each role of the system has one
+    const more: Record<string, number[]> = { "overtime/request": [0, 3] }
     let i = 0
     for (const key of only) {
       const g = graph(key)
@@ -475,6 +489,7 @@ export class WorkService {
           : wanted === "other" ? pick(others)
           : starter === "emp" || key === "discipline" || key === "probation" || key === "hipps" ? self : people[(++i * 7) % people.length]!
         walk(p, (_s, step) => step >= (steps[`${key}/${kind.key}`] ?? 0))
+        for (const k of more[`${key}/${kind.key}`] ?? []) walk(kind.subject === "person" ? pick(others) : undefined, (_s, step) => step >= k)
         for (const partKey of extra[`${key}/${kind.key}`] ?? []) {
           const part = g.sys.parts?.find((x) => x.key === partKey)
           if (!part?.at) continue

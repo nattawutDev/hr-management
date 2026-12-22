@@ -13,7 +13,7 @@ import { ScoreRing } from "./score-ring"
 function stateOf(v: MatchVacancyDto): { key: "ready" | "recruiting" | "blocked"; text: string; dot: string; tip?: string } {
   if (v.caseNo) return { key: "recruiting", text: `มี${holdLabel(v.caseNo)}`, dot: "bg-warn-dot" }
   const block = postBlock(v)
-  if (block) return { key: "blocked", text: "ยังนำเข้าไม่ได้", dot: "bg-faint", tip: block }
+  if (block) return { key: "blocked", text: "ยังยืนยันไม่ได้", dot: "bg-faint", tip: block }
   return { key: "ready", text: "พร้อมจับคู่", dot: "bg-ok-dot" }
 }
 
@@ -21,7 +21,7 @@ const FILTERS = [
   { key: "", label: "ทั้งหมด" },
   { key: "ready", label: "พร้อมจับคู่" },
   { key: "recruiting", label: "มีงานสรรหาอยู่" },
-  { key: "blocked", label: "ยังนำเข้าไม่ได้" },
+  { key: "blocked", label: "ยังยืนยันไม่ได้" },
 ] as const
 
 /**

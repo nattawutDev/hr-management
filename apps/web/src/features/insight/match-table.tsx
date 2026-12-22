@@ -339,7 +339,7 @@ export function MatchTable({ m, position }: { m: MatchDto; position: PositionDto
           <div className="bg-primary text-primary-fg shadow-float sticky bottom-4 z-10 flex flex-wrap items-center gap-3 rounded-card px-5 py-3.5">
             <div className="min-w-0 flex-1">
               <p className="font-semibold">เลือกแล้ว {picked.length} คน</p>
-              <p className="text-xs opacity-80">ตำแหน่งนี้มี 1 อัตรา นำเข้าได้ทีละ 1 คน · เลือกเปรียบเทียบได้สูงสุด {MAX_PICK} คน</p>
+              <p className="text-xs opacity-80">ตำแหน่งนี้มี 1 อัตรา ยืนยันได้ทีละ 1 คน · เลือกเปรียบเทียบได้สูงสุด {MAX_PICK} คน</p>
             </div>
             <button type="button" onClick={() => setPicked([])} className="hover:bg-glass-dark-hover rounded-full px-3 py-1.5 text-[13px] font-semibold">
               ล้างที่เลือก
@@ -348,7 +348,7 @@ export function MatchTable({ m, position }: { m: MatchDto; position: PositionDto
               <Scale className="size-4" aria-hidden />
               เปรียบเทียบผู้สมัคร
             </Link>
-            <ImportButton position={position} c={one} block={one ? importBlock(m, one) : "เลือก 1 คนเพื่อนำเข้าตำแหน่งว่าง"} variant="inverse" />
+            <ImportButton position={position} c={one} block={one ? importBlock(m, one) : "เลือก 1 คนเพื่อยืนยันตำแหน่ง"} variant="inverse" />
           </div>
         ) : null}
       </div>

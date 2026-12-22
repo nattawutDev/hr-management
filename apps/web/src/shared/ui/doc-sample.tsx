@@ -108,7 +108,32 @@ function Boxes({ doc }: { doc: DocSampleDto }) {
   )
 }
 
-/** A list attached to an order or an announcement, on a sheet of its own. */
+/** A ruled table under the text: a report form's lines, or the names a memorandum asks about. */
+function Table({ doc }: { doc: DocSampleDto }) {
+  if (!doc.table) return null
+  return (
+    <table className="paper-table" style={gap(0.35)}>
+      <thead>
+        <tr>
+          {doc.table.head.map((h) => (
+            <th key={h}>{docText(h)}</th>
+          ))}
+        </tr>
+      </thead>
+      <tbody>
+        {doc.table.rows.map((row) => (
+          <tr key={row.join("|")}>
+            {row.map((cell, i) => (
+              <td key={`${i}-${cell}`}>{docText(cell)}</td>
+            ))}
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  )
+}
+
+/** A list attached to an order, an announcement or a memorandum, on a sheet of its own. */
 function Annex({ doc }: { doc: DocSampleDto }) {
   if (!doc.annex) return null
   return (
@@ -158,6 +183,7 @@ function Sheet({ doc }: { doc: DocSampleDto }) {
 
   if (doc.form === "memo") {
     return (
+      <>
       <PaperPage>
         {head}
         <div className="relative" style={{ minHeight: cm(1.5) }}>
@@ -185,8 +211,12 @@ function Sheet({ doc }: { doc: DocSampleDto }) {
         </div>
         <p style={gap(0.35)}>เรียน&nbsp;&nbsp;{docText(doc.to)}</p>
         <Body doc={doc} />
+        <Table doc={doc} />
         <Sign doc={doc} />
+        <Boxes doc={doc} />
       </PaperPage>
+      <Annex doc={doc} />
+      </>
     )
   }
 
@@ -243,26 +273,7 @@ function Sheet({ doc }: { doc: DocSampleDto }) {
         {topic ? <p style={gap(0.35)}>เรื่อง&nbsp;&nbsp;{docText(topic)}</p> : null}
         <p style={gap(0.2)}>เรียน&nbsp;&nbsp;{docText(doc.to)}</p>
         <Body doc={doc} />
-        {doc.table ? (
-          <table className="paper-table" style={gap(0.35)}>
-            <thead>
-              <tr>
-                {doc.table.head.map((h) => (
-                  <th key={h}>{docText(h)}</th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {doc.table.rows.map((row) => (
-                <tr key={row.join("|")}>
-                  {row.map((cell, i) => (
-                    <td key={`${i}-${cell}`}>{docText(cell)}</td>
-                  ))}
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        ) : null}
+        <Table doc={doc} />
         <Sign doc={doc} close={doc.close} />
         <Boxes doc={doc} />
       </PaperPage>

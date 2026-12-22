@@ -29,9 +29,9 @@ export const TIER: Record<MatchTier, { label: string; tone: Tone; bar: string; t
 
 export const NOMINATION: Record<NominationStatus, { label: string; tone: Tone }> = {
   consent: { label: "รอความยินยอมจากต้นสังกัด", tone: "warn" },
-  approved: { label: "ต้นสังกัดยินยอม · รอนำเข้า", tone: "info" },
+  approved: { label: "ต้นสังกัดยินยอม · รอยืนยันตำแหน่ง", tone: "info" },
   declined: { label: "ต้นสังกัดไม่ยินยอม", tone: "danger" },
-  imported: { label: "นำเข้าตำแหน่งแล้ว", tone: "ok" },
+  imported: { label: "ยืนยันตำแหน่งแล้ว", tone: "ok" },
   withdrawn: { label: "ยกเลิกแล้ว", tone: "neutral" },
 }
 
@@ -48,7 +48,7 @@ export function isLive(status: NominationStatus | undefined): boolean {
 
 /** Why this person cannot be put forward for the post right now, or null when they can. */
 export function importBlock(m: { canNominate: boolean; blocked: string | null }, c: MatchCandidateDto): string | null {
-  if (!m.canNominate) return "นำเข้าตำแหน่งว่างได้เฉพาะ ส่วนบริหารงานบุคคล (สบค.)"
+  if (!m.canNominate) return "ยืนยันตำแหน่งได้เฉพาะ ส่วนบริหารงานบุคคล (สบค.)"
   if (m.blocked) return m.blocked
   const failed = c.checks.filter((x) => x.state === "fail")
   if (failed.length) return `ยังไม่ผ่านคุณสมบัติตามหลักเกณฑ์ ก.พ.: ${failed.map((x) => x.label).join(", ")}`

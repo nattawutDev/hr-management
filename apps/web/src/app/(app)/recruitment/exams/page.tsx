@@ -49,7 +49,7 @@ export default async function ExamsPage({ searchParams }: { searchParams: Promis
           aside={
             <LinkButton href="/recruitment/cases/new" variant="primary" size="sm" tip="แจ้งตำแหน่งว่างเพื่อเปิดงานสรรหา แล้วผู้บริหารเลือกช่องทางสอบแข่งขัน">
               <Plus className="size-4" aria-hidden />
-              เริ่มจากตำแหน่งว่าง
+              เริ่มสรรหา
             </LinkButton>
           }
         />

@@ -25,7 +25,9 @@ export interface PaperCtx {
   /** Whom the work is about, with the post they hold; null for work about no one (a round, a plan). */
   person: { name: string; title: string; unit: string; level: string; postNo: string } | null
   /** A few people of the chart, in the order of their post numbers, for a list attached to an order. */
-  roster: { name: string; title: string; unit: string; level: string; postNo: string }[]
+  roster: { id?: string; name: string; title: string; unit: string; level: string; postNo: string }[]
+  /** Everyone holding a post, for a paper that lists the whole office (the month's evidence of ค่าล่วงเวลา). */
+  staff?: { id?: string; name: string; title: string; unit: string; level: string; postNo: string }[]
   /** Everything recorded so far, by the field's name as the step's spec words it. */
   values: Record<string, string>
   /** The day (YYYY-MM-DD) a box was taken, or today when it waits. */

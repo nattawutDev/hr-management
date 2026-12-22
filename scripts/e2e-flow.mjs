@@ -1177,6 +1177,94 @@ await scenario("18. สองระบบจาก flow ของ 22 ธ.ค. 25
   await walkEvery(["workforce", "relocate"])
 })
 
+// ── what the SA team asked for on 22 Dec 2569 ──────────────────────────────────────────────────────
+
+await scenario("19. ข้อเสนอของทีม SA 22 ธ.ค. 2569: งานสรรหาที่เริ่มจากหน้าคัดเลือกจากบัญชี เริ่มที่ขั้นตอนที่ 3 (ระบบผ่านขั้นตอนที่ 1–2 ให้ มีงบประมาณ และเลือกช่องทาง (ก))", async () => {
+  const ready = (await call("hr", "GET", "/org/positions")).json.filter((p) => p.vacancy === "ready")
+  const post = ready[0]?.no
+  check(Boolean(post), `there is a vacant post ready to recruit (${post})`)
+  check((await call("cand", "POST", "/recruitment/cases", { positionNo: post, channel: "list" })).status === 403, "a candidate still cannot start one")
+  check((await call("hr", "POST", "/recruitment/cases", { positionNo: post, channel: "exam" })).status === 400, "no other channel is passed this way")
+  const made = await call("hr", "POST", "/recruitment/cases", { positionNo: post, channel: "list" })
+  check(made.status === 201 || made.status === 200, `สบค. starts a case of channel (ก) for post ${post} (got ${made.status})`)
+  const d = await detail(made.json.no)
+  const passed = d.log.map((e) => `${e.box}${e.choice ? `:${e.choice}` : ""}`).reverse()
+  check(d.tokens.join() === "A07", `the case waits at A07, the search for a list (waits at ${d.tokens})`)
+  check(["A01", "A02", "A03:มี", "A05", "A06:(ก)"].every((b) => passed.includes(b)), `stages 1 and 2 are passed, with a budget and channel (ก) (${passed.join(" ")})`)
+  check(d.log.find((e) => e.box === "A03")?.data?.length > 0 && d.log.find((e) => e.box === "A01")?.data?.length > 0, "each passed step keeps its form's values, so the history and the papers read as a real case")
+  const run = await walk(made.json.no)
+  check(run.detail.status === "closed" && (await position(post)).occupant, "and it runs to its end: the post is held")
+})
+
+// ── ค่าล่วงเวลา: the SA's flows M4.3A–C of 22 Dec 2569 ────────────────────────────────────────────────
+
+await scenario("20. ค่าล่วงเวลา (M4.3A–C, 22 ธ.ค. 2569): งานตัวอย่างของทุกบทบาท ภาพรวม คำขอเร่งด่วนจนรายงานผลและนับชั่วโมงตามระเบียบ คำขอที่ไม่อนุมัติ การเดินทางไปราชการ หลักฐานเบิกจ่ายที่ยอดตรงกับภาพรวม และเดินทุกประเภทงานจนจบ", async () => {
+  await call("hr", "POST", "/demo/reset")
+  const list = async () => (await call("hr", "GET", "/work/overtime")).json.items
+  const at = (await list()).map((i) => `${i.kind}@${i.waiting.map((w) => `${w.box}:${w.lane}`).join() || i.status}`)
+  for (const want of ["request@B09:emp", "request@B06:head", "request@B11:div", "travel@B18:emp", "claim@C11:hr", "setup@done"])
+    check(at.includes(want), `the reset seeds ${want} (${at.join(" ")})`)
+  for (const role of ALL_ROLES) {
+    const r = await call(role, "GET", "/boards/overtime")
+    const text = JSON.stringify(r.json ?? {})
+    check(r.status === 200 && r.json.blocks.length >= 3 && !/undefined|NaN|SANHA|\bSA\b/.test(text), `overtime: ${role} sees an overview of ${r.json?.blocks?.length ?? 0} blocks`)
+  }
+  const money = (x) => Number(String(x).replace(/[^\d]/g, ""))
+  // the civil servant's month: the sum on top is the sum of the lines counted below
+  const [spot, lines] = (await call("emp", "GET", "/boards/overtime")).json.blocks.map((b) => b.block)
+  const counted = lines.rows.filter((r) => r.tag?.tone === "ok").reduce((a, r) => a + money(r.tag.text), 0)
+  check(money(spot.value) === counted && counted > 0, `the civil servant's month adds up: ${spot.value} baht = the lines counted (${counted})`)
+  // สบค.'s evidence of the month comes to the money the overview shows
+  const claim = (await list()).find((i) => i.kind === "claim")
+  const memo = (await call("hr", "GET", `/work/overtime/${claim.no}`)).json.tasks[0]?.docs.find((d) => d.annex)
+  const figure = (await call("hr", "GET", "/boards/overtime")).json.blocks[1].block.items.find((i) => i.label === "เงินตอบแทน")
+  check(memo && money(memo.annex.rows.at(-1)[5]) === money(figure.value), `the evidence for payment adds up to the overview's money (${memo?.annex.rows.at(-1)[5]} / ${figure?.value})`)
+
+  // a request made after office hours had begun (B03 ไม่ → B04), approved, worked, certified and reported in time
+  const fill = (fields, wants = {}) =>
+    Object.fromEntries(fields.map((f) => [f.key, Object.entries(wants).find(([k]) => f.key.includes(k))?.[1] ?? (f.kind === "date" ? "2026-12-23" : f.kind === "number" ? "1" : f.kind === "select" ? f.options[0] : "ทดสอบ")]))
+  const form = (await call("div", "GET", "/work/overtime/form/request")).json
+  const personId = form.people.find((p) => p.id === "p05")?.id ?? form.people[0]?.id
+  const b03 = form.first.checks.find((c) => c.box === "B03")
+  const urgent = b03?.options.find((o) => o.includes("เร่งด่วน"))
+  const wants = { "ช่วงเวลา": "16.30–19.30 น.", "ประเภท": "วันทำการ", "วันที่ปฏิบัติงาน": "2026-12-23", "สถานที่": "ในที่ตั้งสำนักงาน" }
+  const made = await call("div", "POST", "/work/overtime", { kind: "request", personId, values: fill(form.first.fields, wants), checks: { B03: urgent } })
+  check(made.status === 201 && Boolean(urgent), `หัวหน้างาน asks for approval after the fact, as urgent work (${made.status}, ${urgent})`)
+  const no = made.json.no
+  const task = async () => (await call("hr", "GET", `/work/overtime/${no}`)).json
+  const step = async (role, box, extra = {}) => {
+    const t = (await task()).tasks.find((x) => x.box === box)
+    return (await call(role, "POST", `/work/overtime/${no}/act`, { box, values: fill(t?.fields ?? []), ...extra })).status
+  }
+  const waits = async () => (await task()).waiting.map((w) => `${w.box}:${w.lane}`).join()
+  check((await waits()) === "B04:div", `it waits for the reason it could not be asked before (B04: ${await waits()})`)
+  check((await step("div", "B04")) === 204 && (await waits()) === "B06:head", "the system tells the approver (B05), who has it next (B06)")
+  const asked = (await task()).tasks[0].docs.find((d) => d.label.startsWith("บันทึกขออนุมัติ"))
+  check(asked?.urgency === "ด่วน" && asked.table.rows.length >= 2 && asked.boxes[0].signed === false, "the approver reads the request as an urgent memo with the names, the order box still blank")
+  check((await step("div", "B06", { choice: "อนุมัติ" })) === 403, "only the approver approves")
+  check((await step("head", "B06", { choice: "อนุมัติ" })) === 204 && (await waits()) === "B09:emp", "approved, the worker works and stamps in and out (B09)")
+  check((await step("emp", "B09")) === 204 && (await waits()) === "B10:emp", "then a co-worker certifies the work (B10)")
+  check((await step("emp", "B10")) === 204 && (await waits()) === "B11:div", "then หัวหน้างาน reports to the approver (B11)")
+  const report = (await task()).tasks[0].docs.find((d) => d.label.startsWith("บันทึกรายงานผล"))
+  check(report?.table.rows[0].slice(3).join() === "2,100", `the report counts 16.30–19.30 with the stamp out at 19.15 as 2 hours, 100 baht (${report?.table.rows[0].slice(3)})`)
+  check((await step("div", "B11", { checks: { B12: "ใช่" } })) === 204 && (await task()).status === "done", `reported within 15 days, the work ends (${(await task()).ended})`)
+
+  // a request the approver turns down ends at once (B06 ไม่อนุมัติ → B07)
+  const second = await call("div", "POST", "/work/overtime", { kind: "request", personId, values: fill(form.first.fields, wants), checks: { B03: b03?.options.find((o) => !o.includes("เร่งด่วน")) } })
+  const no2 = second.json?.no
+  const w2 = (await call("hr", "GET", `/work/overtime/${no2}`)).json
+  check(w2.waiting.map((w) => w.box).join() === "B06", `asked in time, it goes straight to the approver (${w2.waiting.map((w) => w.box)})`)
+  check((await call("head", "POST", `/work/overtime/${no2}/act`, { box: "B06", choice: "ไม่อนุมัติ", values: {} })).status === 204 && (await call("hr", "GET", `/work/overtime/${no2}`)).json.status === "done", "not approved, the request ends (B07)")
+
+  // a trip on duty approved for overtime beforehand (B16 ใช่ → B17)
+  const tf = (await call("emp", "GET", "/work/overtime/form/travel")).json
+  const trip = await call("emp", "POST", "/work/overtime", { kind: "travel", personId: tf.people[0]?.id, values: fill(tf.first.fields), checks: { B16: "ใช่" } })
+  const tw = (await call("hr", "GET", `/work/overtime/${trip.json?.no}`)).json
+  check(trip.status === 201 && tw.status === "done", `overtime approved before the trip keeps its right, and the check ends there (${tw.ended})`)
+
+  await walkEvery(["overtime"])
+})
+
 const reset = await call("hr", "POST", "/demo/reset")
 console.log(`\ndemo data reset: ${reset.status === 204 ? "done" : `failed (${reset.status})`}`)
 check((await call("hr", "GET", "/profile/upkeep")).json.length === 0, "a reset clears the upkeep items too")

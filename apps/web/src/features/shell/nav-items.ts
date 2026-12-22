@@ -102,7 +102,7 @@ export const NAV: NavEntry[] = [
     icon: BriefcaseBusiness,
     base: "/recruitment",
     children: [
-      leaf("matching", "/insight/matching", "สรรหา โดยจับคู่ตำแหน่งว่าง", "หาคนที่เหมาะกับตำแหน่งว่าง เปรียบเทียบ แล้วนำเข้าตำแหน่ง", GitCompareArrows),
+      leaf("matching", "/insight/matching", "สรรหา โดยจับคู่ตำแหน่งว่าง", "หาคนที่เหมาะกับตำแหน่งว่าง เปรียบเทียบ แล้วยืนยันตำแหน่ง", GitCompareArrows),
       { ...leaf("recruitment", "/recruitment/cases", "สรรหา โดยคัดเลือกจากบัญชี", "ขอใช้บัญชีผู้สอบแข่งขันได้ของส่วนราชการอื่น ทำทีละงานจนสั่งบรรจุ", ListChecks), also: /^\/recruitment\/R\d/ },
       leaf("channels", "/recruitment/exams", "สรรหา โดยสอบแข่งขัน", "ตำแหน่งสอบแข่งขัน ผู้สมัคร และผลสอบ", Trophy),
       leaf("channels", "/recruitment/special", "สรรหา โดยคัดเลือกพิเศษ", "ผู้เชี่ยวชาญเฉพาะทาง และนักเรียนทุนรัฐบาล", Award),
@@ -195,7 +195,8 @@ export const NAV: NavEntry[] = [
         soon("จัดการเงินประจำตำแหน่ง/เงินเพิ่ม", "เงินประจำตำแหน่ง เงินเพิ่ม และค่าตอบแทนอื่นนอกจากเงินเดือน", Wallet),
         soon("ตั้งค่าเกณฑ์การคำนวนเงินเดือน", "ร้อยละฐานในการคำนวณตามกฎ ก.พ. ว่าด้วยการเลื่อนเงินเดือน", Settings),
       ]),
-      soon("ค่าล่วงเวลา", "เบิกค่าตอบแทนการปฏิบัติงานนอกเวลาราชการ", CalendarClock),
+      // the SA's flows M4.3A–C (22 Dec 2026): set up, request and report, the month's evidence for payment
+      leaf("overtime", "/work/overtime", "ค่าล่วงเวลา", "ขออนุมัติ ลงเวลา รายงานผล และเบิกค่าตอบแทนนอกเวลาราชการ", CalendarClock),
       soon("สิทธิประโยชน์ข้าราชการ ตามลำดับชั้น", "สิทธิประโยชน์ตามระดับตำแหน่ง", Award),
     ],
   },

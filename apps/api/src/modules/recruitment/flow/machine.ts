@@ -278,6 +278,24 @@ function step(flow: Flow, k: CaseState, box: string, choice: number | null, at: 
   return effects
 }
 
+/**
+ * Stages 1 and 2 of a case of channel (ก), passed by the system: the SA team asked on 22 Dec 2569 that a case
+ * started from the channel's own page begin at stage 3 ("ให้ตัดขั้นตอนที่ 1,2 Bypass ขั้นตอนนี้"), the presenter telling
+ * what these boxes do, and that the budget check answer "มี" by itself. Each box is recorded in the lane that owns it,
+ * with its form's sample values, so the history and the papers of later steps read as a case that went through them.
+ */
+export const LIST_SKIP: { box: string; choice?: RegExp }[] = [{ box: "A02" }, { box: "A03", choice: /^มี$/ }, { box: "A05" }, { box: "A06", choice: /^\(ก\)/ }]
+export function skipToList(flow: Flow, k: CaseState, at: string, dataOf: (box: string) => Record<string, string> | null): Effect[] {
+  const effects: Effect[] = []
+  for (const { box, choice } of LIST_SKIP) {
+    if (!k.tokens.includes(box)) throw new Error(`box ${box} is not waiting in case ${k.no}`)
+    const index = choice ? (choicesOf(flow, box) ?? []).findIndex((c) => choice.test(c.label)) : null
+    if (index !== null && index < 0) throw new Error(`box ${box} has no choice ${choice}`)
+    effects.push(...complete(flow, k, box, index, at, dataOf(box)))
+  }
+  return effects
+}
+
 /** Presenter's shortcut: complete the first waiting box along the first choice that is allowed. */
 export function autoStep(flow: Flow, k: CaseState, at: string): { box: string; effects: Effect[] } | null {
   const box = k.tokens[0]

@@ -39,7 +39,7 @@ export function MatchTarget({ m, position, canStart }: { m: MatchDto; position: 
         <dl className="border-line bg-line grid w-full grid-cols-3 gap-px overflow-hidden rounded-card border sm:w-auto">
           {(
             [
-              ["อัตราว่าง", 1, "นำเข้าได้ 1 คน"],
+              ["อัตราว่าง", 1, "ยืนยันได้ 1 คน"],
               ["ผู้เข้าเกณฑ์", m.candidates.length, "ผ่านเงื่อนไขพื้นฐาน"],
               ["เหมาะสม 65%+", fits, "คะแนน 65 ขึ้นไป"],
             ] as const
@@ -57,7 +57,7 @@ export function MatchTarget({ m, position, canStart }: { m: MatchDto; position: 
         <Banner className="mt-4">
           <span className="flex flex-wrap items-center justify-between gap-2">
             <span>
-              อยู่ระหว่างนำเข้า <b>{m.active.name}</b> · {NOMINATION[m.active.status].label}
+              อยู่ระหว่างยืนยันตำแหน่ง <b>{m.active.name}</b> · {NOMINATION[m.active.status].label}
             </span>
             <Link href={`${personHref(position.no, m.active.key)}#status`} className="inline-flex items-center gap-1 font-semibold underline-offset-2 hover:underline">
               ติดตามสถานะ <ArrowRight className="size-4" aria-hidden />
@@ -67,7 +67,7 @@ export function MatchTarget({ m, position, canStart }: { m: MatchDto; position: 
       ) : m.blocked ? (
         <Banner tone="warn" className="mt-4">
           <span className="flex flex-wrap items-center justify-between gap-2">
-            <span>{m.blocked} · ดูผลจับคู่ประกอบการตัดสินใจได้ แต่ยังนำเข้าตำแหน่งนี้ไม่ได้</span>
+            <span>{m.blocked} · ดูผลจับคู่ประกอบการตัดสินใจได้ แต่ยังยืนยันตำแหน่งนี้ไม่ได้</span>
             {position.caseNo ? (
               <Link href={`/recruitment/${position.caseNo}`} className="inline-flex items-center gap-1 font-semibold underline-offset-2 hover:underline">
                 ไปที่{holdLabel(position.caseNo)} <ArrowRight className="size-4" aria-hidden />

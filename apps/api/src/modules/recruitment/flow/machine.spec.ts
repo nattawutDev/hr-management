@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 import { FLOW, stageOf } from "./flow"
-import { type CaseState, MARK_SETS, autoStep, channelOf, choiceBlocked, complete, current, examPassed, hasNext, newCase, partsOf, settle } from "./machine"
+import { type CaseState, MARK_SETS, autoStep, channelOf, choiceBlocked, complete, current, examPassed, hasNext, newCase, partsOf, settle, skipToList } from "./machine"
 
 const D = "2026-12-03"
 const LISTS = [
@@ -256,5 +256,21 @@ describe("SA flow, channel (ข): the competitive exam, by the boxes the SA mark
     expect(k.status).toBe("closed")
     expect(k.outcome).toBe("B41")
     expect(k.cands.find((c) => c.rank === 1)!.status).toBe("ไม่มารายงานตัว")
+  })
+})
+
+// The SA team, 22 Dec 2569: a case started from channel (ก)'s page begins at stage 3, the system passing stages 1–2.
+describe("a case of channel (ก) begins at stage 3", () => {
+  it("passes A02–A06 with a budget and channel (ก), in their own lanes, and waits at A07", () => {
+    const k = fresh()
+    skipToList(FLOW, k, D, (box) => (box === "A03" ? { budget: "งบบุคลากร ปีงบประมาณ 2570" } : null))
+    expect(k.tokens).toEqual(["A07"])
+    expect(k.log.map((e) => `${e.box}:${e.by}:${e.choice ?? ""}`)).toEqual(["A01:auto:", "A02:hr:", "A03:hr:มี", "A05:hr:", "A06:head:(ก)"])
+    expect(k.log.find((e) => e.box === "A03")!.data).toEqual({ budget: "งบบุคลากร ปีงบประมาณ 2570" })
+    expect(channelOf(k)).toBe("list")
+    expect(stageOf(k.tokens[0]!)).toBe(2)
+    // and it runs to its end like any other
+    finish(k)
+    expect(k.status).toBe("closed")
   })
 })

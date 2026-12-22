@@ -64,7 +64,7 @@ export interface KindDef {
   starts: RoleKey[]
   /** Whether it is about one person (picked when it starts). */
   subject: "person" | "none"
-  /** The title of a piece of work: {person} and {year} are filled in. */
+  /** The title of a piece of work: {person}, {year} and {month} are filled in. */
   title: string
 }
 

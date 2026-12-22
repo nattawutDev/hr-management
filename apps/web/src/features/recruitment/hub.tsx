@@ -104,7 +104,7 @@ export function HubHero({ o }: { o: RecruitOverviewDto }) {
         </div>
 
         <ul className="grid gap-3 sm:grid-cols-3">
-          <HeroTile visual={<Ring value={share} />} value={t.recruiting} unit="ตำแหน่ง" label="อยู่ระหว่างสรรหา" caption={`ผ่าน ${t.channelsInUse} ช่องทางการสรรหา`} tip="ตำแหน่งว่างที่มีงานสรรหา การสอบ การคัดเลือก หรือคำขอนำเข้าเดินอยู่ คิดเป็นร้อยละของอัตราว่างทั้งหมด" />
+          <HeroTile visual={<Ring value={share} />} value={t.recruiting} unit="ตำแหน่ง" label="อยู่ระหว่างสรรหา" caption={`ผ่าน ${t.channelsInUse} ช่องทางการสรรหา`} tip="ตำแหน่งว่างที่มีงานสรรหา การสอบ การคัดเลือก หรือคำขอยืนยันตำแหน่งเดินอยู่ คิดเป็นร้อยละของอัตราว่างทั้งหมด" />
           <HeroTile visual={<Clock3 />} value={t.idle} unit="อัตรา" label="พร้อมสรรหา ยังไม่เริ่ม" caption={t.blocked ? `อีก ${t.blocked} อัตรายังสรรหาไม่ได้` : "เลือกช่องทางได้จากตาราง"} tip="ตำแหน่งว่างที่มีงบประมาณและยังไม่มีช่องทางใดเดินอยู่ เลือกช่องทางได้จากตาราง ตำแหน่งที่ยังสรรหาไม่ได้คือตำแหน่งที่ไม่มีงบประมาณ หรืออยู่ระหว่างขอเปลี่ยนตำแหน่ง" />
           <HeroTile visual={<UserCheck />} value={t.appointed} unit="คน" label="บรรจุแล้วผ่านระบบนี้" caption="บรรจุ ย้าย และรับโอน" tip="บุคลากรที่เข้าตำแหน่งจากงานในเมนูนี้" />
         </ul>
@@ -319,7 +319,7 @@ function StartChips({ r, role, canStart, canManage }: { r: VacancyRowDto; role: 
   return (
     <div className="flex flex-wrap items-center gap-1.5">
       {matching ? (
-        <ChannelChip channel="select" href={`/insight/matching?position=${no}`} tip={`ดูข้าราชการ สป.กค. เปรียบเทียบ แล้วนำเข้าตำแหน่ง\n${r.poolIn ? `คะแนนจับคู่ 50% ขึ้นไป ${r.poolIn} คน` : "ยังไม่มีใครได้คะแนนจับคู่ถึง 50%"}`}>
+        <ChannelChip channel="select" href={`/insight/matching?position=${no}`} tip={`ดูข้าราชการ สป.กค. เปรียบเทียบ แล้วยืนยันตำแหน่ง\n${r.poolIn ? `คะแนนจับคู่ 50% ขึ้นไป ${r.poolIn} คน` : "ยังไม่มีใครได้คะแนนจับคู่ถึง 50%"}`}>
           คัดสรร{r.poolIn ? ` ${r.poolIn}` : ""}
         </ChannelChip>
       ) : null}

@@ -2,6 +2,7 @@ import type { WorkSystemKey } from "@mofhr/contracts"
 import type { SystemDef } from "./engine"
 import { HR_SYSTEMS } from "./systems-hr"
 import { MOVE_SYSTEMS } from "./systems-move"
+import { OT_SYSTEMS } from "./systems-ot"
 
 /**
  * The seven systems the work engine runs (the lead, 21 Dec 2026: "SA มี update flow เข้ามาใหม่ … ให้ใส่หน้าจอตาม flow
@@ -247,4 +248,5 @@ export const SYSTEMS: Record<WorkSystemKey, SystemDef> = {
   ...HR_SYSTEMS,
   // บริหารกำลังคน and การโอนย้าย, from the SA's flows of 22 Dec 2026
   ...MOVE_SYSTEMS,
+  ...OT_SYSTEMS,
 }

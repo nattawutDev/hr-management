@@ -129,6 +129,11 @@ function dress(d: DocSampleDto): DocSampleDto {
   return out
 }
 
+/** The form's sample values, as a person who accepts them would send it (a choice takes its first option). */
+export function samplesOf(s: Step, c: TaskContext): Record<string, string> {
+  return Object.fromEntries(fieldsOf(s, c).map((f) => [f.key, f.sample || f.options[0] || ""]).filter(([, v]) => v))
+}
+
 /** Keep only what the step's form asks for, trimmed; a choice outside a field's options and a malformed date are dropped. */
 export function cleanFields(s: Step, c: TaskContext, raw: Record<string, string> | undefined): Record<string, string> | null {
   if (!raw) return null

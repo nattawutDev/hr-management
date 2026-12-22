@@ -4,6 +4,7 @@ import { CAREER, DECOR, EXIT, QUAL, RELOCATE, WORKFORCE } from "./career"
 import { DEVELOP, HIPPS, PAY, PROBATION } from "./develop"
 import { APPEAL, DISCIPLINE_PAPERS, GRIEVANCE } from "./discipline"
 import { LEAVE, TIME } from "./leave"
+import { OVERTIME } from "./overtime"
 import { type PaperCtx, type SystemPapers, dress } from "./paper"
 
 export { type PaperCtx, postTitle } from "./paper"
@@ -24,6 +25,7 @@ const PAPERS: Partial<Record<WorkSystemKey, SystemPapers>> = {
   exit: EXIT,
   workforce: WORKFORCE,
   relocate: RELOCATE,
+  overtime: OVERTIME,
 }
 
 /** The papers of one box of one system, dressed as signed papers are; none for a box without papers. */

@@ -26,6 +26,7 @@ const SYSTEM_NAME: Record<string, { name: string; module: string }> = {
   decor: { name: "เครื่องราชอิสริยาภรณ์", module: "ข้อมูลบุคลากร" },
   exit: { name: "การออกจากราชการ", module: "เลื่อนระดับและโยกย้าย" },
   relocate: { name: "การโอนย้าย", module: "เลื่อนระดับและโยกย้าย" },
+  overtime: { name: "ค่าล่วงเวลา", module: "ค่าตอบแทนและสิทธิประโยชน์" },
   workforce: { name: "บริหารกำลังคน", module: "บริหารภาพรวม" },
 }
 

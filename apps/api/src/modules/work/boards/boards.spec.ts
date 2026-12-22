@@ -61,6 +61,21 @@ describe("boards", () => {
   const work = (w: Partial<Ctx["work"][number]> & { no: string; kind: string; active: string[] }): Ctx["work"][number] => ({ personId: null, open: true, passed: [], startedAt: "2026-12-01", ...w })
   const blocksOf = (key: string, c: Ctx) => BOARDS[key]!(c).blocks.map((x) => x.block)
 
+  it("overtime: the person's month adds up, and the executive's figure counts the requests at B06", () => {
+    const mine = blocksOf("overtime", { ...ctx("emp", 600), work: [work({ no: "OT001", kind: "request", personId: "p05", active: ["B09"], passed: ["B02", "B03", "B05", "B06", "B08"] })], kindName: { request: "คำขออนุมัติปฏิบัติงานนอกเวลาราชการ" } })
+    const [spot, list, steps] = mine
+    if (spot?.kind !== "spot" || list?.kind !== "list" || steps?.kind !== "steps") throw new Error("layout")
+    expect(spot.action?.href).toBe("/work/overtime/OT001")
+    expect(steps.items.find((i) => i.state === "now")?.label).toBe("ปฏิบัติงานและลงเวลา")
+    const paid = list.rows.filter((r) => r.tag?.tone === "ok").reduce((a, r) => a + Number(r.tag!.text.replace(/[^\d]/g, "")), 0)
+    expect(Number(spot.value.replace(/[^\d]/g, ""))).toBe(paid)
+    const head = { ...ctx("head", 600), work: [work({ no: "OT002", kind: "request", personId: "p11", active: ["B06"] }), work({ no: "OT003", kind: "request", personId: "p12", active: ["B11"] })], kindName: {} }
+    const [hs] = blocksOf("overtime", head)
+    if (hs?.kind !== "spot") throw new Error("layout")
+    expect(Number(hs.value)).toBeGreaterThanOrEqual(1)
+    expect(hs.action?.href).toBe("/work/overtime/OT002")
+  })
+
   it("workforce: the figures add up to the chart, and the plan stands at the box it waits at", () => {
     const c = { ...ctx("hr", 600), work: [work({ no: "WF002", kind: "plan", active: ["W10"], passed: ["W07", "W08", "W09"] })], kindName: { plan: "แผนและคำขอใช้กรอบอัตรากำลัง" } }
     const [figures, , steps] = blocksOf("workforce", c)

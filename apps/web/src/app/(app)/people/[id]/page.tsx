@@ -98,7 +98,7 @@ export default async function PersonPage({ params, searchParams }: { params: Pro
         <Banner>
           <span className="flex flex-wrap items-center justify-between gap-2">
             <span>
-              นำเข้าตำแหน่งเรียบร้อย: {p.name} ดำรงตำแหน่ง{pos.fullTitle} {pos.unitName} แล้ว (บันทึกในประวัติด้านล่าง)
+              ยืนยันตำแหน่งเรียบร้อย: {p.name} ดำรงตำแหน่ง{pos.fullTitle} {pos.unitName} แล้ว (บันทึกในประวัติด้านล่าง)
             </span>
             <span className="flex gap-3 font-semibold">
               {can(role, "org") ? (

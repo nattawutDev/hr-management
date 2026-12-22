@@ -45,7 +45,7 @@ export function ChannelTiles({ channels, position, canStart }: { channels: Match
             )}
             <span className="text-muted text-xs">{c.why}</span>
             <span className="mt-auto flex flex-wrap items-center justify-between gap-2 pt-1">
-              {c.inFlow ? <Pill tone="ok">เดินได้ครบในต้นแบบ</Pill> : c.key === "list" ? null : <Pill tone="neutral" data-tip="ใช้ปุ่มนำเข้าตำแหน่งว่าง (คัดสรร) ด้านล่างแทนได้">ผ่านการนำเข้าตำแหน่งว่าง</Pill>}
+              {c.inFlow ? <Pill tone="ok">เดินได้ครบในต้นแบบ</Pill> : c.key === "list" ? null : <Pill tone="neutral" data-tip="ใช้ปุ่มยืนยันตำแหน่ง (คัดสรร) ด้านล่างแทนได้">ผ่านปุ่มยืนยันตำแหน่ง</Pill>}
               {c.key === "list" ? <ListAction position={position} canStart={canStart} /> : null}
             </span>
           </li>

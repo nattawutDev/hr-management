@@ -17,8 +17,8 @@ const ctx = (kind: string, who: PaperCtx["person"], done: boolean, values: Recor
 describe("work papers", () => {
   const systems = WORK_SYSTEMS.filter((k: WorkSystemKey) => paperBoxes(k).length)
 
-  it("covers the fifteen systems of the engine", () => {
-    expect(systems.length).toBe(15)
+  it("covers the sixteen systems of the engine", () => {
+    expect(systems.length).toBe(16)
   })
 
   for (const sys of systems) {
@@ -31,7 +31,7 @@ describe("work papers", () => {
       for (const kind of SYSTEMS[sys].kinds.map((k) => k.key))
         for (const who of [person, null])
           for (const done of [false, true])
-            for (const values of [{}, { วันลา: "2026-12-24", เหตุผล: "ไปราชการต่างจังหวัด", ประเภทการลา: "ลากิจส่วนตัว" }])
+            for (const values of [{}, { วันลา: "2026-12-24", เหตุผล: "ไปราชการต่างจังหวัด", ประเภทการลา: "ลากิจส่วนตัว" }] as Record<string, string>[])
               for (const box of paperBoxes(sys))
                 for (const d of papersOf(sys, box, ctx(kind, who, done, values))) {
                   const text = JSON.stringify(d)

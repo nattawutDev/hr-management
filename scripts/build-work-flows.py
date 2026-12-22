@@ -41,6 +41,9 @@ SYSTEMS = {
     # a page of recruitment.
     "workforce": "wfm",
     "relocate": "trn",
+    # ค่าล่วงเวลา (Module 4.3, three phases), brought by the lead on 22 Dec 2026 in ../SA/Flow-SA-20261222_2 and read by
+    # scripts/read-ot-flows.py
+    "overtime": "ot",
 }
 # the overview pictures summarise the detailed ones; kept for reference, never walked
 OVERVIEW = {"O", "V"}

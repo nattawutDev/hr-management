@@ -75,9 +75,9 @@ export default async function CasesPage({ searchParams }: { searchParams: Promis
         meta={sa ? <span className="flow-text" dangerouslySetInnerHTML={{ __html: `ช่องทาง ${sa.name} · ${sa.rule}` }} /> : null}
         actions={
           role === "div" || role === "hr" ? (
-            <LinkButton href="/recruitment/cases/new" variant="primary" tip="เลือกตำแหน่งว่างจากรายการ แจ้งตำแหน่งว่างและแนบหนังสือ เพื่อเปิดงานสรรหา">
+            <LinkButton href="/recruitment/cases/new?channel=list" variant="primary" tip="เลือกตำแหน่งว่างจากรายการ แล้วเริ่มงานสรรหาจากบัญชีที่ขั้นค้นหาบัญชีผู้สอบแข่งขันได้">
               <Plus className="size-4" aria-hidden />
-              เริ่มจากตำแหน่งว่าง
+              เริ่มสรรหา
             </LinkButton>
           ) : null
         }

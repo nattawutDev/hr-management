@@ -86,9 +86,9 @@ export class InsightService {
       if (closed) return { position: v, channel: null, ref: null, detail: closed, progress: null, blocked: closed, ...counts }
       if (live) {
         const consent = live.status === "consent"
-        const where = consent ? `รอความยินยอมจาก${live.deptName}` : "ต้นสังกัดยินยอมแล้ว รอนำเข้า"
+        const where = consent ? `รอความยินยอมจาก${live.deptName}` : "ต้นสังกัดยินยอมแล้ว รอยืนยันตำแหน่ง"
         // the three steps of a nomination: consent asked, consent given, imported
-        return { position: v, channel: live.deptKey === ops ? "select" : "transfer", ref: { kind: "match", no: v.no }, detail: `${live.personName} · ${where}`, progress: { at: consent ? 1 : 2, of: 3, label: consent ? "ขอความยินยอมจากต้นสังกัด" : "ต้นสังกัดยินยอมแล้ว รอนำเข้า" }, blocked: null, ...counts }
+        return { position: v, channel: live.deptKey === ops ? "select" : "transfer", ref: { kind: "match", no: v.no }, detail: `${live.personName} · ${where}`, progress: { at: consent ? 1 : 2, of: 3, label: consent ? "ขอความยินยอมจากต้นสังกัด" : "ต้นสังกัดยินยอมแล้ว รอยืนยันตำแหน่ง" }, blocked: null, ...counts }
       }
       return { position: v, channel: null, ref: null, detail: "ยังไม่เริ่มสรรหา", progress: null, blocked: null, ...counts }
     })
@@ -276,7 +276,7 @@ export class InsightService {
     const failed = c.checks.filter((x) => x.state === "fail")
     if (failed.length) throw new DomainError("checks_failed", 422, `ยังไม่ผ่านคุณสมบัติตามหลักเกณฑ์ ก.พ.: ${failed.map((x) => x.label).join(", ")}`)
     const busy = ctx.nominations.find((n) => n.personKey === c.key && LIVE.includes(n.status as NominationStatus))
-    if (busy) throw new DomainError("person_busy", 409, `${c.name} อยู่ระหว่างนำเข้าตำแหน่งเลขที่ ${busy.positionNo}`)
+    if (busy) throw new DomainError("person_busy", 409, `${c.name} อยู่ระหว่างยืนยันตำแหน่งเลขที่ ${busy.positionNo}`)
     const row = await this.repo.create({
       positionNo: v.no, personKey: c.key, personName: c.name, deptKey: c.deptKey, deptName: c.deptName, score: c.score,
       status: "consent", byRole: role, createdAt: toDate(today()), sort: -Math.floor(Date.now() / 1000),
@@ -360,7 +360,7 @@ export class InsightService {
   }
 
   private mayNominate(role: RoleKey): void {
-    if (!MAY_NOMINATE.includes(role)) throw new DomainError("role_not_allowed", 403, "เสนอชื่อและนำเข้าตำแหน่งว่างได้เฉพาะ ส่วนบริหารงานบุคคล (สบค.)")
+    if (!MAY_NOMINATE.includes(role)) throw new DomainError("role_not_allowed", 403, "เสนอชื่อและยืนยันตำแหน่งได้เฉพาะ ส่วนบริหารงานบุคคล (สบค.)")
   }
 
   private async stateError(id: string, message: string): Promise<DomainError> {
@@ -387,7 +387,7 @@ function blockedReason(v: PositionDto, live: NominationRow | undefined): string 
   if (v.caseNo) return `ตำแหน่งนี้มี${holdLabel(v.caseNo)} เปิดอยู่ หนึ่งตำแหน่งดำเนินการได้ทีละช่องทาง`
   const closed = postBlock(v)
   if (closed) return `ตำแหน่งนี้ยังสรรหาไม่ได้: ${closed}`
-  if (live) return `อยู่ระหว่างนำเข้า ${live.personName} (${live.status === "consent" ? "รอความยินยอมจากต้นสังกัด" : "ต้นสังกัดยินยอมแล้ว รอนำเข้า"})`
+  if (live) return `อยู่ระหว่างยืนยันตำแหน่ง ${live.personName} (${live.status === "consent" ? "รอความยินยอมจากต้นสังกัด" : "ต้นสังกัดยินยอมแล้ว รอยืนยันตำแหน่ง"})`
   return null
 }
 

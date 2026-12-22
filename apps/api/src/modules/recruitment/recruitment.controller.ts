@@ -36,7 +36,7 @@ export class RecruitmentController {
   @Post("cases")
   start(@Role() role: RoleKey, @Body() body: unknown): Promise<{ no: string }> {
     const input = StartCaseInput.parse(body)
-    return this.recruitment.start(input.positionNo, role, undefined, input.fields)
+    return this.recruitment.start(input.positionNo, role, undefined, input.fields, input.channel)
   }
 
   @Post("cases/:no/steps/:box/complete")

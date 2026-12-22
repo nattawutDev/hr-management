@@ -14,8 +14,8 @@ export type PageKey = "home" | "tasks" | "people" | "profile" | "record" | "upke
  * /work/probation but is part of the evaluation's page: the module has two entries only (the lead, 21 Dec 2026:
  * "ประเมิน มีแค่ 2 submenu").
  */
-export type WorkPage = "develop" | "perf" | "hipps" | "pay" | "discipline" | "grievance" | "appeal" | "time" | "leave" | "career" | "qual" | "decor" | "exit" | "relocate" | "workforce"
-const WORK: WorkPage[] = ["develop", "perf", "hipps", "pay", "discipline", "grievance", "appeal", "time", "leave", "career", "qual", "decor", "exit", "relocate"]
+export type WorkPage = "develop" | "perf" | "hipps" | "pay" | "discipline" | "grievance" | "appeal" | "time" | "leave" | "career" | "qual" | "decor" | "exit" | "relocate" | "workforce" | "overtime"
+const WORK: WorkPage[] = ["develop", "perf", "hipps", "pay", "discipline", "grievance", "appeal", "time", "leave", "career", "qual", "decor", "exit", "relocate", "overtime"]
 // บริหารกำลังคน (22 Dec 2026): the sheet "Side Bar" gives it to HR Exec and HR Admin only, so it is not among every role's WORK
 const PLANNING: WorkPage[] = ["workforce"]
 
@@ -51,7 +51,7 @@ export const ROLE_VIEWS: Record<RoleKey, RoleView> = {
   // afterwards they ask for a change to it (M1B box 03)
   cand: { space: "applicant", short: "ผู้สมัคร", scope: "เห็นเฉพาะขั้นตอนของตัวเอง ไม่เห็นข้อมูลของผู้สมัครคนอื่น", pages: ["home", "tasks", "case", "record", "upkeep"], caseView: { candidates: false, lists: false, history: false }, seesOthersQueue: false },
   // a civil servant of the office acting on their own record in the systems of the work engine (21 Dec 2026)
-  emp: { space: "staff", short: "ข้าราชการ", scope: "เห็นงานของตัวเอง: เวลา การลา แผนพัฒนา การประเมิน การเบิกเงิน เครื่องราชฯ การโอนย้าย วินัย ร้องทุกข์ และอุทธรณ์", pages: ["home", "tasks", ...WORK], caseView: { candidates: false, lists: false, history: false }, seesOthersQueue: false },
+  emp: { space: "staff", short: "ข้าราชการ", scope: "เห็นงานของตัวเอง: เวลา การลา แผนพัฒนา การประเมิน การเบิกเงิน ค่าล่วงเวลา เครื่องราชฯ การโอนย้าย วินัย ร้องทุกข์ และอุทธรณ์", pages: ["home", "tasks", ...WORK], caseView: { candidates: false, lists: false, history: false }, seesOthersQueue: false },
 }
 
 /** Which page an address is. Unknown addresses are left to the router (404). */
@@ -115,4 +115,5 @@ export const PAGE_NAMES: Record<PageKey, string> = {
   exit: "การออกจากราชการ",
   relocate: "การโอนย้าย",
   workforce: "บริหารกำลังคน",
+  overtime: "ค่าล่วงเวลา",
 }

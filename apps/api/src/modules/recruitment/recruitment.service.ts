@@ -7,11 +7,11 @@ import { OrgService } from "../org"
 import { ProfileService, STATUS } from "../profile"
 import { EXAM_STAGES, FLOW, STAGES, stageOf } from "./flow/flow"
 import { dateProblem, dueOf } from "./flow/deadlines"
-import { type CaseState, type Effect, autoStep, channelOf, choiceBlocked, choicesOf, complete, current, examPassed, newCase, partsOf, settle } from "./flow/machine"
+import { type CaseState, type Effect, autoStep, channelOf, choiceBlocked, choicesOf, complete, current, examPassed, newCase, partsOf, settle, skipToList } from "./flow/machine"
 
 /** The stages of a case, in the words of the channel it runs through. */
 const stagesFor = (k: CaseState): { name: string; note: string }[] => (channelOf(k) === "exam" ? EXAM_STAGES : STAGES)
-import { type TaskContext, cleanFields, endNote, fieldsOf, fill, guideOf, labelled, longDate, nextText, taskOf } from "./flow/task-view"
+import { type TaskContext, cleanFields, endNote, fieldsOf, fill, guideOf, labelled, longDate, nextText, samplesOf, taskOf } from "./flow/task-view"
 import { ExamService } from "./channels/exam.service"
 import { OpeningRepository } from "./channels/opening.repository"
 import { SpecialService } from "./channels/special.service"
@@ -112,12 +112,12 @@ export class RecruitmentService {
   }
 
   /** Open a case for a vacant post. A01 ("the unit has a vacancy") is recorded as done, with what the unit reported. */
-  async start(positionNo: string, role: RoleKey, at = today(), fields?: Record<string, string>): Promise<{ no: string }> {
+  async start(positionNo: string, role: RoleKey, at = today(), fields?: Record<string, string>, channel?: "list"): Promise<{ no: string }> {
     if (!MAY_START.includes(role)) throw new DomainError("role_mismatch", 403, "เริ่มงานสรรหาได้เฉพาะ กอง / สำนัก และ สบค.")
-    return this.repo.transaction((tx) => this.open(positionNo, at, tx, fields, role))
+    return this.repo.transaction((tx) => this.open(positionNo, at, tx, fields, role, channel))
   }
 
-  private async open(positionNo: string, at: string, tx: Tx, fields?: Record<string, string>, by?: RoleKey): Promise<{ no: string }> {
+  private async open(positionNo: string, at: string, tx: Tx, fields?: Record<string, string>, by?: RoleKey, channel?: "list"): Promise<{ no: string }> {
     const pos = await this.org.position(positionNo, tx)
     if (pos.occupant) throw new DomainError("position_filled", 409, "ตำแหน่งนี้มีผู้ครองแล้ว")
     if (pos.caseNo) throw new DomainError("case_exists", 409, `ตำแหน่งนี้มี${holdLabel(pos.caseNo)} เปิดอยู่แล้ว`)
@@ -132,11 +132,17 @@ export class RecruitmentService {
     settle(FLOW, k, at)
     // the vacancy as the unit reported it stays with the first line of the case's history
     const first = k.log.find((e) => e.box === "A01")
-    if (first && fields) {
-      first.data = cleanFields(FLOW.byId.get("A01")!, contextOf(k, pos), fields)
+    // a case of channel (ก) begins at stage 3 (the SA team, 22 Dec 2569): what the unit would have reported is the
+    // form's sample, so the papers of the steps after it still read as the real ones
+    const reported = fields ?? (channel === "list" ? samplesOf(FLOW.byId.get("A01")!, contextOf(k, pos)) : undefined)
+    if (first && reported) {
+      first.data = cleanFields(FLOW.byId.get("A01")!, contextOf(k, pos), reported)
       // reported by a person, so it reads as their work in the history, not as a box the system passed
       if (first.data && by) first.by = by
     }
+    // [mock] the system passes stages 1 and 2 with their usual answers (there is a budget; the executive chooses (ก)),
+    // each with its form's sample values, so the presenter can tell what they do and the case opens at stage 3
+    if (channel === "list") skipToList(FLOW, k, at, (box) => samplesOf(FLOW.byId.get(box)!, contextOf(k, pos)))
     await this.repo.create(k, tx)
     await this.org.attachCase(positionNo, no, tx)
     return { no }

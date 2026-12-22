@@ -27,7 +27,7 @@ export function StatusCard({ p }: { p: MatchPersonDto }) {
       note: !n ? from : n.status === "consent" ? `${from} · รอตอบกลับ` : n.status === "declined" ? `${from} ไม่ยินยอม · ${thDate(n.decidedAt!)}` : `${from} ยินยอม · ${thDate(n.decidedAt!)}`,
       state: !n ? "todo" : n.status === "consent" ? "now" : n.status === "declined" ? "stop" : "done",
     },
-    { title: "นำเข้าตำแหน่งว่าง", note: `${p.position.fullTitle} · ${p.position.unitName}`, state: n?.status === "approved" ? "now" : n?.status === "imported" ? "done" : "todo" },
+    { title: "ยืนยันตำแหน่ง", note: `${p.position.fullTitle} · ${p.position.unitName}`, state: n?.status === "approved" ? "now" : n?.status === "imported" ? "done" : "todo" },
   ]
   const block = importBlock(p, c)
   return (
@@ -62,7 +62,7 @@ export function StatusCard({ p }: { p: MatchPersonDto }) {
           <p className="text-muted text-[13px]">ขั้นตอนนี้ดำเนินการโดย ส่วนบริหารงานบุคคล (สบค.)</p>
         ) : !n || n.status === "declined" ? (
           <div className="flex flex-col gap-2">
-            <p className="text-[13px]">{n ? "ต้นสังกัดไม่ยินยอม เสนอชื่อใหม่ได้ หรือเลือกคนอื่นจากรายชื่อ" : "ขั้นต่อไป: นำเข้าตำแหน่งว่าง ระบบจะส่งคำขอความยินยอมถึงต้นสังกัด"}</p>
+            <p className="text-[13px]">{n ? "ต้นสังกัดไม่ยินยอม เสนอชื่อใหม่ได้ หรือเลือกคนอื่นจากรายชื่อ" : "ขั้นต่อไป: ยืนยันตำแหน่ง ระบบจะส่งคำขอความยินยอมถึงต้นสังกัด"}</p>
             <ImportButton position={p.position} c={c} block={block} className="w-full" />
             {block ? <p className="text-muted text-xs">{block}</p> : null}
           </div>
@@ -93,12 +93,12 @@ export function StatusCard({ p }: { p: MatchPersonDto }) {
         ) : n.status === "approved" ? (
           <div className="flex flex-col gap-2">
             <p className="text-[13px]">
-              ต้นสังกัดยินยอมแล้ว กดนำเข้าเพื่อให้ {c.name} ดำรงตำแหน่งนี้
+              ต้นสังกัดยินยอมแล้ว กดยืนยันตำแหน่งเพื่อให้ {c.name} ดำรงตำแหน่งนี้
               <span className="text-muted block text-xs">{c.inOrg ? `ตำแหน่งเดิมที่${c.unitName}จะกลายเป็นตำแหน่งว่าง และบันทึกการย้ายในทะเบียนประวัติ` : `ระบบสร้างทะเบียนประวัติรับโอนจาก${c.deptName} (ข้อมูลจำลอง)`}</span>
             </p>
             <form action={importNomination.bind(null, n.id)}>
-              <SubmitButton className="w-full" pendingLabel="กำลังนำเข้า…">
-                นำเข้าตำแหน่งว่าง
+              <SubmitButton className="w-full" pendingLabel="กำลังยืนยัน…">
+                ยืนยันตำแหน่ง
               </SubmitButton>
             </form>
             <form action={withdrawNomination.bind(null, n.id)}>

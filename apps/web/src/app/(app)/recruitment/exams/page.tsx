@@ -4,7 +4,8 @@ import Link from "next/link"
 import { cancelExam } from "@/features/recruitment/actions"
 import { ExamList } from "@/features/recruitment/exam-list"
 import { FigureCard } from "@/features/recruitment/figure-card"
-import { api } from "@/shared/lib/api"
+import { mayOpen } from "@/features/shell/role-views"
+import { api, currentRole } from "@/shared/lib/api"
 import { num, thDate } from "@/shared/lib/format"
 import { LinkButton } from "@/shared/ui/button"
 import { Card, CardHeader } from "@/shared/ui/card"
@@ -16,7 +17,7 @@ const TABS = ["all", "open", "exam", "done"] as const
 
 /** Channel (ข), the SANHA guide's screen 02: every exam created, where each stands, and the way to create one. */
 export default async function ExamsPage({ searchParams }: { searchParams: Promise<{ tab?: string; new?: string }> }) {
-  const [sp, d, cases] = await Promise.all([searchParams, api<ExamListDto>("/recruitment/exams"), api<CaseSummaryDto[]>("/recruitment/cases").catch(() => [] as CaseSummaryDto[])])
+  const [sp, role, d, cases] = await Promise.all([searchParams, currentRole(), api<ExamListDto>("/recruitment/exams"), api<CaseSummaryDto[]>("/recruitment/cases").catch(() => [] as CaseSummaryDto[])])
   // recruitment cases whose executive chose the competitive exam: they walk the channel's steps one by one
   const byFlow = cases.filter((c) => c.channel === "exam")
   const live = d.exams.filter((e) => e.status !== "cancelled")
@@ -47,10 +48,12 @@ export default async function ExamsPage({ searchParams }: { searchParams: Promis
           title="สอบแข่งขันตามขั้นตอนของงานสรรหา"
           subtitle="เริ่มจากตำแหน่งว่าง เมื่อผู้บริหารเลือกช่องทางสอบแข่งขัน งานเดินทีละขั้น: ตั้งคณะกรรมการและประกาศรับสมัคร สมัครสอบ สอบภาค ข และ ค ขึ้นบัญชี รายงานผลต่อ ก.พ. เรียกรายงานตัว จนสั่งบรรจุ"
           aside={
-            <LinkButton href="/recruitment/cases/new" variant="primary" size="sm" tip="แจ้งตำแหน่งว่างเพื่อเปิดงานสรรหา แล้วผู้บริหารเลือกช่องทางสอบแข่งขัน">
-              <Plus className="size-4" aria-hidden />
-              เริ่มสรรหา
-            </LinkButton>
+            mayOpen(role, "/recruitment/cases/new") ? (
+              <LinkButton href="/recruitment/cases/new" variant="primary" size="sm" tip="แจ้งตำแหน่งว่างเพื่อเปิดงานสรรหา แล้วผู้บริหารเลือกช่องทางสอบแข่งขัน">
+                <Plus className="size-4" aria-hidden />
+                เริ่มสรรหา
+              </LinkButton>
+            ) : null
           }
         />
         {byFlow.length ? (
@@ -70,7 +73,7 @@ export default async function ExamsPage({ searchParams }: { searchParams: Promis
             ))}
           </ul>
         ) : (
-          <p className="text-muted text-[13.5px]">ยังไม่มีงานสรรหาที่เลือกช่องทางสอบแข่งขัน</p>
+          <p className="text-muted text-[13.5px]">{role === "cand" ? "ยังไม่มีการสอบที่ถึงขั้นของคุณ" : "ยังไม่มีงานสรรหาที่เลือกช่องทางสอบแข่งขัน"}</p>
         )}
       </Card>
       <h2 className="text-ink-2 -mb-1 flex flex-wrap items-center gap-2 text-[13px] font-semibold">
@@ -109,7 +112,7 @@ export default async function ExamsPage({ searchParams }: { searchParams: Promis
         </Card>
       ) : null}
 
-      <ExamList exams={d.exams} canManage={d.canManage} initialTab={tab} fresh={sp.new && /^E\d{3}$/.test(sp.new) ? sp.new : null} />
+      <ExamList exams={d.exams} canManage={d.canManage} own={role === "cand"} initialTab={tab} fresh={sp.new && /^E\d{3}$/.test(sp.new) ? sp.new : null} />
     </>
   )
 }

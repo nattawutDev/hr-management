@@ -48,7 +48,7 @@ export const HR_SYSTEMS = {
     hint: "ลงเวลาปฏิบัติราชการ ประมวลผลรายวัน ขอแก้ไขเวลา รับรองและปิดงวดรายเดือน",
     parts: [
       { key: "record", name: "บันทึกเวลา", hint: "ลงเวลาเข้า–ออก ดูเวลาของตนเอง และขอแก้ไขเวลาเมื่อพบรายการผิดปกติ", at: (b) => !TIME_CERTIFY(b), starts: ["fix"] },
-      { key: "certify", name: "รับรองเวลา", hint: "พิจารณาคำขอแก้ไขเวลา รับรองบัญชีลงเวลา และรับรองสรุปรายเดือนของหน่วย", at: TIME_CERTIFY, starts: ["batch", "close"] },
+      { key: "certify", name: "รับรองเวลา", hint: "พิจารณาคำขอแก้ไขเวลา รับรองบัญชีลงเวลา และรับรองสรุปรายเดือนของหน่วย", at: TIME_CERTIFY, starts: ["proxy", "batch", "close"] },
     ],
     prefix: "TM",
     lanes: {

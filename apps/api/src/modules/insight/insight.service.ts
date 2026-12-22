@@ -20,6 +20,14 @@ const AGE_BANDS: { label: string; holds: (age: number) => boolean }[] = [
   { label: "50 ปีขึ้นไป", holds: (a) => a >= 50 },
 ]
 
+/** [mock] The person whose division the demo's director looks after: the work engine's `EMP_PERSON`, as its overviews do. */
+const DIRECTOR_OF = "p05"
+/** The code a division's units begin with ("stt" for stt, stt3, stt4a), or null when that person holds no post. */
+const divisionOf = (positions: PositionDto[]): string | null => {
+  const unitId = positions.find((p) => p.occupant?.id === DIRECTOR_OF)?.unitId
+  return unitId ? (/^[a-z]+/.exec(unitId)?.[0] ?? unitId) : null
+}
+
 /** Only the office's personnel division puts people forward and imports them (the SANHA guide's คัดสรร). */
 const MAY_NOMINATE: RoleKey[] = ["hr"]
 /** A nomination still holding the post's one seat. */
@@ -130,10 +138,18 @@ export class InsightService {
     }
   }
 
-  async dashboard(): Promise<DashboardDto> {
-    const [chart, people, cases] = await Promise.all([this.org.chart(), this.profile.list(), this.recruitment.list()])
-    const positions = chart.units.flatMap((u) => u.positions)
-    const active = people.filter((p) => p.status !== STATUS.left)
+  /** The executive overview: the whole office, or a director's own division (the sheet "Side Bar", 22 Dec 2026). */
+  async dashboard(role: RoleKey): Promise<DashboardDto> {
+    const [chart, everyone, allCases] = await Promise.all([this.org.chart(), this.profile.list(), this.recruitment.list()])
+    const all = chart.units.flatMap((u) => u.positions)
+    const division = role === "div" ? divisionOf(all) : null
+    const mine = (unitId: string) => !division || unitId.startsWith(division)
+    const positions = all.filter((p) => mine(p.unitId))
+    const held = new Set(positions.flatMap((p) => (p.occupant ? [p.occupant.id] : [])))
+    const active = everyone.filter((p) => p.status !== STATUS.left && (!division || held.has(p.id)))
+    const cases = allCases.filter((c) => mine(c.position.unitId))
+    const vacant = positions.filter((p) => !p.occupant)
+    const at = (state: PositionDto["vacancy"]) => vacant.filter((p) => p.vacancy === state).length
     const horizon = beYear(today()) + 2
     // the year a person leaves is the fiscal year their 60th year is complete in (contracts retireDate), not simply birth + 60
     const retiring = active
@@ -150,11 +166,12 @@ export class InsightService {
     const thisYear = beYear(today())
     const ages = AGE_BANDS.map((b) => ({ label: b.label, count: active.filter((p) => b.holds(thisYear - p.bornBe)).length }))
     return {
-      people: active.length, vacant: chart.totals.vacant, posts: chart.totals.total,
-      vacancy: { ready: chart.totals.ready, recruiting: chart.totals.recruiting, blocked: chart.totals.blocked },
+      scope: division ? { name: chart.units.find((u) => u.id === division)?.name ?? "", units: chart.units.filter((u) => mine(u.id)).map((u) => u.name) } : null,
+      people: active.length, vacant: vacant.length, posts: positions.length,
+      vacancy: { ready: at("ready"), recruiting: at("recruiting"), blocked: at("blocked") },
       openCases: cases.filter((c) => c.status === "open").length,
       retiringWithinBe: horizon, retiring: retiring.sort((a, b) => a.retireAt.localeCompare(b.retireAt) || a.name.localeCompare(b.name, "th")),
-      byUnit: chart.units.filter((u) => u.parentId && !chart.units.find((x) => x.id === u.parentId)?.parentId).map((u) => ({ unitName: u.name, filled: u.filled, vacant: u.vacant })),
+      byUnit: chart.units.filter((u) => (division ? u.parentId === division : u.parentId) && (division !== null || !chart.units.find((x) => x.id === u.parentId)?.parentId)).map((u) => ({ unitName: u.name, filled: u.filled, vacant: u.vacant })),
       byType, ages,
       cases: cases.filter((c) => c.status === "open"), mock: true,
     }

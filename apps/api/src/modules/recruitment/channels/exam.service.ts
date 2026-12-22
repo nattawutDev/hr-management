@@ -38,7 +38,7 @@ export class ExamService {
     const [rows, positions] = await Promise.all([this.repo.list(["exam"]), this.org.positions()])
     const day = today()
     return {
-      exams: rows.filter((r) => r.status !== "draft").flatMap((r) => summaryOf(r, positions, day) ?? []),
+      exams: rows.filter((r) => r.status !== "draft").flatMap((r) => summaryOf(r, positions, day) ?? []).map((e) => (role === "cand" ? { ...e, appointee: null } : e)),
       drafts: MAY_MANAGE.includes(role) ? rows.filter((r) => r.status === "draft").map((r) => draftOf(r, positions)) : [],
       canManage: MAY_MANAGE.includes(role), mock: true,
     }
@@ -78,11 +78,16 @@ export class ExamService {
     const status = row.status as ExamStatus
     const v = examView(row.no, position.title, status, row.stage, d, day)
     const canManage = MAY_MANAGE.includes(role)
+    const own = role === "cand"
+    // [mock] the applicant's own application: the first who has the general exam (ภาค ก). Nobody else's goes out to them.
+    const mine = v.list.find((a) => a.partA) ?? v.list[0]
+    const summary = summaryOf(row, positions, day)!
     return {
-      ...summaryOf(row, positions, day)!,
-      parts: examParts(d), list: v.list, counts: v.counts,
+      ...summary,
+      appointee: own ? null : summary.appointee,
+      parts: examParts(d), own, list: own ? (mine ? [{ ...mine, fit: 0, fitWhy: [], ...(status === "done" ? {} : { rank: null, total: null }) }] : []) : v.list, counts: v.counts,
       next: canManage ? examNext(position.fullTitle, status, row.stage, d, v, day) : [],
-      canManage, events: [...d.events].reverse(), mock: true,
+      canManage, events: own ? [] : [...d.events].reverse(), mock: true,
     }
   }
 

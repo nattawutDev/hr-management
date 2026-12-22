@@ -3,7 +3,9 @@
 import type { RoleKey, UnitDto } from "@mofhr/contracts"
 import { Check, ListTree, Network } from "lucide-react"
 import { type ReactNode, useMemo, useState } from "react"
+import { can } from "@/features/shell/role-views"
 import { cn } from "@/shared/lib/cn"
+import { PeopleLinks } from "./org-cards"
 import { OrgCanvas } from "./org-canvas"
 import { buildIndex } from "./org-model"
 import { OrgTable } from "./org-table"
@@ -68,7 +70,9 @@ export function OrgExplorer({ units, role, canMatch = false, past = false, aside
       </div>
 
       {mode === "chart" ? (
-        <OrgCanvas index={index} selectedId={selectedId} vacantOnly={vacantOnly} onSelect={setSelectedId} onOpenUnit={openUnit} />
+        <PeopleLinks value={can(role, "profile")}>
+          <OrgCanvas index={index} selectedId={selectedId} vacantOnly={vacantOnly} onSelect={setSelectedId} onOpenUnit={openUnit} />
+        </PeopleLinks>
       ) : (
         <OrgTable index={index} selectedId={selectedId} vacantOnly={vacantOnly} onOpenUnit={openUnit} />
       )}

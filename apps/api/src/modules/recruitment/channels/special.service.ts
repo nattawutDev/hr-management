@@ -48,9 +48,14 @@ export class SpecialService {
     const positions = chart.units.flatMap((u) => u.positions)
     // newest selection of experts first; a finished one stays on screen until another is opened
     const expertRow = rows.find((r) => r.kind === "expert" && r.status === "open") ?? rows.find((r) => r.kind === "expert")
-    const scholars = scholarsOf(batchOf(rows), chart.units, positions)
+    const own = role === "cand"
+    const scholars = own ? [] : scholarsOf(batchOf(rows), chart.units, positions)
+    const expert = expertRow ? expertOf(expertRow, positions) : null
+    // [mock] the applicant's own application is the first of those interviewed: its state goes out to them, no marks, and nobody else's
+    const mine = expert?.passed[0]
     return {
-      expert: expertRow ? expertOf(expertRow, positions) : null,
+      expert: expert && own ? { ...expert, appointee: null, passed: mine ? [{ ...mine, rank: 0, scores: [], weighted: 0 }] : [] } : expert,
+      own,
       scholars,
       scholarStats: { graduated: scholars.length, ready: scholars.filter((s) => s.state === "ready").length, waiting: scholars.filter((s) => ["busy", "no-seat", "asked"].includes(s.state)).length, placed: scholars.filter((s) => s.state === "placed").length },
       canManage: MAY_MANAGE.includes(role), mock: true,

@@ -52,6 +52,13 @@ describe("work papers", () => {
     expect(draft!.signerName).toBe(person.name)
   })
 
+  it("checks a promotion against the person's own level, time and degree, as the overview does", () => {
+    const [sheet] = papersOf("career", "A05", ctx("promote", { ...person, id: "p05", education: "ประกาศนียบัตรวิชาชีพชั้นสูง" }, false))
+    const rows = sheet!.table!.rows
+    expect(rows[0]![2]).toBe("ประกาศนียบัตรวิชาชีพชั้นสูง")
+    expect(rows[1]).toEqual(["ระยะเวลาดำรงตำแหน่ง", "ดำรงระดับชำนาญงานไม่น้อยกว่า 6 ปี", "6 ปี 2 เดือน", "ครบ"])
+  })
+
   it("writes a post with its level, but an executive's title alone", () => {
     expect(postTitle("นักวิเคราะห์นโยบายและแผน", "ชำนาญการ")).toBe("นักวิเคราะห์นโยบายและแผนชำนาญการ")
     expect(postTitle("รองปลัดกระทรวงการคลัง", "บริหาร ระดับสูง")).toBe("รองปลัดกระทรวงการคลัง")

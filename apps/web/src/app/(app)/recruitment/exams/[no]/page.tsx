@@ -2,6 +2,7 @@ import type { ExamDetailDto } from "@mofhr/contracts"
 import Link from "next/link"
 import { EXAM_DOT } from "@/features/recruitment/channels"
 import { ExamApplicants } from "@/features/recruitment/exam-applicants"
+import { OwnExam } from "@/features/recruitment/own-application"
 import { ExamNext } from "@/features/recruitment/exam-next"
 import { ExamSteps } from "@/features/recruitment/exam-steps"
 import { can } from "@/features/shell/role-views"
@@ -57,9 +58,10 @@ export default async function ExamPage({ params }: { params: Promise<{ no: strin
         </div>
       ) : null}
 
-      <ExamNext exam={e} />
+      {/* the applicant sees their own application, never the list of the others */}
+      {e.own ? <OwnExam exam={e} /> : <ExamNext exam={e} />}
 
-      {e.status === "open" ? (
+      {e.own ? null : e.status === "open" ? (
         <Banner>
           ผู้สอบได้ลำดับที่ 1 จะถูกบรรจุเข้าตำแหน่งว่างเลขที่ {e.position.no} ของ{e.position.unitName} ผู้สอบได้ลำดับถัดไปขึ้นบัญชีไว้ 2 ปี
         </Banner>
@@ -68,9 +70,9 @@ export default async function ExamPage({ params }: { params: Promise<{ no: strin
       ) : null}
 
       {/* keyed by whether scores exist: once they do, the list starts sorted by score */}
-      <ExamApplicants key={e.step >= 3 ? "scored" : "applied"} exam={e} />
+      {e.own ? null : <ExamApplicants key={e.step >= 3 ? "scored" : "applied"} exam={e} />}
 
-      <div className="grid items-start gap-4 lg:grid-cols-2">
+      <div className={cn("grid items-start gap-4", e.events.length > 0 && "lg:grid-cols-2")}>
         <Card>
           <CardHeader title="วิธีการคัดเลือกและเกณฑ์คะแนน" subtitle="ผู้สอบผ่านต้องได้คะแนนแต่ละภาคไม่ต่ำกว่าร้อยละ 60" />
           <div className="pill-sheet overflow-x-auto">
@@ -97,7 +99,7 @@ export default async function ExamPage({ params }: { params: Promise<{ no: strin
           </div>
           {e.quals ? <p className="text-ink-2 mt-3 text-[13px]"><span className="text-muted">คุณสมบัติเฉพาะตำแหน่ง: </span>{e.quals}</p> : null}
         </Card>
-        <Card>
+        {e.events.length ? <Card>
           <CardHeader title="เหตุการณ์ของการสอบ" subtitle="ใหม่สุดอยู่บน · บันทึกเพิ่มได้อย่างเดียว" />
           <ol className="flex flex-col">
             {e.events.map((ev, i) => (
@@ -111,7 +113,7 @@ export default async function ExamPage({ params }: { params: Promise<{ no: strin
               </li>
             ))}
           </ol>
-        </Card>
+        </Card> : null}
       </div>
     </>
   )

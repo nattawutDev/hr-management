@@ -1,8 +1,10 @@
 import "server-only"
 import type { RoleKey, TaskDto } from "@mofhr/contracts"
-import { api } from "./api"
+import { mayOpen } from "./access"
+import { api, currentRole } from "./api"
 
-const FEEDS = ["/recruitment/tasks", "/profile/records/tasks", "/profile/upkeep/tasks", "/org/changes/tasks", "/work/tasks", "/perf/tasks"]
+// the requests to change a post (M2B, "/org/changes/tasks") are set aside since 22 Dec 2026 (`SET_ASIDE` in role-views)
+const FEEDS = ["/recruitment/tasks", "/profile/records/tasks", "/profile/upkeep/tasks", "/work/tasks", "/perf/tasks"]
 
 /** The same list, with how many of its feeds could not be read: a page that says "nothing waits" must know it is so. */
 export async function tasksWithHealth(as?: RoleKey): Promise<{ tasks: TaskDto[]; failed: number; feeds: number }> {
@@ -15,7 +17,9 @@ export async function tasksWithHealth(as?: RoleKey): Promise<{ tasks: TaskDto[];
       }),
     ),
   )
-  return { tasks: feeds.flat(), failed, feeds: FEEDS.length }
+  // a step that waits for someone else is listed only where the role may open it; the role's own steps always are
+  const role = as ?? (await currentRole())
+  return { tasks: feeds.flat().filter((t) => t.mine || mayOpen(role, t.href)), failed, feeds: FEEDS.length }
 }
 
 /**

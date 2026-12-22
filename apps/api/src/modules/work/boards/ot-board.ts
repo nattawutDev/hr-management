@@ -11,17 +11,61 @@ import { CUT_TEXT, OT_KINDS, OT_LUNCH, type OtLine, otPlanOf, otTotals } from ".
  * step, and the one thing that waits for the role (the executive's approvals, the requester's reports, สบค.'s evidence
  * of the month). Pure. The requests are the system's own work; [mock] the months (`ot.ts`) and the other requests of the
  * month are invented.
+ *
+ * Laid out after the lead's second reference of 22 Dec 2026, a Dribbble workforce-cost overview: figures as cards with
+ * their change against the same days of the month before (`stats`), the fiscal year's money month by month against
+ * what is allotted (`trend`; [mock] `allotted`), then the lines to look at, each with a button to its page (`alerts`),
+ * which carry what the old card of "the one thing that waits" did.
  */
 
 type Sized = BoardDto["blocks"][number]
 const S = (size: 1 | 2 | 3, block: BoardBlock): Sized => ({ size, block })
 const person = (s: Staff): BoardPersonDto => ({ id: s.id, name: s.name, photo: s.photo, title: `${s.post} · ${s.unit}` })
-const n = (x: number) => x.toLocaleString("th-TH")
-const MONTHS = ["มกราคม", "กุมภาพันธ์", "มีนาคม", "เมษายน", "พฤษภาคม", "มิถุนายน", "กรกฎาคม", "สิงหาคม", "กันยายน", "ตุลาคม", "พฤศจิกายน", "ธันวาคม"]
+export const n = (x: number) => x.toLocaleString("th-TH")
+export const MONTHS = ["มกราคม", "กุมภาพันธ์", "มีนาคม", "เมษายน", "พฤษภาคม", "มิถุนายน", "กรกฎาคม", "สิงหาคม", "กันยายน", "ตุลาคม", "พฤศจิกายน", "ธันวาคม"]
 /** "ธันวาคม 2569": a month in full, as a heading reads best. */
-const monthOf = (day: string) => `${MONTHS[Number(day.slice(5, 7)) - 1]} ${Number(day.slice(0, 4)) + 543}`
+export const monthOf = (day: string) => `${MONTHS[Number(day.slice(5, 7)) - 1]} ${Number(day.slice(0, 4)) + 543}`
 const dot = (m: number | null) => (m === null ? "–" : clock(m).replace(":", "."))
 const span = (a: number, b: number) => `${dot(a)}–${dot(b)} น.`
+
+// ── the year and the month before (the lead's reference of 22 Dec 2026: figures with their change, a year of bars) ──
+
+const SHORT = ["ม.ค.", "ก.พ.", "มี.ค.", "เม.ย.", "พ.ค.", "มิ.ย.", "ก.ค.", "ส.ค.", "ก.ย.", "ต.ค.", "พ.ย.", "ธ.ค."]
+/** "ต.ค. 69": a month short, as a bar's name reads. */
+export const shortOf = (month: string) => `${SHORT[Number(month.slice(5, 7)) - 1]} ${String(Number(month.slice(0, 4)) + 543).slice(2)}`
+/** The fiscal year (พ.ศ.) a day is in: it begins in October. */
+export const fiscalOf = (day: string) => Number(day.slice(0, 4)) + (Number(day.slice(5, 7)) >= 10 ? 1 : 0) + 543
+/** The twelve months of that fiscal year, October to September: "2026-10" … "2027-09". */
+export function fiscalMonths(day: string): string[] {
+  const start = fiscalOf(day) - 544
+  return Array.from({ length: 12 }, (_, i) => {
+    const m = ((9 + i) % 12) + 1
+    return `${start + (m >= 10 ? 0 : 1)}-${String(m).padStart(2, "0")}`
+  })
+}
+/** The month before, "2026-11" for "2026-12". */
+function monthBefore(month: string): string {
+  const y = Number(month.slice(0, 4))
+  const m = Number(month.slice(5, 7))
+  return m === 1 ? `${y - 1}-12` : `${y}-${String(m - 1).padStart(2, "0")}`
+}
+/** A person's lines of the same days of the month before (the 1st to today's date), to set this month's figures against. */
+export const sameDaysBefore = (id: string, today: string) => {
+  const prev = monthBefore(today.slice(0, 7))
+  return otPlanOf(id, prev, today).filter((l) => l.date.slice(8) <= today.slice(8))
+}
+/** A change worded for its chip: "▲ 1,250", "▼ 2", "เท่าเดิม"; `badUp` colours a rise red and a fall green. */
+export function change(now: number, before: number, badUp = false): { text: string; tone: BoardTone } {
+  const d = now - before
+  if (!d) return { text: "เท่าเดิม", tone: "neutral" }
+  return { text: `${d > 0 ? "▲" : "▼"} ${n(Math.abs(d))}`, tone: badUp ? (d > 0 ? "danger" : "ok") : "neutral" }
+}
+/**
+ * [mock] The overtime money allotted to the people a board looks after, a month: no flow of ค่าล่วงเวลา sets it (M4.3C
+ * sends its sums to บริหารวงเงินและค่าตอบแทน), so 100 baht a person, rounded up to the thousand, near what the invented
+ * months spend.
+ */
+export const allotted = (people: number) => Math.max(1, Math.ceil((people * 100) / 1000)) * 1000
 
 /** Where a request stands, by the box it waits at (M4.3B); after the report it waits for the month's count (M4.3C). */
 const OT_STAGES: { label: string; short: string; boxes: string[] }[] = [
@@ -78,36 +122,66 @@ export function overtimeBoard(c: Ctx): BoardDto {
 }
 
 function overtimeMine(c: Ctx): BoardDto {
-  const month = c.now.day.slice(0, 7)
-  const lines = otPlanOf(c.self.id, month, c.now.day)
+  const today = c.now.day
+  const month = today.slice(0, 7)
+  const lines = otPlanOf(c.self.id, month, today)
   const sum = otTotals(lines)
-  const own = c.work.filter((w) => w.kind === "request" && w.personId === c.self.id)
-  const open = own.find((w) => w.open)
-  const latest = open ?? own[0]
+  const before = otTotals(sameDaysBefore(c.self.id, today))
+  const own = c.work.filter((w) => w.personId === c.self.id)
+  const requests = own.filter((w) => w.kind === "request")
+  const open = requests.find((w) => w.open)
+  const latest = open ?? requests[0]
   const at = latest ? stageOf(latest) : -1
   const mineNow = open && open.active.some((b) => b === "B09" || b === "B10")
-  const paidTimes = lines.filter((l) => l.state === "paid").length
+  const times = lines.filter((l) => l.state !== "ahead").length
+  const timesBefore = sameDaysBefore(c.self.id, today).filter((l) => l.state !== "ahead").length
+  const year = fiscalMonths(today).map((m) => ({ m, pay: m <= month ? otTotals(otPlanOf(c.self.id, m, today)).pay : null }))
+  const ytd = year.reduce((a, x) => a + (x.pay ?? 0), 0)
+
+  // what waits for the civil servant: their own work open now, then the days the system could not count
+  const alerts: AlertRow[] = [
+    ...own
+      .filter((w) => w.open)
+      .map((w): AlertRow =>
+        w.kind === "request"
+          ? mineNow && w === open
+            ? { tone: "warn", text: `คำขอ ${w.no} อนุมัติแล้ว: ปฏิบัติงานแล้วลงเวลาเข้า–ออก และรับรองการปฏิบัติงาน`, strong: w.no, action: { label: "ลงเวลาและรับรอง", href: `/work/overtime/${w.no}` } }
+            : { tone: "info", text: `คำขอ ${w.no} อยู่ที่ขั้น${OT_STAGES[stageOf(w)]?.label ?? COUNTED}`, strong: w.no, action: { label: "ติดตามคำขอ", href: `/work/overtime/${w.no}` } }
+          : { tone: "warn", text: `${c.kindName[w.kind] ?? "เรื่อง"} ${w.no} รอคุณดำเนินการ`, strong: w.no, action: { label: "เปิดเรื่อง", href: `/work/overtime/${w.no}` } },
+      ),
+    ...lines
+      .filter((l) => l.state === "none" || l.state === "cut")
+      .map((l): AlertRow => ({
+        tone: "warn",
+        text: `${weekdayName(l.date)} ${thDate(l.date)}: ${l.state === "none" ? "ไม่พบเวลาออกจากระบบลงเวลา จึงยังไม่นับ" : `ระบบตัดออก เพราะ${CUT_TEXT[l.cut!]}`}`,
+        strong: `${weekdayName(l.date)} ${thDate(l.date)}`,
+      })),
+  ]
+
   return {
     blocks: [
-      S(1, {
-        kind: "spot",
-        eyebrow: `เดือน${monthOf(c.now.day)} · ถึงวันนี้`,
-        title: "ค่าตอบแทนนอกเวลาราชการของคุณ",
-        value: n(sum.pay),
-        unit: "บาท",
-        caption: paidTimes ? `นับได้ ${n(sum.hours)} ชั่วโมง จาก ${paidTimes} ครั้ง · เฉพาะช่วงที่อนุมัติที่ตรงกับเวลาเข้า–ออกจริง` : "เดือนนี้ยังไม่มีชั่วโมงที่นับได้",
-        tone: sum.pay ? "ok" : "neutral",
-        facts: [
-          { label: OT_KINDS.workday.name, value: `${sum.workday} ชม. × ${OT_KINDS.workday.rate} บาท` },
-          { label: OT_KINDS.holiday.name, value: `${sum.holiday} ชม. × ${OT_KINDS.holiday.rate} บาท` },
-          ...(sum.urgent ? [{ label: "รายครั้ง ข้อ 7.3", value: `${sum.urgent} ชม. × ${OT_KINDS.urgent.rate} บาท` }] : []),
-          { label: "อนุมัติล่วงหน้า", value: `${sum.ahead} ครั้ง` },
+      S(3, {
+        kind: "stats",
+        items: [
+          { icon: "money", label: `เงินตอบแทนเดือน${MONTHS[Number(month.slice(5, 7)) - 1]}`, value: n(sum.pay), unit: "บาท", delta: change(sum.pay, before.pay), tip: "เทียบกับวันเดียวกันของเดือนก่อน" },
+          { icon: "clock", label: "ชั่วโมงที่นับได้", value: n(sum.hours), unit: "ชม.", delta: change(sum.hours, before.hours), tip: `วันทำการ ${sum.workday} · วันหยุด ${sum.holiday}${sum.urgent ? ` · รายครั้ง ${sum.urgent}` : ""}` },
+          { icon: "calendar", label: "ครั้งที่ปฏิบัติงาน", value: n(times), unit: "ครั้ง", delta: change(times, timesBefore) },
+          { icon: "check", label: "อนุมัติล่วงหน้า", value: n(sum.ahead), unit: "ครั้ง", caption: "รอวันปฏิบัติงาน" },
         ],
-        ...(open ? { action: { label: mineNow ? `ลงเวลาและรับรอง · ${open.no}` : `ติดตามคำขอ ${open.no}`, href: `/work/overtime/${open.no}` } } : {}),
       }),
+      S(3, {
+        kind: "trend",
+        title: `ค่าตอบแทนนอกเวลาราชการของคุณ · ปีงบประมาณ ${fiscalOf(today)}`,
+        value: n(ytd),
+        unit: "บาท",
+        caption: `ตั้งแต่ ${shortOf(year[0]!.m)} ถึงวันนี้ · นับเฉพาะช่วงที่อนุมัติที่ตรงกับเวลาเข้า–ออกจริง`,
+        months: year.map((x) => ({ label: shortOf(x.m), value: x.pay, now: x.m === month, tip: x.pay === null ? `${monthOf(`${x.m}-01`)} · ยังไม่ถึง` : `${monthOf(`${x.m}-01`)} · ${n(x.pay)} บาท` })),
+        legend: { value: "ค่าตอบแทน" },
+      }),
+      S(3, { kind: "alerts", title: "เรื่องที่ควรดู", rows: alerts, empty: "ไม่มีเรื่องที่รอคุณในเดือนนี้" }),
       S(2, {
         kind: "list",
-        title: `การปฏิบัติงานนอกเวลา เดือน${monthOf(c.now.day)}`,
+        title: `การปฏิบัติงานนอกเวลา เดือน${monthOf(today)}`,
         subtitle: "ระบบนับเฉพาะช่วงที่อนุมัติที่ตรงกับเวลาเข้า–ออกจริง แล้วใช้อัตราและเพดานตามประเภทวัน",
         rows: lines.toReversed().map((l) => ({
           title: `${weekdayName(l.date)} ${thDate(l.date)} · ${OT_KINDS[l.type].short}`,
@@ -117,7 +191,7 @@ function overtimeMine(c: Ctx): BoardDto {
         })),
         empty: "เดือนนี้ยังไม่มีการปฏิบัติงานนอกเวลาราชการ",
       }),
-      S(3, {
+      S(1, {
         kind: "steps",
         title: "ขั้นตอนของคำขอ",
         subtitle: latest ? `คำขอ ${latest.no}${refused(latest) ? " · ไม่อนุมัติ" : ""}` : "หัวหน้างานยื่นขออนุมัติก่อนปฏิบัติงาน",
@@ -127,6 +201,8 @@ function overtimeMine(c: Ctx): BoardDto {
     ],
   }
 }
+
+type AlertRow = Extract<BoardBlock, { kind: "alerts" }>["rows"][number]
 
 type Req = { p?: Staff; no: string; at: number }
 
@@ -155,7 +231,6 @@ function overtimeUnit(c: Ctx): BoardDto {
   const reqs = [...real, ...invented]
   const open = reqs.filter((r) => r.at < OT_STAGES.length)
   const waitAt = (i: number) => open.filter((r) => r.at === i).length
-  const firstReal = (box: string) => c.work.find((w) => w.kind === "request" && w.open && w.active.includes(box) && (!w.personId || byId.has(w.personId)))
   // who worked, most paid first: everyone with a day counted, cut or without a stamp out
   const rows = months
     .map((x) => ({ ...x, t: otTotals(x.lines) }))
@@ -164,70 +239,78 @@ function overtimeUnit(c: Ctx): BoardDto {
   const claim = c.work.find((w) => w.kind === "claim")
   const claimAt = claim ? (claim.open ? Math.max(0, CLAIM_STAGES.findIndex((s) => claim.active.some((b) => s.boxes.includes(b)))) : CLAIM_STAGES.length) : -1
 
-  const spot: BoardBlock =
-    c.role === "hr"
-      ? {
-          kind: "spot",
-          eyebrow: claim ? `${claim.no} · เดือน${monthOf(c.now.day)}` : `เดือน${monthOf(c.now.day)}`,
-          title: "หลักฐานเบิกจ่ายประจำเดือน",
-          value: !claim ? "ยังไม่เริ่ม" : claimAt >= CLAIM_STAGES.length ? "พร้อมส่งเบิก" : CLAIM_STAGES[claimAt]!.label,
-          caption: claim && claimAt < CLAIM_STAGES.length ? `ขั้นที่ ${claimAt + 1} จาก ${CLAIM_STAGES.length} · ตามแบบกรมบัญชีกลาง` : "สิ้นเดือน ระบบดึงช่วงที่อนุมัติกับเวลาจริงมาคำนวณให้",
-          tone: !claim ? "neutral" : claimAt >= CLAIM_STAGES.length ? "ok" : "warn",
-          facts: [
-            { label: "ผู้มีสิทธิเบิก", value: `${n(paidPeople.length)} คน` },
-            { label: "ยอดเงินตอบแทน", value: `${n(sum.pay)} บาท` },
-            { label: "รายการที่ระบบตัด", value: `${n(sum.cut)} รายการ` },
-          ],
-          action: claim ? { label: `เปิด ${claim.no}`, href: `/work/overtime/${claim.no}` } : { label: "เริ่มจัดทำหลักฐาน", href: "/work/overtime/new/claim" },
-        }
-      : c.role === "head"
-        ? {
-            kind: "spot",
-            eyebrow: "ผู้มีอำนาจอนุมัติ",
-            title: "คำขอที่รอคุณอนุมัติ",
-            value: n(waitAt(1)),
-            unit: "เรื่อง",
-            caption: "อนุมัติเฉพาะช่วงเวลาที่จำเป็น (ระเบียบข้อ 5)",
-            tone: waitAt(1) ? "warn" : "ok",
-            facts: [
-              { label: "เดือนนี้ปฏิบัติงานแล้ว", value: `${n(rows.length)} คน` },
-              { label: "เงินตอบแทนเดือนนี้", value: `${n(sum.pay)} บาท` },
-            ],
-            ...(firstReal("B06") ? { action: { label: `พิจารณา ${firstReal("B06")!.no}`, href: `/work/overtime/${firstReal("B06")!.no}` } } : {}),
-          }
-        : {
-            kind: "spot",
-            eyebrow: "หัวหน้างาน / ผู้ขอ",
-            title: "รายงานผลที่รอส่ง",
-            value: n(waitAt(4)),
-            unit: "เรื่อง",
-            caption: "รายงานผลต่อผู้อนุมัติภายใน 15 วันนับแต่เสร็จงาน (ระเบียบข้อ 9.2)",
-            tone: waitAt(4) ? "warn" : "ok",
-            facts: [
-              { label: "รอผู้มีอำนาจอนุมัติ", value: `${n(waitAt(1))} เรื่อง` },
-              { label: "อนุมัติแล้ว รอปฏิบัติงาน", value: `${n(waitAt(2))} เรื่อง` },
-            ],
-            action: firstReal("B11") ? { label: `รายงานผล ${firstReal("B11")!.no}`, href: `/work/overtime/${firstReal("B11")!.no}` } : { label: "ขออนุมัติปฏิบัติงานนอกเวลา", href: "/work/overtime/new/request" },
-          }
+  // the same days of the month before, to set this month's figures against
+  const beforeMonths = c.scope.map((p) => ({ p, lines: sameDaysBefore(p.id, c.now.day) })).filter((x) => x.lines.length)
+  const before = otTotals(beforeMonths.flatMap((x) => x.lines))
+  const counted = (xs: { lines: OtLine[] }[]) => xs.filter((x) => x.lines.some((l) => l.state === "paid" || l.state === "cut" || l.state === "none")).length
+
+  // the fiscal year month by month against the money allotted ([mock] `allotted`)
+  const limit = allotted(c.scope.length)
+  const year = fiscalMonths(c.now.day).map((m) => ({ m, pay: m <= month ? (m === month ? sum.pay : otTotals(c.scope.flatMap((p) => otPlanOf(p.id, m, c.now.day))).pay) : null }))
+  const ytd = year.reduce((a, x) => a + (x.pay ?? 0), 0)
+  const pct = (a: number, b: number) => Math.round((a / Math.max(1, b)) * 100)
+
+  // what the role should look at: the work waiting for it, then what the month's count could not take
+  const named = (w: Work) => {
+    const p = w.personId ? byId.get(w.personId) : undefined
+    return p ? ` ของ${p.name}` : ""
+  }
+  const waiting = (box: string) => c.work.filter((w) => w.kind === "request" && w.open && w.active.includes(box) && (!w.personId || byId.has(w.personId)))
+  const alerts: AlertRow[] = []
+  if (c.role === "head")
+    for (const w of waiting("B06")) alerts.push({ tone: "warn", text: `คำขอ ${w.no}${named(w)} รอคุณอนุมัติ · อนุมัติเฉพาะช่วงเวลาที่จำเป็น (ระเบียบข้อ 5)`, strong: w.no, action: { label: "พิจารณา", href: `/work/overtime/${w.no}` } })
+  if (c.role === "hr")
+    alerts.push(
+      !claim
+        ? { tone: "info", text: `หลักฐานเบิกจ่ายเดือน${monthOf(c.now.day)} ยังไม่เริ่ม · สิ้นเดือนระบบดึงช่วงที่อนุมัติกับเวลาจริงมาคำนวณให้`, strong: `เดือน${monthOf(c.now.day)}`, action: { label: "เริ่มจัดทำหลักฐาน", href: "/work/overtime/new/claim" } }
+        : claimAt >= CLAIM_STAGES.length
+          ? { tone: "ok", text: `หลักฐานเบิกจ่าย ${claim.no} พร้อมส่งเบิก · ผู้มีสิทธิเบิก ${n(paidPeople.length)} คน รวม ${n(sum.pay)} บาท`, strong: claim.no, action: { label: "เปิดงาน", href: `/work/overtime/${claim.no}` } }
+          : { tone: "warn", text: `หลักฐานเบิกจ่าย ${claim.no} อยู่ที่ขั้น${CLAIM_STAGES[claimAt]!.label} (ขั้นที่ ${claimAt + 1} จาก ${CLAIM_STAGES.length}) · ผู้มีสิทธิเบิก ${n(paidPeople.length)} คน รวม ${n(sum.pay)} บาท`, strong: claim.no, action: { label: "เปิดงาน", href: `/work/overtime/${claim.no}` } },
+    )
+  if (c.role !== "hr" && c.role !== "head") {
+    for (const w of waiting("B11")) alerts.push({ tone: "warn", text: `คำขอ ${w.no}${named(w)} ปฏิบัติงานเสร็จแล้ว รอรายงานผลต่อผู้อนุมัติภายใน 15 วัน (ระเบียบข้อ 9.2)`, strong: w.no, action: { label: "รายงานผล", href: `/work/overtime/${w.no}` } })
+    alerts.push({ tone: "info", text: "จะให้บุคลากรปฏิบัติงานนอกเวลา ยื่นขออนุมัติก่อนวันปฏิบัติงาน", strong: "ยื่นขออนุมัติก่อน", action: { label: "ขออนุมัติ", href: "/work/overtime/new/request" } })
+  }
+  for (const x of year.filter((y) => y.pay !== null && y.pay > limit))
+    alerts.push({ tone: "danger", text: `${monthOf(`${x.m}-01`)} จ่ายเกินวงเงิน ${n(x.pay! - limit)} บาท (${pct(x.pay!, limit)}% ของ ${n(limit)} บาท)`, strong: monthOf(`${x.m}-01`), action: { label: "ดูวงเงิน", href: "/work/pay" } })
+  if (sum.none) alerts.push({ tone: "warn", text: `${n(sum.none)} ครั้งไม่พบเวลาออกจากระบบลงเวลา จึงยังไม่นับในเดือนนี้`, strong: `${n(sum.none)} ครั้ง` })
+  if (sum.cut) alerts.push({ tone: "warn", text: `ระบบตัด ${n(sum.cut)} รายการที่ตรงกับเวรรักษาการณ์หรือการเดินทางไปราชการ`, strong: `${n(sum.cut)} รายการ` })
 
   // money by division (สบค. and the executive) or by unit (a director)
   const division = (p: Staff) => (c.role === "div" ? p.unit : (c.posts.find((q) => q.unitId === (/^[a-z]+/.exec(p.unitId)?.[0] ?? p.unitId))?.unit ?? p.unit))
   const byUnit = new Map<string, number>()
   for (const x of rows) byUnit.set(division(x.p), (byUnit.get(division(x.p)) ?? 0) + x.t.pay)
+  const thisMonth = MONTHS[Number(month.slice(5, 7)) - 1]
 
   return {
     blocks: [
-      S(1, spot),
-      S(2, {
-        kind: "figures",
-        title: `เดือน${monthOf(c.now.day)} · ${c.scopeName}`,
+      S(3, {
+        kind: "stats",
         items: [
-          { label: "ผู้ปฏิบัติงานนอกเวลา", value: n(rows.length), unit: "คน", caption: `มีสิทธิเบิก ${n(paidPeople.length)} คน`, tone: "neutral" },
-          { label: "ชั่วโมงที่นับได้", value: n(sum.hours), unit: "ชม.", caption: `วันทำการ ${n(sum.workday)} · วันหยุด ${n(sum.holiday)}${sum.urgent ? ` · รายครั้ง ${n(sum.urgent)}` : ""}`, tone: "info" },
-          { label: "เงินตอบแทน", value: n(sum.pay), unit: "บาท", caption: "ตามอัตราและเพดานของแต่ละประเภทวัน", tone: "ok" },
-          { label: "รายการที่ไม่นับ", value: n(sum.cut + sum.none), unit: "รายการ", caption: `ซ้ำกับเวรหรือไปราชการ ${n(sum.cut)} · ไม่พบเวลาออก ${n(sum.none)}`, tone: sum.cut + sum.none ? "warn" : "neutral" },
+          { icon: "money", label: `เงินตอบแทนเดือน${thisMonth}`, value: n(sum.pay), unit: "บาท", delta: change(sum.pay, before.pay), tip: "เทียบกับวันเดียวกันของเดือนก่อน" },
+          { icon: "people", label: "ผู้ปฏิบัติงานนอกเวลา", value: n(rows.length), unit: "คน", delta: change(rows.length, counted(beforeMonths)), tip: `มีสิทธิเบิก ${n(paidPeople.length)} คน` },
+          { icon: "clock", label: "ชั่วโมงที่นับได้", value: n(sum.hours), unit: "ชม.", delta: change(sum.hours, before.hours), tip: `วันทำการ ${n(sum.workday)} · วันหยุด ${n(sum.holiday)}${sum.urgent ? ` · รายครั้ง ${n(sum.urgent)}` : ""}` },
+          { icon: "alert", label: "รายการที่ไม่นับ", value: n(sum.cut + sum.none), unit: "รายการ", delta: change(sum.cut + sum.none, before.cut + before.none, true), tip: `ซ้ำกับเวรหรือไปราชการ ${n(sum.cut)} · ไม่พบเวลาออก ${n(sum.none)}` },
         ],
       }),
+      S(3, {
+        kind: "trend",
+        title: `เงินตอบแทนนอกเวลาราชการ (จ่ายจริง / วงเงิน) · ปีงบประมาณ ${fiscalOf(c.now.day)}`,
+        subtitle: c.scopeName,
+        value: n(ytd),
+        limit: n(limit * 12),
+        unit: "บาท",
+        caption: `ใช้ไป ${pct(ytd, limit * 12)}% ของวงเงินทั้งปี · คงเหลือ ${n(Math.max(0, limit * 12 - ytd))} บาท · วงเงินเดือนละ ${n(limit)} บาท`,
+        months: year.map((x) => ({
+          label: shortOf(x.m),
+          value: x.pay,
+          limit,
+          now: x.m === month,
+          tip: x.pay === null ? `${monthOf(`${x.m}-01`)} · วงเงิน ${n(limit)} บาท` : `${monthOf(`${x.m}-01`)}${x.m === month ? " (ถึงวันนี้)" : ""} · จ่าย ${n(x.pay)} จากวงเงิน ${n(limit)} บาท (${pct(x.pay, limit)}%)`,
+        })),
+        legend: { value: "จ่ายจริง", limit: "วงเงิน" },
+      }),
+      S(3, { kind: "alerts", title: "เรื่องที่ควรดู", rows: alerts, empty: "ไม่มีเรื่องที่รอคุณในเดือนนี้" }),
       S(3, {
         kind: "steps",
         title: "คำขอในแต่ละขั้น",

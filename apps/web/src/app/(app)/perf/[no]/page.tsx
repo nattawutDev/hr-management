@@ -1,10 +1,15 @@
 import type { PerfRoundDto, PerfRoundSummaryDto } from "@mofhr/contracts"
-import { ArrowRight, CalendarRange, ClipboardList, Plus } from "lucide-react"
+import { ArrowRight, CalendarRange, ChartNoAxesGantt, ChartPie, type LucideIcon, Plus, Users } from "lucide-react"
 import Link from "next/link"
+import { redirect } from "next/navigation"
+import { Suspense } from "react"
 import { KpiTimeline, RoundPlan, StatusBoard, UnitBars, UnitChips, UnitRings, metWords } from "@/features/perf/board"
+import { FormSheet } from "@/features/perf/form-view"
+import { type BoardPerson, PeopleBoard } from "@/features/perf/people-board"
 import { PerfTabs } from "@/features/perf/perf-tabs"
 import { RoundActions } from "@/features/perf/round-actions"
 import { RoundNav } from "@/features/perf/round-nav"
+import { OWN_PERSON } from "@/shared/lib/access"
 import { api, currentRole, notFoundOn404 } from "@/shared/lib/api"
 import { cn } from "@/shared/lib/cn"
 import { thDate, thRange } from "@/shared/lib/format"
@@ -13,21 +18,45 @@ import { Card, CardHeader } from "@/shared/ui/card"
 import { PageHeader } from "@/shared/ui/page-header"
 import { Pill } from "@/shared/ui/pill"
 
+type View = "people" | "kpis" | "overview"
+const VIEWS: { key: View; name: string; icon: LucideIcon }[] = [
+  { key: "people", name: "ผู้รับการประเมิน", icon: Users },
+  { key: "kpis", name: "ตัวชี้วัด", icon: ChartNoAxesGantt },
+  { key: "overview", name: "ภาพรวมหน่วยงาน", icon: ChartPie },
+]
+
 /**
- * A round of ประเมินการปฏิบัติราชการ at a glance, laid out after the lead's picture of 21 Dec 2026: the indicators on a
- * timeline, the forms in columns by where they are, and beside them the round's dates, how each unit is doing and how
- * many each has evaluated. A unit chosen narrows all of it to that unit and its people; every part opens its detail.
+ * A round of ประเมินการปฏิบัติราชการ. It opens on its people, after the lead's reference of 22 Dec 2026 (a hiring board with
+ * a scorecard beside it): columns by where each form is, and a card that opens the form in a panel (`?form=`). The display
+ * the meeting of 21 Dec 2026 asked for keeps two tabs of its own (`?view=`): the indicators on their timeline, and the
+ * units (their forms, how each is doing, the round's dates, its closing steps and history). `?unit=` narrows the first two.
  */
-export default async function RoundPage({ params, searchParams }: { params: Promise<{ no: string }>; searchParams: Promise<{ unit?: string }> }) {
-  const [{ no }, { unit }] = await Promise.all([params, searchParams])
+export default async function RoundPage({ params, searchParams }: { params: Promise<{ no: string }>; searchParams: Promise<{ unit?: string; view?: string; form?: string }> }) {
+  const [{ no }, { unit, view, form }] = await Promise.all([params, searchParams])
   const q = unit ? `?unit=${encodeURIComponent(unit)}` : ""
   const [r, list, role] = await Promise.all([api<PerfRoundDto>(`/perf/${no}${q}`).catch(notFoundOn404), api<{ rounds: PerfRoundSummaryDto[]; canCreate: boolean }>("/perf"), currentRole()])
+  // the civil servant's part of a round is their own form (the sheet "Side Bar", 22 Dec 2026), once it is made
+  if (role === "emp" && r.formsList.some((f) => f.person.id === OWN_PERSON)) redirect(`/perf/${r.no}/${OWN_PERSON}`)
   const b = r.board
   const chosen = b.units.find((u) => u.id === b.unit) ?? null
   const unitQuery = chosen ? `?unit=${chosen.id}` : ""
   const words = metWords(b.scored)
-  const waiting = r.formsList.filter((f) => f.waiting.some((w) => w.mine))
+  const at = VIEWS.find((v) => v.key === view)?.key ?? "people"
+  const viewHref = (key: View) => (key === "people" ? `/perf/${r.no}` : `/perf/${r.no}?view=${key}`)
   const roundMine = r.waiting.filter((w) => w.mine)
+  const endMine = roundMine.length > 0 || r.formsList.some((f) => f.waiting.some((w) => w.mine && w.key === "confirm"))
+  // once every form is through, where each stands is the level it reached: the columns become the levels
+  const through = r.forms > 0 && r.formsDone === r.forms
+  const columns = through ? r.criteria.levels.map((l) => ({ key: l.name, name: l.name })) : b.columns.map((c) => ({ key: c.key, name: c.name }))
+  const people: BoardPerson[] = r.formsList.map((f) => {
+    const w = f.waiting.find((x) => x.mine) ?? f.waiting[0]
+    return {
+      id: f.person.id, href: `/perf/${r.no}?${chosen ? `unit=${chosen.id}&` : ""}form=${f.person.id}`, name: f.person.name, sub: f.person.title, unit: f.person.unit, photo: f.person.photo,
+      column: through ? (f.level ?? "") : f.column, step: w ? (w.mine ? w.title : `รอ${w.laneName}: ${w.title}`) : f.stage, mine: !!w?.mine, total: f.total, level: f.level, pct: f.pct,
+    }
+  })
+  // the panel's arrows step through the people the role has something to do for first, as the board lists them
+  const order = people.filter((p) => !chosen || p.unit === chosen.name).map((p) => p.id)
 
   return (
     <>
@@ -80,103 +109,101 @@ export default async function RoundPage({ params, searchParams }: { params: Prom
           )}
         </Card>
       ) : (
-        <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_19rem]">
-          <div className="flex min-w-0 flex-col gap-4">
-            <UnitChips no={r.no} units={b.units} unit={b.unit} />
+        <>
+          {/* what the round itself waits for from this role comes before the display of it */}
+          {endMine ? <RoundActions r={r} role={role} /> : null}
 
-            <Card>
-              <CardHeader
-                title="ตัวชี้วัดของรอบ"
-                subtitle={chosen ? `ตัวชี้วัดที่ถ่ายทอดให้${chosen.name} คลิกแถบเพื่อดูรายบุคคล` : "ตัวชี้วัดมาสเตอร์ที่ถ่ายทอดให้ทุกหน่วยงาน คลิกแถบเพื่อดูรายหน่วยงานและรายบุคคล"}
-                aside={
-                  <span className="text-muted flex items-center gap-1.5 text-xs">
-                    <CalendarRange className="size-4" aria-hidden />
-                    {thRange(r.from, r.to)}
-                  </span>
-                }
-              />
-              <KpiTimeline no={r.no} from={r.from} to={r.to} board={b} unitQuery={unitQuery} />
-            </Card>
+          <nav aria-label="มุมมองของรอบ" className="border-line flex flex-wrap gap-x-1 border-b">
+            {VIEWS.map((v) => (
+              <Link
+                key={v.key}
+                href={viewHref(v.key)}
+                scroll={false}
+                aria-current={v.key === at ? "page" : undefined}
+                className={cn("-mb-px flex items-center gap-2 border-b-2 px-3 py-2.5 text-[14.5px] font-medium transition-colors", v.key === at ? "border-highlight text-highlight font-semibold" : "text-ink-2 hover:text-ink border-transparent")}
+              >
+                <v.icon className="size-4" aria-hidden />
+                {v.name}
+                {v.key === "overview" ? null : <span className={cn("rounded-full px-2 text-xs font-semibold tabular-nums", v.key === at ? "bg-primary text-primary-fg" : "bg-surface-muted text-ink-2")}>{v.key === "people" ? r.forms : r.kpis.length}</span>}
+              </Link>
+            ))}
+          </nav>
 
-            <Card>
-              <span id="forms" className="block scroll-mt-24" />
-              <CardHeader title="สถานะใบประเมิน" subtitle={chosen ? "คลิกเพื่อเปิดใบประเมินของแต่ละคน" : "คลิกหน่วยงานเพื่อดูใบประเมินรายบุคคล"} />
-              <StatusBoard no={r.no} board={b} unitQuery={unitQuery} />
-            </Card>
-
-            <RoundActions r={r} role={role} />
-
-            <Card>
-              <details>
-                <summary className="text-ink-2 cursor-pointer text-[14px] font-semibold">ประวัติของรอบการประเมิน ({r.log.length})</summary>
-                <ol className="mt-3 flex flex-col gap-2">
-                  {[...r.log].reverse().map((l, i) => (
-                    <li key={`${l.box}-${i}`} className="text-[13px]" data-tip={r.boxes[l.box] ?? l.box}>
-                      <span className="font-medium">{l.title}</span>
-                      <span className="text-muted"> · {l.by} · {thDate(l.at)}</span>
-                      {l.note ? <span className="text-ink-2 block text-xs">{l.note}</span> : null}
-                    </li>
-                  ))}
-                </ol>
-              </details>
-            </Card>
-          </div>
-
-          <aside className="flex min-w-0 flex-col gap-4" aria-label="สรุปของรอบ">
-            <Card className="flex flex-col items-center gap-1 text-center">
-              <span className="bg-highlight-bg text-highlight grid size-14 place-items-center rounded-full">
-                <ClipboardList className="size-7" aria-hidden />
-              </span>
-              <h2 className="mt-1 text-[18px]">{r.title}</h2>
-              <p className="text-muted text-[13px]">
-                ใบประเมิน {r.forms} ใบ · {b.units.length} หน่วยงาน
-              </p>
-              <div className="mt-3 w-full text-left">
-                <h3 className="text-ink-2 mb-2 text-[13px] font-semibold">กำหนดการ</h3>
-                <RoundPlan from={r.from} to={r.to} c={r.criteria} today={b.today} />
-              </div>
-            </Card>
-
-            {waiting.length || roundMine.length ? (
+          {at === "people" ? (
+            <PeopleBoard key={chosen?.id ?? "all"} label={`ผู้รับการประเมิน ${r.title}`} columns={columns} people={people} unit={chosen?.name ?? ""} />
+          ) : at === "kpis" ? (
+            <>
+              <UnitChips no={r.no} units={b.units} unit={b.unit} />
               <Card>
-                <h2 className="mb-2 text-[15px]">งานที่รอคุณ</h2>
-                <ul className="flex flex-col gap-1">
-                  {roundMine.map((w) => (
-                    <li key={w.key}>
-                      <Link href={`/perf/${r.no}#round-end`} className="hover:bg-surface-muted bg-info-bg/50 flex items-center justify-between gap-2 rounded-control px-2.5 py-2 text-[13px] font-medium">
-                        {w.title}
-                        <ArrowRight className="text-faint size-4 shrink-0" aria-hidden />
-                      </Link>
-                    </li>
-                  ))}
-                  {waiting.slice(0, 6).map((f) => (
-                    <li key={f.no}>
-                      <Link href={`/perf/${r.no}/${f.person.id}`} className="hover:bg-surface-muted bg-info-bg/50 flex items-center justify-between gap-2 rounded-control px-2.5 py-2">
-                        <span className="min-w-0">
-                          <span className="block truncate text-[13px] font-medium">{f.waiting.find((w) => w.mine)?.title}</span>
-                          <span className="text-muted block truncate text-xs">{f.person.name}</span>
-                        </span>
-                        <ArrowRight className="text-faint size-4 shrink-0" aria-hidden />
-                      </Link>
-                    </li>
-                  ))}
-                </ul>
+                <CardHeader
+                  title="ตัวชี้วัดของรอบ"
+                  subtitle={chosen ? `ตัวชี้วัดที่ถ่ายทอดให้${chosen.name} คลิกแถบเพื่อดูรายบุคคล` : "ตัวชี้วัดมาสเตอร์ที่ถ่ายทอดให้ทุกหน่วยงาน คลิกแถบเพื่อดูรายหน่วยงานและรายบุคคล"}
+                  aside={
+                    <span className="text-muted flex items-center gap-1.5 text-xs">
+                      <CalendarRange className="size-4" aria-hidden />
+                      {thRange(r.from, r.to)}
+                    </span>
+                  }
+                />
+                <KpiTimeline no={r.no} from={r.from} to={r.to} board={b} unitQuery={unitQuery} />
               </Card>
-            ) : null}
+            </>
+          ) : (
+            <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_19rem]">
+              <div className="flex min-w-0 flex-col gap-4">
+                {through ? null : (
+                  <Card>
+                    <CardHeader title="สถานะใบประเมินของแต่ละหน่วยงาน" subtitle="คลิกหน่วยงานเพื่อดูใบประเมินรายบุคคล" />
+                    <StatusBoard no={r.no} board={b} unitQuery={unitQuery} />
+                  </Card>
+                )}
+                <div className="grid gap-4 md:grid-cols-2">
+                  <Card>
+                    <h2 className="text-[15px]">{b.scored ? "ผ่านเกณฑ์ของแต่ละหน่วยงาน" : "ทำได้ตามแผนของแต่ละหน่วยงาน"}</h2>
+                    <p className="text-muted mb-3 text-xs">ร้อยละของตัวชี้วัดรายบุคคลที่{words.met}</p>
+                    <UnitRings no={r.no} units={b.units} unit={b.unit} scored={b.scored} />
+                  </Card>
+                  <Card>
+                    <h2 className="text-[15px]">{b.scored ? "ประเมินแล้ว" : "ผู้ประเมินติดตามผลแล้ว"}</h2>
+                    <p className="text-muted mb-3 text-xs">จำนวนคนของแต่ละหน่วยงาน จากทั้งหมด</p>
+                    <UnitBars no={r.no} units={b.units} scored={b.scored} />
+                  </Card>
+                </div>
+                {endMine ? null : <RoundActions r={r} role={role} />}
+                <Card>
+                  <details>
+                    <summary className="text-ink-2 cursor-pointer text-[14px] font-semibold">ประวัติของรอบการประเมิน ({r.log.length})</summary>
+                    <ol className="mt-3 flex flex-col gap-2">
+                      {[...r.log].reverse().map((l, i) => (
+                        <li key={`${l.box}-${i}`} className="text-[13px]" data-tip={r.boxes[l.box] ?? l.box}>
+                          <span className="font-medium">{l.title}</span>
+                          <span className="text-muted">
+                            {" "}
+                            · {l.by} · {thDate(l.at)}
+                          </span>
+                          {l.note ? <span className="text-ink-2 block text-xs">{l.note}</span> : null}
+                        </li>
+                      ))}
+                    </ol>
+                  </details>
+                </Card>
+              </div>
+              <Card>
+                <h2 className="text-[15px]">กำหนดการ</h2>
+                <p className="text-muted mb-3 text-xs">
+                  ใบประเมิน {r.forms} ใบ · {b.units.length} หน่วยงาน
+                </p>
+                <RoundPlan from={r.from} to={r.to} c={r.criteria} today={b.today} />
+              </Card>
+            </div>
+          )}
 
-            <Card>
-              <h2 className="text-[15px]">{b.scored ? "ผ่านเกณฑ์ของแต่ละหน่วยงาน" : "ทำได้ตามแผนของแต่ละหน่วยงาน"}</h2>
-              <p className="text-muted mb-3 text-xs">ร้อยละของตัวชี้วัดรายบุคคลที่{words.met}</p>
-              <UnitRings no={r.no} units={b.units} unit={b.unit} scored={b.scored} />
-            </Card>
-
-            <Card>
-              <h2 className="text-[15px]">{b.scored ? "ประเมินแล้ว" : "ผู้ประเมินติดตามผลแล้ว"}</h2>
-              <p className="text-muted mb-3 text-xs">จำนวนคนของแต่ละหน่วยงาน จากทั้งหมด</p>
-              <UnitBars no={r.no} units={b.units} scored={b.scored} />
-            </Card>
-          </aside>
-        </div>
+          {form && at === "people" ? (
+            <Suspense fallback={null}>
+              <FormSheet no={r.no} person={form} people={order} close={`/perf/${r.no}${unitQuery}`} />
+            </Suspense>
+          ) : null}
+        </>
       )}
     </>
   )

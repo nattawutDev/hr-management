@@ -72,6 +72,54 @@ export type BoardBlock =
   | { kind: "days"; title: string; subtitle?: string; axis: { from: number; to: number }; round: { from: number; to: number }; lunch: { from: number; to: number }; days: BoardDayDto[]; legend: { code: string; name: string; tone: BoardTone }[]; now?: number; today: string; more?: { label: string; href: string } }
   | { kind: "bars"; title: string; subtitle?: string; unit: string; items: { label: string; value: number; caption?: string; tone?: BoardTone }[] }
   | { kind: "list"; title: string; subtitle?: string; rows: { person?: BoardPersonDto; title: string; sub: string; tag?: { text: string; tone: BoardTone }; href?: string }[]; empty: string }
+  /**
+   * Figures as cards of their own, each with an icon and its change against the month before as a chip (the lead's
+   * reference of 22 Dec 2026 for ค่าล่วงเวลา, a workforce-cost overview).
+   */
+  | { kind: "stats"; items: (BoardFigureDto & { icon: BoardIcon })[] }
+  /**
+   * An amount month by month across a year, against each month's limit when there is one: the limit a light bar, the
+   * amount a dark one inside it, this month's name in bold, the months ahead the limit only. `value` and `limit` head it
+   * ("1,234,500" / "1,500,000"); `tip` says a month in words.
+   */
+  | { kind: "trend"; title: string; subtitle?: string; value: string; limit?: string; unit: string; caption?: string; months: { label: string; value: number | null; limit?: number; now?: boolean; tip: string }[]; legend: { value: string; limit?: string } }
+  /** What the role should look at, a line each: a dot in its tone, the line with `strong` in bold, a button to it. */
+  /**
+   * People to pick as cards, by unit, and each one picked as a row of the fiscal year's months, salary and overtime
+   * (the lead's reference of 22 Dec 2026 for บริหารวงเงินและค่าตอบแทน, a staff picker above a resource grid). `pay` is
+   * keyed by the person's id, a value a month, null for a month ahead; `picked` are the rows shown first.
+   */
+  | { kind: "payroll"; title: string; subtitle?: string; units: { id: string; name: string; count: number }[]; people: (BoardPersonDto & { post: string; unitId: string })[]; picked: string[]; pickable: boolean; months: { label: string; full: string; now?: boolean }[]; pay: Record<string, ({ salary: number; ot: number } | null)[]> }
+  /**
+   * A card at the left that stays, and one opening a row at its right: a large name, a line of facts, what it asks with
+   * a tick on what is met, one button (the lead's reference of 22 Dec 2026 for เส้นทางความก้าวหน้าทางอาชีพ, a careers page).
+   * A row is a post the person can move up to, or a person who can move up. `about.groups` (the levels to aim at) and
+   * `tabs` narrow the rows in the browser; with neither the list shows whole.
+   */
+  | { kind: "openings"; title: string; subtitle?: string; about: { label: string; text?: string; person?: BoardPersonDto & { post: string; unit: string }; facts?: { label: string; value: string }[]; action?: { label: string; href: string }; groups?: { key: string; label: string; hint: string }[] }; tabs?: { key: string; label: string }[]; search?: string; unit?: string; rows: BoardOpeningDto[]; empty: string }
+  | { kind: "alerts"; title: string; rows: { tone: BoardTone; text: string; strong?: string; action?: { label: string; href: string } }[]; empty: string }
+
+/** A row of `openings`. */
+export interface BoardOpeningDto {
+  id: string
+  /** Whom the row is about; none when the row is a post. */
+  person?: BoardPersonDto
+  title: string
+  tag?: { text: string; tone: BoardTone }
+  /** Short facts on one line, a dot between them. */
+  meta: string[]
+  /** What the level asks, and what the person has for it (`has`); `ok` when it is met. */
+  asks: { text: string; has?: string; ok: boolean }[]
+  /** The row's one button; `main` when it moves the work on, plain when it only opens it. */
+  action?: { label: string; href: string; main?: boolean }
+  /** Said in the button's place when there is nothing to press. */
+  note?: string
+  group?: string
+  tab?: string
+}
+
+/** The icon of a card of `stats`, by what it counts. */
+export type BoardIcon = "money" | "clock" | "people" | "alert" | "calendar" | "check"
 
 /** `size` is how many of the board's three columns a block takes on a wide screen. */
 export interface BoardDto {

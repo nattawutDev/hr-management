@@ -5,14 +5,14 @@
 // salaries and other people's details are invented where the work recorded none; the attached lists name people of
 // the chart.
 import type { DocSampleDto } from "@mofhr/contracts"
+import { salaryOf } from "../boards/pay"
 import { HR, HR_HEAD, OFFICE, PERM_SEC, type PaperCtx, type SystemPapers, after, fiscalOf, headOf, issued, letterNo, longDate, nameOf, on, orderNo, ownPost, received, val, whoIs, yearOf } from "./paper"
 
 const ACT = "พระราชบัญญัติระเบียบข้าราชการพลเรือน พ.ศ. 2551"
 const COURSE = (c: PaperCtx): string => val(c, "หลักสูตร", "การวิเคราะห์ข้อมูลเพื่อการตัดสินใจเชิงนโยบาย (Data Analytics for Policy)")
 const INSTITUTE = (c: PaperCtx): string => val(c, "สถาบัน", "สถาบันพัฒนาข้าราชการพลเรือน สำนักงาน ก.พ.")
 
-/** [mock] A salary in baht from a post number: steady across reloads. */
-const salaryOf = (postNo: string): number => 18_000 + ((Number(postNo.replace(/\D/g, "")) * 2_731) % 32_000)
+/** A sum in baht, written with commas. The salary itself is `salaryOf` ([mock], shared with the board of the system). */
 const baht = (n: number): string => n.toLocaleString("en-US")
 
 // ── พัฒนาบุคลากร ──────────────────────────────────────────────────────────────────────────────────────────────────

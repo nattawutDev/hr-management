@@ -66,6 +66,11 @@ export interface KindDef {
   subject: "person" | "none"
   /** The title of a piece of work: {person}, {year} and {month} are filled in. */
   title: string
+  /**
+   * The way a piece of work of this kind takes at a choice, where that way is what makes it this kind (a transfer in
+   * of การโอนย้าย is a transfer at T02 and a taking-in at T03): it is offered that way only there.
+   */
+  way?: Partial<Record<string, string>>
 }
 
 /**
@@ -222,6 +227,19 @@ export function choicesOf(g: Graph, id: string): string[] {
   return isChoice(g, id) ? exits(g, id).map((e) => e.label) : []
 }
 
+/** The choices a piece of work of a kind is offered at a box: the kind's own way there, if it has one. */
+export function choicesFor(g: Graph, kind: KindDef | undefined, id: string): string[] {
+  const all = choicesOf(g, id)
+  const way = kind?.way?.[id]
+  return way && all.includes(way) ? [way] : all
+}
+
+/** The usual result of a choice for a piece of work of a kind: the kind's own way there, else the system's usual. */
+export function usualFor(g: Graph, kind: KindDef | undefined, id: string): string {
+  const way = kind?.way?.[id]
+  return way && choicesOf(g, id).includes(way) ? way : usualOf(g, id)
+}
+
 /** The usual result of a choice: written, or the one that goes furthest on in the file (a return goes back). */
 export function usualOf(g: Graph, id: string): string {
   const fixed = g.sys.usual?.[id]
@@ -360,7 +378,7 @@ export function start(g: Graph, kind: KindDef, role: RoleKey, at: string, input?
   const w = who(g, kind.entry)
   if (isPerson(w)) {
     const s1 = { ...s0, active: [kind.entry] }
-    return w === role && input ? act(g, s1, role, at, { ...input, box: kind.entry }) : s1
+    return w === role && input ? act(g, s1, role, at, { ...input, box: kind.entry }, kind) : s1
   }
   // the entry is the system's (data that arrives): it is logged as started by the role, then walked
   const s1: WorkState = { ...s0, log: [{ box: kind.entry, by: role, byName: input?.byName, at, note: input?.note, values: input?.values }] }
@@ -368,8 +386,8 @@ export function start(g: Graph, kind: KindDef, role: RoleKey, at: string, input?
   return walk(g, s1, kind.entry, pick, input?.checks ?? {}, at)
 }
 
-/** A person does a waiting step. */
-export function act(g: Graph, s: WorkState, role: RoleKey, at: string, input: ActInput): WorkState {
+/** A person does a waiting step (of a piece of work of `kind`, whose own way at a choice is the only one offered). */
+export function act(g: Graph, s: WorkState, role: RoleKey, at: string, input: ActInput, kind?: KindDef): WorkState {
   if (s.status === "done") throw new WorkError("work_done", "งานนี้เสร็จแล้ว")
   if (!s.active.includes(input.box)) throw new WorkError("not_waiting", "ขั้นนี้ไม่ได้รอดำเนินการอยู่")
   const w = who(g, input.box)
@@ -377,7 +395,7 @@ export function act(g: Graph, s: WorkState, role: RoleKey, at: string, input: Ac
   const decider = decidedWith(g, input.box)
   let choice: string | undefined
   if (decider) {
-    const opts = choicesOf(g, decider)
+    const opts = choicesFor(g, kind, decider)
     if (!input.choice || !opts.includes(input.choice)) throw new WorkError("choice_required", `ต้องเลือกหนึ่งใน: ${opts.join(" · ")}`)
     choice = input.choice
   }
@@ -389,7 +407,7 @@ export function act(g: Graph, s: WorkState, role: RoleKey, at: string, input: Ac
 }
 
 /** The steps of people that come next by the usual way, after what waits now (at most `n`). */
-export function aheadOf(g: Graph, s: WorkState, n = 5): string[] {
+export function aheadOf(g: Graph, s: WorkState, n = 5, kind?: KindDef): string[] {
   const out: string[] = []
   const seen = new Set<string>(s.active)
   let front = [...s.active]
@@ -397,7 +415,7 @@ export function aheadOf(g: Graph, s: WorkState, n = 5): string[] {
     const nextFront: string[] = []
     for (const id of front) {
       const decider = decidedWith(g, id)
-      const ex = decider ? exits(g, decider).filter((e) => e.label === usualOf(g, decider)) : isChoice(g, id) ? exits(g, id).filter((e) => e.label === usualOf(g, id)) : exits(g, id)
+      const ex = decider ? exits(g, decider).filter((e) => e.label === usualFor(g, kind, decider)) : isChoice(g, id) ? exits(g, id).filter((e) => e.label === usualFor(g, kind, id)) : exits(g, id)
       for (const e of ex) {
         if (!e.to || seen.has(e.to)) continue
         seen.add(e.to)

@@ -2,7 +2,7 @@ import type { ChannelDto, RoleKey, StepFieldDto, StepViewDto } from "@mofhr/cont
 import { ArrowRight, CircleCheck, ListChecks, Paperclip, PencilLine } from "lucide-react"
 import { DueBanner } from "./due-note"
 import { FileField } from "./file-field"
-import { can } from "@/features/shell/role-views"
+import { mayOpen } from "@/features/shell/role-views"
 import { cn } from "@/shared/lib/cn"
 import { ActionForm } from "@/shared/ui/action-form"
 import { Banner } from "@/shared/ui/banner"
@@ -69,7 +69,7 @@ export function StepCard({ caseNo, step, channels, role }: { caseNo: string; ste
         </section>
       ) : null}
 
-      {t.link && (!t.link.href.startsWith("/insight/matching") || can(role, "matching")) && (!t.link.href.startsWith("/records") || can(role, "record")) ? (
+      {t.link && mayOpen(role, t.link.href) ? (
         <div className="bg-info-bg flex flex-wrap items-center gap-3 rounded-control px-4 py-3 text-[13px]">
           <span className="text-primary font-semibold">{t.link.aid ? "ข้อมูลประกอบ" : "งานนี้ทำที่อีกหน้าจอหนึ่ง"}</span>
           <LinkButton href={t.link.href} variant="outline" size="sm">

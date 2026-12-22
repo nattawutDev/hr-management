@@ -188,11 +188,11 @@ export function UnitChips({ no, units, unit }: { no: string; units: PerfBoardUni
   const chip = (active: boolean) => cn("rounded-full border px-3 py-1 text-[13px] font-medium whitespace-nowrap transition-colors", active ? "bg-highlight-bg text-highlight border-transparent" : "border-line text-ink-2 hover:bg-surface-muted bg-surface")
   return (
     <nav aria-label="เลือกหน่วยงาน" className="flex flex-wrap gap-1.5">
-      <Link href={`/perf/${no}`} className={chip(!unit)} aria-current={!unit ? "page" : undefined}>
+      <Link href={`/perf/${no}?view=kpis`} scroll={false} className={chip(!unit)} aria-current={!unit ? "page" : undefined}>
         ทุกหน่วยงาน
       </Link>
       {units.map((u) => (
-        <Link key={u.id} href={`/perf/${no}?unit=${u.id}`} className={chip(unit === u.id)} aria-current={unit === u.id ? "page" : undefined}>
+        <Link key={u.id} href={`/perf/${no}?view=kpis&unit=${u.id}`} scroll={false} className={chip(unit === u.id)} aria-current={unit === u.id ? "page" : undefined}>
           {u.name}
         </Link>
       ))}

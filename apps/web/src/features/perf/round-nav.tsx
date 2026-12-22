@@ -1,6 +1,8 @@
 import type { PerfRoundDto } from "@mofhr/contracts"
 import { Check } from "lucide-react"
 import Link from "next/link"
+import { mayOpen } from "@/shared/lib/access"
+import { currentRole } from "@/shared/lib/api"
 import { cn } from "@/shared/lib/cn"
 
 export const INPUT = "border-line bg-surface focus:border-primary focus:ring-selected rounded-control w-full border px-3 py-2 text-[14px] outline-none focus:ring-4 disabled:bg-surface-muted disabled:text-ink-2"
@@ -10,9 +12,10 @@ export type RoundPage = "criteria" | "kpis" | "competencies" | "forms" | "overvi
 
 /**
  * The order of a round, as the lead put it (21 Dec 2026: "ต้องตั้งรอบการประเมินก่อน ตั้งตัวชี้วัด ตั้งสมรรถนะ และจะมี
- * ใบประเมินเพื่อประเมินแต่ละคน"), then the round's own end: each step a link to the page it is done on, ticked when done.
+ * ใบประเมินเพื่อประเมินแต่ละคน"), then the round's own end: each step a link to the page it is done on, ticked when done; a step
+ * whose page the role may not open is read only.
  */
-export function RoundNav({ r, at }: { r: PerfRoundDto; at: RoundPage }) {
+export async function RoundNav({ r, at }: { r: PerfRoundDto; at: RoundPage }) {
   const through = r.forms > 0 && r.formsDone === r.forms
   const steps: { key: RoundPage | "end"; name: string; note: string; href: string; done: boolean }[] = [
     { key: "criteria", name: "ตั้งรอบและหลักเกณฑ์", note: `สัดส่วน ${r.criteria.kpiShare}:${100 - r.criteria.kpiShare}`, href: `/perf/${r.no}/criteria`, done: r.setup.criteria },
@@ -20,8 +23,9 @@ export function RoundNav({ r, at }: { r: PerfRoundDto; at: RoundPage }) {
     { key: "competencies", name: "ตั้งสมรรถนะ", note: r.setup.competencies ? `${r.competencies.length} สมรรถนะ` : "มาตรวัดและระดับที่คาดหวัง", href: `/perf/${r.no}/competencies`, done: r.setup.competencies },
     { key: "forms", name: "สร้างใบประเมิน", note: r.setup.forms ? `${r.forms} ใบ` : "นำเข้ารายชื่อจาก DPIS 6", href: `/perf/${r.no}/forms`, done: r.setup.forms },
     { key: "overview", name: "ประเมินรายบุคคล", note: r.setup.forms ? `เสร็จ ${r.formsDone}/${r.forms} ใบ` : "ข้อตกลงถึงความเห็นชอบ", href: `/perf/${r.no}`, done: through },
-    { key: "end", name: "กลั่นกรองและประกาศผล", note: r.stage === "done" ? "ปิดรอบแล้ว" : through ? r.stageName : "เมื่อทุกใบผ่านความเห็นชอบ", href: `/perf/${r.no}#round-end`, done: r.stage === "done" },
+    { key: "end", name: "กลั่นกรองและประกาศผล", note: r.stage === "done" ? "ปิดรอบแล้ว" : through ? r.stageName : "เมื่อทุกใบผ่านความเห็นชอบ", href: `/perf/${r.no}?view=overview#round-end`, done: r.stage === "done" },
   ]
+  const role = await currentRole()
   const now = steps.findIndex((s) => !s.done)
   return (
     <nav aria-label="ขั้นตอนของรอบการประเมิน">
@@ -29,13 +33,9 @@ export function RoundNav({ r, at }: { r: PerfRoundDto; at: RoundPage }) {
         {steps.map((s, i) => {
           const state = s.done ? "done" : i === now ? "now" : "todo"
           const here = s.key === at
-          return (
-            <li key={s.key} className="min-w-0">
-              <Link
-                href={s.href}
-                aria-current={here ? "page" : undefined}
-                className={cn("hover:bg-surface-muted flex h-full items-start gap-2.5 rounded-control px-2.5 py-2 transition-colors", here && "bg-highlight-bg ring-highlight/30 ring-1")}
-              >
+          const box = cn("flex h-full items-start gap-2.5 rounded-control px-2.5 py-2", here && "bg-highlight-bg ring-highlight/30 ring-1")
+          const body = (
+            <>
                 <span className={cn("mt-0.5 grid size-6 shrink-0 place-items-center rounded-full text-xs font-bold", state === "done" ? "bg-ok-dot text-primary-fg" : state === "now" ? "bg-primary text-primary-fg" : "border-line-strong text-muted border")}>
                   {state === "done" ? <Check className="size-3.5" aria-label="เสร็จแล้ว" /> : i + 1}
                 </span>
@@ -43,7 +43,17 @@ export function RoundNav({ r, at }: { r: PerfRoundDto; at: RoundPage }) {
                   <span className={cn("block text-[13px] leading-[1.4]", state === "todo" ? "text-muted" : "font-semibold", here && "text-highlight")}>{s.name}</span>
                   <span className="text-muted block truncate text-xs">{s.note}</span>
                 </span>
-              </Link>
+            </>
+          )
+          return (
+            <li key={s.key} className="min-w-0">
+              {mayOpen(role, s.href) ? (
+                <Link href={s.href} aria-current={here ? "page" : undefined} className={cn(box, "hover:bg-surface-muted transition-colors")}>
+                  {body}
+                </Link>
+              ) : (
+                <span className={box}>{body}</span>
+              )}
             </li>
           )
         })}

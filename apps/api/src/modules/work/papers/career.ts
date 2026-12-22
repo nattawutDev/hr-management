@@ -6,7 +6,8 @@
 // order on the year's posts with its list; the letters between agencies and the order that transfers or moves.
 // [mock] Degrees, decorations, hospitals and agencies are invented where the work recorded none.
 import type { DocSampleDto } from "@mofhr/contracts"
-import { HR, HR_HEAD, OFFICE, PERM_SEC, type PaperCtx, type SystemPapers, after, fiscalOf, headOf, issued, letterNo, longDate, nameOf, on, orderNo, ownPost, received, val, whoIs, yearOf } from "./paper"
+import { LAST_ROUNDS, climbOf, span } from "../boards/board.data"
+import { DEPUTY, HR, HR_HEAD, OFFICE, PERM_SEC, type PaperCtx, type SystemPapers, after, fiscalOf, headOf, issued, letterNo, longDate, nameOf, on, orderNo, ownPost, received, val, whoIs, yearOf } from "./paper"
 
 const ACT = "พระราชบัญญัติระเบียบข้าราชการพลเรือน พ.ศ. 2551"
 const FOR_DEPUTY = "รองปลัดกระทรวงการคลัง ปฏิบัติราชการแทนปลัดกระทรวงการคลัง"
@@ -23,6 +24,8 @@ const promoted = (title: string): string => {
 /** Boxes A04, A05: the check of the person against the OCSC's three conditions for the next level. */
 function qualCheck(c: PaperCtx): DocSampleDto[] {
   const title = c.person?.title ?? "ตำแหน่ง"
+  // the same figures as the overview the request is opened from
+  const up = c.person?.id ? climbOf(c.person.id, c.person.level, c.day("A04")) : null
   return [{
     dir: "out", form: "form", label: "แบบตรวจสอบคุณสมบัติ", no: "แบบ คก. 1", date: longDate(c.day("A04")), from: HR, to: headOf(c),
     subject: `แบบตรวจสอบคุณสมบัติของบุคคลเพื่อเลื่อนขึ้นแต่งตั้งให้ดำรงตำแหน่ง${promoted(title)}`,
@@ -30,9 +33,9 @@ function qualCheck(c: PaperCtx): DocSampleDto[] {
     table: {
       head: ["คุณสมบัติ", "เกณฑ์ที่กำหนด", "ของผู้นี้", "ผล"],
       rows: [
-        ["คุณวุฒิการศึกษา", "ปริญญาตรีหรือเทียบได้ไม่ต่ำกว่านี้", "ปริญญาโท บริหารธุรกิจมหาบัณฑิต", "ครบ"],
-        ["ระยะเวลาดำรงตำแหน่ง", "ไม่น้อยกว่า 4 ปี (ปริญญาโท)", "4 ปี 7 เดือน", "ครบ"],
-        ["ผลการประเมินการปฏิบัติราชการ", "ระดับดีขึ้นไป 2 รอบติดต่อกัน", "ดีมาก · ดีเด่น", "ครบ"],
+        ["คุณวุฒิการศึกษา", "ตามมาตรฐานกำหนดตำแหน่ง", c.person?.education || "ตามทะเบียนประวัติ", "ครบ"],
+        ["ระยะเวลาดำรงตำแหน่ง", up ? `ดำรงระดับ${c.person!.level}ไม่น้อยกว่า ${up.need} ปี` : "ตามที่ ก.พ. กำหนด", up ? span(up.held) : "ตามทะเบียนประวัติ", up && !up.ready ? "ยังไม่ครบ" : "ครบ"],
+        ["ผลการประเมินการปฏิบัติราชการ", "ระดับดีขึ้นไป 2 รอบติดต่อกัน", LAST_ROUNDS, "ครบ"],
       ],
     },
     signer: HR_HEAD, stamp: null,
@@ -275,104 +278,188 @@ export const EXIT: SystemPapers = {
 
 // ── บริหารกำลังคน ──────────────────────────────────────────────────────────────────────────────────────────────
 
-/** Box W04: the order placing people in the year's posts, with its attached list. */
-function placeOrder(c: PaperCtx, box: string): DocSampleDto[] {
-  const fy = fiscalOf(c.day("W04"))
-  const no = val(c, "เลขที่คำสั่ง", "")
+/**
+ * The orders of box W05 (M9A 1.2.0, "เฉพาะหัวข้อที่ 2"): each kind with its subject, what it does and the columns of its
+ * attached list. The sections are those the SA's box names (มาตรา 47–48 for defining and improving posts); placing
+ * people in posts goes by มาตรา 57 and 63 as the order of the earlier draft did.
+ */
+const ORDER_KINDS: { key: string; subject: string; does: (fy: number, from: string) => string; list: string; head: string[]; row: (p: PaperCtx["roster"][number], i: number) => string[] }[] = [
+  {
+    key: "กำหนดตำแหน่งใหม่", subject: "การกำหนดตำแหน่งข้าราชการพลเรือนสามัญ", list: "บัญชีรายละเอียดการกำหนดตำแหน่ง",
+    does: (fy, from) => `อาศัยอำนาจตามความในมาตรา 47 และมาตรา 48 แห่ง${ACT} และมติ อ.ก.พ. กระทรวงการคลัง จึงกำหนดตำแหน่งข้าราชการพลเรือนสามัญ ประจำปีงบประมาณ พ.ศ. ${fy} ภายใต้กรอบมูลค่ารวมของตำแหน่ง ตามบัญชีรายละเอียดแนบท้ายคำสั่งนี้ ทั้งนี้ ตั้งแต่วันที่ ${from} เป็นต้นไป`,
+    head: ["ลำดับ", "ส่วนราชการ", "ตำแหน่ง", "ระดับ", "เลขที่ตำแหน่ง", "หมายเหตุ"],
+    row: (p, i) => [String(i + 1), p.unit, p.title.replace(/(ปฏิบัติการ|ชำนาญการพิเศษ|ชำนาญการ|ปฏิบัติงาน|ชำนาญงาน|อาวุโส)$/, ""), p.level, `${Number(p.postNo.replace(/\D/g, "") || 0) + 900}`, "กำหนดใหม่"],
+  },
+  {
+    key: "ปรับปรุงตำแหน่ง", subject: "การปรับปรุงการกำหนดตำแหน่ง", list: "บัญชีรายละเอียดการปรับปรุงการกำหนดตำแหน่ง",
+    does: (fy, from) => `อาศัยอำนาจตามความในมาตรา 47 และมาตรา 48 แห่ง${ACT} และมติ อ.ก.พ. กระทรวงการคลัง จึงปรับปรุงการกำหนดตำแหน่ง ประจำปีงบประมาณ พ.ศ. ${fy} ตามบัญชีเปรียบเทียบก่อนและหลังการปรับปรุงแนบท้ายคำสั่งนี้ ทั้งนี้ ตั้งแต่วันที่ ${from} เป็นต้นไป`,
+    head: ["ลำดับ", "เลขที่ตำแหน่ง", "ส่วนราชการ", "ตำแหน่งและระดับเดิม", "ตำแหน่งและระดับที่ปรับปรุง"],
+    row: (p, i) => [String(i + 1), p.postNo, p.unit, p.title, promoted(p.title)],
+  },
+  {
+    key: "เกลี่ยอัตรากำลัง", subject: "การเกลี่ยอัตรากำลัง", list: "บัญชีรายละเอียดการเกลี่ยอัตรากำลังแนบท้ายคำสั่ง",
+    does: (fy, from) => `เพื่อให้อัตรากำลังสอดคล้องกับภารกิจของหน่วยงาน ประจำปีงบประมาณ พ.ศ. ${fy} จึงเกลี่ยตำแหน่งระหว่างหน่วยงานในสังกัด ตามบัญชีรายละเอียดแนบท้ายคำสั่งนี้ ทั้งนี้ ตั้งแต่วันที่ ${from} เป็นต้นไป`,
+    head: ["ลำดับ", "เลขที่ตำแหน่ง", "ตำแหน่ง", "หน่วยงานเดิม", "หน่วยงานใหม่"],
+    row: (p, i) => [String(i + 1), p.postNo, p.title, p.unit, "สำนักบริหารการคลังท้องถิ่น"],
+  },
+  {
+    key: "จัดคนลง", subject: "ให้ข้าราชการดำรงตำแหน่งตามการปรับปรุงโครงสร้าง", list: "บัญชีรายละเอียดการจัดคนลงตำแหน่ง",
+    does: (fy, from) => `อาศัยอำนาจตามความในมาตรา 57 และมาตรา 63 แห่ง${ACT} จึงให้ข้าราชการดำรงตำแหน่งตามการปรับปรุงการกำหนดตำแหน่ง ประจำปีงบประมาณ พ.ศ. ${fy} ตามบัญชีรายละเอียดแนบท้ายคำสั่งนี้ ทั้งนี้ ตั้งแต่วันที่ ${from} เป็นต้นไป`,
+    head: ["ลำดับ", "ชื่อ - สกุล", "ตำแหน่งและสังกัดเดิม", "เลขที่ตำแหน่งเดิม", "ตำแหน่งและสังกัดใหม่", "เลขที่ตำแหน่งใหม่"],
+    row: (p, i) => [String(i + 1), p.name, `${p.title} ${p.unit}`, p.postNo, `${p.title} ${p.unit}`, `${Number(p.postNo.replace(/\D/g, "") || 0) + 100}`],
+  },
+  {
+    key: "สงวนตำแหน่ง", subject: "การสงวนตำแหน่ง", list: "บัญชีรายละเอียดตำแหน่งที่สงวนไว้",
+    does: (fy, from) => `เพื่อรองรับการบริหารอัตรากำลัง ประจำปีงบประมาณ พ.ศ. ${fy} จึงสงวนตำแหน่งว่างตามบัญชีรายละเอียดแนบท้ายคำสั่งนี้ไว้ ไม่นำไปสรรหาจนกว่าจะสิ้นเงื่อนไขที่ระบุ ทั้งนี้ ตั้งแต่วันที่ ${from} เป็นต้นไป`,
+    head: ["ลำดับ", "เลขที่ตำแหน่ง", "ตำแหน่ง", "ส่วนราชการ", "ประเภทการสงวน", "เงื่อนไข"],
+    row: (p, i) => [String(i + 1), p.postNo, p.title, p.unit, i % 2 ? "สงวนเพื่อเกลี่ย" : "สงวนเพื่อรองรับการรับโอน", "จนกว่าจะมีคำสั่งยกเลิกการสงวน"],
+  },
+  {
+    key: "แก้ไขคำสั่ง", subject: "แก้ไขคำสั่งที่คลาดเคลื่อน", list: "บัญชีรายละเอียดการแก้ไขคำสั่ง",
+    does: (fy, from) => `ตามคำสั่ง${OFFICE} ประจำปีงบประมาณ พ.ศ. ${fy} ปรากฏว่ารายละเอียดในบัญชีแนบท้ายคำสั่งคลาดเคลื่อน จึงแก้ไขให้เป็นไปตามบัญชีรายละเอียดแนบท้ายคำสั่งนี้ ทั้งนี้ ตั้งแต่วันที่ ${from} เป็นต้นไป`,
+    head: ["ลำดับ", "ชื่อ - สกุล", "รายการเดิม", "แก้ไขเป็น"],
+    row: (p, i) => [String(i + 1), p.name, `ตำแหน่งเลขที่ ${Number(p.postNo.replace(/\D/g, "") || 0) + 1}`, `ตำแหน่งเลขที่ ${p.postNo}`],
+  },
+  {
+    key: "ยกเลิกคำสั่ง", subject: "ยกเลิกคำสั่ง", list: "บัญชีรายละเอียดรายการที่ยกเลิก",
+    does: (fy, from) => `ตามคำสั่ง${OFFICE} ประจำปีงบประมาณ พ.ศ. ${fy} นั้น เนื่องจากมีการเปลี่ยนแปลงการกำหนดตำแหน่ง จึงยกเลิกคำสั่งดังกล่าวเฉพาะรายการตามบัญชีรายละเอียดแนบท้ายคำสั่งนี้ ทั้งนี้ ตั้งแต่วันที่ ${from} เป็นต้นไป`,
+    head: ["ลำดับ", "ชื่อ - สกุล", "ตำแหน่งและสังกัด", "เลขที่ตำแหน่ง"],
+    row: (p, i) => [String(i + 1), p.name, `${p.title} ${p.unit}`, p.postNo],
+  },
+]
+
+/** Box W05 drafts the order of the year's posts; W06 sends it up with the plan; it is signed once W07 approves the frame. */
+function postsOrder(c: PaperCtx, box: string): DocSampleDto[] {
+  const fy = fiscalOf(c.day("W05"))
+  const chosen = val(c, "ประเภทคำสั่ง", "จัดคนลง")
+  const k = ORDER_KINDS.find((x) => chosen.startsWith(x.key)) ?? ORDER_KINDS.find((x) => x.key === "จัดคนลง")!
   const d: DocSampleDto = {
-    dir: "out", form: "order", label: "คำสั่งจัดคนลงตำแหน่ง", no: no ? `ที่ ${no}` : orderNo(c, "W04", 1100), date: longDate(c.day("W04")), from: OFFICE, to: "",
-    subject: `ให้ข้าราชการดำรงตำแหน่งตามการปรับปรุงโครงสร้าง ประจำปีงบประมาณ พ.ศ. ${fy}`,
+    dir: "out", form: "order", label: "คำสั่งตามแผนอัตรากำลัง", no: orderNo(c, "W07", 1100), date: longDate(c.day(c.passed("W07") ? "W07" : "W05")), from: OFFICE, to: "",
+    subject: k.subject,
     body: [
-      `ตามที่${OFFICE}ได้ปรับปรุงการกำหนดตำแหน่งตามมติ อ.ก.พ. กระทรวงการคลัง ประจำปีงบประมาณ พ.ศ. ${fy} นั้น`,
-      `อาศัยอำนาจตามความในมาตรา 57 และมาตรา 63 แห่ง${ACT} จึงให้ข้าราชการดำรงตำแหน่งตามบัญชีรายละเอียดแนบท้ายคำสั่งนี้ ทั้งนี้ ตั้งแต่วันที่ ${val(c, "วันที่มีผล", after(c, "W04", 7))} เป็นต้นไป`,
+      `ตามที่${OFFICE}ได้วิเคราะห์อัตรากำลังและจัดทำแผนอัตรากำลัง ประจำปีงบประมาณ พ.ศ. ${fy}${val(c, "ผ่านมติ อ.ก.พ. กระทรวง", "ผ่าน") === "ผ่าน" ? " และ อ.ก.พ. กระทรวงการคลังได้มีมติเห็นชอบแล้ว" : ""} นั้น`,
+      k.does(fy, after(c, c.passed("W07") ? "W07" : "W05", 7)),
     ],
     signer: PERM_SEC, stamp: null,
     annex: {
-      title: `บัญชีรายละเอียดการจัดคนลงตำแหน่ง แนบท้ายคำสั่ง${OFFICE} ลงวันที่ ${longDate(c.day("W04"))}`,
-      head: ["ลำดับ", "ชื่อ - สกุล", "ตำแหน่งและสังกัดเดิม", "เลขที่ตำแหน่งเดิม", "ตำแหน่งและสังกัดใหม่", "เลขที่ตำแหน่งใหม่"],
-      rows: c.roster.slice(0, 5).map((p, i) => [String(i + 1), p.name, `${p.title} ${p.unit}`, p.postNo, `${p.title} ${p.unit}`, `${p.postNo.replace(/\d+$/, (n) => String(Number(n) + 100))}`]),
+      title: `${k.list} แนบท้ายคำสั่ง${OFFICE}`,
+      head: k.head,
+      rows: c.roster.slice(0, 5).map(k.row),
     },
   }
-  return [box === "W04" && !c.done ? d : issued(d)]
+  // a draft until the executive approves the frame (W07 อนุมัติ; a plan cut back goes round again unsigned)
+  const signed = c.choice("W07") === "อนุมัติ"
+  return [["W05", "W06", "W07"].includes(box) && !signed ? d : issued(d)]
 }
 
-/** Box W09: the plan and the request for posts, sent up for approval. */
+/** Box W06: the plan and the request for posts, with the draft order, sent up for approval. */
 function planMemo(c: PaperCtx, box: string): DocSampleDto[] {
-  const fy = fiscalOf(c.day("W07"))
+  const fy = fiscalOf(c.day("W06"))
   const d: DocSampleDto = {
-    dir: "out", form: "memo", label: "บันทึกเสนอแผนอัตรากำลัง", no: letterNo(c, "W07", "กค 0201.2"), date: longDate(c.day("W07")), from: "สำนักบริหารทรัพยากรบุคคล งานโครงสร้างและอัตรากำลัง", to: PERM_SEC,
+    dir: "out", form: "memo", label: "บันทึกเสนอแผนอัตรากำลัง", no: letterNo(c, "W06", "กค 0201.2"), date: longDate(c.day("W06")), from: "สำนักบริหารทรัพยากรบุคคล กองบริหารทรัพยากรบุคคล", to: val(c, "เสนอต่อ", "ปลัดกระทรวง") === "อ.ก.พ. กรม" ? "ประธาน อ.ก.พ. สำนักงานปลัดกระทรวงการคลัง" : PERM_SEC,
     subject: `ขออนุมัติแผนอัตรากำลังและกรอบอัตรากำลัง ปีงบประมาณ พ.ศ. ${fy}`,
     body: [
-      `ด้วยสำนักบริหารทรัพยากรบุคคลได้วิเคราะห์อัตรากำลังของ${OFFICE} ปรากฏว่ามีตำแหน่งว่าง ตำแหน่งที่จะว่างจากการเกษียณอายุราชการ และภารกิจที่ต้องการกำลังคนเพิ่ม`,
-      `จึงได้จัดทำแผนอัตรากำลังและคำขอใช้กรอบอัตรากำลัง ปีงบประมาณ พ.ศ. ${fy} โดยขอใช้ตำแหน่งว่างที่มีเงินเพื่อสรรหา และเกลี่ยตำแหน่งระหว่างหน่วยงานให้สอดคล้องกับภาระงาน รายละเอียดตามแผนที่แนบ`,
-      "จึงเรียนมาเพื่อโปรดพิจารณาอนุมัติ",
+      `ด้วยสำนักบริหารทรัพยากรบุคคลได้วิเคราะห์อัตรากำลังของ${OFFICE} เปรียบเทียบกรอบที่ได้รับอนุมัติกับบุคลากรที่มีอยู่จริง ปรากฏว่ามีตำแหน่งว่างที่ไม่ติดสงวนตำแหน่ง ตำแหน่งที่จะว่างจากการเกษียณอายุราชการ การโอน และการลาออก`,
+      `จึงได้จัดทำแผนอัตรากำลังและคำขอใช้อัตรากำลัง ปีงบประมาณ พ.ศ. ${fy} ภายใต้วงเงินค่าตอบแทนเฉลี่ยของกรอบมูลค่ารวม พร้อมร่างคำสั่งและบัญชีแนบท้ายคำสั่ง${val(c, "ประเภทคำสั่ง", "จัดคนลง")} รายละเอียดตามที่แนบ`,
+      "จึงเรียนมาเพื่อโปรดพิจารณาอนุมัติกรอบอัตรากำลัง และลงนามในคำสั่งที่แนบ",
     ],
     signer: HR_HEAD, stamp: null,
   }
-  return [box === "W07" && !c.done ? d : received({ ...d, signed: true }, c, "สป.กค.", "W07")]
+  return [box === "W06" && !c.done ? d : received({ ...d, signed: true }, c, "สป.กค.", "W06")]
 }
 
 export const WORKFORCE: SystemPapers = {
-  ...on(["W07", "W08", "W09", "W10"], planMemo),
-  ...on(["W04", "W05"], placeOrder),
+  W05: postsOrder,
+  ...on(["W06", "W07", "W08", "W09"], (c, box) => [...planMemo(c, box), ...postsOrder(c, box)]),
 }
 
 // ── การโอนย้าย ────────────────────────────────────────────────────────────────────────────────────────────────
 
-const OTHER = (c: PaperCtx): string => val(c, "หน่วยงานปลายทาง", "กรมบัญชีกลาง")
+/** The other agency: the one T01B registered, or the one whose letter T07 took in. [mock] A department when none. */
+const OTHER = (c: PaperCtx): string => val(c, /^(ส่วนราชการอื่น|หน่วยงานปลายทาง)$/, "กรมบัญชีกลาง")
 /** [mock] The person a transfer in is about, who has no record here yet: a civil servant of the other agency. */
 const STRANGER = { name: "นายธีรวัฒน์ ใจกว้าง", title: "นักวิชาการเงินและบัญชีชำนาญการ", unit: "กองการเงินและบัญชี", level: "ชำนาญการ", postNo: "412" }
 const withPerson = (c: PaperCtx): PaperCtx => (c.person ? c : { ...c, person: { ...STRANGER, unit: `${STRANGER.unit} ${OTHER(c)}` } })
+const MOVE = "การย้าย (ภายในกรม)"
+const TRANSFER = "การโอน (ภายนอกกรม)"
+/** Which line a piece of work is on, from its kind and the choices taken at T02 and T03. */
+const lineOf = (c: PaperCtx): "in" | "out" | "move" =>
+  c.kind === "incoming" || c.choice("T03") === "รับโอนเข้ากรม" ? "in" : c.choice("T02") === TRANSFER ? "out" : "move"
 
-/** Box T01: the person's request to move, to the head of HR. */
+/** Box T01A: the person's request to move, to the head of HR. */
 function moveRequest(c: PaperCtx, box: string): DocSampleDto[] {
   const kind = val(c, "ประเภทความประสงค์", "ย้ายภายในกรม")
   const d: DocSampleDto = {
-    dir: "out", form: "memo", label: "บันทึกขอโอนย้าย", no: letterNo(c, "T01", "กค 0205"), date: longDate(c.day("T01")), from: c.person?.unit ?? OFFICE, to: HR_HEAD,
+    dir: "out", form: "memo", label: "บันทึกขอโอนย้าย", no: letterNo(c, "T01A", "กค 0205"), date: longDate(c.day("T01A")), from: c.person?.unit ?? OFFICE, to: HR_HEAD,
     subject: `ขอ${kind.includes("โอน") ? "โอน" : "ย้าย"}ไปดำรงตำแหน่ง${val(c, "ตำแหน่งเป้าหมาย", c.person?.title ?? "")}`,
     body: [
-      `ข้าพเจ้า ${whoIs(c)} มีความประสงค์ขอ${kind.includes("โอน") ? "โอน" : "ย้าย"}ไปดำรงตำแหน่ง${val(c, "ตำแหน่งเป้าหมาย", c.person?.title ?? "")} สังกัด${val(c, "สังกัด", "สำนักบริหารการคลังท้องถิ่น")}`,
+      `ข้าพเจ้า ${whoIs(c)} มีความประสงค์ขอ${kind.includes("โอน") ? "โอน" : "ย้าย"}ไปดำรงตำแหน่ง${val(c, "ตำแหน่งเป้าหมาย", c.person?.title ?? "")} สังกัด${val(c, /^สังกัด$/, "สำนักบริหารการคลังท้องถิ่น")}`,
       `เนื่องจาก${val(c, "เหตุผลความจำเป็น", "ต้องการพัฒนาประสบการณ์ในงานด้านการคลังท้องถิ่นซึ่งตรงกับคุณวุฒิ และเพื่อดูแลบิดามารดาซึ่งพักอาศัยใกล้หน่วยงานดังกล่าว")} พร้อมนี้ได้แนบสำเนา ก.พ. 7 และเอกสารประกอบมาด้วยแล้ว`,
       "จึงเรียนมาเพื่อโปรดพิจารณา",
     ],
     signer: ownPost(c), stamp: null,
   }
-  return [box === "T01" && !c.done ? d : received({ ...d, signed: true }, c, "สบค.", "T01")]
+  return [box === "T01A" && !c.done ? d : received({ ...d, signed: true }, c, "สบค.", "T01A")]
 }
 
-/** Box T05: asking the person's present agency to consent to the transfer in. */
-function askConsent(c: PaperCtx): DocSampleDto[] {
-  return [{
-    dir: "out", form: "letter", label: "หนังสือขอรับโอน", no: letterNo(c, "T05"), date: longDate(c.day("T05")), from: OFFICE, to: `อธิบดี${OTHER(c)}`,
-    subject: "ขอรับโอนข้าราชการ",
-    body: [`ด้วย${OFFICE}มีความประสงค์จะรับโอน ${whoIs(c)} สังกัด${OTHER(c)} มาแต่งตั้งให้ดำรงตำแหน่งในสังกัด${OFFICE}`, "จึงเรียนมาเพื่อโปรดพิจารณาให้ความยินยอม พร้อมทั้งส่งสำเนาทะเบียนประวัติ (ก.พ. 7) และผลการประเมินการปฏิบัติราชการย้อนหลัง 2 รอบ และแจ้งว่าผู้นี้มีภาระผูกพันหรืออยู่ระหว่างถูกดำเนินการทางวินัยหรือไม่ จะขอบคุณยิ่ง"],
-    signer: FOR_DEPUTY, stamp: null,
-  }]
-}
-
-/** Box T07: another agency's letter asking for the person, as it reaches this office. */
+/** Box T01B, a matter about one of the office's people: another agency's letter asking for them, as it reaches this office. */
 function askedFor(c: PaperCtx): DocSampleDto[] {
   return [received({
-    dir: "in", form: "letter", label: "หนังสือขอตัวจากส่วนราชการอื่น", no: `กค 0402/${1200 + Number(c.no.replace(/\D/g, "").slice(-2) || 1)}`, date: after(c, "T07", -2), from: OTHER(c), address: ["ถนนพระรามที่ 6 กทม. 10400"], to: PERM_SEC, signed: true,
+    dir: "in", form: "letter", label: "หนังสือขอตัวจากส่วนราชการอื่น", no: `กค 0402/${1200 + Number(c.no.replace(/\D/g, "").slice(-2) || 1)}`, date: after(c, "T01B", -2), from: OTHER(c), address: ["ถนนพระรามที่ 6 กทม. 10400"], to: PERM_SEC, signed: true,
     subject: "ขอรับโอนข้าราชการ",
-    body: [`ด้วย${OTHER(c)}มีความประสงค์จะรับโอน ${whoIs(c)} ไปแต่งตั้งให้ดำรงตำแหน่งในสังกัด${OTHER(c)} ตั้งแต่วันที่ ${val(c, "วันที่มีผลขอรับโอน", after(c, "T07", 45))}`, "จึงเรียนมาเพื่อโปรดพิจารณาให้ความยินยอม จะขอบคุณยิ่ง"],
+    body: [`ด้วย${OTHER(c)}มีความประสงค์จะรับโอน ${whoIs(c)} ไปแต่งตั้งให้ดำรงตำแหน่งในสังกัด${OTHER(c)} ตั้งแต่วันที่ ${val(c, "วันที่มีผลขอรับโอน", after(c, "T01B", 45))}`, "จึงเรียนมาเพื่อโปรดพิจารณาให้ความยินยอม จะขอบคุณยิ่ง"],
     signer: `อธิบดี${OTHER(c)}`, stamp: null,
-  }, c, "สป.กค.", "T07")]
+  }, c, "สป.กค.", "T01B")]
+}
+
+/** Box T01B, the other way in: the executives naming one of the office's people to be moved within the department. */
+function nominated(c: PaperCtx): DocSampleDto[] {
+  return [received({
+    dir: "in", form: "memo", label: "บันทึกเสนอชื่อย้ายภายในกรม", no: letterNo({ ...c, done: true }, "T01B", "กค 0201"), date: after(c, "T01B", -1), from: `${OFFICE} กลุ่มภารกิจด้านบริหาร`, to: HR_HEAD, signed: true,
+    subject: "เสนอชื่อข้าราชการเพื่อย้ายภายในกรม",
+    body: [
+      `ด้วยฝ่ายบริหารได้พิจารณาภารกิจของหน่วยงานในสังกัดแล้ว เห็นสมควรย้าย ${whoIs(c)} ไปปฏิบัติงานในหน่วยงานที่มีภาระงานเพิ่มขึ้น เพื่อให้การบริหารอัตรากำลังเป็นไปอย่างมีประสิทธิภาพ`,
+      "จึงเรียนมาเพื่อโปรดตรวจสอบตำแหน่งว่างและคุณสมบัติ และเสนอร่างคำสั่งย้ายต่อไป",
+    ],
+    signer: DEPUTY, stamp: null,
+  }, c, "สบค.", "T01B")]
+}
+
+/** What a matter was opened by: the person's request, a letter asking for them or a nomination; a transfer in has none. */
+function opening(c: PaperCtx, box: string): DocSampleDto[] {
+  if (c.kind === "request") return moveRequest(c, box)
+  if (c.kind === "incoming") return []
+  return c.choice("T02") === MOVE ? nominated(c) : askedFor(c)
+}
+
+/** Box T05: asking the person's present agency to consent to the transfer in, within the 90 days it may hold it. */
+function askConsent(c: PaperCtx, box: string): DocSampleDto[] {
+  const d: DocSampleDto = {
+    dir: "out", form: "letter", label: "หนังสือขอรับโอน", no: letterNo(c, "T05"), date: longDate(c.day("T05")), from: OFFICE, to: `อธิบดี${OTHER(c)}`,
+    subject: "ขอรับโอนข้าราชการ",
+    body: [
+      `ด้วย${OFFICE}มีความประสงค์จะรับโอน ${whoIs(c)} สังกัด${OTHER(c)} มาแต่งตั้งให้ดำรงตำแหน่งในสังกัด${OFFICE} ตั้งแต่วันที่ ${val(c, "วันที่คาดว่าจะรับโอน", after(c, "T05", 60))}`,
+      "จึงเรียนมาเพื่อโปรดพิจารณาให้ความยินยอม พร้อมทั้งส่งสำเนาทะเบียนประวัติ (ก.พ. 7) ประวัติการลา และผลการประเมินการปฏิบัติราชการย้อนหลัง 2 รอบ และแจ้งว่าผู้นี้มีภาระผูกพันการชดใช้ทุนหรืออยู่ระหว่างถูกดำเนินการทางวินัยหรือไม่ หากประสงค์จะยับยั้งการโอน ขอได้โปรดแจ้งภายในเก้าสิบวัน จะขอบคุณยิ่ง",
+    ],
+    signer: FOR_DEPUTY, stamp: null,
+  }
+  return [box === "T05" && !c.done ? d : issued(d)]
 }
 
 /** Boxes T06, T11 draft and T13 signs the order that transfers or moves the person. */
 function moveOrder(c: PaperCtx, box: string): DocSampleDto[] {
-  const kind = c.kind === "outgoing" ? "ให้โอน" : c.kind === "incoming" ? "รับโอน" : "ย้าย"
-  const draftBox = c.kind === "request" ? "T11" : "T06"
+  const line = lineOf(c)
+  const kind = line === "out" ? "ให้โอน" : line === "in" ? "รับโอน" : "ย้าย"
+  const draftBox = line === "move" ? "T11" : "T06"
   const from = `${c.person?.title ?? ""} ตำแหน่งเลขที่ ${c.person?.postNo || "........"} ${c.person?.unit ?? ""}`
-  const to = val(c, "ตำแหน่งและหน่วยงานเดิม → ใหม่", "").split("→")[1]?.trim() || `${c.person?.title ?? ""} ${c.kind === "outgoing" ? OTHER(c) : "สำนักบริหารการคลังท้องถิ่น"}`
+  const to = val(c, "ตำแหน่งและหน่วยงานเดิม → ใหม่", "").split("→")[1]?.trim() || `${c.person?.title ?? ""} ${line === "out" ? OTHER(c) : "สำนักบริหารการคลังท้องถิ่น"}`
   const d: DocSampleDto = {
     dir: "out", form: "order", label: `คำสั่ง${kind}`, no: orderNo(c, "T13", 1200), date: longDate(c.day(box === draftBox ? draftBox : "T13")), from: OFFICE, to: "",
     subject: `${kind}ข้าราชการ`,
     body: [
-      c.kind === "request"
+      line === "move"
         ? `อาศัยอำนาจตามความในมาตรา 57 และมาตรา 63 แห่ง${ACT} จึงย้าย ${nameOf(c)} ตำแหน่ง${from} ไปดำรงตำแหน่ง${to}`
-        : c.kind === "outgoing"
+        : line === "out"
           ? `ด้วย${OTHER(c)}ขอรับโอน ${nameOf(c)} และ${OFFICE}ได้ให้ความยินยอมแล้ว อาศัยอำนาจตามความในมาตรา 57 และมาตรา 63 แห่ง${ACT} จึงให้ ${nameOf(c)} ตำแหน่ง${from} โอนไปดำรงตำแหน่ง${to}`
           : `ด้วย${OTHER(c)}ได้ให้ความยินยอมให้โอน ${whoIs(c)} แล้ว อาศัยอำนาจตามความในมาตรา 57 และมาตรา 63 แห่ง${ACT} จึงรับโอน ${nameOf(c)} มาแต่งตั้งให้ดำรงตำแหน่ง${val(c, "เลขที่ตำแหน่งเดิม → ใหม่", "").split("→")[1]?.trim() || `${c.person?.title ?? ""} ตำแหน่งเลขที่ 216 สำนักบริหารการคลังท้องถิ่น ${OFFICE}`}`,
       `ทั้งนี้ ตั้งแต่วันที่ ${val(c, "วันที่มีผลบังคับใช้", after(c, "T13", 15))} เป็นต้นไป`,
@@ -383,10 +470,7 @@ function moveOrder(c: PaperCtx, box: string): DocSampleDto[] {
 }
 
 export const RELOCATE: SystemPapers = {
-  ...on(["T01", "T02", "T03", "T08", "T09", "T10"], moveRequest),
-  T05: (c) => askConsent(withPerson(c)),
-  T07: askedFor,
+  ...on(["T01A", "T01B", "T02", "T03", "T07", "T08", "T09", "T10"], opening),
+  T05: (c, box) => askConsent(withPerson(c), box),
   ...on(["T06", "T11", "T12", "T13", "T14"], (c, box) => moveOrder(c.kind === "incoming" ? withPerson(c) : c, box)),
 }
-
-

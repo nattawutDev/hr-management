@@ -16,7 +16,7 @@ export default async function CasePage({ params }: { params: Promise<{ no: strin
   const [k, flow, role] = await Promise.all([api<CaseDetailDto>(`/recruitment/cases/${no}`).catch(notFoundOn404), api<FlowInfoDto>("/recruitment/flow"), currentRole()])
   // What this role sees of a case (features/shell/role-views.ts): the applicant sees no other applicant.
   const show = ROLE_VIEWS[role].caseView
-  const back = can(role, "recruitment") ? { href: "/recruitment/cases", label: "งานสรรหาจากบัญชีทั้งหมด" } : { href: "/tasks", label: "งานของฉัน" }
+  const back = can(role, "cases") ? { href: "/recruitment/cases", label: "งานสรรหาจากบัญชีทั้งหมด" } : { href: "/tasks", label: "งานของฉัน" }
   // Nobody is being called while currentRank is null; without the guard the first unranked candidate matched.
   const current = k.currentRank === null ? undefined : k.candidates.find((c) => c.rank === k.currentRank)
   // a case that runs the competitive exam shows its applicants with the marks of parts ข and ค
@@ -24,7 +24,7 @@ export default async function CasePage({ params }: { params: Promise<{ no: strin
   return (
     <>
       <PageHeader
-        crumbs={can(role, "recruitment") ? [{ label: "สรรหาและบรรจุ", href: "/recruitment" }, exam ? { label: "สรรหา โดยสอบแข่งขัน", href: "/recruitment/exams" } : { label: "สรรหา โดยคัดเลือกจากบัญชี", href: back.href }, { label: k.no }] : [{ label: "งานของฉัน", href: back.href }, { label: k.no }]}
+        crumbs={can(role, "cases") ? [{ label: "สรรหาและบรรจุ", href: "/recruitment" }, exam ? { label: "สรรหา โดยสอบแข่งขัน", href: "/recruitment/exams" } : { label: "สรรหา โดยคัดเลือกจากบัญชี", href: back.href }, { label: k.no }] : [{ label: "งานของฉัน", href: back.href }, { label: k.no }]}
         back={back}
         eyebrow={`งานสรรหา ${k.no} · ${exam ? "สอบแข่งขัน" : "คัดเลือกจากบัญชีผู้สอบแข่งขันได้"}`}
         title={k.position.fullTitle}

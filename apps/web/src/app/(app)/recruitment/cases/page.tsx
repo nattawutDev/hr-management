@@ -2,6 +2,7 @@ import type { CaseSummaryDto, FlowInfoDto, TaskDto } from "@mofhr/contracts"
 import { BriefcaseBusiness, ChevronRight, ListTodo, Plus } from "lucide-react"
 import Link from "next/link"
 import { TaskList } from "@/features/recruitment/task-row"
+import { ROLE_VIEWS, mayOpen } from "@/features/shell/role-views"
 import { api, currentRole } from "@/shared/lib/api"
 import { thDate } from "@/shared/lib/format"
 import { Banner } from "@/shared/ui/banner"
@@ -14,8 +15,11 @@ import { type PillRow, PillTable } from "@/shared/ui/pill-table"
 /** Channel (ก): the cases that walk the SA's flow. Reached from the hub's "คัดเลือกจากบัญชี" card. */
 export default async function CasesPage({ searchParams }: { searchParams: Promise<{ show?: string }> }) {
   const pending = (await searchParams).show === "pending"
-  const [cases, flow, role, tasks] = await Promise.all([api<CaseSummaryDto[]>("/recruitment/cases"), api<FlowInfoDto>("/recruitment/flow"), currentRole(), api<TaskDto[]>("/recruitment/tasks")])
+  const [cases, flow, role, feed] = await Promise.all([api<CaseSummaryDto[]>("/recruitment/cases"), api<FlowInfoDto>("/recruitment/flow"), currentRole(), api<TaskDto[]>("/recruitment/tasks")])
   // Every step that waits, of every open case: the card's figure and the list under it count the same things.
+  // The agency that owns a list and the applicant are given only the cases that came to them, and their own steps.
+  const listed = new Set(cases.map((c) => c.no))
+  const tasks = feed.filter((t) => listed.has(t.caseNo) && (t.mine || ROLE_VIEWS[role].seesOthersQueue))
   const mine = tasks.filter((t) => t.mine)
   const others = tasks.filter((t) => !t.mine)
   const sa = flow.channels.find((c) => c.name.startsWith("(ก)"))
@@ -74,7 +78,7 @@ export default async function CasesPage({ searchParams }: { searchParams: Promis
         title={sa ? sa.name.replace(/<[^>]+>/g, "").replace(/^\(.\)\s*/, "") : "คัดเลือกจากบัญชี"}
         meta={sa ? <span className="flow-text" dangerouslySetInnerHTML={{ __html: `ช่องทาง ${sa.name} · ${sa.rule}` }} /> : null}
         actions={
-          role === "div" || role === "hr" ? (
+          mayOpen(role, "/recruitment/cases/new") ? (
             <LinkButton href="/recruitment/cases/new?channel=list" variant="primary" tip="เลือกตำแหน่งว่างจากรายการ แล้วเริ่มงานสรรหาจากบัญชีที่ขั้นค้นหาบัญชีผู้สอบแข่งขันได้">
               <Plus className="size-4" aria-hidden />
               เริ่มสรรหา

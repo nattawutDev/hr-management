@@ -38,11 +38,11 @@ export interface PaletteData {
 /** What the ⌘K search looks through, read once when it is first opened, limited to what the role may see. */
 export async function paletteData(): Promise<PaletteData> {
   const role = await currentRole()
-  const seePeople = can(role, "people")
+  const seePeople = can(role, "profile")
   const [people, positions, cases] = await Promise.all([
     seePeople ? api<PersonDto[]>("/profile/people") : [],
     seePeople ? api<PositionDto[]>("/org/positions") : [],
-    can(role, "recruitment") ? api<CaseSummaryDto[]>("/recruitment/cases") : [],
+    can(role, "cases") ? api<CaseSummaryDto[]>("/recruitment/cases") : [],
   ])
   return {
     people: people.filter((p) => p.status !== "ออกจากราชการ").map((p) => ({ id: p.id, name: p.name, title: positions.find((x) => x.occupant?.id === p.id)?.fullTitle ?? "", skills: p.skills })),

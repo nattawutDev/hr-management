@@ -1,8 +1,10 @@
 import type { SpecialDto } from "@mofhr/contracts"
 import { Award, GraduationCap, type LucideIcon, Plus, Star } from "lucide-react"
 import Link from "next/link"
+import { OwnExpert } from "@/features/recruitment/own-application"
 import { SpecialExpert } from "@/features/recruitment/special-expert"
 import { SpecialScholars } from "@/features/recruitment/special-scholars"
+import { can } from "@/features/shell/role-views"
 import { api, currentRole } from "@/shared/lib/api"
 import { cn } from "@/shared/lib/cn"
 import { buttonClass } from "@/shared/ui/button"
@@ -17,7 +19,7 @@ type Kind = "expert" | "scholar"
  */
 export default async function SpecialPage({ searchParams }: { searchParams: Promise<{ type?: string }> }) {
   const [sp, d, role] = await Promise.all([searchParams, api<SpecialDto>("/recruitment/special"), currentRole()])
-  const kind: Kind = sp.type === "scholar" ? "scholar" : "expert"
+  const kind: Kind = sp.type === "scholar" && !d.own ? "scholar" : "expert"
   const tabs: { key: Kind | "talent"; title: string; sub: string; badge: string; icon: LucideIcon; href: string | null }[] = [
     { key: "expert", title: "ผู้เชี่ยวชาญเฉพาะทาง", sub: "ป.โท–เอก ประสบการณ์สูง เฉพาะด้าน", badge: `${d.expert ? 1 : 0} ตำแหน่ง`, icon: Award, href: "/recruitment/special" },
     { key: "scholar", title: "นักเรียนทุนรัฐบาล", sub: "ทุน ก.พ. / ทุนกระทรวงการคลัง ที่สำเร็จการศึกษา", badge: `${d.scholars.length} คน`, icon: GraduationCap, href: "/recruitment/special?type=scholar" },
@@ -48,7 +50,7 @@ export default async function SpecialPage({ searchParams }: { searchParams: Prom
           ) : null
         }
       />
-      <nav aria-label="ประเภทการคัดเลือก" className="grid gap-3 md:grid-cols-3">
+      {d.own ? null : <nav aria-label="ประเภทการคัดเลือก" className="grid gap-3 md:grid-cols-3">
         {tabs.map((t) => {
           const on = t.key === kind
           const body = (
@@ -72,9 +74,11 @@ export default async function SpecialPage({ searchParams }: { searchParams: Prom
             </Link>
           )
         })}
-      </nav>
+      </nav>}
       {kind === "scholar" ? (
-        <SpecialScholars d={d} />
+        <SpecialScholars d={d} canProfile={can(role, "profile")} />
+      ) : d.expert && d.own ? (
+        <OwnExpert x={d.expert} />
       ) : d.expert ? (
         <SpecialExpert x={d.expert} canManage={d.canManage} role={role} />
       ) : (

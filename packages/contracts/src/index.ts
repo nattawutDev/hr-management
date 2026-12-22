@@ -1358,6 +1358,8 @@ export interface ExamNextDto {
 }
 export interface ExamDetailDto extends ExamSummaryDto {
   parts: ExamPartDto[]
+  /** The applicant's view: `list` holds their own application only. */
+  own: boolean
   list: ExamApplicantDto[]
   counts: { all: number; wait: number; pass: number; fail: number }
   next: ExamNextDto[]
@@ -1491,6 +1493,8 @@ export interface ScholarDto {
   person: PersonRef | null
 }
 export interface SpecialDto {
+  /** The applicant's view: `expert.passed` holds their own application only, with no marks, and no scholar is named. */
+  own: boolean
   expert: ExpertDto | null
   scholars: ScholarDto[]
   scholarStats: { graduated: number; ready: number; waiting: number; placed: number }
@@ -1544,6 +1548,8 @@ export interface RecruitOverviewDto {
 
 // ── concept pages (not in the SA flow; every number is demo data) ──────────────────────────────
 export interface DashboardDto {
+  /** The division a director's overview is of, with the names of all its units; null for the whole office. */
+  scope: { name: string; units: string[] } | null
   people: number
   vacant: number
   /** Civil servants' posts in the frame: filled + vacant. */
@@ -2003,6 +2009,23 @@ export interface PerfKpiDto {
   to: string
 }
 export interface PerfCompetencyDto { id: string; kind: string; name: string; behavior: string }
+/**
+ * A person's skill gap and the courses that close it, for the IDP (the SA's M4A A07–A09, asked again in the round of
+ * 22-12-2569: "ระบบตรวจสอบจากระบบประเมินว่าขาด Skill อะไรบ้าง แสดง Skill Gap และ Suggest หลักสูตรที่แนะนำ").
+ * `GET /perf/gap/:person`. The levels are the evaluator's (S3) on the person's newest form with every competency
+ * assessed; `self` is the person's own (S1), shown but never counted (A09: Gap = Target − S3). `source` is null when the
+ * person has no such form. `group` is A08's: core competencies are Soft, the office's own Hard, managerial Leadership.
+ */
+export interface SkillGapDto {
+  person: { id: string; name: string; title: string; unit: string; photo: string | null }
+  source: { form: string; round: string } | null
+  /** The meaning of levels 1–5. */
+  scale: string[]
+  skills: { id: string; name: string; kind: string; group: "Hard" | "Soft" | "Leadership"; target: number; level: number; self: number | null; gap: number }[]
+  /** The courses of the skills with a gap, the widest gap first. */
+  courses: { skill: string; title: string; provider: string; mode: string; hours: number }[]
+}
+
 /** A unit of the chart with how many hold a post in it; `inRound` when the round's indicators are passed down to it. */
 export interface PerfUnitDto { id: string; name: string; people: number; inRound: boolean }
 export interface PerfLogDto { box: string; title: string; by: string; at: string; note: string }
@@ -2023,6 +2046,10 @@ export interface PerfFormSummaryDto {
   waiting: PerfStepDto[]
   stage: string
   status: "open" | "done"
+  /** The board's column: "agree" | "during" | "end" | "done". */
+  column: string
+  /** Mean share of the targets reached, percent, as last reported; null before any report. */
+  pct: number | null
   total: number | null
   level: string | null
 }
@@ -2124,6 +2151,22 @@ export interface PerfKpiDetailDto {
   units: { id: string; name: string; people: number; pct: number | null; reached: number; missed: number; pending: number }[]
   people: { personId: string; no: string; name: string; title: string; unit: string; photo: string | null; pct: number | null; score: number | null; progress: string; result: string; reached: boolean | null }[]
 }
+/**
+ * The scores of a form (KPI-12, CMP-09), worked out here so that the scorecard shows the very figures the API will
+ * record. [mock] The SA leaves the method to สป.กค. (Q1, Q2 of both flows): each indicator scores 1–5 and weighs its
+ * weight, so the result of work is Σ score × weight ÷ 5 out of 100; a competency counts the level shown against the level
+ * expected, at most full, averaged; the two meet by the round's share; the level is the first whose lowest score the
+ * total reaches.
+ */
+export function perfScores(rows: { score: number | null; weight: number }[], comps: { level: number | null; expected: number }[], c: Pick<PerfCriteriaDto, "kpiShare" | "levels">): { kpiPct: number; cmpPct: number; total: number; level: string } {
+  const round2 = (n: number) => Math.round(n * 100) / 100
+  const kpiPct = round2(rows.reduce((a, r) => a + (r.score ?? 0) * r.weight, 0) / 5)
+  const cmpPct = comps.length ? round2((comps.reduce((a, r) => a + Math.min((r.level ?? 0) / Math.max(r.expected, 1), 1), 0) / comps.length) * 100) : 0
+  const total = round2((kpiPct * c.kpiShare + cmpPct * (100 - c.kpiShare)) / 100)
+  const level = c.levels.find((l) => total >= l.min)?.name ?? c.levels.at(-1)!.name
+  return { kpiPct, cmpPct, total, level }
+}
+
 export interface PerfRowDto {
   kpiId: string | null
   name: string

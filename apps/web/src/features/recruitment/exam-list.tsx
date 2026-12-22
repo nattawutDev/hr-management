@@ -23,7 +23,7 @@ const TABS: { key: Tab; label: string }[] = [
 const tabOf = (e: ExamSummaryDto): Tab | null => (e.status === "done" ? "done" : e.status !== "open" ? null : e.step === 0 ? "open" : "exam")
 
 /** The exams as cards, filtered by status tab, title and unit: the SANHA guide's screen 02. Filtering runs in the page. */
-export function ExamList({ exams, canManage, initialTab, fresh }: { exams: ExamSummaryDto[]; canManage: boolean; initialTab: Tab; fresh: string | null }) {
+export function ExamList({ exams, canManage, own = false, initialTab, fresh }: { exams: ExamSummaryDto[]; canManage: boolean; own?: boolean; initialTab: Tab; fresh: string | null }) {
   const [tab, setTab] = useState<Tab>(initialTab)
   const [q, setQ] = useState("")
   const [unit, setUnit] = useState("")
@@ -57,15 +57,15 @@ export function ExamList({ exams, canManage, initialTab, fresh }: { exams: ExamS
       </div>
 
       {shown.length ? (
-        shown.map((e) => <ExamCard key={e.no} e={e} canManage={canManage} fresh={e.no === fresh} />)
+        shown.map((e) => <ExamCard key={e.no} e={e} canManage={canManage} own={own} fresh={e.no === fresh} />)
       ) : (
-        <p className="bg-surface border-line text-muted rounded-card border px-5 py-8 text-center text-[13px]">{exams.length ? "ไม่มีตำแหน่งสอบที่ตรงกับตัวกรอง" : "ยังไม่มีตำแหน่งสอบ กด “สร้างตำแหน่งสอบ” เพื่อเปิดสอบจากตำแหน่งว่าง"}</p>
+        <p className="bg-surface border-line text-muted rounded-card border px-5 py-8 text-center text-[13px]">{exams.length ? "ไม่มีตำแหน่งสอบที่ตรงกับตัวกรอง" : canManage ? "ยังไม่มีตำแหน่งสอบ กด “สร้างตำแหน่งสอบ” เพื่อเปิดสอบจากตำแหน่งว่าง" : "ยังไม่มีตำแหน่งสอบ"}</p>
       )}
     </div>
   )
 }
 
-function ExamCard({ e, canManage, fresh }: { e: ExamSummaryDto; canManage: boolean; fresh: boolean }) {
+function ExamCard({ e, canManage, own, fresh }: { e: ExamSummaryDto; canManage: boolean; own: boolean; fresh: boolean }) {
   const done = e.status === "done"
   const s = e.schedule
   return (
@@ -110,8 +110,8 @@ function ExamCard({ e, canManage, fresh }: { e: ExamSummaryDto; canManage: boole
           </dl>
           <div className="flex items-center gap-2">
             {canManage && e.status === "open" ? <ExamMenu e={e} /> : null}
-            <Link href={`/recruitment/exams/${e.no}`} className={buttonClass("outline", "md", "border-primary! text-primary! relative")} data-tip={done ? "ดูผลสอบและผู้ได้รับการบรรจุ" : "ดูรายชื่อผู้สมัครและดำเนินการขั้นถัดไป"}>
-              {done ? "ดูผลสอบ" : "ดูผู้สมัคร"}
+            <Link href={`/recruitment/exams/${e.no}`} className={buttonClass("outline", "md", "border-primary! text-primary! relative")} data-tip={own ? "ดูสถานะการสมัครและผลสอบของคุณ" : done ? "ดูผลสอบและผู้ได้รับการบรรจุ" : canManage ? "ดูรายชื่อผู้สมัครและดำเนินการขั้นถัดไป" : "ดูรายชื่อผู้สมัครและคะแนน"}>
+              {own ? "ดูสถานะของคุณ" : done ? "ดูผลสอบ" : "ดูผู้สมัคร"}
               <ChevronRight className="size-4" aria-hidden />
               <LinkPending />
             </Link>

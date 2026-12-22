@@ -18,8 +18,8 @@ export class RecruitmentController {
   }
 
   @Get("cases")
-  list(@Role() _role: RoleKey): Promise<CaseSummaryDto[]> {
-    return this.recruitment.list()
+  list(@Role() role: RoleKey): Promise<CaseSummaryDto[]> {
+    return this.recruitment.list(role)
   }
 
   @Get("cases/:no")

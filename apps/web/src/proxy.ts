@@ -1,6 +1,6 @@
 import { DEFAULT_ROLE, ROLE_COOKIE, RoleKey } from "@mofhr/contracts"
 import { type NextRequest, NextResponse } from "next/server"
-import { can, pageOf } from "./features/shell/role-views"
+import { landing, mayOpen, pageOf } from "./shared/lib/access"
 
 /**
  * A page the current role may not see is answered with the no-access page, at the same address.
@@ -22,8 +22,14 @@ export function proxy(request: NextRequest) {
   if (!page) return NextResponse.next()
   const parsed = RoleKey.safeParse(request.cookies.get(ROLE_COOKIE)?.value)
   const role = parsed.success ? parsed.data : DEFAULT_ROLE
-  if (can(role, page)) return NextResponse.next()
   const url = request.nextUrl.clone()
+  // a role that has only a part of what is at this address goes to that part, with whatever the link asked for
+  const to = landing(role, request.nextUrl.pathname)
+  if (to) {
+    url.pathname = to
+    return NextResponse.redirect(url)
+  }
+  if (mayOpen(role, request.nextUrl.pathname)) return NextResponse.next()
   url.pathname = "/no-access"
   url.search = `?page=${page}`
   return NextResponse.rewrite(url)

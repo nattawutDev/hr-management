@@ -18,7 +18,7 @@ function dayBefore(iso: string): string {
  * office, each with a day it takes effect, so the system keeps the structure by period and can say which order a
  * period rests on. A change whose "before" is known exactly offers the chart as it stood until that day.
  */
-export function OrgHistory({ chart }: { chart: OrgChartDto }) {
+export function OrgHistory({ chart, requests = false }: { chart: OrgChartDto; requests?: boolean }) {
   const { orders, basis, asOf } = chart
   return (
     <section aria-label="ประวัติการเปลี่ยนโครงสร้าง">
@@ -29,14 +29,14 @@ export function OrgHistory({ chart }: { chart: OrgChartDto }) {
       <p className="text-muted mt-1 text-xs leading-[1.6]">แต่ละช่วงของโครงสร้างเกิดจากมติ อ.ก.พ. และคำสั่ง สป.กค. ที่มีวันที่มีผล เลือกดูผังย้อนหลังได้สำหรับรายการที่รู้สภาพเดิมของตำแหน่ง</p>
       <ol className="mt-3 flex flex-col">
         {orders.map((o, i) => (
-          <OrderRow key={o.no} o={o} last={i === orders.length - 1} inForce={basis?.no === o.no} future={o.effectiveAt > asOf} />
+          <OrderRow key={o.no} o={o} last={i === orders.length - 1} inForce={basis?.no === o.no} future={o.effectiveAt > asOf} requests={requests} />
         ))}
       </ol>
     </section>
   )
 }
 
-function OrderRow({ o, last, inForce, future }: { o: OrgOrderDto; last: boolean; inForce: boolean; future: boolean }) {
+function OrderRow({ o, last, inForce, future, requests }: { o: OrgOrderDto; last: boolean; inForce: boolean; future: boolean; requests: boolean }) {
   return (
     <li className="flex gap-3">
       <span className="flex w-2.5 shrink-0 flex-col items-center pt-1.5" aria-hidden>
@@ -64,7 +64,7 @@ function OrderRow({ o, last, inForce, future }: { o: OrgOrderDto; last: boolean;
         </p>
         <p className="text-muted flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs">
           <span>{o.source === "request" ? `จากคำขอ ${o.no} ในระบบ` : "ตามหมายเหตุในแผนภูมิของ สป.กค."}</span>
-          {o.source === "request" ? (
+          {o.source === "request" && requests ? (
             <Link href={`/org/changes/${o.no}`} className="text-primary font-semibold underline-offset-2 hover:underline">
               ดูคำขอ ›
             </Link>

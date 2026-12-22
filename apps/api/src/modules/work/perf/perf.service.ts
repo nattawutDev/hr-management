@@ -1,7 +1,7 @@
 import { Injectable } from "@nestjs/common"
 import {
-  type NewPerfRoundInput, PERF_LEVEL_NAMES, PERF_POST_LEVELS, type PerfActInput, type PerfCompetenciesInput, type PerfFormDto, type PerfFormSummaryDto, type PerfKpiDetailDto, type PerfKpisInput, type PerfLogDto,
-  type PerfRoundActInput, type PerfRoundDto, type PerfRoundSummaryDto, type PerfStepDto, ROLES, type RoleKey, type TaskDto, laneName,
+  type NewPerfRoundInput, PERF_COMP_KINDS, PERF_LEVEL_NAMES, PERF_POST_LEVELS, type PerfActInput, type PerfCompetenciesInput, type PerfFormDto, type PerfFormSummaryDto, type PerfKpiDetailDto, type PerfKpisInput, type PerfLogDto,
+  type PerfRoundActInput, type PerfRoundDto, type PerfRoundSummaryDto, type PerfStepDto, ROLES, type RoleKey, type SkillGapDto, type TaskDto, laneName,
 } from "@mofhr/contracts"
 import { DomainError, notFound } from "../../../shared/http/domain-error"
 import { toDate, today } from "../../../shared/dates"
@@ -14,8 +14,9 @@ import {
   type FormState, LOG_TITLE, PerfError, ROUND_STEPS, type RoundState, type RoundStep, SITTINGS, STAGE_NAMES, type Step, actForm, bestOf, checkCompetencies, checkCriteria, checkKpis,
   criteriaOf, formStage, gapOf, inputOf, newForm, openEnd, roundDates, roundStage, roundStep, waiting,
 } from "./perf.machine"
-import { type BoardForm, board, kpiDetail } from "./perf.board"
-import { SEED_UNITS, defaultCriteria, formNo, newRound, roundNo, seedRounds } from "./perf.seed"
+import { type BoardForm, COLUMNS, board, columnOf, kpiDetail } from "./perf.board"
+import { coursesFor } from "./courses"
+import { DEFAULT_SCALE, SEED_UNITS, defaultCriteria, formNo, newRound, roundNo, seedRounds } from "./perf.seed"
 
 const SYSTEM = "perf"
 type Flows = Record<string, { flows: { steps: { id: string; text: string; lane: string }[] }[] }>
@@ -30,6 +31,8 @@ const sortKey = () => Math.floor(Date.now() / 1000) - 1_767_225_600
 const roundTitle = (r: Pick<RoundState, "fiscalYear" | "round">) => `รอบที่ ${r.round}/${r.fiscalYear}`
 /** [mock] The person the role "ข้าราชการ (เจ้าของประวัติ)" stands for (the work engine's `EMP_PERSON`). */
 const EMP_PERSON = "p05"
+/** The kind of the core competencies, A08's "Soft". */
+const DEFAULT_KIND: string = PERF_COMP_KINDS[0]
 /** Levels of post a form can be made for: those the competencies have an expected level for. */
 const DEFAULT_LEVELS = new Set<string>(PERF_POST_LEVELS)
 
@@ -111,6 +114,7 @@ export class PerfService {
   }
   private formSummary(row: WorkRow, f: FormState, people: Map<string, Staff>, role: RoleKey, acts = true): PerfFormSummaryDto {
     const p = row.personId ? people.get(row.personId) : undefined
+    const reported = f.rows.flatMap((x) => (x.pct === null ? [] : [x.pct]))
     const stages = ["จัดทำข้อตกลง", "ระหว่างรอบ", "ประเมินสิ้นรอบ", "แจ้งผลและรับทราบ", "รอความเห็นชอบ", "ผ่านความเห็นชอบแล้ว"]
     return {
       no: row.no,
@@ -118,6 +122,8 @@ export class PerfService {
       waiting: this.formWaiting(f, role, acts),
       stage: f.waitEnd && !f.active.length ? "รอสิ้นรอบ" : stages[formStage(f)]!,
       status: f.status,
+      column: COLUMNS[columnOf(f)]!.key,
+      pct: reported.length ? Math.round(reported.reduce((a, x) => a + x, 0) / reported.length) : null,
       total: f.total,
       level: f.level,
     }
@@ -196,6 +202,37 @@ export class PerfService {
   }
 
   /** What a new round starts from: the next round after the newest, with its dates and the sample criteria. */
+  /**
+   * A person's skill gap for the IDP (M4A A07–A09): the evaluator's levels (S3) on their newest form with every
+   * competency assessed, against the level expected of their post; the courses of each gap ([mock] `courses.ts`). The
+   * civil servant opens their own only, as A01 lets them; a partner from outside opens none.
+   */
+  async skillGap(personId: string, role: RoleKey): Promise<SkillGapDto> {
+    if (role === "emp" ? personId !== EMP_PERSON : !["hr", "div", "head", "board"].includes(role)) throw new DomainError("forbidden", 403, "ดูช่องว่างสมรรถนะได้เฉพาะของตนเอง หรือผู้บังคับบัญชาและ สบค.")
+    const [{ people }, { rounds, forms }] = await Promise.all([this.staff(), this.rows()])
+    const p = people.get(personId)
+    if (!p) throw notFound("บุคลากรนี้")
+    const mine = forms
+      .filter((x) => x.personId === personId)
+      .map((x) => ({ row: x, f: x.data as FormState }))
+      .filter((x) => x.f.comps.length && x.f.comps.every((c) => c.level !== null && c.level > 0))
+      .toSorted((a, b) => b.f.round.localeCompare(a.f.round))
+    const latest = mine[0]
+    const r = latest ? (rounds.find((x) => x.no === latest.f.round)?.data as RoundState | undefined) : undefined
+    const groupOf = (kind: string): SkillGapDto["skills"][number]["group"] => (/บริหาร|ผู้นำ/.test(kind) ? "Leadership" : kind === DEFAULT_KIND ? "Soft" : "Hard")
+    const skills = (latest?.f.comps ?? []).map((c) => ({ id: c.id, name: c.name, kind: c.kind, group: groupOf(c.kind), target: c.expected, level: c.level!, self: c.self, gap: gapOf(c) ?? 0 }))
+    return {
+      person: { id: p.id, name: p.name, title: p.title, unit: p.unit, photo: p.photo },
+      source: latest ? { form: latest.row.no, round: r ? roundTitle(r) : latest.f.round } : null,
+      scale: r?.scale ?? DEFAULT_SCALE,
+      skills,
+      courses: skills
+        .filter((x) => x.gap > 0)
+        .toSorted((a, b) => b.gap - a.gap)
+        .flatMap((x) => coursesFor(x.name)),
+    }
+  }
+
   async newRoundDefaults(): Promise<{ fiscalYear: number; round: 1 | 2; from: string; to: string; criteria: PerfRoundDto["criteria"] }> {
     const { rounds } = await this.rows()
     const last = rounds.map((x) => x.data as RoundState).sort((a, b) => b.from.localeCompare(a.from))[0]

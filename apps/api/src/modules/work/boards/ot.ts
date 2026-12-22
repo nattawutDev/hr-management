@@ -91,7 +91,8 @@ const OWN = "p05"
  * [mock] The overtime a person was approved for in a month and the stamps of those days. About one person in four works
  * overtime in a month, one to four times, mostly after office hours on a working day of an ordinary stamp; some on a
  * weekend; now and then an urgent task of ข้อ 7.3. One entry in twelve has no stamp out; a holiday may meet a night of
- * guard duty and a working day a trip on duty, which the check cuts. The demo's own person has a month worth showing.
+ * guard duty and a working day a trip on duty, which the check cuts. The demo's own person has a month worth showing,
+ * and two to four times in each month before it.
  */
 export function otPlanOf(id: string, month: string, today: string): OtLine[] {
   const first = `${month}-01`
@@ -101,7 +102,7 @@ export function otPlanOf(id: string, month: string, today: string): OtLine[] {
   const weekends = days.filter((d) => !isWorkday(d))
   type Plan = { date: string; type: OtType; from: number; to: number; in?: number | null; out?: number | null; cut?: OtCut }
   let plans: Plan[] = []
-  if (id === OWN) {
+  if (id === OWN && month === today.slice(0, 7)) {
     // a day counted short of the hour, a day stayed past the approval, a Saturday across the lunch hour, a day over the
     // limit; the next working day after today approved and waiting (the seeded request)
     const at = (n: number) => workdays[Math.min(n, workdays.length - 1)]!
@@ -113,8 +114,9 @@ export function otPlanOf(id: string, month: string, today: string): OtLine[] {
     ]
     const next = days.find((d) => d > today && isWorkday(d))
     if (next) plans.push({ date: next, type: "workday", from: 16 * 60 + 30, to: 19 * 60 + 30 })
-  } else if (hash(`ot|${id}|${month}`) % 100 < 26) {
-    const count = 1 + (hash(`otn|${id}|${month}`) % 4)
+  } else if (id === OWN || hash(`ot|${id}|${month}`) % 100 < 26) {
+    // the demo's own person worked overtime in every month before this one too, so their year has bars that differ
+    const count = (id === OWN ? 2 : 1) + (hash(`otn|${id}|${month}`) % (id === OWN ? 3 : 4))
     for (let k = 0; k < count; k++) {
       const h = hash(`otd|${id}|${month}|${k}`)
       const weekend = h % 100 < 22 && weekends.length

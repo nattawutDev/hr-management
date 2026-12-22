@@ -9,8 +9,8 @@ export class InsightController {
   constructor(private readonly insight: InsightService) {}
 
   @Get("dashboard")
-  dashboard(@Role() _role: RoleKey): Promise<DashboardDto> {
-    return this.insight.dashboard()
+  dashboard(@Role() role: RoleKey): Promise<DashboardDto> {
+    return this.insight.dashboard(role)
   }
 
   /** The hub of the recruitment menu: vacant posts, channels, what happened last. */

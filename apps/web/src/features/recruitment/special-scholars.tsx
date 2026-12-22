@@ -23,7 +23,7 @@ const STATE: Record<ScholarState, { label: string; dot: string }> = {
  * unit their contract names, in the line of work their degree leads to. A free post can be filled at once; with no
  * post, the unit is told to ask for one.
  */
-export function SpecialScholars({ d }: { d: SpecialDto }) {
+export function SpecialScholars({ d, canProfile }: { d: SpecialDto; canProfile: boolean }) {
   const s = d.scholarStats
   return (
     <div className="flex flex-col gap-4">
@@ -36,7 +36,7 @@ export function SpecialScholars({ d }: { d: SpecialDto }) {
       <Banner>หลักการจับคู่: 1) หน่วยงานตรงตามสัญญาทุน 2) สาขาที่จบตรงกับสายงานของตำแหน่ง 3) ตำแหน่งต้องว่างและไม่มีช่องทางสรรหาอื่นเดินอยู่ ถ้าไม่มีตำแหน่ง ให้แจ้งต้นสังกัดขออัตราเพิ่ม</Banner>
       <div className="grid gap-4 lg:grid-cols-2">
         {d.scholars.map((x) => (
-          <ScholarCard key={x.id} x={x} canManage={d.canManage} />
+          <ScholarCard key={x.id} x={x} canManage={d.canManage} canProfile={canProfile} />
         ))}
       </div>
       <p className="text-muted flex items-center gap-2 text-xs">
@@ -47,7 +47,7 @@ export function SpecialScholars({ d }: { d: SpecialDto }) {
   )
 }
 
-function ScholarCard({ x, canManage }: { x: ScholarDto; canManage: boolean }) {
+function ScholarCard({ x, canManage, canProfile }: { x: ScholarDto; canManage: boolean; canProfile: boolean }) {
   const st = STATE[x.state]
   const waiting = x.state === "busy" || x.state === "no-seat" || x.state === "asked"
   return (
@@ -121,7 +121,7 @@ function ScholarCard({ x, canManage }: { x: ScholarDto; canManage: boolean }) {
           </ConfirmButton>
         ) : null}
         {x.state === "asked" ? <span className="text-muted text-[13px] font-semibold">ส่งคำขอแล้ว</span> : null}
-        {x.state === "placed" && x.person ? (
+        {x.state === "placed" && x.person && canProfile ? (
           <Link href={`/people/${x.person.id}`} className="text-primary text-[13px] font-semibold underline-offset-2 hover:underline">
             ดู profile ›
           </Link>

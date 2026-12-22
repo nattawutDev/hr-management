@@ -19,6 +19,8 @@ import { RecruitmentRepository, type Snapshot, snapshot } from "./recruitment.re
 
 /** Roles that may open a case from a vacant post: the unit that has the vacancy (A01) and HR (A02). */
 const MAY_START: RoleKey[] = ["div", "hr"]
+/** Roles whose list holds only the cases with a step of theirs, done or waiting. */
+const OWN_CASES: RoleKey[] = ["owner", "cand"]
 
 @Injectable()
 export class RecruitmentService {
@@ -35,8 +37,11 @@ export class RecruitmentService {
     return { source: FLOW.source, boxes: FLOW.steps.length, channels: FLOW.channels.map((c) => ({ ...c, inScope: c.name.startsWith("(ก)") })) }
   }
 
-  async list(): Promise<CaseSummaryDto[]> {
-    const [cases, positions] = await Promise.all([this.repo.loadAll(), this.org.positions()])
+  /** Every case; for the agency that owns a list and for the applicant, only those that came to them (22 Dec 2026). */
+  async list(role?: RoleKey): Promise<CaseSummaryDto[]> {
+    const [all, positions] = await Promise.all([this.repo.loadAll(), this.org.positions()])
+    const came = (k: CaseState) => k.tokens.some((t) => FLOW.byId.get(t)!.lk === role) || k.log.some((e) => e.by === role)
+    const cases = role && OWN_CASES.includes(role) ? all.filter(came) : all
     return cases.map((k) => summary(k, positions.find((p) => p.no === k.positionNo)!))
   }
 

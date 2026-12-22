@@ -1,5 +1,7 @@
 import type { WorkFieldDto, WorkTaskDto } from "@mofhr/contracts"
 import { Cpu, Info, ListChecks } from "lucide-react"
+import { ScoreField } from "@/features/perf/score-field"
+import { StarInput } from "@/features/perf/stars"
 import { FileField } from "@/features/recruitment/file-field"
 import { ActionForm, type ActionResult } from "@/shared/ui/action-form"
 import { DocSamples } from "@/shared/ui/doc-sample"
@@ -12,6 +14,15 @@ const INPUT = "border-line bg-surface focus:border-primary focus:ring-selected r
 /** One input of a step, by the kind its spec suggests; a value the system fills in is shown, not typed. */
 export function FieldInput({ f }: { f: WorkFieldDto }) {
   const name = `f.${f.key}`
+  // the scores of a trial (ทดลองปฏิบัติหน้าที่ราชการ): the mentor's 1–5 in stars, the two marks against the pass mark
+  if (f.key === "ระดับ 1–5" || f.key === "คะแนนผลสัมฤทธิ์" || f.key === "คะแนนพฤติกรรม") {
+    return (
+      <div className="flex flex-col gap-1.5 text-[13.5px]">
+        <span className="text-ink-2 font-medium">{f.label}</span>
+        {f.kind === "number" ? <ScoreField name={name} label={f.label} value={f.value} /> : <StarInput name={name} label={f.label} value={Number(f.value) || null} />}
+      </div>
+    )
+  }
   return (
     <label className="flex flex-col gap-1.5 text-[13.5px]">
       <span className="text-ink-2 font-medium">{f.label}</span>

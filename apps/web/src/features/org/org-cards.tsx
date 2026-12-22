@@ -6,7 +6,7 @@
 import type { UnitDto } from "@mofhr/contracts"
 import { ChevronRight, Lock, Minus } from "lucide-react"
 import Link from "next/link"
-import { memo } from "react"
+import { createContext, memo, useContext } from "react"
 import { cn } from "@/shared/lib/cn"
 import { Avatar } from "@/shared/ui/avatar"
 import { Pill } from "@/shared/ui/pill"
@@ -92,6 +92,9 @@ function Counts({ unit }: { unit: UnitDto }) {
   )
 }
 
+/** Whether the role may open a person's profile from the chart; given by `OrgExplorer`. */
+export const PeopleLinks = createContext(false)
+
 /** The unit's head, when the unit's own positions show them. */
 const headOf = (unit: UnitDto) => unit.positions.find((p) => p.occupant && p.occupant.name === unit.headName)?.occupant ?? null
 
@@ -99,7 +102,7 @@ const headOf = (unit: UnitDto) => unit.positions.find((p) => p.occupant && p.occ
  *  unit's own positions show them. A unit the chart draws no head for (a ฝ่าย, a กลุ่มงาน) has no such row. */
 function Head({ unit }: { unit: UnitDto }) {
   if (!unit.headTitle) return null
-  const person = headOf(unit)
+  const person = useContext(PeopleLinks) ? headOf(unit) : null
   const body = (
     <>
       <Avatar name={unit.headName ?? unit.headTitle} src={unit.headAvatarUrl} className="size-8 text-xs" />

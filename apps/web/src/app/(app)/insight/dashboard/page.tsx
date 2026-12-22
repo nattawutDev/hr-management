@@ -26,6 +26,9 @@ async function scoredRound(): Promise<PerfRoundDto | null> {
 export default async function DashboardPage() {
   const role = await currentRole()
   const [d, round, feed, facts] = await Promise.all([api<DashboardDto>("/insight/dashboard"), scoredRound(), tasksWithHealth(), homeFacts(role)])
+  // a director's overview is of their own division: its people's scores only, as the figures beside them
+  const units = d.scope ? new Set(d.scope.units) : null
+  const scoped = round && units ? { ...round, formsList: round.formsList.filter((f) => units.has(f.person.unit)), results: round.results && { ...round.results, byUnit: round.results.byUnit.filter((u) => units.has(u.unit)) } } : round
   const mine = feed.tasks.filter((t) => t.mine)
   const insight = buildInsights(role, facts, 1)[0] ?? null
   const now = new Date()
@@ -33,14 +36,14 @@ export default async function DashboardPage() {
   const date = new Intl.DateTimeFormat("th-TH", { dateStyle: "full", timeZone: "Asia/Bangkok" }).format(now)
   return (
     <>
-      <PageHeader crumbs={[{ label: "ภาพรวมผู้บริหาร" }]} title="ภาพรวมผู้บริหาร" meta={<span>{date}</span>} actions={<MockTag>ข้อมูลสาธิต</MockTag>} />
+      <PageHeader crumbs={[{ label: "ภาพรวมผู้บริหาร" }]} title="ภาพรวมผู้บริหาร" meta={<span>{d.scope ? `${d.scope.name} · ${date}` : date}</span>} actions={<MockTag>ข้อมูลสาธิต</MockTag>} />
       <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-12">
-        <ScoreCard round={round} className="xl:col-span-4" />
-        <CasesCard cases={d.cases} vacant={d.vacant} vacancy={d.vacancy} canOpenList={can(role, "recruitment")} className="xl:col-span-4" />
+        <ScoreCard round={scoped?.formsList.length ? scoped : null} className="xl:col-span-4" />
+        <CasesCard cases={d.cases} vacant={d.vacant} vacancy={d.vacancy} canOpenList={can(role, "cases")} className="xl:col-span-4" />
         <FillCard d={d} className="md:col-span-2 xl:col-span-4" />
         <PeopleCard d={d} className="xl:col-span-4" />
-        <DashCard title={`ผู้จะครบเกษียณ ภายใน พ.ศ. ${d.retiringWithinBe}`} aside={can(role, "people") ? <CornerLink href="/people" label="ดูทะเบียนประวัติทั้งหมด" /> : null} className="md:col-span-2 xl:col-span-5">
-          <RetiringTable rows={d.retiring} withinBe={d.retiringWithinBe} today={today} canOpen={can(role, "people")} />
+        <DashCard title={`ผู้จะครบเกษียณ ภายใน พ.ศ. ${d.retiringWithinBe}`} aside={can(role, "profile") ? <CornerLink href="/people" label="ดูทะเบียนประวัติทั้งหมด" /> : null} className="md:col-span-2 xl:col-span-5">
+          <RetiringTable rows={d.retiring} withinBe={d.retiringWithinBe} today={today} canOpen={can(role, "profile")} />
         </DashCard>
         <div className="flex flex-col gap-4 md:col-span-2 md:grid md:grid-cols-2 xl:col-span-3 xl:flex">
           <TasksCard tasks={mine} />

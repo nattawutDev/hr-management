@@ -120,7 +120,7 @@ The lead's words: the SA flow stays the backbone, but the web must be "smart, mo
 split what each role sees; organise the menu; tooltips on the important parts; find people by skill in the
 office or across departments.
 
-- **Role views** — one table, `apps/web/src/features/shell/role-views.ts` (pages per role, which parts of a case
+- **Role views** — who may open what is `apps/web/src/shared/lib/access.ts` (the SA's sheet "Side Bar", 22 Dec 2026); how a role's screens read is `apps/web/src/features/shell/role-views.ts` (which parts of a case
   each role sees, whether it sees other roles' queues). `src/proxy.ts` answers a page the role may not open with
   the no-access page at the same address. [mock] The role comes from the demo switcher; the API enforces roles on
   writes and on the talent search, not yet on other reads. Each role has a colour (its SA lane colour): a 3px band

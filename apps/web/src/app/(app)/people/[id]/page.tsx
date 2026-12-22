@@ -1,5 +1,5 @@
 import { OTHER_DEPTS, PERSONAL_ITEMS, type PersonDetailDto, type PositionDto, holdLabel } from "@mofhr/contracts"
-import { Database, FileClock, Lock, Pencil } from "lucide-react"
+import { Database, FileClock, Lock, Pencil, Plus } from "lucide-react"
 import Link from "next/link"
 import type { ReactNode } from "react"
 import { PersonHub, readHubWork } from "@/features/profile/hub-person"
@@ -7,7 +7,7 @@ import { KnowledgeGraph } from "@/features/profile/knowledge-graph"
 import { PersonalItems } from "@/features/profile/personal-items"
 import { PrintButton } from "@/features/profile/print-button"
 import { VerifyCard } from "@/features/profile/verify-card"
-import { can } from "@/features/shell/role-views"
+import { can, mayOpen } from "@/features/shell/role-views"
 import { api, currentRole, notFoundOn404 } from "@/shared/lib/api"
 import { thDate } from "@/shared/lib/format"
 import { siteOrigin } from "@/shared/lib/origin"
@@ -45,6 +45,10 @@ export default async function PersonPage({ params, searchParams }: { params: Pro
   // the hub's reads (every system's list, the person's evaluation forms) run beside the person's own
   const [p, positions, role, work] = await Promise.all([api<PersonDetailDto>(`/profile/people/${id}`).catch(notFoundOn404), api<PositionDto[]>("/org/positions"), currentRole(), readHubWork(id)])
   const canSearch = can(role, "talent")
+  // the civil servant opens one profile, their own (`OWN_PERSON`, proxy.ts): it is their ทะเบียนประวัติ
+  const own = role === "emp"
+  // an IDP is started by สบค. or by the person themself (`work/systems.ts`, develop's kind "idp")
+  const canPlan = role === "hr" || own
   const pos = positions.find((x) => x.occupant?.id === p.id) ?? null
   const facts: { label: string; value: ReactNode; wide?: boolean }[] = [
     { label: "วันเกิด", value: p.bornAt ? thDate(p.bornAt) : `พ.ศ. ${p.bornBe}` },
@@ -60,9 +64,13 @@ export default async function PersonPage({ params, searchParams }: { params: Pro
     facts.push({
       label: "ที่มา",
       value: (
-        <Link href={`/recruitment/${p.viaCaseNo}`} className="text-primary underline-offset-2 hover:underline">
-          {holdLabel(p.viaCaseNo)}
-        </Link>
+        mayOpen(role, `/recruitment/${p.viaCaseNo}`) ? (
+          <Link href={`/recruitment/${p.viaCaseNo}`} className="text-primary underline-offset-2 hover:underline">
+            {holdLabel(p.viaCaseNo)}
+          </Link>
+        ) : (
+          holdLabel(p.viaCaseNo)
+        )
       ),
       wide: true,
     })
@@ -71,9 +79,9 @@ export default async function PersonPage({ params, searchParams }: { params: Pro
   return (
     <>
       <PageHeader
-        crumbs={[{ label: "ทะเบียนประวัติ", href: "/people" }, { label: p.name }]}
-        back={{ href: "/people", label: "ทะเบียนประวัติทั้งหมด" }}
-        title="โปรไฟล์พนักงาน"
+        crumbs={own ? [{ label: "ข้อมูลบุคลากร" }, { label: "ทะเบียนประวัติ" }] : [{ label: "ทะเบียนประวัติ", href: "/people" }, { label: p.name }]}
+        back={own ? undefined : { href: "/people", label: "ทะเบียนประวัติทั้งหมด" }}
+        title={own ? "ทะเบียนประวัติของฉัน" : "โปรไฟล์พนักงาน"}
         actions={
           <span className="flex flex-wrap items-center gap-2 print:hidden">
             <PrintButton />
@@ -94,7 +102,7 @@ export default async function PersonPage({ params, searchParams }: { params: Pro
         }
       />
 
-      {from === "matching" && pos ? (
+      {from === "matching" && pos && can(role, "matching") ? (
         <Banner>
           <span className="flex flex-wrap items-center justify-between gap-2">
             <span>
@@ -113,7 +121,7 @@ export default async function PersonPage({ params, searchParams }: { params: Pro
           </span>
         </Banner>
       ) : null}
-      {from === "special" && pos ? (
+      {from === "special" && pos && can(role, "special") ? (
         <Banner>
           <span className="flex flex-wrap items-center justify-between gap-2">
             <span>
@@ -200,7 +208,23 @@ export default async function PersonPage({ params, searchParams }: { params: Pro
 
         <Card className="flex flex-col print:break-inside-avoid">
           {/* "Personnel Knowledge Graph" on the team's W7 screen; a Thai name since 22 Dec 2026 (the lead: "เขียนผิด") */}
-          <CardHeader title="ผังความเชื่อมโยงของบุคคล" subtitle={canSearch ? "ตำแหน่ง ทักษะ ภาษา สังกัด และคุณวุฒิ กดที่ทักษะเพื่อหาคนที่มีทักษะเดียวกัน" : "ตำแหน่ง ทักษะ ภาษา สังกัด และคุณวุฒิ"} aside={<MockTag />} />
+          <CardHeader
+            title="ผังความเชื่อมโยงของบุคคล"
+            subtitle={canSearch ? "ตำแหน่ง ทักษะ ภาษา สังกัด และคุณวุฒิ กดที่ทักษะเพื่อหาคนที่มีทักษะเดียวกัน" : "ตำแหน่ง ทักษะ ภาษา สังกัด และคุณวุฒิ"}
+            aside={
+              <>
+                <MockTag />
+                {/* the SA team's round of 22-12-2569: "+ เพิ่มแผนพัฒนา" leads to พัฒนาบุคลากร's IDP for this person, which
+                    shows their skill gap and the courses for it (M4A A07–A10) */}
+                {canPlan && pos ? (
+                  <LinkButton href={`/work/develop/new/idp?person=${p.id}`} variant="quiet" size="sm" className="print:hidden" tip="จัดทำแผนพัฒนารายบุคคล (IDP) จากช่องว่างสมรรถนะในผลประเมิน และเลือกหลักสูตรที่แนะนำ">
+                    <Plus className="size-4" aria-hidden />
+                    เพิ่มแผนพัฒนา
+                  </LinkButton>
+                ) : null}
+              </>
+            }
+          />
           <KnowledgeGraph person={p} position={pos} canSearch={canSearch} />
         </Card>
 

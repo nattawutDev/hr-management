@@ -1,6 +1,6 @@
 import { Body, Controller, Get, HttpCode, Param, Post, Query } from "@nestjs/common"
 import {
-  NewPerfRoundInput, PerfActInput, PerfCompetenciesInput, type PerfFormDto, type PerfFormSummaryDto, type PerfKpiDetailDto, PerfKpisInput, PerfRoundActInput, type PerfRoundDto, type PerfRoundSummaryDto, type RoleKey,
+  NewPerfRoundInput, PerfActInput, PerfCompetenciesInput, type PerfFormDto, type PerfFormSummaryDto, type PerfKpiDetailDto, PerfKpisInput, PerfRoundActInput, type PerfRoundDto, type PerfRoundSummaryDto, type RoleKey, type SkillGapDto,
   type TaskDto,
 } from "@mofhr/contracts"
 import { Role } from "../../../shared/http/role"
@@ -29,6 +29,12 @@ export class PerfController {
   @Post()
   create(@Role() role: RoleKey, @Body() body: unknown): Promise<{ no: string }> {
     return this.perf.createRound(NewPerfRoundInput.parse(body), role)
+  }
+
+  /** A person's skill gap and the courses for it, for the IDP of พัฒนาบุคลากร (M4A A07–A09). */
+  @Get("gap/:person")
+  gap(@Role() role: RoleKey, @Param("person") person: string): Promise<SkillGapDto> {
+    return this.perf.skillGap(person, role)
   }
 
   @Get("forms/:no")

@@ -205,6 +205,22 @@ export function levelSince(id: string, today: string, own: string, need: number)
   return shiftYears(today, 0, -(6 + (hash(`level|${id}`) % (need * 12 + 13))))
 }
 
+/**
+ * Where a person stands on the way to the next level: what it asks, since when they have held theirs, the day they
+ * qualify; null for a level with none after it by time served. The overview of เส้นทางความก้าวหน้าทางอาชีพ and its
+ * paper แบบตรวจสอบคุณสมบัติ both read it, so they say the same.
+ */
+export function climbOf(id: string, level: string, today: string, own: string = OWN) {
+  const track = trackOf(level)
+  const need = track?.years[level]
+  if (!track || !need) return null
+  const since = levelSince(id, today, own, need)
+  const due = shiftYears(since, need)
+  return { track, need, since, due, held: monthsBetween(since, today), next: track.levels[track.levels.indexOf(level) + 1]!, ready: due <= today }
+}
+/** [mock] The last two rounds of evaluation, until the evaluation's own results are read. */
+export const LAST_ROUNDS = "ดีเด่น · ดีมาก"
+
 /** [mock] The classes of decoration, lowest first, with their full names. */
 export const CLASSES: { short: string; name: string }[] = [
   { short: "บ.ม.", name: "เบญจมาภรณ์มงกุฎไทย" },

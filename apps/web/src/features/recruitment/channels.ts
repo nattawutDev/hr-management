@@ -17,9 +17,9 @@ export interface ChannelMeta {
 
 export const CHANNELS: ChannelMeta[] = [
   { key: "select", name: "คัดสรร", href: "/insight/matching", page: "matching", icon: GitCompareArrows, blurb: "คัดจากข้าราชการที่มีอยู่แล้ว ค้นตามสายงาน อายุ เพศ ทักษะ แล้วดูผลจับคู่กับตำแหน่ง" },
-  { key: "list", name: "คัดเลือกจากบัญชี", href: "/recruitment/cases", page: "recruitment", icon: ListChecks, blurb: "ขอใช้บัญชีผู้สอบแข่งขันได้ของส่วนราชการอื่น ทำทีละงานตามผู้รับผิดชอบ จนสั่งบรรจุ" },
-  { key: "exam", name: "แข่งขัน", href: "/recruitment/exams", page: "channels", icon: Trophy, blurb: "สร้างตำแหน่งสอบแข่งขัน เปิดรับสมัคร ติดตามผู้สมัคร คะแนน และประกาศผล" },
-  { key: "special", name: "คัดเลือกพิเศษ", href: "/recruitment/special", page: "channels", icon: Award, blurb: "ผู้เชี่ยวชาญเฉพาะทาง และนักเรียนทุนรัฐบาล ตามเกณฑ์จำเป็น" },
+  { key: "list", name: "คัดเลือกจากบัญชี", href: "/recruitment/cases", page: "cases", icon: ListChecks, blurb: "ขอใช้บัญชีผู้สอบแข่งขันได้ของส่วนราชการอื่น ทำทีละงานตามผู้รับผิดชอบ จนสั่งบรรจุ" },
+  { key: "exam", name: "แข่งขัน", href: "/recruitment/exams", page: "exams", icon: Trophy, blurb: "สร้างตำแหน่งสอบแข่งขัน เปิดรับสมัคร ติดตามผู้สมัคร คะแนน และประกาศผล" },
+  { key: "special", name: "คัดเลือกพิเศษ", href: "/recruitment/special", page: "special", icon: Award, blurb: "ผู้เชี่ยวชาญเฉพาะทาง และนักเรียนทุนรัฐบาล ตามเกณฑ์จำเป็น" },
   { key: "transfer", name: "รับโอน", href: "/recruitment/transfer", page: "transfer", icon: ArrowLeftRight, blurb: "รับโอนข้าราชการจากกรมอื่นในกระทรวง เพื่อเติมตำแหน่งที่ว่าง" },
 ]
 
@@ -27,7 +27,8 @@ export const CHANNEL = Object.fromEntries(CHANNELS.map((c) => [c.key, c])) as Re
 
 /** The page a hold opens on: a link is shown only to a role that may open it. */
 export function refPage(ref: HoldRef, channel?: ChannelKey | null): PageKey {
-  if (ref.kind === "exam" || ref.kind === "special") return "channels"
+  if (ref.kind === "exam") return "exams"
+  if (ref.kind === "special") return "special"
   if (ref.kind === "match") return channel === "transfer" ? "transfer" : "matching"
   return "case"
 }

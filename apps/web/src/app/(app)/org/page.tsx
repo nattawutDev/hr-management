@@ -110,7 +110,7 @@ export default async function OrgPage({ searchParams }: { searchParams: Promise<
 
       <Card>
         <CardHeader title="โครงสร้างหน่วยงาน" subtitle="เลือกดูเป็นผังหรือเป็นตาราง คลิกชื่อหน่วยงานเพื่อดูตำแหน่งและอัตรากำลังของหน่วยงานนั้น" />
-        <OrgExplorer key={chart.asOf} units={chart.units} role={role} canMatch={can(role, "matching")} past={past} aside={<OrgHistory chart={chart} />} />
+        <OrgExplorer key={chart.asOf} units={chart.units} role={role} canMatch={can(role, "matching")} past={past} aside={<OrgHistory chart={chart} requests={can(role, "changes")} />} />
       </Card>
 
       <Card>

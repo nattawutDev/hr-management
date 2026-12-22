@@ -23,7 +23,7 @@ export interface PaperCtx {
   kind: string
   kindName: string
   /** Whom the work is about, with the post they hold; null for work about no one (a round, a plan). */
-  person: { name: string; title: string; unit: string; level: string; postNo: string } | null
+  person: { id?: string; name: string; title: string; unit: string; level: string; postNo: string; education?: string } | null
   /** A few people of the chart, in the order of their post numbers, for a list attached to an order. */
   roster: { id?: string; name: string; title: string; unit: string; level: string; postNo: string }[]
   /** Everyone holding a post, for a paper that lists the whole office (the month's evidence of ค่าล่วงเวลา). */

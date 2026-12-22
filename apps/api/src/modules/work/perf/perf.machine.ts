@@ -1,4 +1,4 @@
-import { PERF_COMP_KINDS, PERF_LEVEL_NAMES, PERF_POST_LEVELS, type PerfCriteriaDto, type PerfRoundStage, type RoleKey } from "@mofhr/contracts"
+import { PERF_COMP_KINDS, PERF_LEVEL_NAMES, PERF_POST_LEVELS, type PerfCriteriaDto, type PerfRoundStage, type RoleKey, perfScores } from "@mofhr/contracts"
 
 /**
  * ประเมินการปฏิบัติราชการ as the SA draws it (rebuilt 21 Dec 2026): pure rules, no I/O.
@@ -310,20 +310,8 @@ export interface ActInput {
 const blankInput: ActInput = { note: "", kpiIds: [], rows: [], comps: [], idp: "", comment: "", review: "", witness: "" }
 export const inputOf = (p: Partial<ActInput>): ActInput => ({ ...blankInput, ...p })
 
-/**
- * The scores (KPI-12, CMP-09). [mock] The SA leaves the method to สป.กค. (Q1, Q2 of both flows): each indicator scores
- * 1–5 and weighs its weight, so the result of work is Σ score × weight ÷ 5 out of 100; a competency counts the level shown
- * against the level expected, at most full, averaged; the two meet by the round's share; the level is the first whose
- * lowest score the total reaches.
- */
-export function scores(f: Pick<FormState, "rows" | "comps">, c: PerfCriteriaDto): { kpiPct: number; cmpPct: number; total: number; level: string } {
-  const kpiPct = round2(f.rows.reduce((a, r) => a + (r.score ?? 0) * r.weight, 0) / 5)
-  const cmpPct = f.comps.length ? round2((f.comps.reduce((a, r) => a + Math.min((r.level ?? 0) / Math.max(r.expected, 1), 1), 0) / f.comps.length) * 100) : 0
-  const total = round2((kpiPct * c.kpiShare + cmpPct * (100 - c.kpiShare)) / 100)
-  const level = c.levels.find((l) => total >= l.min)?.name ?? c.levels.at(-1)!.name
-  return { kpiPct, cmpPct, total, level }
-}
-const round2 = (n: number) => Math.round(n * 100) / 100
+/** The scores (KPI-12, CMP-09): `perfScores` in contracts, which the web's scorecard counts with as well. */
+export const scores = (f: Pick<FormState, "rows" | "comps">, c: PerfCriteriaDto) => perfScores(f.rows, f.comps, c)
 /** CMP R5: how far a level shown falls short of the level expected. */
 export const gapOf = (r: CompRow) => (r.level === null ? null : Math.max(r.expected - r.level, 0))
 

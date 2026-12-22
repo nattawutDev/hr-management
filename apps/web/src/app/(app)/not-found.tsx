@@ -15,8 +15,7 @@ export default function NotFound() {
           <House className="size-4" aria-hidden />
           กลับหน้าหลัก
         </LinkButton>
-        <LinkButton href="/recruitment">งานสรรหา</LinkButton>
-        <LinkButton href="/people">ทะเบียนประวัติ</LinkButton>
+        <LinkButton href="/tasks">งานของฉัน</LinkButton>
       </div>
     </section>
   )

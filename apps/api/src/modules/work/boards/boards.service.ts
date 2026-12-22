@@ -6,7 +6,7 @@ import { ProfileService, STATUS } from "../../profile"
 import type { WorkState } from "../engine"
 import { SYSTEMS } from "../systems"
 import { WorkRepository, type WorkRow } from "../work.repository"
-import { EMP_PERSON } from "../work.service"
+import { EMP_PERSON, fits } from "../work.service"
 import { bangkokNow } from "./board.data"
 import { BOARDS, type Ctx, type Post, type Staff, type Work } from "./boards"
 import { personMonth } from "./person-month"
@@ -73,9 +73,10 @@ export class BoardsService {
       scope: mine,
       scopeName,
       posts: chart,
-      work: rows.map(lite),
+      // work an earlier draft of the flow left behind is read by nothing (`fits`)
+      work: rows.filter(fits).map(lite),
       kindName: Object.fromEntries(sys.kinds.map((k) => [k.key, k.name])),
-      related: related.map(lite),
+      related: related.filter(fits).map(lite),
     }
   }
 }

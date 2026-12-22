@@ -7,7 +7,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from
 import { cn } from "@/shared/lib/cn"
 import { type PaletteData, paletteData } from "./actions"
 import { navFor, pagesIn } from "./nav-items"
-import { can } from "./role-views"
+import { can, searchHint } from "./role-views"
 
 interface Hit {
   key: string
@@ -107,13 +107,13 @@ export function CommandPalette({ role }: { role: RoleKey }) {
       <button
         type="button"
         onClick={open}
-        data-tip={"ค้นหาทุกอย่าง: หน้า คน งานสรรหา ทักษะ\nกด ⌘K หรือ Ctrl+K ได้จากทุกหน้า"}
+        data-tip={`${searchHint(role)}\nกด ⌘K หรือ Ctrl+K ได้จากทุกหน้า`}
         aria-label="ค้นหา"
         className="text-ink-2 hover:bg-surface-muted/80 xl:bg-bg xl:border-line xl:text-muted xl:hover:border-line-strong grid size-10 place-items-center rounded-full transition-colors xl:flex xl:h-9 xl:w-[240px] 2xl:w-[320px] xl:items-center xl:gap-2 xl:rounded-lg xl:border xl:px-2.5 xl:hover:bg-bg"
       >
         <Search className="size-5 shrink-0 xl:size-4" aria-hidden />
         {/* From 1280px the button looks like the Figma's search field: a hint and the shortcut. */}
-        <span className="hidden min-w-0 flex-1 truncate text-left text-sm xl:block">ค้นหาคน งานสรรหา ทักษะ หรือหน้า</span>
+        <span className="hidden min-w-0 flex-1 truncate text-left text-sm xl:block">{searchHint(role)}</span>
         <kbd className="border-line bg-surface hidden shrink-0 rounded-tag border px-1.5 font-sans text-xs leading-4 xl:block">Ctrl K</kbd>
       </button>
       <dialog
@@ -136,7 +136,7 @@ export function CommandPalette({ role }: { role: RoleKey }) {
                 else if (e.key === "ArrowUp") (e.preventDefault(), setSel((i) => Math.max(i - 1, 0)))
                 else if (e.key === "Enter") (e.preventDefault(), go(hits[sel]))
               }}
-              placeholder="พิมพ์ชื่อคน เลขงานสรรหา ทักษะ หรือชื่อหน้า"
+              placeholder={searchHint(role)}
               aria-label="คำค้น"
               role="combobox"
               aria-expanded

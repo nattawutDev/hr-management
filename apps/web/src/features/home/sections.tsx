@@ -3,7 +3,7 @@ import { ArrowLeftRight, ArrowRight, CalendarClock, CalendarDays, CircleCheckBig
 import Link from "next/link"
 import { ActivityFeed } from "@/features/recruitment/hub"
 import { type NavEntry, type NavLeaf, menuFor, pagesIn } from "@/features/shell/nav-items"
-import { PAGE_NAMES, ROLE_VIEWS, can } from "@/features/shell/role-views"
+import { ROLE_VIEWS, searchHint } from "@/features/shell/role-views"
 import { cn } from "@/shared/lib/cn"
 import { num, thDate } from "@/shared/lib/format"
 import { LinkButton } from "@/shared/ui/button"
@@ -34,12 +34,6 @@ function today(): { greeting: string; date: string } {
   const hour = Number(p.hour)
   const greeting = hour >= 5 && hour < 12 ? "สวัสดีตอนเช้า" : hour >= 12 && hour < 17 ? "สวัสดีตอนบ่าย" : hour >= 17 && hour < 20 ? "สวัสดีตอนเย็น" : "สวัสดีตอนค่ำ"
   return { greeting, date: `${WEEKDAYS[p.weekday ?? ""] ?? ""}ที่ ${Number(p.day)} ${MONTHS[Number(p.month) - 1]} ${Number(p.year) + 543}` }
-}
-
-/** What the search can find for this role (it looks only through what the role may open). */
-function searchHint(role: RoleKey): string {
-  const finds = [can(role, "people") ? "คน" : null, can(role, "talent") ? "ทักษะ" : null, can(role, "recruitment") ? "งานสรรหา" : null].filter(Boolean)
-  return finds.length ? `ค้นหา${finds.join(" ")} หรือชื่อหน้า` : "ค้นหาหน้าที่ต้องการ"
 }
 
 export function Welcome({ role }: { role: RoleKey }) {
@@ -222,7 +216,7 @@ function Waiting({ lanes }: { lanes: [LaneKey, number][] }) {
 /** What this role's screen is for and which pages it has: for the roles that see only their own part. */
 function Scope({ role }: { role: RoleKey }) {
   const info = ROLES.find((r) => r.key === role)!
-  const view = ROLE_VIEWS[role]
+  const pages = [...new Set(menuFor(role).flatMap(pagesIn).filter((l) => l.page !== "home").map((l) => l.label))]
   return (
     <div className="glass-dark border-glass-dark-edge rounded-card border p-4">
       <p className="text-lavender-300 flex items-center gap-2 text-xs font-semibold">
@@ -232,13 +226,11 @@ function Scope({ role }: { role: RoleKey }) {
       <p className="mt-2 text-[15px] font-semibold">{info.hint}</p>
       <p className="text-lavender-300 mt-3 text-xs">หน้าที่บทบาทนี้เปิดได้</p>
       <ul className="mt-1.5 flex flex-wrap gap-1.5">
-        {view.pages
-          .filter((p) => p !== "home")
-          .map((p) => (
-            <li key={p} className="bg-glass-dark-edge rounded-full px-2.5 py-0.5 text-xs">
-              {PAGE_NAMES[p]}
-            </li>
-          ))}
+        {pages.map((p) => (
+          <li key={p} className="bg-glass-dark-edge rounded-full px-2.5 py-0.5 text-xs">
+            {p}
+          </li>
+        ))}
       </ul>
     </div>
   )
@@ -455,7 +447,8 @@ function figureOf(key: string, f: HomeFacts): Figure | null {
       }
     if (t) return { value: num(t.recruiting), unit: "ตำแหน่ง", caption: `กำลังสรรหา จากอัตราว่าง ${t.vacant}` }
   }
-  if (key === "dashboard" && f.dash) return { value: num(f.dash.retiring.length), unit: "คน", caption: `ครบเกษียณภายใน พ.ศ. ${f.dash.retiringWithinBe}` }
+  // the module ภาพรวมผู้บริหาร holds the overview since the sheet of 22 Dec 2026; only a role that may see it has `dash`
+  if ((key === "dashboard" || key === "overview") && f.dash) return { value: num(f.dash.retiring.length), unit: "คน", caption: `ครบเกษียณภายใน พ.ศ. ${f.dash.retiringWithinBe}` }
   return null
 }
 

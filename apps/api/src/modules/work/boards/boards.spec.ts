@@ -61,23 +61,97 @@ describe("boards", () => {
   const work = (w: Partial<Ctx["work"][number]> & { no: string; kind: string; active: string[] }): Ctx["work"][number] => ({ personId: null, open: true, passed: [], startedAt: "2026-12-01", ...w })
   const blocksOf = (key: string, c: Ctx) => BOARDS[key]!(c).blocks.map((x) => x.block)
 
-  it("overtime: the person's month adds up, and the executive's figure counts the requests at B06", () => {
+  it("overtime: the person's month adds up, the year adds its months, and the executive's alert opens the request at B06", () => {
     const mine = blocksOf("overtime", { ...ctx("emp", 600), work: [work({ no: "OT001", kind: "request", personId: "p05", active: ["B09"], passed: ["B02", "B03", "B05", "B06", "B08"] })], kindName: { request: "คำขออนุมัติปฏิบัติงานนอกเวลาราชการ" } })
-    const [spot, list, steps] = mine
-    if (spot?.kind !== "spot" || list?.kind !== "list" || steps?.kind !== "steps") throw new Error("layout")
-    expect(spot.action?.href).toBe("/work/overtime/OT001")
+    const of = <K extends string>(bs: typeof mine, kind: K) => bs.find((b) => b.kind === kind) as Extract<(typeof mine)[number], { kind: K }>
+    const [stats, trend, alerts, list, steps] = [of(mine, "stats"), of(mine, "trend"), of(mine, "alerts"), of(mine, "list"), of(mine, "steps")]
+    expect(mine.map((b) => b.kind).slice(0, 3)).toEqual(["stats", "trend", "alerts"])
+    expect(alerts.rows[0]?.action?.href).toBe("/work/overtime/OT001")
     expect(steps.items.find((i) => i.state === "now")?.label).toBe("ปฏิบัติงานและลงเวลา")
-    const paid = list.rows.filter((r) => r.tag?.tone === "ok").reduce((a, r) => a + Number(r.tag!.text.replace(/[^\d]/g, "")), 0)
-    expect(Number(spot.value.replace(/[^\d]/g, ""))).toBe(paid)
+    const money = (t: string) => Number(t.replace(/[^\d]/g, ""))
+    const paid = list.rows.filter((r) => r.tag?.tone === "ok").reduce((a, r) => a + money(r.tag!.text), 0)
+    expect(money(stats.items[0]!.value)).toBe(paid)
+    // the fiscal year: October to September, this month lit, the months ahead empty, the sum on top the bars'
+    expect(trend.months.map((m) => m.label)).toEqual(["ต.ค. 69", "พ.ย. 69", "ธ.ค. 69", "ม.ค. 70", "ก.พ. 70", "มี.ค. 70", "เม.ย. 70", "พ.ค. 70", "มิ.ย. 70", "ก.ค. 70", "ส.ค. 70", "ก.ย. 70"])
+    expect(trend.months.findIndex((m) => m.now)).toBe(2)
+    expect(trend.months.slice(3).every((m) => m.value === null)).toBe(true)
+    expect(trend.months[2]!.value).toBe(paid)
+    expect(money(trend.value)).toBe(trend.months.reduce((a, m) => a + (m.value ?? 0), 0))
     const head = { ...ctx("head", 600), work: [work({ no: "OT002", kind: "request", personId: "p11", active: ["B06"] }), work({ no: "OT003", kind: "request", personId: "p12", active: ["B11"] })], kindName: {} }
-    const [hs] = blocksOf("overtime", head)
-    if (hs?.kind !== "spot") throw new Error("layout")
-    expect(Number(hs.value)).toBeGreaterThanOrEqual(1)
-    expect(hs.action?.href).toBe("/work/overtime/OT002")
+    const hb = blocksOf("overtime", head)
+    expect(of(hb, "alerts").rows.find((r) => r.action?.label === "พิจารณา")?.action?.href).toBe("/work/overtime/OT002")
+    expect(of(hb, "alerts").rows.some((r) => r.strong === "OT003")).toBe(false)
+    const ht = of(hb, "trend")
+    expect(ht.months.every((m) => m.limit === ht.months[0]!.limit)).toBe(true)
+    expect(money(ht.limit!)).toBe(ht.months[0]!.limit! * 12)
   })
 
-  it("workforce: the figures add up to the chart, and the plan stands at the box it waits at", () => {
-    const c = { ...ctx("hr", 600), work: [work({ no: "WF002", kind: "plan", active: ["W10"], passed: ["W07", "W08", "W09"] })], kindName: { plan: "แผนและคำขอใช้กรอบอัตรากำลัง" } }
+  it("pay: the rows are the overtime board's money plus the salary, the budget is 3% of the salaries, the round's stage is where it waits", () => {
+    const c = { ...ctx("hr", 600), work: [work({ no: "PY001", kind: "round", personId: null, active: ["A09"], passed: ["A01", "A05", "A06", "A08"] }), work({ no: "PY002", kind: "claim", personId: "p11", active: ["B06"] })], kindName: { round: "รอบเลื่อนเงินเดือน", claim: "เบิกเงินสำรองจ่าย" } }
+    const bs = blocksOf("pay", c)
+    const of = <K extends string>(kind: K) => bs.find((b) => b.kind === kind) as Extract<(typeof bs)[number], { kind: K }>
+    const money = (t: string) => Number(t.replace(/[^\d]/g, ""))
+    const grid = of("payroll")
+    expect(grid.people).toHaveLength(staff.length)
+    expect(grid.picked.length).toBeGreaterThan(0)
+    expect(grid.units.reduce((a, u) => a + u.count, 0)).toBe(staff.length)
+    expect(grid.months.findIndex((m) => m.now)).toBe(2)
+    for (const id of grid.picked) expect(grid.pay[id]!.slice(3).every((x) => x === null)).toBe(true)
+    // this month's overtime of everyone is the overtime board's figure of the month
+    const ot = blocksOf("overtime", c).find((b) => b.kind === "stats") as Extract<(typeof bs)[number], { kind: "stats" }>
+    const otNow = staff.reduce((a, p) => a + grid.pay[p.id]![2]!.ot, 0)
+    expect(money(ot.items[0]!.value)).toBe(otNow)
+    const stats = of("stats")
+    const salaries = staff.reduce((a, p) => a + grid.pay[p.id]![2]!.salary, 0)
+    expect(money(stats.items[0]!.value)).toBe(salaries)
+    expect(money(stats.items[1]!.value)).toBe(Math.round((salaries * 0.03) / 10) * 10)
+    expect(of("steps").items.find((i) => i.state === "now")?.label).toBe("จัดสรรและทดสอบวงเงิน")
+    expect(of("alerts").rows.some((r) => r.action?.href === "/work/pay/PY002")).toBe(true)
+    const mine = blocksOf("pay", { ...c, role: "emp" })
+    const own = mine.find((b) => b.kind === "payroll") as typeof grid
+    expect(own.pickable).toBe(false)
+    expect(own.people.map((p) => p.id)).toEqual(["p05"])
+  })
+
+  it("career: the owner's next post with the flow's three checks and one button; สบค. starts from a person's row; the committee has the request first", () => {
+    const at = (active: string[], more: Partial<Ctx["work"][number]> = {}) => work({ no: "CP001", kind: "promote", personId: "p05", active, passed: ["A01", "A02", "A03", "A04"], ...more })
+    const list = (c: Ctx) => {
+      const b = blocksOf("career", c)[0]
+      if (b?.kind !== "openings") throw new Error("layout")
+      return b
+    }
+    // p05 is made qualified by the mock: ปฏิบัติงาน six years, so the levels ahead are three, the next one first
+    const mine = list({ ...ctx("emp", 600), work: [at(["A05"])] })
+    expect(mine.rows.map((r) => r.id)).toEqual(["ชำนาญงาน", "อาวุโส", "ทักษะพิเศษ"])
+    expect(mine.rows[0]!.asks.map((a) => a.ok)).toEqual([true, true, true])
+    expect(mine.rows[0]!.action).toEqual({ label: "ตรวจคุณสมบัติและยื่นคำขอ", href: "/work/career/CP001", main: true })
+    expect(mine.rows.slice(1).every((r) => !r.action && r.note)).toBe(true)
+    expect(list({ ...ctx("emp", 600), work: [at(["A09"])] }).rows[0]!.action).toEqual({ label: "ติดตามคำขอ", href: "/work/career/CP001" })
+    expect(list({ ...ctx("emp", 600), work: [] }).rows[0]).toMatchObject({ note: "รอ สบค. เปิดการตรวจคุณสมบัติ" })
+
+    const hr = list({ ...ctx("hr", 600), work: [at(["A05"])] })
+    expect(hr.rows[0]).toMatchObject({ id: "p05", action: { label: "ดูคำขอ" } })
+    // everyone whose level has one after it by time served is in one tab and one level of the card
+    expect(hr.rows).toHaveLength(staff.filter((s) => ["ปฏิบัติงาน", "ชำนาญงาน", "ปฏิบัติการ", "ชำนาญการ", "ชำนาญการพิเศษ"].includes(s.level)).length)
+    expect(hr.rows.every((r) => hr.tabs!.some((t) => t.key === r.tab) && hr.about.groups!.some((g) => g.key === r.group))).toBe(true)
+    const ready = hr.rows.filter((r) => r.tab === "ready" && r.id !== "p05")
+    expect(ready.length).toBeGreaterThan(0)
+    expect(ready.every((r) => r.action?.href === `/work/career/new/promote?person=${r.id}`)).toBe(true)
+    expect(hr.rows.filter((r) => r.tab !== "ready").every((r) => !r.action)).toBe(true)
+    // only สบค. starts the work
+    expect(list({ ...ctx("div", 600), work: [] }).rows.every((r) => !r.action)).toBe(true)
+    expect(list({ ...ctx("board", 600), work: [at(["A09"])] }).rows[0]!.action).toEqual({ label: "ดำเนินการคำขอ", href: "/work/career/CP001", main: true })
+    // once the order is made, no new check is offered; a request not agreed to may begin again
+    const over = (passed: string[]) => list({ ...ctx("hr", 600), work: [at([], { open: false, passed })] }).rows.find((r) => r.id === "p05")!
+    expect(over(["A09", "A11", "A12", "A13"])).toMatchObject({ tag: { text: "มีคำสั่งเลื่อนระดับแล้ว" }, action: { label: "ดูคำขอ" } })
+    expect(over(["A09", "A10"]).action?.label).toBe("เริ่มตรวจคุณสมบัติ")
+  })
+
+  it("workforce: the figures add up to the chart, and the plan furthest on stands at the box it waits at", () => {
+    // M9A 1.2.0: one plan waits at the executive's approval (W07), a later one at สบค.'s plan (W04)
+    const atApproval = work({ no: "WF001", kind: "plan", active: ["W07"], passed: ["W01", "W02", "W03", "W04", "W05", "W06"] })
+    const atPlan = work({ no: "WF002", kind: "plan", active: ["W04"], passed: ["W01", "W02", "W03"] })
+    const c = { ...ctx("hr", 600), work: [atPlan, atApproval], kindName: { plan: "แผนและคำขอใช้กรอบอัตรากำลัง" } }
     const [figures, , steps] = blocksOf("workforce", c)
     if (figures?.kind !== "figures" || steps?.kind !== "steps") throw new Error("layout")
     const v = (label: string) => Number(figures.items.find((i) => i.label === label)!.value)
@@ -85,10 +159,11 @@ describe("boards", () => {
     expect(v("มีผู้ครอง") + v("ตำแหน่งว่าง")).toBe(42)
     expect([v("ว่างพร้อมสรรหา"), v("ยังสรรหาไม่ได้")]).toEqual([1, 1])
     expect(steps.items.find((i) => i.state === "now")?.label).toBe("อนุมัติกรอบอัตรากำลัง")
+    expect(steps.subtitle).toContain("WF001")
   })
 
   it("relocate: the owner sees their request's step and the vacant posts of their line elsewhere", () => {
-    const c = { ...ctx("emp", 600), work: [work({ no: "TR001", kind: "request", personId: "p05", active: ["T02"], passed: ["T01"] })] }
+    const c = { ...ctx("emp", 600), work: [work({ no: "TR001", kind: "request", personId: "p05", active: ["T02"], passed: ["T01A"] })] }
     const [spot, , list] = blocksOf("relocate", c)
     if (spot?.kind !== "spot" || list?.kind !== "list") throw new Error("layout")
     expect(spot.value).toBe("สบค. จำแนกประเภท")
@@ -101,8 +176,8 @@ describe("boards", () => {
   })
 
   it("relocate: a request's line is read from the boxes it reached, and one ended without an order was refused", () => {
-    const moved = work({ no: "TR001", kind: "request", personId: "p05", active: ["T12"], passed: ["T01", "T02", "T09", "T10", "T11"] })
-    const refusedOne = work({ no: "TR001", kind: "request", personId: "p05", open: false, active: [], passed: ["T01", "T02", "T03", "T07", "T08", "T06", "T12"] })
+    const moved = work({ no: "TR001", kind: "request", personId: "p05", active: ["T12"], passed: ["T01A", "T02", "T09", "T10", "T11"] })
+    const refusedOne = work({ no: "TR001", kind: "request", personId: "p05", open: false, active: [], passed: ["T01A", "T02", "T03", "T07", "T08", "T06", "T12"] })
     const [, , , bars] = blocksOf("relocate", { ...ctx("hr", 600), work: [moved] })
     if (bars?.kind !== "bars") throw new Error("layout")
     expect(bars.items.find((i) => i.label === "ย้ายภายในกรม")!.value).toBeGreaterThanOrEqual(1)

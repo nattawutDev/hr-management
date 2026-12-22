@@ -1,10 +1,13 @@
-import type { WorkDetailDto } from "@mofhr/contracts"
+import type { SkillGapDto, WorkDetailDto } from "@mofhr/contracts"
 import { ArrowRight, CircleCheckBig, Cpu, History } from "lucide-react"
+import { notFound } from "next/navigation"
 import { workAct } from "@/features/work/actions"
+import { SkillGap } from "@/features/work/skill-gap"
 import { WorkPapers } from "@/features/work/work-papers"
 import { WorkTask } from "@/features/work/work-task"
 import { StageStepper } from "@/features/recruitment/stage-stepper"
-import { api, notFoundOn404 } from "@/shared/lib/api"
+import { OWN_PERSON } from "@/shared/lib/access"
+import { api, currentRole, notFoundOn404 } from "@/shared/lib/api"
 import { thDate } from "@/shared/lib/format"
 import { Avatar } from "@/shared/ui/avatar"
 import { Card, CardHeader } from "@/shared/ui/card"
@@ -12,8 +15,9 @@ import { PageHeader } from "@/shared/ui/page-header"
 import { Pill } from "@/shared/ui/pill"
 
 const SYSTEM_NAME: Record<string, { name: string; module: string }> = {
-  develop: { name: "พัฒนาบุคลากร", module: "พัฒนาและอบรม" },
+  develop: { name: "พัฒนาบุคลากร", module: "ภาพรวมผู้บริหาร" },
   perf: { name: "ประเมินการปฏิบัติราชการ", module: "ประเมินผลและผลงาน" },
+  probation: { name: "ทดลองปฏิบัติหน้าที่ราชการ", module: "ประเมินผลและผลงาน" },
   hipps: { name: "ระบบ HiPPS", module: "ประเมินผลและผลงาน" },
   pay: { name: "บริหารวงเงินและค่าตอบแทน", module: "ค่าตอบแทนและสิทธิประโยชน์" },
   discipline: { name: "การดำเนินการทางวินัย", module: "วินัย" },
@@ -27,15 +31,20 @@ const SYSTEM_NAME: Record<string, { name: string; module: string }> = {
   exit: { name: "การออกจากราชการ", module: "เลื่อนระดับและโยกย้าย" },
   relocate: { name: "การโอนย้าย", module: "เลื่อนระดับและโยกย้าย" },
   overtime: { name: "ค่าล่วงเวลา", module: "ค่าตอบแทนและสิทธิประโยชน์" },
-  workforce: { name: "บริหารกำลังคน", module: "บริหารภาพรวม" },
+  workforce: { name: "บริหารกำลังคน", module: "ภาพรวมผู้บริหาร" },
 }
 
 /** One piece of work: what waits now as tasks, the stages, the steps ahead by the usual way, and its history. */
 export default async function WorkPage({ params }: { params: Promise<{ system: string; no: string }> }) {
   const { system, no } = await params
-  const w = await api<WorkDetailDto>(`/work/${system}/${no}`).catch(notFoundOn404)
+  const [w, role] = await Promise.all([api<WorkDetailDto>(`/work/${system}/${no}`).catch(notFoundOn404), currentRole()])
+  // the civil servant opens work about themself only: a colleague's discipline case or claim is not theirs to read
+  if (role === "emp" && w.person && w.person.id !== OWN_PERSON) notFound()
   const sys = SYSTEM_NAME[system] ?? { name: system, module: "" }
   const people = w.log.filter((l) => !l.auto)
+  // an IDP made or weighed (M4A A10–A12) shows the person's skill gap and its courses, which the plan is chosen from
+  const planning = system === "develop" && w.person && w.waiting.some((x) => ["A10", "A11", "A12"].includes(x.box))
+  const gap = planning ? await api<SkillGapDto>(`/perf/gap/${w.person!.id}`).catch(() => null) : null
   return (
     <>
       <PageHeader
@@ -71,6 +80,7 @@ export default async function WorkPage({ params }: { params: Promise<{ system: s
           {w.tasks.toSorted((a, b) => Number(b.mine) - Number(a.mine)).map((t) => (
             <WorkTask key={t.box} t={t} action={workAct.bind(null, system, w.no, t.box)} />
           ))}
+          {gap ? <SkillGap g={gap} /> : null}
           {w.papers?.length ? <WorkPapers papers={w.papers} /> : null}
         </div>
 

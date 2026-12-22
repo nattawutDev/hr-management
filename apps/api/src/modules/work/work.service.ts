@@ -9,7 +9,7 @@ import type { Tx } from "../../shared/prisma/prisma.service"
 import { OrgService } from "../org"
 import { ProfileService, STATUS } from "../profile"
 import {
-  type Graph, type KindDef, type LogEntry, type SystemDef, type WorkState, WorkError, act, aheadOf, box, checksAfter, choicesOf, decidedWith, graphOf, isPerson, stagesOf, start, usualOf, who, type PartDef,
+  type Graph, type KindDef, type LogEntry, type SystemDef, type WorkState, WorkError, act, aheadOf, box, checksAfter, choicesFor, choicesOf, decidedWith, graphOf, isPerson, stagesOf, start, usualFor, usualOf, who, type PartDef,
 } from "./engine"
 import { type PaperCtx, papersOf, postTitle } from "./papers"
 import { SYSTEMS } from "./systems"
@@ -23,6 +23,29 @@ const graph = (k: string): Graph => {
   const g = GRAPHS.get(k)
   if (!g) throw new DomainError("system_unknown", 404, "ไม่มีระบบนี้")
   return g
+}
+/**
+ * Whether a stored piece of work can still be read by its system's flows. When the SA redraws a flow (บริหารกำลังคน and
+ * การโอนย้าย, the afternoon of 22 Dec 2026), work started under the earlier draft may name a kind or a box the new one
+ * does not have, have begun elsewhere than its kind's entry now is (a transfer in began at T04, now at T01B), wait at a
+ * box that is no longer a person's, or hold a step taken by a role the box no longer belongs to (or passed by itself
+ * at a box that is a person's now, as T05 of a transfer in): such work stays in the table and is read by nothing, as
+ * the rows PF001–PF004 are, and its system is seeded again on start when nothing of it is left (`unseeded`).
+ */
+export function fits(row: Pick<WorkRow, "system" | "kind" | "data">): boolean {
+  const g = GRAPHS.get(row.system)
+  const kind = g?.sys.kinds.find((k) => k.key === row.kind)
+  const s = row.data as Partial<WorkState> | null
+  if (!g || !kind || !s || !Array.isArray(s.active) || !Array.isArray(s.log)) return false
+  if (!s.active.every((b) => g.boxes.has(b) && isPerson(who(g, b)))) return false
+  if (s.log.length ? s.log[0]!.box !== kind.entry : !s.active.includes(kind.entry)) return false
+  return s.log.every((e, i) => {
+    if (!g.boxes.has(e.box)) return false
+    const w = who(g, e.box)
+    if (e.auto) return !isPerson(w)
+    // the first line of work whose entry is the system's is the starter's, though the box is not theirs
+    return !isPerson(e.by) || (i === 0 && e.box === kind.entry) || w === e.by
+  })
 }
 const kindOf = (sys: SystemDef, key: string): KindDef => {
   const k = sys.kinds.find((x) => x.key === key)
@@ -52,6 +75,15 @@ export const EMP_PERSON = "p05"
  * without its inputs and never in its tasks. The API checks the role only, as the evaluation's does (`actsOn`).
  */
 const actsFor = (role: RoleKey, personId: string | null) => role !== "emp" || !personId || personId === EMP_PERSON
+/**
+ * What the civil servant's list holds (the sheet "Side Bar", 22 Dec 2026: their own): work about them, and work about
+ * no one person (an overtime request, a round) only once a step of it has come to them.
+ */
+const ownWork = (g: Graph, r: WorkRow): boolean => {
+  if (r.personId) return r.personId === EMP_PERSON
+  const s = r.data as unknown as Stored
+  return s.active.some((b) => who(g, b) === "emp") || s.log.some((l) => l.by === "emp")
+}
 const persona = (r: RoleKey) => ROLES.find((x) => x.key === r)?.persona ?? laneName(r)
 const laneOf = (g: Graph, id: string): LaneKey => {
   const w = who(g, id)
@@ -166,10 +198,10 @@ export class WorkService {
   ) {}
 
   /** Each person's name, picture and the post they hold, read once per request (inside the transaction that seeds, if any). */
-  private async people(tx?: Tx): Promise<Map<string, { id: string; name: string; title: string; unit: string; photo: string | null; status: string; level: string; postNo: string }>> {
+  private async people(tx?: Tx): Promise<Map<string, { id: string; name: string; title: string; unit: string; photo: string | null; status: string; level: string; postNo: string; education: string }>> {
     const [list, posts] = await Promise.all([this.profile.list(tx), this.org.positions(tx)])
     const post = new Map(posts.filter((p) => p.occupant).map((p) => [p.occupant!.id, p]))
-    return new Map(list.map((p) => [p.id, { id: p.id, name: p.name, title: post.get(p.id)?.title ?? p.status, unit: post.get(p.id)?.unitName ?? "", photo: p.avatarUrl, status: p.status, level: post.get(p.id)?.level ?? "", postNo: post.get(p.id)?.no ?? "" }]))
+    return new Map(list.map((p) => [p.id, { id: p.id, name: p.name, title: post.get(p.id)?.title ?? p.status, unit: post.get(p.id)?.unitName ?? "", photo: p.avatarUrl, status: p.status, level: post.get(p.id)?.level ?? "", postNo: post.get(p.id)?.no ?? "", education: p.education }]))
   }
 
   /** What the papers of a piece of work are made from: the person, what was recorded, the day each box was taken. */
@@ -181,7 +213,7 @@ export class WorkService {
       no: row.no,
       kind: row.kind,
       kindName: g.sys.kinds.find((k) => k.key === row.kind)?.name ?? row.kind,
-      person: p ? { name: p.name, title: postTitle(p.title, p.level), unit: p.unit, level: p.level, postNo: p.postNo } : null,
+      person: p ? { id: p.id, name: p.name, title: postTitle(p.title, p.level), unit: p.unit, level: p.level, postNo: p.postNo, education: p.education } : null,
       roster: [...people.values()]
         // the staff of operational and professional posts, not the executives at the head of the chart
         .filter((x) => x.postNo && x.status !== STATUS.left && x.id !== row.personId && /(ปฏิบัติงาน|ชำนาญงาน|ปฏิบัติการ|ชำนาญการ)/.test(`${x.title}${x.level}`))
@@ -199,7 +231,7 @@ export class WorkService {
     }
   }
 
-  private task(g: Graph, s: Stored, id: string, role: RoleKey, acts = true, paper?: PaperCtx): WorkTaskDto {
+  private task(g: Graph, s: Stored, id: string, role: RoleKey, acts = true, paper?: PaperCtx, kind?: KindDef): WorkTaskDto {
     const sc = g.screens.get(id)
     const decider = decidedWith(g, id)
     const type = sc?.type ?? "form"
@@ -215,7 +247,7 @@ export class WorkService {
       type,
       fields: asks,
       shows: type === "form" ? [] : shown,
-      choices: decider ? choicesOf(g, decider) : [],
+      choices: decider ? choicesFor(g, kind, decider) : [],
       choiceBox: decider,
       send: sendOf(g, id),
       checks: checksAfter(g, id).map((c) => ({ box: c, text: plain(box(g, c).text), options: choicesOf(g, c), usual: usualOf(g, c) })),
@@ -258,7 +290,8 @@ export class WorkService {
     const sys = g.sys
     const part = partKey ? sys.parts?.find((p) => p.key === partKey) : undefined
     if (partKey && !part) throw notFound("ส่วนของระบบนี้")
-    const [rows, people] = await Promise.all([this.repo.all(key), this.people()])
+    const [all, people] = await Promise.all([this.repo.all(key), this.people()])
+    const rows = all.filter((r) => fits(r) && (role !== "emp" || ownWork(g, r)))
     const lanes = (Object.entries(sys.does ?? {}) as [RoleKey, string][]).map(([lane, does]) => ({ lane: lane as LaneKey, laneName: laneName(lane), does }))
     // a piece of work is in a part by its kind, or by the box it waits at (or ended at)
     const inPart = (p: PartDef, r: WorkRow) => {
@@ -291,7 +324,7 @@ export class WorkService {
     const [rows, list] = await Promise.all([this.repo.all(), this.profile.list()])
     const people = new Map(list.map((p) => [p.id, p]))
     // the table also keeps the rounds and forms of the evaluation (`perf/`), which have their own feed
-    return rows.filter((r) => GRAPHS.has(r.system)).flatMap((r) => {
+    return rows.filter(fits).flatMap((r) => {
       const g = graph(r.system)
       const s = r.data as Stored
       const p = r.personId ? people.get(r.personId) : undefined
@@ -313,7 +346,7 @@ export class WorkService {
     const kind = kindOf(g.sys, kindKey)
     const people = [...(await this.people()).values()].filter((p) => p.status !== STATUS.left && p.unit)
     const blank: Stored = { active: [], status: "open", log: [], values: {}, v: 0 }
-    const first = isPerson(who(g, kind.entry)) && who(g, kind.entry) === role ? this.task(g, blank, kind.entry, role, true, this.paperCtx({ no: `${g.sys.prefix}…`, system: key, kind: kind.key, personId: role === "emp" ? EMP_PERSON : null }, blank, await this.people(), false)) : null
+    const first = isPerson(who(g, kind.entry)) && who(g, kind.entry) === role ? this.task(g, blank, kind.entry, role, true, this.paperCtx({ no: `${g.sys.prefix}…`, system: key, kind: kind.key, personId: role === "emp" ? EMP_PERSON : null }, blank, await this.people(), false), kind) : null
     // [mock] a civil servant starts work about themself
     const pool = role === "emp" ? people.filter((p) => p.id === EMP_PERSON) : people
     return { system: key as WorkSystemKey, systemName: g.sys.name, kind: this.kindDto(kind, role), people: pool.map(({ status: _, ...p }) => p), first }
@@ -336,7 +369,7 @@ export class WorkService {
 
   async detail(key: string, no: string, role: RoleKey): Promise<WorkDetailDto> {
     const [row, people] = await Promise.all([this.repo.one(no), this.people()])
-    if (!row || row.system !== key) throw notFound("งานนี้")
+    if (!row || row.system !== key || !fits(row)) throw notFound("งานนี้")
     const g = graph(key)
     const s = row.data as Stored
     const kind = g.sys.kinds.find((k) => k.key === row.kind)
@@ -358,11 +391,11 @@ export class WorkService {
     }))
     return {
       ...this.summary(row, people, role),
-      tasks: s.active.map((b) => this.task(g, s, b, role, actsFor(role, row.personId), this.paperCtx(row, s, people, false))),
+      tasks: s.active.map((b) => this.task(g, s, b, role, actsFor(role, row.personId), this.paperCtx(row, s, people, false), kind)),
       log,
       stages: flows.length > 1 ? flows.map((f, i) => ({ title: stageTitle(g, f), state: s.status === "done" || i < at ? "done" : i === at ? "now" : "next" })) : [],
       // boxes on one screen share its title: each is listed once
-      ahead: s.status === "done" ? [] : [...new Map(aheadOf(g, s, 8).map((b) => [titleOf(g, b), { title: titleOf(g, b), laneName: laneText(g, b) }])).values()].filter((a) => !s.active.some((b) => titleOf(g, b) === a.title)).slice(0, 5),
+      ahead: s.status === "done" ? [] : [...new Map(aheadOf(g, s, 8, kind).map((b) => [titleOf(g, b), { title: titleOf(g, b), laneName: laneText(g, b) }])).values()].filter((a) => !s.active.some((b) => titleOf(g, b) === a.title)).slice(0, 5),
       source: [...new Set(g.flows.filter((f) => flows.includes(f.id)).map((f) => f.source))],
       papers: this.papersSoFar(g, row, s, people),
     }
@@ -388,10 +421,11 @@ export class WorkService {
 
   async act(key: string, no: string, input: WorkActInput, role: RoleKey, tx?: Tx): Promise<void> {
     const row = await this.repo.one(no, tx)
-    if (!row || row.system !== key) throw notFound("งานนี้")
+    if (!row || row.system !== key || !fits(row)) throw notFound("งานนี้")
     const g = graph(key)
     const s = row.data as Stored
-    const next = this.run(() => act(g, s, role, today(), { ...input, byName: persona(role) }))
+    const kind = g.sys.kinds.find((k) => k.key === row.kind)
+    const next = this.run(() => act(g, s, role, today(), { ...input, byName: persona(role) }, kind))
     const ok = await this.repo.move(no, s.v, { status: next.status, data: { ...next, v: s.v + 1 }, updatedAt: toDate(today()) }, tx)
     if (!ok) throw new DomainError("moved_meanwhile", 409, "มีผู้ดำเนินการงานนี้ไปแล้ว กรุณาเปิดหน้าใหม่")
   }
@@ -409,9 +443,12 @@ export class WorkService {
     return this.repo.clear(tx)
   }
 
-  /** The systems with no work at all: a database seeded before a system was added gets that system's demo work on start. */
+  /**
+   * The systems with no work their flows can read: a database seeded before a system was added, or before the SA redrew
+   * its flow (`fits`), gets that system's demo work on start.
+   */
   async unseeded(): Promise<WorkSystemKey[]> {
-    const have = new Set(await this.repo.systems())
+    const have = new Set((await this.repo.all()).filter(fits).map((r) => r.system))
     return WORK_SYSTEMS.filter((k) => !have.has(k))
   }
 
@@ -419,22 +456,29 @@ export class WorkService {
    * [mock] Demo work: each kind of each system once, moved on by the usual way a few steps so every role has
    * something waiting. Work about a civil servant whose own steps come up is about the role's persona (`EMP_PERSON`).
    * Worked out in memory and written in one statement: the database is ~200 ms away, and a reset must stay quick.
-   * Runs on systems with no work only (all of them after a reset; on start, those a database has none of), so numbers
-   * start at 001.
+   * Runs on systems with no work only: all of them after a reset, numbered from 001; on start (`only` given), those a
+   * database has no readable work of, numbered after whatever an earlier draft of the flow left there (`fits`).
    */
-  async seed(tx: Tx, only: readonly WorkSystemKey[] = WORK_SYSTEMS): Promise<void> {
+  async seed(tx: Tx, only?: readonly WorkSystemKey[]): Promise<void> {
     const people = [...(await this.people(tx)).values()].filter((p) => p.status !== STATUS.left && p.unit)
     if (!people.length) return
+    const used = new Map<string, number>()
+    if (only)
+      for (const r of await this.repo.all(undefined, tx)) {
+        const m = /^([A-Z]+)(\d+)$/.exec(r.no)
+        if (m) used.set(m[1]!, Math.max(used.get(m[1]!) ?? 0, Number(m[2])))
+      }
     // the persona's own record; any person in service if the data were changed and it is gone
     const self = people.find((p) => p.id === EMP_PERSON) ?? people[0]!
     const steps: Record<string, number> = {
       "develop/idp": 4, "probation/prb": 3, "hipps/join": 0, "hipps/leave": 0, "pay/round": 7, "pay/claim": 0, "pay/defer": 0, "discipline/case": 5, "grievance/case": 1, "appeal/case": 3,
       // the six of 21 Dec 2026 night: each role has a step waiting (the owner's own training leave waits on their report)
       "leave/study": 2, "career/promote": 1, "qual/cert": 1, "exit/perf": 1,
-      // the two of 22 Dec 2026 (the starter's own first step is done on starting, so these count the steps after it): the
-      // structure waits at its model (W02), the plan at the executive's approval (W10); the persona's own request waits
-      // at สบค. (T02), a letting-go at the director (T08), a taking-in at the executive (T12)
-      "workforce/structure": 0, "workforce/plan": 2, "relocate/request": 0, "relocate/outgoing": 0, "relocate/incoming": 1,
+      // the two of 22 Dec 2026, as the SA redrew them that afternoon (the starter's own first step is done on starting, so
+      // these count the steps after it): the year's plan waits at the executive's approval (W07), a second request for
+      // posts at สบค.'s plan (W04, in `more`); the persona's own request waits at สบค. (T02), a letter asking for one of
+      // the office's people at the director (T08), a taking-in at the executive (T12)
+      "workforce/plan": 4, "relocate/request": 0, "relocate/named": 2, "relocate/incoming": 4,
       // ค่าล่วงเวลา (22 Dec 2026): the persona's own request approved and waiting for them to work and stamp (B09), their
       // day away on duty at their own answer (B18), the month's evidence at สบค.'s cut of duplicates (C11), the year's
       // settings in force
@@ -445,7 +489,7 @@ export class WorkService {
     const about: Record<string, "self" | "man" | "woman" | "other"> = {
       "leave/maternity": "woman", "leave/paternity": "man", "leave/spouse": "woman", "leave/ordain": "man", "leave/military": "man", "leave/intl": "other", "leave/rehab": "other", "leave/recall": "other",
       "career/promote": "self", "decor/nominate": "self", "exit/resign": "other",
-      "relocate/request": "self", "relocate/outgoing": "other",
+      "relocate/request": "self", "relocate/named": "other",
       "overtime/request": "self", "overtime/travel": "self",
     }
     const day = today()
@@ -453,24 +497,29 @@ export class WorkService {
     // [mock] one more piece of work in each part of the menu's third level that the first would leave empty, about
     // another person, walked by the usual choices until it waits in that part
     const extra: Record<string, string[]> = { "develop/idp": ["plan", "record"], "discipline/case": ["punish"], "decor/nominate": ["nominate"] }
-    // [mock] more pieces of a kind about other people, each walked the given number of steps: requests to work overtime
-    // waiting at the executive's approval (B06) and at the requester's report (B11), so each role of the system has one
-    const more: Record<string, number[]> = { "overtime/request": [0, 3] }
+    // [mock] more pieces of a kind about other people, each walked the given number of steps, so each role of the system
+    // has one: requests to work overtime waiting at the executive's approval (B06) and at the requester's report (B11); a
+    // second request for posts at สบค.'s plan (W04)
+    const more: Record<string, number[]> = { "overtime/request": [0, 3], "workforce/plan": [1] }
+    // [mock] the way a seeded piece takes at a choice where the usual one would tell another story: the letter asking for
+    // one of the office's people is a transfer out, so it waits at the director (T08)
+    const paths: Record<string, Record<string, string>> = { "relocate/named": { T02: "การโอน (ภายนอกกรม)" } }
     let i = 0
-    for (const key of only) {
+    for (const key of only ?? WORK_SYSTEMS) {
       const g = graph(key)
-      let n = 0
+      let n = used.get(g.sys.prefix) ?? 0
       for (const kind of g.sys.kinds) {
         const starter = kind.starts[0]!
         const walk = (p: (typeof people)[number] | undefined, until: (s: WorkState, step: number) => boolean) => {
           // a start that is the starter's own step answers the decision taken with it, as its form does
           const first = isPerson(who(g, kind.entry)) ? decidedWith(g, kind.entry) : null
-          let s = start(g, kind, starter, day, { values: {}, checks: {}, choice: first ? usualOf(g, first) : undefined, byName: persona(starter) })
+          const pickAt = (d: string) => paths[`${key}/${kind.key}`]?.[d] ?? usualFor(g, kind, d)
+          let s = start(g, kind, starter, day, { values: {}, checks: {}, choice: first ? pickAt(first) : undefined, byName: persona(starter) })
           for (let step = 0; step < 300 && s.active[0] && !until(s, step); step++) {
             const b = s.active[0]
             const d = decidedWith(g, b)
             const r = who(g, b) as RoleKey
-            s = act(g, s, r, day, { box: b, choice: d ? usualOf(g, d) : undefined, byName: persona(r) })
+            s = act(g, s, r, day, { box: b, choice: d ? pickAt(d) : undefined, byName: persona(r) }, kind)
           }
           rows.push({ no: `${g.sys.prefix}${String(++n).padStart(3, "0")}`, system: key, kind: kind.key, title: titleFor(kind, p?.name, day), personId: p?.id ?? null, status: s.status, data: { ...s, v: 1 }, createdAt: toDate(day), updatedAt: toDate(day), sort: sortKey() + rows.length })
         }

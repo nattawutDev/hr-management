@@ -6,10 +6,11 @@ import { LaneTag } from "@/shared/ui/lane"
 import { Pill } from "@/shared/ui/pill"
 import { SubmitButton } from "@/shared/ui/submit-button"
 import { BoxDetails, CELL_INPUT, INPUT } from "./round-nav"
+import { StarInput } from "./stars"
 
 /**
  * One sitting of a form, as a task card: what to do, and the inputs of the boxes it answers (KPI-04 to KPI-16, CMP-04 to
- * CMP-08). A step waiting for someone else says whom it waits for; the role is changed only in the profile menu.
+ * CMP-08), but the evaluator's own (`EvaluateForm`). A step waiting for someone else says whom it waits for; the role is changed only in the profile menu.
  */
 export function FormStep({ f, w }: { f: PerfFormDto; w: PerfStepDto }) {
   return (
@@ -215,12 +216,12 @@ function Inputs({ f, w }: { f: PerfFormDto; w: PerfStepDto }) {
             <section className="flex flex-col gap-2">
               <h3 className="text-[14px]">ประเมินสมรรถนะของตนเอง</h3>
               {f.comps.map((c, i) => (
-                <div key={c.id} className="border-line rounded-control grid items-center gap-2 border p-3 sm:grid-cols-[minmax(0,1fr)_auto]">
+                <div key={c.id} className="border-line rounded-control flex flex-col gap-2 border p-3">
                   <span className="text-[13.5px]">
                     {c.name} <span className="text-muted text-xs">· คาดหวังระดับ {c.expected}</span>
                   </span>
-                  <Level name={`comps.${i}.self`} value={c.self ?? c.expected} />
-                  <input name={`comps.${i}.selfNote`} defaultValue={c.selfNote} placeholder="ตัวอย่างพฤติกรรมที่แสดงออก (ถ้ามี)" className={`${CELL_INPUT} sm:col-span-2`} />
+                  <StarInput name={`comps.${i}.self`} label={`ระดับของตนเอง: ${c.name}`} value={c.self ?? c.expected} meanings={f.round.scale} />
+                  <input name={`comps.${i}.selfNote`} defaultValue={c.selfNote} placeholder="ตัวอย่างพฤติกรรมที่แสดงออก (ถ้ามี)" className={CELL_INPUT} />
                 </div>
               ))}
             </section>
@@ -242,67 +243,6 @@ function Inputs({ f, w }: { f: PerfFormDto; w: PerfStepDto }) {
             <SubmitButton name="choice" value="เปลี่ยน" variant="outline">
               งานเปลี่ยน ปรับข้อตกลงใหม่
             </SubmitButton>
-          </div>
-        </>
-      )
-    case "evaluate":
-      return (
-        <>
-          {has("KPI-11") ? (
-            <section className="flex flex-col gap-2">
-              <h3 className="text-[14px]">ให้คะแนนผลสัมฤทธิ์ของงาน</h3>
-              {f.rows.map((x, i) => (
-                <div key={i} className="border-line rounded-control grid items-center gap-2 border p-3 sm:grid-cols-[minmax(0,1fr)_auto]">
-                  <span className="text-[13.5px]">
-                    <span className="font-medium">{x.name}</span>
-                    <span className="text-muted block text-xs">
-                      เป้าหมาย {x.target} · ผลงาน {x.result || "–"}
-                      {x.pct !== null ? ` · ${x.pct}% ของเป้าหมาย` : ""} · น้ำหนัก {x.weight}
-                    </span>
-                  </span>
-                  <select name={`rows.${i}.score`} defaultValue={x.score ?? ""} className={`${CELL_INPUT} w-28`} aria-label="คะแนน">
-                    <option value="" disabled>
-                      คะแนน
-                    </option>
-                    {[5, 4, 3, 2, 1].map((n) => (
-                      <option key={n} value={n}>
-                        {n} คะแนน
-                      </option>
-                    ))}
-                  </select>
-                </div>
-              ))}
-            </section>
-          ) : null}
-          {has("CMP-07") ? (
-            <section className="flex flex-col gap-2">
-              <h3 className="text-[14px]">ให้ระดับสมรรถนะ</h3>
-              {f.comps.map((c, i) => (
-                <div key={c.id} className="border-line rounded-control grid items-center gap-2 border p-3 sm:grid-cols-[minmax(0,1fr)_auto]">
-                  <span className="text-[13.5px]">
-                    {c.name}
-                    <span className="text-muted block text-xs">
-                      คาดหวังระดับ {c.expected} · ประเมินตนเองระดับ {c.self ?? "–"}
-                    </span>
-                  </span>
-                  <Level name={`comps.${i}.level`} value={c.level ?? c.self} />
-                  <input name={`comps.${i}.note`} defaultValue={c.note} placeholder="พฤติกรรมที่พบ (จำเป็นเมื่อต่ำกว่าระดับที่คาดหวัง)" className={`${CELL_INPUT} sm:col-span-2`} />
-                </div>
-              ))}
-              <label className="flex flex-col gap-1.5 text-[13.5px]">
-                <span className="text-ink-2 font-medium">แผนพัฒนารายบุคคล (IDP) ที่ตกลงร่วมกัน</span>
-                <textarea name="idp" rows={2} defaultValue={f.idp} className={INPUT} />
-              </label>
-            </section>
-          ) : null}
-          <Note label={has("KPI-11") ? "หมายเหตุ (จำเป็นเมื่อส่งกลับแก้ไข)" : undefined} />
-          <div className="flex flex-wrap gap-2">
-            <SubmitButton>บันทึกผลการประเมิน</SubmitButton>
-            {has("KPI-11") ? (
-              <SubmitButton name="choice" value="ส่งกลับแก้ไข" variant="outline">
-                ส่งกลับให้แก้ไขหลักฐาน
-              </SubmitButton>
-            ) : null}
           </div>
         </>
       )

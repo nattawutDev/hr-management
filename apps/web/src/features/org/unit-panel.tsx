@@ -7,6 +7,7 @@
 import { type PositionDto, type RoleKey, type UnitDto, holdLabel } from "@mofhr/contracts"
 import { ChevronRight, GitCompareArrows, Lock, Replace } from "lucide-react"
 import Link from "next/link"
+import { can, mayOpen } from "@/features/shell/role-views"
 import { cn } from "@/shared/lib/cn"
 import { Avatar } from "@/shared/ui/avatar"
 import { buttonClass } from "@/shared/ui/button"
@@ -86,7 +87,9 @@ function PositionRow({ p, role, canMatch, past }: { p: PositionDto; role: RoleKe
   const tone = p.vacancy ? VACANCY_TONE[p.vacancy] : null
   // a view of an earlier day is for reading: nothing is started from it
   const canStart = !past && MAY_START.includes(role)
-  const canRequest = !past && MAY_REQUEST.includes(role) && !p.caseNo && !p.changeNo && /^(ปฏิบัติ|ชำนาญ|เชี่ยวชาญ|ทรงคุณวุฒิ|อาวุโส|ทักษะพิเศษ)/.test(p.level)
+  const requests = can(role, "changes")
+  const canProfile = can(role, "profile")
+  const canRequest = !past && requests && MAY_REQUEST.includes(role) && !p.caseNo && !p.changeNo && /^(ปฏิบัติ|ชำนาญ|เชี่ยวชาญ|ทรงคุณวุฒิ|อาวุโส|ทักษะพิเศษ)/.test(p.level)
   return (
     <li className={cn(ROW, "py-2.5", p.vacancy === "ready" && "bg-warn-bg/40 rounded-control", p.vacancy === "recruiting" && "bg-info-bg/50 rounded-control", p.vacancy === "blocked" && "bg-surface-muted/70 rounded-control")}>
       <span className="text-muted w-9 font-mono text-xs" data-tip="เลขที่ตำแหน่ง">
@@ -96,7 +99,13 @@ function PositionRow({ p, role, canMatch, past }: { p: PositionDto; role: RoleKe
         {p.roleTitle ? <span className="block text-[13px] font-semibold">{p.roleTitle}</span> : null}
         <span className={cn(p.roleTitle ? "text-muted text-[13px]" : "font-medium")}>{p.fullTitle}</span>
       </span>
-      {p.occupant ? (
+      {p.occupant && !canProfile ? (
+        <span className="flex min-w-0 items-center gap-2.5 py-1 max-lg:col-start-2">
+          <Avatar name={p.occupant.name} src={p.occupant.avatarUrl} className="size-8 shrink-0 text-xs" />
+          <span className="min-w-0 truncate font-medium">{p.occupant.name}</span>
+          {p.occupant.status !== "รับราชการ" ? <Pill tone={statusTone(p.occupant.status)}>{p.occupant.status}</Pill> : null}
+        </span>
+      ) : p.occupant ? (
         <Link href={`/people/${p.occupant.id}`} className="group hover:bg-selected -my-1 -ml-2 flex min-w-0 items-center gap-2.5 justify-self-start rounded-control px-2 py-1 transition-colors max-lg:col-start-2">
           <Avatar name={p.occupant.name} src={p.occupant.avatarUrl} className="size-8 shrink-0 text-xs" />
           <span className="min-w-0 truncate font-medium group-hover:text-primary">{p.occupant.name}</span>
@@ -109,21 +118,25 @@ function PositionRow({ p, role, canMatch, past }: { p: PositionDto; role: RoleKe
             {p.vacancy === "blocked" ? <Lock className="size-3" aria-hidden /> : <span className={cn("size-1.5 rounded-full", tone.dot)} aria-hidden />}
             ว่าง · {tone.label}
           </span>
-          {p.vacancy === "recruiting" && p.caseNo ? (
+          {p.vacancy === "recruiting" && p.caseNo && mayOpen(role, `/recruitment/${p.caseNo}`) ? (
             <Link href={`/recruitment/${p.caseNo}`} className={LINK}>
               {holdLabel(p.caseNo)} ›
             </Link>
           ) : null}
           {p.vacancy === "blocked" ? (
             p.changeNo ? (
-              <Link href={`/org/changes/${p.changeNo}`} className={LINK}>
-                อยู่ระหว่างขอเปลี่ยนตำแหน่ง {p.changeNo} ›
-              </Link>
+              requests ? (
+                <Link href={`/org/changes/${p.changeNo}`} className={LINK}>
+                  อยู่ระหว่างขอเปลี่ยนตำแหน่ง {p.changeNo} ›
+                </Link>
+              ) : (
+                <span className="text-ink-2 text-[13px]">อยู่ระหว่างขอเปลี่ยนตำแหน่ง {p.changeNo}</span>
+              )
             ) : p.blockKind === "abolished" ? (
               // given up by a resolution, not for want of money: no "has budget now" button, only the request behind it
               <>
                 <span className="text-ink-2 text-[13px]">{p.blockNote}</span>
-                {p.abolishedBy ? (
+                {p.abolishedBy && requests ? (
                   <Link href={`/org/changes/${p.abolishedBy}`} className={LINK}>
                     ดูคำขอ {p.abolishedBy} ›
                   </Link>

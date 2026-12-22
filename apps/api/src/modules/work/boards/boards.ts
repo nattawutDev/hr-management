@@ -1,9 +1,11 @@
 import type { BoardBlock, BoardDto, BoardPersonDto, BoardTone, PostBlockKind, RoleKey, VacancyState } from "@mofhr/contracts"
 import { addDays, thDate } from "../../../shared/dates"
 import {
-  CLASSES, CODES, LEAVE_TYPES, type LeaveType, ROUND, type Stamp, TRACKS, clock, daysIn, fiscalOf, hash, isWorkday, levelSince, monthsBetween, shiftYears, span, stampOf, trackOf, weekdayName,
+  CLASSES, CODES, LEAVE_TYPES, type LeaveType, ROUND, type Stamp, clock, daysIn, fiscalOf, hash, isWorkday, monthsBetween, shiftYears, span, stampOf, trackOf, weekdayName,
 } from "./board.data"
+import { careerBoard } from "./career-board"
 import { overtimeBoard } from "./ot-board"
+import { payBoard } from "./pay-board"
 import { AXIS, DAY_LEGEND, LUNCH, byType, leaveTaken, monthDays, monthFigures, rosterOrder, vacationOf } from "./person-month"
 
 /**
@@ -81,7 +83,8 @@ const boxNo = (b: string) => Number(/\d+/.exec(b)?.[0] ?? 0)
 export const BOARDS: Record<string, (c: Ctx) => BoardDto> = {
   time: (c) => (c.role === "emp" ? timeMine(c) : timeUnit(c)),
   leave: (c) => (c.role === "emp" ? leaveMine(c) : leaveUnit(c)),
-  career: (c) => (c.role === "emp" ? careerMine(c) : careerUnit(c)),
+  // drawn in its own file since 22 Dec 2026 (the lead's reference of a careers page)
+  career: (c) => careerBoard(c),
   qual: (c) => (c.role === "emp" ? qualMine(c) : qualUnit(c)),
   decor: (c) => (c.role === "emp" ? decorMine(c) : decorUnit(c)),
   exit: (c) => (c.role === "emp" ? exitMine(c) : exitUnit(c)),
@@ -90,6 +93,8 @@ export const BOARDS: Record<string, (c: Ctx) => BoardDto> = {
   relocate: (c) => (c.role === "emp" ? relocateMine(c) : relocateUnit(c)),
   // ค่าล่วงเวลา (22 Dec 2026) is drawn in its own file
   overtime: (c) => overtimeBoard(c),
+  // บริหารวงเงินและค่าตอบแทน (22 Dec 2026, the lead's reference of a resource planner) is drawn in its own file
+  pay: (c) => payBoard(c),
 }
 
 // ── ระบบบันทึกเวลา ─────────────────────────────────────────────────────────────────────────────────────
@@ -355,118 +360,6 @@ function leaveUnit(c: Ctx): BoardDto {
             progress: { pct: Math.min(100, Math.round((Math.max(before, now) / 60) * 100)), label: "เทียบ 60 วัน", tone: (over ? "danger" : "info") as BoardTone },
           }
         }),
-      }),
-    ],
-  }
-}
-
-// ── เส้นทางความก้าวหน้าทางอาชีพ ─────────────────────────────────────────────────────────────────────────
-
-function eligibility(p: Staff, c: Ctx) {
-  const track = trackOf(p.level)
-  const need = track?.years[p.level]
-  if (!track || !need) return null
-  const since = levelSince(p.id, c.now.day, c.self.id, need)
-  const due = shiftYears(since, need)
-  const held = monthsBetween(since, c.now.day)
-  const next = track.levels[track.levels.indexOf(p.level) + 1]!
-  return { track, need, since, due, held, next, pct: Math.min(100, Math.round((held / (need * 12)) * 100)) }
-}
-
-function careerMine(c: Ctx): BoardDto {
-  const me = c.self
-  const e = eligibility(me, c)
-  const own = c.work.find((w) => w.personId === me.id && w.open)
-  if (!e) return { blocks: [S(3, { kind: "spot", eyebrow: me.post, title: "เส้นทางความก้าวหน้า", value: me.level, caption: "ระดับนี้ไม่มีเกณฑ์เลื่อนระดับด้วยระยะเวลาในระบบ", tone: "neutral", facts: [] })] }
-  const at = e.track.levels.indexOf(me.level)
-  const ready = e.due <= c.now.day
-  return {
-    blocks: [
-      S(1, {
-        kind: "spot",
-        eyebrow: `${e.track.name} · ${me.post}`,
-        title: `คุณสมบัติเลื่อนเป็นระดับ${e.next}`,
-        value: ready ? "ครบเกณฑ์" : `อีก ${span(monthsBetween(c.now.day, e.due))}`,
-        caption: ready ? `ครบเกณฑ์ตั้งแต่ ${thDate(e.due)}` : `ครบเกณฑ์ ${thDate(e.due)}`,
-        tone: ready ? "ok" : "info",
-        facts: [
-          { label: "ระดับปัจจุบัน", value: me.level },
-          { label: "ดำรงระดับนี้มาแล้ว", value: span(e.held) },
-          // [mock] the evaluation's results are not read from the evaluation yet
-          { label: "ผลการประเมิน 2 รอบล่าสุด", value: "ดีเด่น · ดีมาก" },
-        ],
-        ...(own ? { action: { label: "ไปที่คำขอประเมินของคุณ", href: `/work/career/${own.no}` } } : {}),
-      }),
-      S(2, {
-        kind: "steps",
-        title: "เส้นทางของคุณ",
-        subtitle: `${e.track.name}: ต้องดำรงระดับ${me.level}ไม่น้อยกว่า ${e.need} ปี ก่อนเลื่อนระดับ`,
-        items: e.track.levels.map((l, i) => ({
-          label: l,
-          caption: i < at ? "ผ่านแล้ว" : i === at ? `ตั้งแต่ ${thDate(e.since)}` : i === at + 1 ? (ready ? "พร้อมยื่นประเมิน" : `ครบเกณฑ์ ${thDate(e.due)}`) : "",
-          state: i < at ? "done" : i === at ? "now" : "next",
-        })),
-      }),
-      S(3, {
-        kind: "meters",
-        title: "เกณฑ์ที่ใช้ตรวจคุณสมบัติ",
-        subtitle: "ระบบตรวจจากทะเบียนประวัติ ผลการประเมิน และแผนพัฒนารายบุคคล",
-        items: [
-          { label: `ระยะเวลาดำรงระดับ${me.level}`, used: Math.min(e.need, Math.floor(e.held / 12)), total: e.need, unit: "ปี", caption: `ดำรงมาแล้ว ${span(e.held)}`, tone: ready ? "ok" : "info" },
-          // [mock] until the evaluation and the IDP are read
-          { label: "ผลการประเมินระดับดีมากขึ้นไป", used: 2, total: 2, unit: "รอบ", caption: "2 รอบติดต่อกันก่อนยื่นประเมิน", tone: "ok" },
-          { label: "การพัฒนาตามแผนพัฒนารายบุคคล", used: 18, total: 20, unit: "ชั่วโมง", caption: "ปีงบประมาณนี้", tone: "warn" },
-        ],
-      }),
-    ],
-  }
-}
-
-function careerUnit(c: Ctx): BoardDto {
-  const list = c.scope.flatMap((p) => {
-    const e = eligibility(p, c)
-    return e ? [{ p, e }] : []
-  })
-  const ready = list.filter((x) => x.e.due <= c.now.day)
-  const soon = list.filter((x) => x.e.due > c.now.day && x.e.due <= shiftYears(c.now.day, 1))
-  const asked = new Set(c.work.filter((w) => w.open && w.personId).map((w) => w.personId!))
-  const atBoard = c.work.filter((w) => waitsAt(w, ["A09"])).length
-  const levels = TRACKS.flatMap((t) => t.levels)
-  // the latest to qualify, then the next to: who to look at this year
-  const top = [...ready.toSorted((a, b) => b.e.due.localeCompare(a.e.due)).slice(0, 4), ...soon.toSorted((a, b) => a.e.due.localeCompare(b.e.due))].slice(0, 8)
-  return {
-    blocks: [
-      S(3, {
-        kind: "figures",
-        title: `${c.scopeName} · ${n(list.length)} คนในตำแหน่งที่มีเส้นทางเลื่อนระดับ`,
-        items: [
-          { label: "ครบเกณฑ์เลื่อนระดับแล้ว", value: n(ready.length), unit: "คน", tone: "ok" },
-          { label: "ครบเกณฑ์ใน 12 เดือนข้างหน้า", value: n(soon.length), unit: "คน", tone: "info" },
-          { label: "คำขอระหว่างดำเนินการ", value: n(c.work.filter((w) => w.open).length), unit: "เรื่อง", tone: "warn" },
-          { label: "รอคณะกรรมการประเมิน", value: n(atBoard), unit: "เรื่อง", tone: atBoard ? "warn" : "ok" },
-        ],
-      }),
-      S(2, {
-        kind: "people",
-        title: "ผู้ครบหรือใกล้ครบเกณฑ์",
-        subtitle: "แถบคือระยะเวลาดำรงระดับเทียบกับเกณฑ์ของระดับถัดไป",
-        columns: ["ระดับถัดไป", "ครบเกณฑ์", "สถานะ"],
-        rows: top.map(({ p, e }) => ({
-          person: person(p),
-          cells: [
-            { text: e.next },
-            { text: e.due <= c.now.day ? "ครบแล้ว" : thDate(e.due) },
-            asked.has(p.id) ? { text: "ยื่นคำขอแล้ว", tone: "info" as BoardTone } : e.due <= c.now.day ? { text: "พร้อมยื่น", tone: "ok" as BoardTone } : { text: "ยังไม่ครบ", tone: "neutral" as BoardTone },
-          ],
-          progress: { pct: e.pct, label: `${span(e.held)} / ${e.need} ปี`, tone: (e.pct >= 100 ? "ok" : "info") as BoardTone },
-        })),
-      }),
-      S(1, {
-        kind: "bars",
-        title: "บุคลากรตามระดับตำแหน่ง",
-        subtitle: "จากผังอัตรากำลังปัจจุบัน",
-        unit: "คน",
-        items: levels.map((l) => ({ label: l, value: c.scope.filter((p) => p.level === l).length })).filter((x) => x.value > 0),
       }),
     ],
   }
@@ -762,17 +655,18 @@ function exitUnit(c: Ctx): BoardDto {
 
 // ── บริหารกำลังคน ──────────────────────────────────────────────────────────────────────────────────────
 
-/** Where a plan of the workforce stands, by the box it waits at (M9A). */
+/** Where a plan of the workforce stands, by the box it waits at (M9A 1.2.0). */
 const WF_STAGES: { label: string; boxes: string[] }[] = [
-  { label: "ปรับโครงสร้างและตำแหน่ง", boxes: ["W01", "W02", "W03", "W04"] },
-  { label: "ส่งข้อมูลตำแหน่งเข้า DC", boxes: ["W05", "W06"] },
-  { label: "วิเคราะห์อัตรากำลัง", boxes: ["W07"] },
-  { label: "จัดทำแผนและเสนอขอใช้กรอบ", boxes: ["W08", "W09"] },
-  { label: "อนุมัติกรอบอัตรากำลัง", boxes: ["W10"] },
-  { label: "สรรหาและบรรจุ", boxes: ["W11", "W12", "W13"] },
+  { label: "ดูโครงสร้างและดึงข้อมูลตำแหน่ง", boxes: ["W01", "W02"] },
+  { label: "วิเคราะห์อัตรากำลัง", boxes: ["W03"] },
+  { label: "จัดทำแผนและคำขอใช้อัตรากำลัง", boxes: ["W04"] },
+  { label: "ออกคำสั่งและบัญชีแนบท้าย", boxes: ["W05"] },
+  { label: "เสนอผู้มีอำนาจพิจารณา", boxes: ["W06"] },
+  { label: "อนุมัติกรอบอัตรากำลัง", boxes: ["W07"] },
+  { label: "ส่งต่อสรรหาและบรรจุ", boxes: ["W08", "W09"] },
 ]
 const stageIn = (stages: { boxes: string[] }[], w: Work) => (w.open ? Math.max(0, stages.findIndex((s) => w.active.some((b) => s.boxes.includes(b)))) : stages.length)
-/** [mock] Why a post fell vacant, the three causes W08 sorts them by; the chart does not keep it. */
+/** [mock] Why a post fell vacant, the three causes W03 and W04 sort them by; the chart does not keep it. */
 const CAUSES = ["เกษียณอายุราชการ", "โอนหรือย้ายออก", "ลาออก"] as const
 const causeOf = (no: string) => CAUSES[hash(`cause|${no}`) % CAUSES.length]!
 const pct = (a: number, b: number) => (b ? Math.round((a / b) * 100) : 0)
@@ -789,8 +683,9 @@ function workforceBoard(c: Ctx): BoardDto {
     return { name: names.get(g) ?? in_[0]!.unit, total: in_.length, vacant: v }
   })
   const fy = fiscalOf(c.now.day)
-  // the plan of the year: the newest piece of work still under way, else the newest done
-  const plan = c.work.find((w) => w.open && w.kind === "plan") ?? c.work.find((w) => w.open) ?? c.work[0]
+  // the plan of the year: the request for posts furthest on that is still under way, else the newest done
+  const open = c.work.filter((w) => w.open)
+  const plan = open.length ? open.reduce((a, b) => (stageIn(WF_STAGES, b) > stageIn(WF_STAGES, a) ? b : a)) : c.work[0]
   const at = plan ? stageIn(WF_STAGES, plan) : -1
   const retireIn = (y: number) => c.scope.filter((p) => p.retireAt === `${y - 543}-09-30`).length
   return {
@@ -855,11 +750,12 @@ function workforceBoard(c: Ctx): BoardDto {
 // ── การโอนย้าย ────────────────────────────────────────────────────────────────────────────────────────
 
 /**
- * Where a request stands, by the box it waits at (M10A); the three lines meet again at the executive (T12). `short`
- * names the step in a table's cell. A request never waits at T01: it is sent on as it is made.
+ * Where a request stands, by the box it waits at (M10A 1.2.0); the three lines meet again at the executive (T12).
+ * `short` names the step in a table's cell. Nothing waits at T01A or T01B: a request or a letter is sent on as it is
+ * made or registered.
  */
 const REL_STAGES: { label: string; short: string; boxes: string[] }[] = [
-  { label: "ยื่นคำขอ", short: "ยื่นคำขอ", boxes: ["T01"] },
+  { label: "ยื่นคำขอหรือลงรับหนังสือ", short: "เปิดเรื่อง", boxes: ["T01A", "T01B"] },
   { label: "สบค. จำแนกประเภท", short: "จำแนกประเภท", boxes: ["T02", "T03"] },
   { label: "ตรวจตำแหน่งและคุณสมบัติ", short: "ตรวจคุณสมบัติ", boxes: ["T04", "T05", "T07", "T08", "T09", "T10"] },
   { label: "ร่างคำสั่ง", short: "ร่างคำสั่ง", boxes: ["T06", "T11"] },
@@ -872,7 +768,6 @@ type Line = (typeof LINES)[number] | "รอจำแนก"
 /** Which of the three lines a piece of work is on: its kind, else the boxes it has reached. */
 function lineOf(w: Work): Line {
   if (w.kind === "incoming") return "รับโอน"
-  if (w.kind === "outgoing") return "ส่งโอน"
   const seen = new Set([...w.passed, ...w.active])
   if (["T09", "T10", "T11"].some((b) => seen.has(b))) return "ย้ายภายในกรม"
   // T06, the draft of the order, is on both lines of a transfer: only the boxes before it tell them apart
@@ -969,7 +864,7 @@ function relocateUnit(c: Ctx): BoardDto {
       S(3, {
         kind: "steps",
         title: "เรื่องในแต่ละขั้น",
-        // a request is never seen at T01: it leaves as it is sent
+        // nothing is seen at T01A or T01B: a request or a letter leaves as it is sent
         items: REL_STAGES.slice(1).map((s) => {
           const v = waitAt(s.label)
           return { label: s.label, value: n(v), state: (v ? "now" : "next") as "now" | "next" }

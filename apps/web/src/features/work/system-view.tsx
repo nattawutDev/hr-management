@@ -3,6 +3,8 @@ import { ChevronRight, Plus } from "lucide-react"
 import Link from "next/link"
 import { Suspense } from "react"
 import { PerfTabs } from "@/features/perf/perf-tabs"
+import { ProbationBoard } from "@/features/perf/probation-board"
+import { partsFor } from "@/shared/lib/access"
 import { api, currentRole, notFoundOn404 } from "@/shared/lib/api"
 import { cn } from "@/shared/lib/cn"
 import { thDate } from "@/shared/lib/format"
@@ -20,13 +22,22 @@ import { BOARD_SYSTEMS, BoardSkeleton, SystemBoard } from "./board/system-board"
 const PERSON_SYSTEMS = new Set(["time", "leave"])
 
 /**
+ * The systems whose start stands beside the title instead of on a card of its own: เส้นทางความก้าวหน้าทางอาชีพ, whose
+ * overview already starts the work from each person's row (22 Dec 2026).
+ */
+const HEAD_START = new Set(["career"])
+
+/**
  * The page of one of the seven systems of the work engine (21 Dec 2026): the kinds of work it has, who may start
  * each, and every piece of work with what it waits for. Work waiting for the role comes first. A system the SA's
  * sheet "Side Bar" splits into parts (the menu's third level) has a tab for each; a part's page lists its work only
- * and the start cards of its kinds (`/work/<system>/part/<part>`).
+ * and the start cards of its kinds (`/work/<system>/part/<part>`). A role that has some of the parts sees those tabs
+ * only (`partsFor`), and `/work/<system>` leads it to the first of them (proxy.ts).
  */
 export async function WorkSystemView({ system, part, show, person, month }: { system: string; part?: string; show?: string; person?: string; month?: string }) {
-  const s = await api<WorkSystemDto>(`/work/${system}${part ? `?part=${encodeURIComponent(part)}` : ""}`).catch(notFoundOn404)
+  const [s, role] = await Promise.all([api<WorkSystemDto>(`/work/${system}${part ? `?part=${encodeURIComponent(part)}` : ""}`).catch(notFoundOn404), currentRole()])
+  const open = partsFor(role, s.key)
+  const tabs = [...(open.whole ? [{ key: "", name: "ทั้งหมด", count: null as number | null }] : []), ...s.parts.filter((p) => open.keys.includes(p.key))]
   // `?show=` (links from the home page and the menus) becomes the list's starting filter
   const STATE = { mine: "รอคุณ", open: "กำลังดำเนินการ", done: "เสร็จแล้ว" } as const
   const start = show === "mine" || show === "open" || show === "done" ? STATE[show] : null
@@ -76,12 +87,24 @@ export async function WorkSystemView({ system, part, show, person, month }: { sy
         crumbs={[{ label: s.module }, ...(s.key === "probation" ? [{ label: "ประเมินการปฏิบัติราชการ", href: "/perf" }] : []), ...(s.part ? [{ label: s.name, href: `/work/${s.key}` }, { label: s.part.name }] : [{ label: s.name }])]}
         title={s.key === "probation" ? "ประเมินการปฏิบัติราชการ" : s.name}
         meta={<span>{s.part ? s.part.hint : s.hint}</span>}
+        actions={
+          HEAD_START.has(s.key) && s.kinds.some((k) => k.canStart)
+            ? s.kinds
+                .filter((k) => k.canStart)
+                .map((k) => (
+                  <LinkButton key={k.key} href={`/work/${s.key}/new/${k.key}`} variant="outline" tip={k.hint}>
+                    <Plus className="size-4" aria-hidden />
+                    เริ่ม{k.name}
+                  </LinkButton>
+                ))
+            : undefined
+        }
       />
       {/* probation is a tab of the evaluation's page (the lead, 21 Dec 2026) */}
       {s.key === "probation" ? <PerfTabs at="probation" /> : null}
-      {s.parts.length ? (
+      {tabs.length > 1 ? (
         <nav aria-label={`ส่วนของ${s.name}`} className="border-line flex flex-wrap gap-x-1 border-b">
-          {[{ key: "", name: "ทั้งหมด", count: null as number | null }, ...s.parts].map((t) => {
+          {tabs.map((t) => {
             const on = (s.part?.key ?? "") === t.key
             return (
               <Link
@@ -105,7 +128,7 @@ export async function WorkSystemView({ system, part, show, person, month }: { sy
         </Suspense>
       ) : null}
 
-      {s.kinds.length > 4 ? (
+      {HEAD_START.has(s.key) ? null : s.kinds.length > 4 ? (
         // many kinds (the eleven of leave): one card of small tiles instead of a wall of cards
         <Card>
           <CardHeader title="เริ่มงานใหม่" subtitle={`${s.kinds.length} ประเภท เลือกประเภทที่ต้องการ`} />
@@ -158,7 +181,7 @@ export async function WorkSystemView({ system, part, show, person, month }: { sy
         </div>
       ) : null}
 
-      <PillTable
+      {s.key === "probation" ? <ProbationBoard items={s.items} onlyMine={show === "mine"} /> : <PillTable
         label={`รายการ${s.part ? s.part.name : s.name}`}
         initial={start ? { state: start } : undefined}
         split={{ key: "state", label: "รายการตามสถานะ", order: [STATE.mine, STATE.open, STATE.done], tones: { [STATE.mine]: "solid", [STATE.open]: "tint", [STATE.done]: "hatch" } }}
@@ -179,12 +202,12 @@ export async function WorkSystemView({ system, part, show, person, month }: { sy
         pageSize={15}
         minWidth={900}
         empty="ไม่มีรายการ"
-      />
+      />}
 
       {/* one person's month beside the time and leave pages, opened from a row of people (the lead's reference of 22 Dec 2026) */}
       {person && PERSON_SYSTEMS.has(s.key) ? (
         <Suspense fallback={null}>
-          <PersonSheet base={`/work/${s.key}`} id={person} month={month} role={await currentRole()} />
+          <PersonSheet base={s.part ? `/work/${s.key}/part/${s.part.key}` : `/work/${s.key}`} id={person} month={month} role={role} />
         </Suspense>
       ) : null}
     </>

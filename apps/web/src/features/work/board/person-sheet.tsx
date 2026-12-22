@@ -84,7 +84,7 @@ export async function PersonSheet({ base, id, month, role }: { base: string; id:
             </dl>
           </div>
           <div className="flex flex-wrap gap-2">
-            {!m.self && can(role, "people") ? (
+            {!m.self && can(role, "profile") ? (
               <LinkButton href={`/people/${m.person.id}`}>
                 <FileText className="size-4" aria-hidden />
                 ทะเบียนประวัติ

@@ -1,16 +1,74 @@
-import { type MatchDto, holdLabel } from "@mofhr/contracts"
+import { type MatchDto, type WorkSystemDto, holdLabel } from "@mofhr/contracts"
+import { ChevronRight, Plus } from "lucide-react"
 import Link from "next/link"
+import { Suspense } from "react"
 import { TransferView } from "@/features/insight/transfer-view"
 import { can } from "@/features/shell/role-views"
+import { BoardSkeleton, SystemBoard } from "@/features/work/board/system-board"
 import { api, currentRole } from "@/shared/lib/api"
 import { cn } from "@/shared/lib/cn"
 import { thDate } from "@/shared/lib/format"
 import { Banner } from "@/shared/ui/banner"
+import { LinkButton } from "@/shared/ui/button"
 import { Card, CardHeader } from "@/shared/ui/card"
 import { LinkPending } from "@/shared/ui/link-pending"
 import { PageHeader } from "@/shared/ui/page-header"
+import { Pill } from "@/shared/ui/pill"
 
 const load = (position?: string) => api<MatchDto>(`/insight/matching${position ? `?position=${encodeURIComponent(position)}` : ""}`)
+
+/**
+ * What the civil servant sees of it (the sheet "Side Bar", 22 Dec 2026): they file their wish to move and follow it. The
+ * request is the one of การโอนย้าย (M10A), so nobody else's name or fit is read here.
+ */
+async function OwnTransfer() {
+  const s = await api<WorkSystemDto>("/work/relocate")
+  const start = s.kinds.find((k) => k.key === "request" && k.canStart)
+  return (
+    <>
+      <PageHeader
+        crumbs={[{ label: "สรรหาและบรรจุ" }, { label: "สรรหา โดยรับโอน" }]}
+        title="รับโอน"
+        meta={<span>แจ้งความประสงค์ขอโอนหรือย้าย และติดตามว่าคำขอของคุณอยู่ขั้นไหน</span>}
+        actions={
+          start ? (
+            <LinkButton href="/work/relocate/new/request" variant="primary" tip={start.hint}>
+              <Plus className="size-4" aria-hidden />
+              ยื่นคำขอโอนย้าย
+            </LinkButton>
+          ) : null
+        }
+      />
+      <Card>
+        <CardHeader title="คำขอของคุณ" subtitle="กดที่คำขอเพื่อดูรายละเอียดและขั้นตอนที่ผ่านมาแล้ว" />
+        {s.items.length ? (
+          <ul className="divide-line -my-1 flex flex-col divide-y">
+            {s.items.map((i) => (
+              <li key={i.no} className="row-link group flex flex-wrap items-center gap-x-4 gap-y-1 py-3">
+                <span className="min-w-[220px] flex-1">
+                  <Link href={`/work/relocate/${i.no}`} className="row-target block font-semibold">
+                    {i.title}
+                  </Link>
+                  <span className="text-muted block text-xs">
+                    {i.no} · ยื่นเมื่อ {thDate(i.startedAt)}
+                  </span>
+                </span>
+                <span className="text-ink-2 text-[13.5px]">{i.status === "done" ? i.ended : (i.waiting[0]?.title ?? "")}</span>
+                <Pill tone={i.mine ? "info" : i.status === "done" ? "ok" : "warn"}>{i.mine ? "รอคุณ" : i.status === "done" ? "เสร็จแล้ว" : `รอ ${i.waiting[0]?.laneName ?? ""}`}</Pill>
+                <ChevronRight className="text-faint group-hover:text-primary size-4" aria-hidden />
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="text-muted text-[13.5px]">คุณยังไม่มีคำขอโอนย้าย</p>
+        )}
+      </Card>
+      <Suspense fallback={<BoardSkeleton />}>
+        <SystemBoard system="relocate" />
+      </Suspense>
+    </>
+  )
+}
 
 /**
  * Channel (ง), the SANHA guide's screen 04, over the matching's data: staff of other departments who could fill a
@@ -18,6 +76,7 @@ const load = (position?: string) => api<MatchDto>(`/insight/matching${position ?
  */
 export default async function TransferPage({ searchParams }: { searchParams: Promise<{ position?: string }> }) {
   const [sp, role] = await Promise.all([searchParams, currentRole()])
+  if (role === "emp") return <OwnTransfer />
   const asked = sp.position && /^[0-9A-Za-z-]{1,12}$/.test(sp.position) ? sp.position : undefined
   let m = await load(asked)
   if (!asked && m.position) {

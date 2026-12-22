@@ -25,7 +25,7 @@ export const SYSTEMS: Record<WorkSystemKey, SystemDef> = {
   develop: {
     key: "develop",
     name: "พัฒนาบุคลากร",
-    module: "พัฒนาและอบรม",
+    module: "ภาพรวมผู้บริหาร",
     hint: "แผนพัฒนารายบุคคล (IDP) คำขอไปอบรม ผลการพัฒนา และการรับรองประวัติการอบรม",
     // the sheet's three parts, by the boxes of M4A: making the IDP (A01–A10), its approval with the plan, the budget
     // and the order to attend (A11–A19), the training and its record (A20–A33)
@@ -129,7 +129,7 @@ export const SYSTEMS: Record<WorkSystemKey, SystemDef> = {
     hint: "รอบเลื่อนเงินเดือน การเบิกจ่าย ตกเบิก หักหนี้ และส่งกรมบัญชีกลาง",
     // the sheet's one part of this system that runs here; its other two (position allowances, the rules of the
     // calculation) are not built, and the claims and debts stay on the system's page
-    parts: [{ key: "round", name: "จัดทำรอบการเลื่อนเงินเดือน (2 รอบ/ปี)", hint: "เปิดรอบ ตรวจสิทธิ จัดสรรวงเงิน ลงนามคำสั่ง แล้วเบิกจ่ายจนส่งกรมบัญชีกลาง", kinds: ["round"], starts: ["round"] }],
+    parts: [{ key: "round", name: "จัดทำรอบการเลื่อนเงินเดือน", hint: "ปีละ 2 รอบ: เปิดรอบ ตรวจสิทธิ จัดสรรวงเงิน ลงนามคำสั่ง แล้วเบิกจ่ายจนส่งกรมบัญชีกลาง", kinds: ["round"], starts: ["round"] }],
     prefix: "PY",
     lanes: {
       // B13 is drawn in its lane, but the finance staff do it in this system
@@ -171,7 +171,7 @@ export const SYSTEMS: Record<WorkSystemKey, SystemDef> = {
     // the penalty and the report to the OCSC (the boxes that give an order, and part C)
     parts: [
       { key: "investigate", name: "สืบสวน/สอบสวนทางวินัย", hint: "รับเรื่อง สืบสวน วินิจฉัยมูล แจ้งข้อกล่าวหา และสอบสวน", at: (b) => /^[AB]/.test(b) && !ORDERS.has(b), starts: ["case"] },
-      { key: "punish", name: "ลงโทษและรายงานผล ก.พ.", hint: "ออกคำสั่ง แจ้งคำสั่ง บันทึกทะเบียนประวัติวินัย และรายงาน อ.ก.พ. หรือ ก.พ.", at: (b) => /^C/.test(b) || ORDERS.has(b), starts: [] },
+      { key: "punish", name: "ผลการลงโทษ", hint: "ออกคำสั่ง แจ้งคำสั่ง บันทึกทะเบียนประวัติวินัย และรายงาน อ.ก.พ. หรือ ก.พ.", at: (b) => /^C/.test(b) || ORDERS.has(b), starts: [] },
     ],
     prefix: "DS",
     lanes: {

@@ -286,7 +286,7 @@ export function PeopleCard({ d, className }: { d: DashboardDto; className?: stri
 // ── งานที่รอคุณ ────────────────────────────────────────────────────────────────────────────────
 
 export function TasksCard({ tasks, className }: { tasks: TaskDto[]; className?: string }) {
-  const shown = tasks.slice(0, 5)
+  const shown = tasks.slice(0, 7)
   return (
     <DashCard title="งานที่รอคุณ" aside={tasks.length ? <span className="bg-danger-dot text-primary-fg rounded-full px-2 py-0.5 text-[12px] font-semibold tabular-nums">{num(tasks.length)}</span> : null} className={className}>
       {shown.length ? (

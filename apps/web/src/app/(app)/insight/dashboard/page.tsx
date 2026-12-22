@@ -5,6 +5,7 @@ import { CasesCard, CornerLink, DashCard, FillCard, InsightCard, PeopleCard, Sco
 import { RetiringTable } from "@/features/insight/dash-retiring"
 import { can } from "@/features/shell/role-views"
 import { api, currentRole } from "@/shared/lib/api"
+import { cn } from "@/shared/lib/cn"
 import { tasksWithHealth } from "@/shared/lib/tasks"
 import { PageHeader } from "@/shared/ui/page-header"
 import { MockTag } from "@/shared/ui/pill"
@@ -41,14 +42,15 @@ export default async function DashboardPage() {
         <ScoreCard round={scoped?.formsList.length ? scoped : null} className="xl:col-span-4" />
         <CasesCard cases={d.cases} vacant={d.vacant} vacancy={d.vacancy} canOpenList={can(role, "cases")} className="xl:col-span-4" />
         <FillCard d={d} className="md:col-span-2 xl:col-span-4" />
-        <PeopleCard d={d} className="xl:col-span-4" />
+        {/* the ring keeps its own height; the dark card under it takes up what the retiring table beside them is taller by */}
+        <div className="flex flex-col gap-4 md:col-span-2 md:grid md:grid-cols-2 xl:col-span-4 xl:flex">
+          <PeopleCard d={d} />
+          <InsightCard insight={insight} className="xl:flex-1" />
+        </div>
         <DashCard title={`ผู้จะครบเกษียณ ภายใน พ.ศ. ${d.retiringWithinBe}`} aside={can(role, "profile") ? <CornerLink href="/people" label="ดูทะเบียนประวัติทั้งหมด" /> : null} className="md:col-span-2 xl:col-span-5">
           <RetiringTable rows={d.retiring} withinBe={d.retiringWithinBe} today={today} canOpen={can(role, "profile")} />
         </DashCard>
-        <div className="flex flex-col gap-4 md:col-span-2 md:grid md:grid-cols-2 xl:col-span-3 xl:flex">
-          <TasksCard tasks={mine} />
-          <InsightCard insight={insight} className="xl:flex-1" />
-        </div>
+        <TasksCard tasks={mine} className={cn("md:col-span-2 xl:col-span-3", mine.length < 6 && "xl:self-start")} />
       </div>
     </>
   )

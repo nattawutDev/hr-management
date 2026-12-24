@@ -10,6 +10,7 @@ import { Button } from "@/shared/ui/button"
 import { MockTag } from "@/shared/ui/pill"
 import { saveAndSendPersonal, savePersonal } from "./actions"
 import { ChildRows, NameInputs } from "./name-inputs"
+import { Select } from "@/shared/ui/select"
 
 const INPUT = "border-line-strong bg-surface focus:border-accent focus:ring-selected h-10 w-full min-w-0 rounded-control border px-3 text-sm outline-none transition-shadow focus:ring-4"
 const LEVELS = ["ประถมศึกษา", "มัธยมศึกษาตอนต้น", "มัธยมศึกษาตอนปลาย", "ประกาศนียบัตรวิชาชีพ", "ประกาศนียบัตรวิชาชีพชั้นสูง", "ปริญญาตรี", "ปริญญาโท", "ปริญญาเอก"]
@@ -221,12 +222,7 @@ export function PersonalForm({ id, personal, name, portrait }: { id: string; per
             <input type="radio" name="disability" checked={none === false} onChange={() => { setNone(false); set("disability", DISABILITIES[2]!) }} />
             มี ประเภท
           </label>
-          <select value={none === false ? p.disability : ""} disabled={none !== false} onChange={(e) => set("disability", e.target.value)} aria-label="ประเภทความพิการ" className={cn(INPUT, "max-w-xs disabled:bg-surface-muted disabled:text-muted")}>
-            {none === false ? null : <option value="">—</option>}
-            {DISABILITIES.map((d) => (
-              <option key={d}>{d}</option>
-            ))}
-          </select>
+          <Select value={none === false ? p.disability : ""} disabled={none !== false} onChange={(v) => set("disability", v)} label="ประเภทความพิการ" options={DISABILITIES} placeholder={none === false ? undefined : "—"} className={cn(INPUT, "disabled:bg-surface-muted disabled:text-muted")} wrap="w-full max-w-xs" />
         </div>
       </Item>
       <Item no={8} title="ประวัติการศึกษา" hint="ทุกระดับตั้งแต่ประถมจนถึงระดับสูงสุด ระบุเดือนปีที่เข้าและจบ ชื่อวุฒิ และสาขาวิชาเอก (เฉพาะวุฒิที่ ก.พ. รับรอง)">
@@ -235,11 +231,7 @@ export function PersonalForm({ id, personal, name, portrait }: { id: string; per
             <div key={i} className="bg-surface-muted/60 grid gap-3 rounded-control p-3 sm:grid-cols-6">
               <label className="flex min-w-0 flex-col gap-1 text-[13px] sm:col-span-2">
                 <span className="text-ink-2 text-xs font-medium">ระดับ</span>
-                <select value={e.level} onChange={(ev) => edu(i, "level", ev.target.value)} className={INPUT}>
-                  {LEVELS.map((l) => (
-                    <option key={l}>{l}</option>
-                  ))}
-                </select>
+                <Select value={e.level} onChange={(v) => edu(i, "level", v)} options={LEVELS} label="ระดับการศึกษา" className={INPUT} />
               </label>
               <Text className="sm:col-span-2" type="month" label="เข้าศึกษา (เดือน ปี)" value={e.from} onChange={(v) => edu(i, "from", v)} />
               <Text className="sm:col-span-2" type="month" label="สำเร็จ (เดือน ปี)" value={e.to} onChange={(v) => edu(i, "to", v)} />

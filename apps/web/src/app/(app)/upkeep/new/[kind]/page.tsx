@@ -1,4 +1,4 @@
-import { type UpkeepFormDto, type UpkeepKind, UPKEEP_KINDS } from "@mofhr/contracts"
+import { type PositionDto, type UpkeepFormDto, type UpkeepKind, UPKEEP_KINDS } from "@mofhr/contracts"
 import { notFound } from "next/navigation"
 import { UpkeepNewForm } from "@/features/profile/upkeep-new-form"
 import { api } from "@/shared/lib/api"
@@ -17,7 +17,12 @@ export default async function NewUpkeepPage({ params, searchParams }: { params: 
   const [{ kind }, { person }] = await Promise.all([params, searchParams])
   if (!UPKEEP_KINDS.some((k) => k.key === kind)) notFound()
   const k = kind as UpkeepKind
-  const form = await api<UpkeepFormDto>(`/profile/upkeep/form/${k}${person ? `?person=${encodeURIComponent(person)}` : ""}`)
+  const [form, positions] = await Promise.all([
+    api<UpkeepFormDto>(`/profile/upkeep/form/${k}${person ? `?person=${encodeURIComponent(person)}` : ""}`),
+    // the post and unit told beside each name; the list still works without them
+    k === "retire" ? [] : api<PositionDto[]>("/org/positions").catch(() => []),
+  ])
+  const posts = Object.fromEntries(positions.flatMap((p) => (p.occupant ? [[p.occupant.id, { title: p.fullTitle, unit: p.unitName }]] : [])))
   const t = TITLE[k]
   return (
     <>
@@ -25,7 +30,7 @@ export default async function NewUpkeepPage({ params, searchParams }: { params: 
       {form.canCreate ? (
         <Card className="max-w-[860px]">
           <CardHeader title={t.card} />
-          <UpkeepNewForm key={`${k}-${form.person?.id ?? ""}`} kind={k} form={form} />
+          <UpkeepNewForm key={`${k}-${form.person?.id ?? ""}`} kind={k} form={form} posts={posts} />
         </Card>
       ) : (
         <Banner tone="warn">{form.blocked}</Banner>

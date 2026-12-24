@@ -5,6 +5,7 @@ import Link from "next/link"
 import { useState } from "react"
 import { cn } from "@/shared/lib/cn"
 import { Avatar } from "@/shared/ui/avatar"
+import { Select } from "@/shared/ui/select"
 
 /** One person on the board. Whatever is null is left off the card. */
 export interface BoardPerson {
@@ -51,20 +52,10 @@ export function PeopleBoard({ columns, people, unit = "", onlyMine = false, labe
           <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="ค้นหาชื่อหรือตำแหน่ง" aria-label="ค้นหาชื่อหรือตำแหน่ง" className="w-full min-w-0 bg-transparent text-[13.5px] outline-none" />
         </label>
         {units.length > 1 ? (
-          <select value={inUnit} onChange={(e) => setInUnit(e.target.value)} aria-label="หน่วยงาน" className={select}>
-            <option value="">ทุกหน่วยงาน</option>
-            {units.map((u) => (
-              <option key={u}>{u}</option>
-            ))}
-          </select>
+          <Select value={inUnit} onChange={setInUnit} label="หน่วยงาน" options={units} placeholder="ทุกหน่วยงาน" clear="ทุกหน่วยงาน" search="ค้นหาหน่วยงาน" className={select} wrap="w-56 max-w-full" />
         ) : null}
         {levels.length > 1 && !columns.some((c) => levels.includes(c.key)) ? (
-          <select value={level} onChange={(e) => setLevel(e.target.value)} aria-label="ระดับผลการประเมิน" className={select}>
-            <option value="">ทุกระดับผล</option>
-            {levels.map((l) => (
-              <option key={l}>{l}</option>
-            ))}
-          </select>
+          <Select value={level} onChange={setLevel} label="ระดับผลการประเมิน" options={levels} placeholder="ทุกระดับผล" clear="ทุกระดับผล" className={select} wrap="w-44" />
         ) : null}
         {waiting ? (
           <button type="button" aria-pressed={mine} onClick={() => setMine((v) => !v)} className={cn("pill-control px-4 text-[13.5px] font-semibold transition-colors", mine ? "bg-primary text-primary-fg" : "bg-surface text-primary")}>

@@ -1,5 +1,6 @@
 import type { SkillGapDto, WorkFormDto } from "@mofhr/contracts"
 import { createWork } from "@/features/work/actions"
+import { PERSON_FIELD } from "@/features/work/person-field"
 import { PersonPick } from "@/features/work/person-pick"
 import { SkillGap } from "@/features/work/skill-gap"
 import { StepInputs } from "@/features/work/work-task"
@@ -8,6 +9,8 @@ import { ActionForm } from "@/shared/ui/action-form"
 import { Card, CardHeader } from "@/shared/ui/card"
 import { PageHeader } from "@/shared/ui/page-header"
 import { SubmitButton } from "@/shared/ui/submit-button"
+import { PEOPLE_SEARCH, peopleOptions } from "@/shared/ui/options"
+import { Select } from "@/shared/ui/select"
 
 /**
  * Start a piece of work: whom it is about, and the first step when it is the starter's own. `?person=` chooses whom
@@ -36,13 +39,7 @@ export default async function NewWorkPage({ params, searchParams }: { params: Pr
                 {idp ? (
                   <PersonPick people={f.people} value={chosen} />
                 ) : (
-                  <select name="personId" required defaultValue={chosen} className="border-line bg-surface rounded-control w-full border px-3 py-2 text-[14px]">
-                    {f.people.map((p) => (
-                      <option key={p.id} value={p.id}>
-                        {p.name} · {p.title} {p.unit}
-                      </option>
-                    ))}
-                  </select>
+                  <Select name="personId" required defaultValue={chosen} options={peopleOptions(f.people)} label="บุคลากรที่เกี่ยวข้อง" search={PEOPLE_SEARCH} className={PERSON_FIELD} />
                 )}
               </label>
             ) : null}

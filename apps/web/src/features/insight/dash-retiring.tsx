@@ -7,6 +7,7 @@ import { useMemo, useState } from "react"
 import { cn } from "@/shared/lib/cn"
 import { thDate } from "@/shared/lib/format"
 import { Avatar } from "@/shared/ui/avatar"
+import { Select } from "@/shared/ui/select"
 
 type Row = DashboardDto["retiring"][number]
 type Sort = "date" | "name" | "unit"
@@ -57,19 +58,8 @@ export function RetiringTable({ rows, withinBe, today, canOpen, size }: { rows: 
             <Search className="text-muted pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2" aria-hidden />
             <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="ค้นหาชื่อ ตำแหน่ง หน่วยงาน…" className={cn(SELECT, "w-full pl-9")} />
           </label>
-          <select aria-label="ปีที่ครบเกษียณ" value={String(year)} onChange={(e) => setYear(e.target.value === "all" ? "all" : Number(e.target.value))} className={cn(SELECT, "min-w-0 flex-1 @[460px]:flex-none")}>
-            <option value="all">ทุกปีงบ</option>
-            {years.map((y) => (
-              <option key={y} value={y}>
-                ปีงบ {y}
-              </option>
-            ))}
-          </select>
-          <select aria-label="เรียงตาม" value={sort} onChange={(e) => setSort(e.target.value as Sort)} className={cn(SELECT, "min-w-0 flex-1 @[460px]:flex-none")}>
-            <option value="date">เรียง: วันที่ครบ</option>
-            <option value="name">เรียง: ชื่อ</option>
-            <option value="unit">เรียง: หน่วยงาน</option>
-          </select>
+          <Select label="ปีที่ครบเกษียณ" value={String(year)} onChange={(v) => setYear(v === "all" ? "all" : Number(v))} options={[{ value: "all", label: "ทุกปีงบ" }, ...years.map((y) => ({ value: String(y), label: `ปีงบ ${y}` }))]} className={SELECT} wrap="flex-1 @[460px]:w-32 @[460px]:flex-none" />
+          <Select label="เรียงตาม" value={sort} onChange={(v) => setSort(v as Sort)} options={[{ value: "date", label: "เรียง: วันที่ครบ" }, { value: "name", label: "เรียง: ชื่อ" }, { value: "unit", label: "เรียง: หน่วยงาน" }]} className={SELECT} wrap="flex-1 @[460px]:w-40 @[460px]:flex-none" />
         </div>
       )}
       <div className="pill-sheet min-h-0 overflow-auto overscroll-contain">

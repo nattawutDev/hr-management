@@ -9,6 +9,7 @@ import { initial, num, thDate } from "@/shared/lib/format"
 import { buttonClass } from "@/shared/ui/button"
 import { MockTag, Pill, type Tone } from "@/shared/ui/pill"
 import { SplitBar } from "@/shared/ui/split-bar"
+import { Select } from "@/shared/ui/select"
 
 type Tab = "all" | QualState
 type Sort = "fit" | "date" | "no" | "score"
@@ -108,16 +109,20 @@ export function ExamApplicants({ exam }: { exam: Pick<ExamDetailDto, "no" | "lis
               <Search className="text-muted size-4" aria-hidden />
               <input value={q} onChange={(e) => (setQ(e.target.value), setPage(1))} placeholder="ค้นหาชื่อหรือเลขที่สมัคร" aria-label="ค้นหาชื่อหรือเลขที่สมัคร" className="w-48 bg-transparent text-[13px] outline-none" />
             </label>
-            <label className="pill-control flex items-center gap-1.5 pr-2 pl-3.5" data-tip="ความเหมาะสมคิดจากกติกาเปิด 4 ข้อ (วุฒิ ผลภาค ก ผลการเรียน วุฒิสูงกว่า) ไม่ใช่ AI">
-              <ArrowDownUp className="text-muted size-3.5" aria-hidden />
-              เรียงตาม:
-              <select value={sort} onChange={(e) => (setSort(e.target.value as Sort), setPage(1))} className="h-8 bg-transparent font-semibold outline-none">
-                {scored ? <option value="score">คะแนนสอบ</option> : null}
-                <option value="fit">ความเหมาะสม</option>
-                <option value="date">วันที่สมัคร</option>
-                <option value="no">เลขที่สมัคร</option>
-              </select>
-            </label>
+            <span className="flex items-center gap-1.5 text-[13px]">
+              <span className="text-muted flex items-center gap-1.5" data-tip="ความเหมาะสมคิดจากกติกาเปิด 4 ข้อ (วุฒิ ผลภาค ก ผลการเรียน วุฒิสูงกว่า) ไม่ใช่ AI">
+                <ArrowDownUp className="size-3.5" aria-hidden />
+                เรียงตาม
+              </span>
+              <Select
+                value={sort}
+                onChange={(v) => (setSort(v as Sort), setPage(1))}
+                label="เรียงตาม"
+                options={[...(scored ? [{ value: "score", label: "คะแนนสอบ" }] : []), { value: "fit", label: "ความเหมาะสม" }, { value: "date", label: "วันที่สมัคร" }, { value: "no", label: "เลขที่สมัคร" }]}
+                className="pill-control px-3.5 font-semibold"
+                wrap="w-40"
+              />
+            </span>
             <button type="button" onClick={exportCsv} disabled={!rows.length} className={buttonClass("outline", "sm", "h-[38px]! rounded-full! px-4!")} data-tip="ดาวน์โหลดรายชื่อตามแท็บและตัวกรองที่ใช้อยู่ เปิดด้วย Excel ได้">
               <Download className="size-4" aria-hidden />
               ส่งออก Excel

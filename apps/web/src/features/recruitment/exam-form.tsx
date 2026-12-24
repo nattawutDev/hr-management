@@ -9,6 +9,7 @@ import { thDate } from "@/shared/lib/format"
 import { buttonClass } from "@/shared/ui/button"
 import { MockTag } from "@/shared/ui/pill"
 import { saveExam } from "./actions"
+import { Select } from "@/shared/ui/select"
 
 const PASS_RATE = 0.6
 const pass = (full: number) => Math.ceil(full * PASS_RATE)
@@ -145,14 +146,8 @@ export function ExamForm({ form, preset }: { form: ExamFormDto; preset: string |
               </span>
             </Field>
             <Field label="คุณวุฒิ" required error={post ? problems.degree : undefined}>
-              <select value={f.degree} onChange={(e) => set("degree", e.target.value)} disabled={!post} className={INPUT}>
-                {post ? null : <option value="">เลือกตำแหน่งก่อน</option>}
-                {/* a draft may carry a degree typed for it earlier */}
-                {post && f.degree && !post.degrees.includes(f.degree) ? <option>{f.degree}</option> : null}
-                {post?.degrees.map((d) => (
-                  <option key={d}>{d}</option>
-                ))}
-              </select>
+              {/* a draft may carry a degree typed for it earlier */}
+              <Select value={f.degree} onChange={(v) => set("degree", v)} disabled={!post} options={post ? (f.degree && !post.degrees.includes(f.degree) ? [f.degree, ...post.degrees] : post.degrees) : []} placeholder={post ? undefined : "เลือกตำแหน่งก่อน"} label="คุณวุฒิ" className={INPUT} />
             </Field>
             <Field label="อัตราเงินเดือน">
               <span className={LOCKED}>

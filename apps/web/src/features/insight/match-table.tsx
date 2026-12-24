@@ -13,6 +13,7 @@ import { Pill } from "@/shared/ui/pill"
 import { ImportButton } from "./match-import"
 import { NOMINATION, TIER, compareHref, deptShort, importBlock, personHref } from "./match-ui"
 import { ScoreRing } from "./score-ring"
+import { Select } from "@/shared/ui/select"
 
 // The list of screen 01 (the SANHA guide): filters on the left, the ranked table on the right, a bar for the
 // people ticked. The pool is small (tens of people), so filtering, sorting and paging run here, on the page.
@@ -108,7 +109,7 @@ export function MatchTable({ m, position }: { m: MatchDto; position: PositionDto
         </header>
         <div className="flex flex-col gap-5 text-[13px]">
           <Field label="สายงาน">
-            <Select value={f.line} onChange={(v) => set({ line: v })} options={[["", `ทุกสายงาน (${all.length})`], ...lines.map(([l, n]) => [l, `${l} (${n})`] as [string, string])]} />
+            <Select value={f.line} onChange={(v) => set({ line: v })} options={[{ value: "", label: "ทุกสายงาน", count: all.length }, ...lines.map(([l, n]) => ({ value: l, label: l, count: n }))]} label="สายงาน" search="ค้นหาสายงาน" className={FIELD} />
           </Field>
           <Field label="ระดับตำแหน่ง">
             <ul className="flex flex-col gap-1.5">
@@ -150,10 +151,10 @@ export function MatchTable({ m, position }: { m: MatchDto; position: PositionDto
             </ul>
           </Field>
           <Field label="หน่วยงานปัจจุบัน">
-            <Select value={f.dept} onChange={(v) => set({ dept: v })} options={[["", "ทุกหน่วยงานในสังกัด"], ...depts.map((d) => [d.key, `${d.key === "ops" ? "สป.กค." : d.name} (${d.n})`] as [string, string])]} />
+            <Select value={f.dept} onChange={(v) => set({ dept: v })} options={[{ value: "", label: "ทุกหน่วยงานในสังกัด" }, ...depts.map((d) => ({ value: d.key, label: d.key === "ops" ? "สป.กค." : d.name, count: d.n }))]} label="หน่วยงานปัจจุบัน" search="ค้นหาหน่วยงาน" className={FIELD} />
           </Field>
           <Field label="ประสบการณ์ทำงานขั้นต่ำ">
-            <Select value={String(f.minYears)} onChange={(v) => set({ minYears: Number(v) })} options={[["0", "ไม่กำหนด"], ["2", "2 ปีขึ้นไป"], ["5", "5 ปีขึ้นไป"], ["10", "10 ปีขึ้นไป"]]} />
+            <Select value={String(f.minYears)} onChange={(v) => set({ minYears: Number(v) })} options={[{ value: "0", label: "ไม่กำหนด" }, ...[2, 5, 10].map((n) => ({ value: String(n), label: `${n} ปีขึ้นไป` }))]} label="ประสบการณ์ทำงานขั้นต่ำ" className={FIELD} />
           </Field>
           <button type="button" onClick={() => results.current?.scrollIntoView({ behavior: "smooth", block: "start" })} className={buttonClass("primary", "md", "w-full")}>
             แสดงผล {shown.length} คน
@@ -172,7 +173,7 @@ export function MatchTable({ m, position }: { m: MatchDto; position: PositionDto
             <label className="text-muted flex items-center gap-2 text-[13px] whitespace-nowrap">
               เรียงตาม
               <span className="w-48">
-                <Select value={sort} onChange={(v) => setSort(v as Sort)} options={[["score", "ความเหมาะสมสูงสุด"], ["years", "ประสบการณ์มาก–น้อย"], ["age", "อายุน้อย–มาก"]]} compact />
+                <Select value={sort} onChange={(v) => setSort(v as Sort)} options={[{ value: "score", label: "ความเหมาะสมสูงสุด" }, { value: "years", label: "ประสบการณ์มาก–น้อย" }, { value: "age", label: "อายุน้อย–มาก" }]} label="เรียงตาม" className={cn(FIELD, "h-8!")} />
               </span>
             </label>
           </div>
@@ -365,20 +366,7 @@ function Field({ label, aside, children }: { label: string; aside?: string; chil
   )
 }
 
-function Select({ value, onChange, options, compact }: { value: string; onChange: (v: string) => void; options: [string, string][]; compact?: boolean }) {
-  return (
-    <span className="relative inline-flex w-full">
-      <select value={value} onChange={(e) => onChange(e.target.value)} className={cn("border-line-strong bg-surface text-ink w-full appearance-none rounded-control border pr-8 pl-3 focus:border-accent focus:outline-none", compact ? "h-8 text-[13px]" : "h-10 text-[13px]")}>
-        {options.map(([v, l]) => (
-          <option key={v} value={v}>
-            {l}
-          </option>
-        ))}
-      </select>
-      <ChevronDown className="text-muted pointer-events-none absolute top-1/2 right-2.5 size-4 -translate-y-1/2" aria-hidden />
-    </span>
-  )
-}
+const FIELD = "border-line-strong bg-surface text-ink focus-visible:border-accent h-10 rounded-control border px-3 text-[13px] outline-none"
 
 /** Two thumbs on one track: the youngest and the oldest age to show. */
 function AgeRange({ value, onChange }: { value: [number, number]; onChange: (v: [number, number]) => void }) {

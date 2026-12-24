@@ -7,6 +7,7 @@ import { Pill } from "@/shared/ui/pill"
 import { SubmitButton } from "@/shared/ui/submit-button"
 import { BoxDetails, CELL_INPUT, INPUT } from "./round-nav"
 import { StarInput } from "./stars"
+import { Select } from "@/shared/ui/select"
 
 /**
  * One sitting of a form, as a task card: what to do, and the inputs of the boxes it answers (KPI-04 to KPI-16, CMP-04 to
@@ -43,16 +44,7 @@ const Note = ({ label = "หมายเหตุ (ถ้ามี)", value = ""
   </label>
 )
 const Level = ({ name, value, from = 1 }: { name: string; value: number | null; from?: number }) => (
-  <select name={name} defaultValue={value ?? ""} className={`${CELL_INPUT} w-24`}>
-    <option value="" disabled>
-      เลือก
-    </option>
-    {[1, 2, 3, 4, 5].filter((n) => n >= from).map((n) => (
-      <option key={n} value={n}>
-        ระดับ {n}
-      </option>
-    ))}
-  </select>
+  <Select name={name} defaultValue={value ? String(value) : ""} options={[1, 2, 3, 4, 5].filter((n) => n >= from).map((n) => ({ value: String(n), label: `ระดับ ${n}` }))} placeholder="เลือก" label="ระดับ" className={CELL_INPUT} wrap="w-28" />
 )
 const Th = ({ children, className }: { children?: React.ReactNode; className?: string }) => <th className={`text-muted px-1 pb-1 text-left text-xs font-medium ${className ?? ""}`}>{children}</th>
 

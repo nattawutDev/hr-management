@@ -1,5 +1,6 @@
 import { PERF_LEVEL_NAMES, type PerfCriteriaDto } from "@mofhr/contracts"
 import { INPUT } from "./round-nav"
+import { Select } from "@/shared/ui/select"
 
 /**
  * KPI-01's inputs: the round, the share of the result of work (70 or more, the rest competencies) and the lowest score
@@ -22,10 +23,7 @@ export function CriteriaFields({ fiscalYear, round, c, fixedRound, withDates, di
               <input value={round === 1 ? "รอบที่ 1 (1 ต.ค. – 31 มี.ค.)" : "รอบที่ 2 (1 เม.ย. – 30 ก.ย.)"} readOnly disabled className={INPUT} />
             </>
           ) : (
-            <select name="round" defaultValue={round} disabled={disabled} className={INPUT}>
-              <option value={1}>รอบที่ 1 (1 ต.ค. – 31 มี.ค.)</option>
-              <option value={2}>รอบที่ 2 (1 เม.ย. – 30 ก.ย.)</option>
-            </select>
+            <Select name="round" defaultValue={String(round)} disabled={disabled} options={[{ value: "1", label: "รอบที่ 1 (1 ต.ค. – 31 มี.ค.)" }, { value: "2", label: "รอบที่ 2 (1 เม.ย. – 30 ก.ย.)" }]} label="รอบที่" className={INPUT} />
           )}
           <span className="text-muted text-xs">ระบบกำหนดวันเริ่มและวันสิ้นสุดของรอบให้ตามรอบที่เลือก</span>
         </label>

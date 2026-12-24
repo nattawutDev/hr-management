@@ -6,6 +6,7 @@ import { useMemo, useState, useTransition } from "react"
 import { cn } from "@/shared/lib/cn"
 import { Button } from "@/shared/ui/button"
 import { createChange } from "./actions"
+import { Select, SuggestInput } from "@/shared/ui/select"
 
 const INPUT = "border-line-strong bg-surface focus:border-accent focus:ring-selected h-10 w-full min-w-0 rounded-control border px-3 text-sm outline-none transition-shadow focus:ring-4 disabled:bg-surface-muted disabled:text-muted"
 const KINDS = ORG_CHANGE_KINDS.filter((k) => k.key !== "restructure") as { key: Exclude<OrgChangeKind, "restructure">; label: string; hint: string }[]
@@ -62,18 +63,15 @@ export function ChangeForm({ form, preset }: { form: OrgChangeFormDto; preset: s
         {presetBlocked ? <p className="bg-sand text-warn rounded-control px-4 py-3 text-[13px] font-medium">ตำแหน่งเลขที่ {preset} ขอเปลี่ยนไม่ได้ในตอนนี้: {presetBlocked}</p> : null}
         <label className="flex flex-col gap-1.5 text-[13px]">
           <span className="font-semibold">1. ตำแหน่งที่ขอเปลี่ยน</span>
-          <select value={no} onChange={(e) => { setNo(e.target.value); setToLevel(""); setError(null) }} className={INPUT}>
-            <option value="">เลือกตำแหน่ง</option>
-            {groups.map(([unit, list]) => (
-              <optgroup key={unit} label={unit}>
-                {list.map(({ position: p }) => (
-                  <option key={p.no} value={p.no}>
-                    เลขที่ {p.no} · {p.fullTitle} · {p.occupant ? p.occupant.name : "ว่าง"}
-                  </option>
-                ))}
-              </optgroup>
-            ))}
-          </select>
+          <Select
+            value={no}
+            onChange={(v) => { setNo(v); setToLevel(""); setError(null) }}
+            options={groups.flatMap(([unit, list]) => list.map(({ position: p }) => ({ value: p.no, label: p.fullTitle, hint: `เลขที่ ${p.no} · ${p.occupant ? p.occupant.name : "ว่าง"}`, group: unit })))}
+            placeholder="เลือกตำแหน่ง"
+            label="ตำแหน่งที่ขอเปลี่ยน"
+            search="ค้นหาชื่อตำแหน่ง เลขที่ ผู้ครอง หรือหน่วยงาน"
+            className={INPUT}
+          />
           <span className="text-muted text-xs">แสดงเฉพาะตำแหน่งที่ขอเปลี่ยนได้: ไม่มีการสรรหาเปิดอยู่ และไม่มีคำขออื่นค้างอยู่ ({open.length} จาก {form.posts.length} ตำแหน่ง)</span>
         </label>
 
@@ -93,34 +91,17 @@ export function ChangeForm({ form, preset }: { form: OrgChangeFormDto; preset: s
           {kind === "improve" ? (
             <label className="mt-1 flex flex-col gap-1 text-[13px]">
               <span className="text-ink-2 text-xs font-medium">ระดับที่ขอ</span>
-              <select value={toLevel} onChange={(e) => setToLevel(e.target.value)} disabled={!post} className={cn(INPUT, "sm:max-w-xs")}>
-                <option value="">{post ? "เลือกระดับ" : "เลือกตำแหน่งก่อน"}</option>
-                {ladder.filter((l) => l !== post?.level).map((l) => (
-                  <option key={l}>{l}</option>
-                ))}
-              </select>
+              <Select value={toLevel} onChange={setToLevel} disabled={!post} options={ladder.filter((l) => l !== post?.level)} placeholder={post ? "เลือกระดับ" : "เลือกตำแหน่งก่อน"} label="ระดับที่ขอ" className={INPUT} wrap="w-full sm:max-w-xs" />
             </label>
           ) : kind === "retitle" ? (
             <label className="mt-1 flex flex-col gap-1 text-[13px]">
               <span className="text-ink-2 text-xs font-medium">ชื่อตำแหน่งในสายงานที่ขอเปลี่ยนเป็น</span>
-              <input list="change-titles" value={toTitle} onChange={(e) => setToTitle(e.target.value)} disabled={!post} placeholder="เช่น นักจัดการงานทั่วไป" className={cn(INPUT, "sm:max-w-md")} />
-              <datalist id="change-titles">
-                {form.titles.filter((t) => t !== post?.title).map((t) => (
-                  <option key={t} value={t} />
-                ))}
-              </datalist>
+              <SuggestInput value={toTitle} onChange={setToTitle} disabled={!post} options={form.titles.filter((t) => t !== post?.title)} placeholder="เช่น นักจัดการงานทั่วไป" label="ชื่อตำแหน่งในสายงานที่ขอเปลี่ยนเป็น" className={INPUT} wrap="w-full sm:max-w-md" />
             </label>
           ) : (
             <label className="mt-1 flex flex-col gap-1 text-[13px]">
               <span className="text-ink-2 text-xs font-medium">ย้ายตำแหน่งไปสังกัด</span>
-              <select value={toUnitId} onChange={(e) => setToUnitId(e.target.value)} disabled={!post} className={cn(INPUT, "sm:max-w-md")}>
-                <option value="">{post ? "เลือกหน่วยงาน" : "เลือกตำแหน่งก่อน"}</option>
-                {form.units.filter((u) => u.id !== post?.unitId).map((u) => (
-                  <option key={u.id} value={u.id}>
-                    {u.name}
-                  </option>
-                ))}
-              </select>
+              <Select value={toUnitId} onChange={setToUnitId} disabled={!post} options={form.units.filter((u) => u.id !== post?.unitId).map((u) => ({ value: u.id, label: u.name }))} placeholder={post ? "เลือกหน่วยงาน" : "เลือกตำแหน่งก่อน"} label="ย้ายตำแหน่งไปสังกัด" search="ค้นหาหน่วยงาน" className={INPUT} wrap="w-full sm:max-w-md" />
             </label>
           )}
         </fieldset>

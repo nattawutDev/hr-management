@@ -12,6 +12,7 @@ import { LaneTag } from "@/shared/ui/lane"
 import { MockTag, Pill } from "@/shared/ui/pill"
 import { SubmitButton } from "@/shared/ui/submit-button"
 import { submitStep } from "./actions"
+import { Select } from "@/shared/ui/select"
 
 /** Box text comes from the API already escaped, with <b> as its only tag (scripts/build-flow.py). */
 function FlowText({ html, className }: { html: string; className?: string }) {
@@ -204,11 +205,7 @@ export function Field({ f, disabled, wide }: { f: StepFieldDto; disabled: boolea
     <label className={cn("flex min-w-0 flex-col gap-1 text-[13px]", (wide || f.kind === "file") && "sm:col-span-2")}>
       <span className="text-ink-2 font-medium">{f.label}</span>
       {f.kind === "select" ? (
-        <select name={name} defaultValue={f.sample} disabled={disabled} className={INPUT}>
-          {f.options.map((o) => (
-            <option key={o}>{o}</option>
-          ))}
-        </select>
+        <Select name={name} defaultValue={f.sample} disabled={disabled} options={f.options} label={f.label} segments className={INPUT} />
       ) : f.kind === "file" ? (
         disabled ? (
           <span className="border-line-strong bg-surface-muted/60 flex h-10 items-center gap-2 rounded-control border border-dashed px-3 text-sm">

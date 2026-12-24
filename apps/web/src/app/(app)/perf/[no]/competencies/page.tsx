@@ -7,6 +7,7 @@ import { ActionForm } from "@/shared/ui/action-form"
 import { Card, CardHeader } from "@/shared/ui/card"
 import { PageHeader } from "@/shared/ui/page-header"
 import { SubmitButton } from "@/shared/ui/submit-button"
+import { Select } from "@/shared/ui/select"
 
 const BLANK: PerfCompetencyDto = { id: "", kind: PERF_COMP_KINDS[1], name: "", behavior: "" }
 
@@ -53,11 +54,7 @@ export default async function CompetenciesPage({ params }: { params: Promise<{ n
                   {edit ? (
                     <>
                       <td>
-                        <select name={`c.${i}.kind`} defaultValue={c.kind} className={CELL_INPUT}>
-                          {PERF_COMP_KINDS.map((k) => (
-                            <option key={k} value={k}>{k}</option>
-                          ))}
-                        </select>
+                        <Select name={`c.${i}.kind`} defaultValue={c.kind} options={PERF_COMP_KINDS} label="ประเภทสมรรถนะ" className={CELL_INPUT} />
                       </td>
                       <td><input name={`c.${i}.name`} defaultValue={c.name} className={CELL_INPUT} /></td>
                       <td><textarea name={`c.${i}.behavior`} defaultValue={c.behavior} rows={2} className={CELL_INPUT} /></td>
@@ -83,11 +80,7 @@ export default async function CompetenciesPage({ params }: { params: Promise<{ n
             <label key={lv} className="flex items-center justify-between gap-3 text-[13.5px]">
               <span className="text-ink-2">{lv}</span>
               {edit ? (
-                <select name={`e.${lv}`} defaultValue={r.expected[lv] ?? 1} className={`${CELL_INPUT} w-28`}>
-                  {[1, 2, 3, 4, 5].map((n) => (
-                    <option key={n} value={n}>ระดับ {n}</option>
-                  ))}
-                </select>
+                <Select name={`e.${lv}`} defaultValue={String(r.expected[lv] ?? 1)} options={[1, 2, 3, 4, 5].map((n) => ({ value: String(n), label: `ระดับ ${n}` }))} label={`ระดับที่คาดหวังของ${lv}`} className={CELL_INPUT} wrap="w-28" />
               ) : (
                 <span className="font-semibold">ระดับ {r.expected[lv] ?? "-"}</span>
               )}

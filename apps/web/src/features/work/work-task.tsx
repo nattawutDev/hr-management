@@ -9,6 +9,7 @@ import { DocSamples } from "@/shared/ui/doc-sample"
 import { LaneTag } from "@/shared/ui/lane"
 import { MockTag, Pill } from "@/shared/ui/pill"
 import { SubmitButton } from "@/shared/ui/submit-button"
+import { Select } from "@/shared/ui/select"
 
 const INPUT = "border-line bg-surface focus:border-primary focus:ring-selected rounded-control w-full border px-3 py-2 text-[14px] outline-none focus:ring-4"
 
@@ -35,13 +36,7 @@ export function FieldInput({ f }: { f: WorkFieldDto }) {
       ) : f.kind === "long" ? (
         <textarea name={name} defaultValue={f.value} rows={3} className={INPUT} />
       ) : f.kind === "select" ? (
-        <select name={name} defaultValue={f.value} className={INPUT}>
-          {f.options.map((o) => (
-            <option key={o} value={o}>
-              {o}
-            </option>
-          ))}
-        </select>
+        <Select name={name} defaultValue={f.value} options={f.options} label={f.label} segments className={INPUT} />
       ) : f.kind === "file" ? (
         <FileField name={name} sample={`${f.label}.pdf`} />
       ) : (
@@ -75,13 +70,7 @@ export function StepInputs({ t, send }: { t: WorkTaskDto; send?: string }) {
           {t.checks.map((c) => (
             <label key={c.box} className="grid gap-1 text-[13px] sm:grid-cols-[minmax(0,1fr)_minmax(0,16rem)] sm:items-center sm:gap-3">
               <span className="text-ink-2">{c.text}</span>
-              <select name={`c.${c.box}`} defaultValue={c.usual} className={INPUT}>
-                {c.options.map((o) => (
-                  <option key={o} value={o}>
-                    {o}
-                  </option>
-                ))}
-              </select>
+              <Select name={`c.${c.box}`} defaultValue={c.usual} options={c.options} label={c.text} className={INPUT} />
             </label>
           ))}
         </section>

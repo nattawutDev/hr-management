@@ -1,6 +1,7 @@
 import type { UpkeepFieldDto } from "@mofhr/contracts"
 import { FileField } from "@/features/recruitment/file-field"
 import { NamesField } from "./name-inputs"
+import { Select } from "@/shared/ui/select"
 
 export const UPKEEP_INPUT = "border-line-strong bg-surface focus:border-accent focus:ring-selected h-10 w-full min-w-0 rounded-control border px-3 text-sm outline-none transition-shadow focus:ring-4"
 const AREA = "border-line-strong bg-surface focus:border-accent focus:ring-selected w-full min-w-0 rounded-control border px-3 py-2 text-sm outline-none transition-shadow focus:ring-4"
@@ -28,11 +29,7 @@ export function UpkeepFields({ fields, today }: { fields: UpkeepFieldDto[]; toda
             {f.required ? <span className="text-danger"> *</span> : <span className="text-muted font-normal"> (ถ้ามี)</span>}
           </span>
           {f.kind === "select" ? (
-            <select name={`f.${f.key}`} defaultValue={f.value || f.options[0]} required={f.required} className={UPKEEP_INPUT}>
-              {f.options.map((o) => (
-                <option key={o}>{o}</option>
-              ))}
-            </select>
+            <Select name={`f.${f.key}`} defaultValue={f.value || f.options[0]} required={f.required} options={f.options} label={f.label} className={UPKEEP_INPUT} />
           ) : f.kind === "area" ? (
             <textarea name={`f.${f.key}`} rows={3} defaultValue={f.value} required={f.required} maxLength={600} className={AREA} />
           ) : f.kind === "file" ? (

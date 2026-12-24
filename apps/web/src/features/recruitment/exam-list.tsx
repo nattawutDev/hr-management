@@ -12,6 +12,7 @@ import { LinkPending } from "@/shared/ui/link-pending"
 import { cancelExam, examAct } from "./actions"
 import { EXAM_DOT } from "./channels"
 import { ExamSteps } from "./exam-steps"
+import { Select } from "@/shared/ui/select"
 
 type Tab = "all" | "open" | "exam" | "done"
 const TABS: { key: Tab; label: string }[] = [
@@ -47,12 +48,7 @@ export function ExamList({ exams, canManage, own = false, initialTab, fresh }: {
             <Search className="text-muted size-4" aria-hidden />
             <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="ค้นหาชื่อตำแหน่ง" aria-label="ค้นหาชื่อตำแหน่ง" className="w-44 bg-transparent text-sm outline-none" />
           </label>
-          <select value={unit} onChange={(e) => setUnit(e.target.value)} aria-label="หน่วยงาน" className="bg-surface border-line-strong h-10 rounded-control border px-3 text-sm">
-            <option value="">ทุกหน่วยงาน</option>
-            {units.map((u) => (
-              <option key={u}>{u}</option>
-            ))}
-          </select>
+          <Select value={unit} onChange={setUnit} label="หน่วยงาน" options={units} placeholder="ทุกหน่วยงาน" clear="ทุกหน่วยงาน" search="ค้นหาหน่วยงาน" className="bg-surface border-line-strong focus-visible:border-primary h-10 rounded-control border px-3 text-sm outline-none" wrap="w-56 max-w-full" />
         </div>
       </div>
 

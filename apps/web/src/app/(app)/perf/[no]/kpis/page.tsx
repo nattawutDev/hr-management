@@ -7,6 +7,7 @@ import { ActionForm } from "@/shared/ui/action-form"
 import { Card, CardHeader } from "@/shared/ui/card"
 import { PageHeader } from "@/shared/ui/page-header"
 import { SubmitButton } from "@/shared/ui/submit-button"
+import { Select } from "@/shared/ui/select"
 
 const BLANK: PerfKpiDto = { id: "", group: "", name: "", target: "", criteria: "", weight: 0, unit: null, from: "", to: "" }
 
@@ -45,7 +46,7 @@ export default async function KpisPage({ params }: { params: Promise<{ no: strin
       <Card>
         <CardHeader title="คลังตัวชี้วัด" subtitle={edit ? "แก้ไขในตารางได้เลย แถวว่างด้านล่างใช้เพิ่มตัวชี้วัด แถวที่ไม่มีชื่อจะไม่ถูกบันทึก" : `${r.kpis.length} ตัวชี้วัด`} />
         <div className="-mx-1 overflow-x-auto">
-          <table className="w-full min-w-[1180px] border-separate border-spacing-x-1 border-spacing-y-1.5 text-[13.5px]">
+          <table className="w-full min-w-[1420px] border-separate border-spacing-x-1 border-spacing-y-1.5 text-[13.5px]">
             <thead>
               <tr className="text-muted text-left text-xs">
                 <th className="w-8 font-medium">#</th>
@@ -76,12 +77,7 @@ export default async function KpisPage({ params }: { params: Promise<{ no: strin
                         </span>
                       </td>
                       <td>
-                        <select name={`k.${i}.unit`} defaultValue={k.unit ?? ""} className={CELL_INPUT}>
-                          <option value="">ทุกหน่วยงานในรอบ</option>
-                          {roundUnits.map((u) => (
-                            <option key={u.id} value={u.id}>{u.name}</option>
-                          ))}
-                        </select>
+                        <Select name={`k.${i}.unit`} defaultValue={k.unit ?? ""} options={[{ value: "", label: "ทุกหน่วยงานในรอบ" }, ...roundUnits.map((u) => ({ value: u.id, label: u.name }))]} label="ถ่ายทอดให้" search="ค้นหาหน่วยงาน" className={CELL_INPUT} />
                       </td>
                     </>
                   ) : (

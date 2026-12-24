@@ -8,6 +8,7 @@ import { LaneTag } from "@/shared/ui/lane"
 import { MockTag, Pill } from "@/shared/ui/pill"
 import { SubmitButton } from "@/shared/ui/submit-button"
 import { recordAct, recordSign } from "./actions"
+import { Select } from "@/shared/ui/select"
 
 /** What a signature certifies, said in the dialog that asks for it (boxes 08 and 10). */
 const SIGN: Record<string, (owner: string) => string> = {
@@ -120,11 +121,7 @@ export function RecordTask({ r }: { r: RecordDto }) {
                       {f.required ? <span className="text-danger"> *</span> : <span className="text-muted font-normal"> (ถ้ามี)</span>}
                     </span>
                     {f.kind === "select" ? (
-                      <select name={`f.${f.key}`} defaultValue={f.sample} required={f.required} className={FIELD}>
-                        {f.options.map((o) => (
-                          <option key={o}>{o}</option>
-                        ))}
-                      </select>
+                      <Select name={`f.${f.key}`} defaultValue={f.sample} required={f.required} options={f.options} label={f.label} className={FIELD} />
                     ) : (
                       <input
                         name={`f.${f.key}`}

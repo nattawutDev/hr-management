@@ -5,6 +5,7 @@ import { ActionForm } from "@/shared/ui/action-form"
 import { MockTag } from "@/shared/ui/pill"
 import { SubmitButton } from "@/shared/ui/submit-button"
 import { createRecord } from "./actions"
+import { Select } from "@/shared/ui/select"
 
 const FIELD = "border-line-strong bg-surface focus:border-accent focus:ring-selected h-10 w-full rounded-control border px-3 text-sm outline-none transition-shadow focus:ring-4"
 /** [mock] What "fill in a sample" puts in the form: an invented person, so that a walk-through needs no typing. */
@@ -52,11 +53,7 @@ export function NewRecordForm({ today, sample }: { today: string; sample: boolea
               <span className="text-ink-2 font-medium">
                 กรณี<span className="text-danger"> *</span>
               </span>
-              <select name="kind" defaultValue={v?.kind ?? RECORD_CASES[0]} className={FIELD}>
-                {RECORD_CASES.map((k) => (
-                  <option key={k}>{k}</option>
-                ))}
-              </select>
+              <Select name="kind" defaultValue={v?.kind ?? RECORD_CASES[0]} options={RECORD_CASES} label="กรณี" segments className={FIELD} />
               <span className="text-muted text-xs leading-[1.5]">ทะเบียนประวัติจัดทำใน 3 กรณี: บรรจุ บรรจุกลับ และรับโอน</span>
             </label>
             {text("startedAt", "วันที่คำสั่งมีผล", "วันบรรจุ บรรจุกลับ หรือรับโอน ตามคำสั่ง", true, { type: "date", value: today })}
@@ -64,11 +61,7 @@ export function NewRecordForm({ today, sample }: { today: string; sample: boolea
               <span className="text-ink-2 font-medium">
                 คำนำหน้า<span className="text-danger"> *</span>
               </span>
-              <select name="prefix" defaultValue={v?.prefix ?? "นาย"} className={FIELD}>
-                {["นาย", "นาง", "นางสาว"].map((k) => (
-                  <option key={k}>{k}</option>
-                ))}
-              </select>
+              <Select name="prefix" defaultValue={v?.prefix ?? "นาย"} options={["นาย", "นาง", "นางสาว"]} label="คำนำหน้า" segments className={FIELD} />
             </label>
             <span className="max-sm:hidden" aria-hidden />
             {text("firstName", "ชื่อ", null, true, { value: v?.firstName })}
@@ -89,11 +82,7 @@ export function NewRecordForm({ today, sample }: { today: string; sample: boolea
               <span className="text-ink-2 font-medium">
                 ช่องทางแจ้งเจ้าของประวัติ<span className="text-danger"> *</span>
               </span>
-              <select name="f.notify" defaultValue={v?.notify ?? "อีเมล"} className={FIELD}>
-                {["อีเมล", "SMS", "แจ้งด้วยตนเองเมื่อมารายงานตัว"].map((k) => (
-                  <option key={k}>{k}</option>
-                ))}
-              </select>
+              <Select name="f.notify" defaultValue={v?.notify ?? "อีเมล"} options={["อีเมล", "SMS", "แจ้งด้วยตนเองเมื่อมารายงานตัว"]} label="ช่องทางแจ้งเจ้าของประวัติ" className={FIELD} />
             </label>
           </div>
         </fieldset>

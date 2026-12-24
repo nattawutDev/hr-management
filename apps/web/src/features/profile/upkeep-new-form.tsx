@@ -11,6 +11,8 @@ import { MockTag, Pill } from "@/shared/ui/pill"
 import { SubmitButton } from "@/shared/ui/submit-button"
 import { createUpkeep } from "./upkeep-actions"
 import { UPKEEP_INPUT, UpkeepFields } from "./upkeep-fields"
+import { PEOPLE_SEARCH, peopleOptions } from "@/shared/ui/options"
+import { Select } from "@/shared/ui/select"
 
 const AREA = "border-line-strong bg-surface focus:border-accent focus:ring-selected w-full min-w-0 rounded-control border px-3 py-2 text-sm outline-none transition-shadow focus:ring-4"
 const LABEL = "flex min-w-0 flex-col gap-1 text-[13px]"
@@ -20,10 +22,11 @@ const LABEL = "flex min-w-0 flex-col gap-1 text-[13px]"
  * the registrar logs an order to record, the owner asks for a change to their own data, the registrar opens the
  * yearly retirement round.
  */
-export function UpkeepNewForm({ kind, form }: { kind: UpkeepKind; form: UpkeepFormDto }) {
+export function UpkeepNewForm({ kind, form, posts }: { kind: UpkeepKind; form: UpkeepFormDto; posts: Record<string, { title: string; unit: string }> }) {
   const router = useRouter()
   const [itemKey, setItemKey] = useState(form.editItems[0]?.key ?? "")
   const item = form.editItems.find((i) => i.key === itemKey)
+  const people = peopleOptions(form.people.map((p) => ({ id: p.id, name: p.name, photo: p.avatarUrl, ...posts[p.id] })))
   const year = form.fiscalYears.find((y) => !y.taken && y.count > 0)
 
   if (kind === "movement") {
@@ -34,27 +37,13 @@ export function UpkeepNewForm({ kind, form }: { kind: UpkeepKind; form: UpkeepFo
             <span className="text-ink-2 font-medium">
               คำสั่งหรือประกาศนี้เกี่ยวกับใคร<span className="text-danger"> *</span>
             </span>
-            <select name="personId" defaultValue={form.person?.id ?? ""} required className={UPKEEP_INPUT}>
-              <option value="">เลือกบุคลากร</option>
-              {form.people.map((p) => (
-                <option key={p.id} value={p.id}>
-                  {p.name}
-                </option>
-              ))}
-            </select>
+            <Select name="personId" defaultValue={form.person?.id ?? ""} required options={people} placeholder="เลือกบุคลากร" label="คำสั่งหรือประกาศนี้เกี่ยวกับใคร" search={PEOPLE_SEARCH} className={`${UPKEEP_INPUT} h-11!`} />
           </label>
           <label className={`${LABEL} sm:col-span-2`}>
             <span className="text-ink-2 font-medium">
               ประเภทความเคลื่อนไหว<span className="text-danger"> *</span>
             </span>
-            <select name="f.item" defaultValue="" required className={UPKEEP_INPUT}>
-              <option value="">เลือกจาก 20 รายการ</option>
-              {form.movementItems.map((m) => (
-                <option key={m.no} value={m.no}>
-                  ({m.no}) {m.label}
-                </option>
-              ))}
-            </select>
+            <Select name="f.item" defaultValue="" required options={form.movementItems.map((m) => ({ value: String(m.no), label: `(${m.no}) ${m.label}` }))} placeholder="เลือกจาก 20 รายการ" label="ประเภทความเคลื่อนไหว" search="ค้นหาประเภท เช่น เลื่อน" className={UPKEEP_INPUT} />
             <span className="text-muted text-xs">รายการตามคู่มือปฏิบัติของสำนักงาน ก.พ. (ว 8/2567 ข้อ 3.5.1)</span>
           </label>
           <label className={LABEL}>
@@ -124,14 +113,7 @@ export function UpkeepNewForm({ kind, form }: { kind: UpkeepKind; form: UpkeepFo
           เจ้าของประวัติ
           <MockTag tip="ต้นแบบยังไม่มีการเข้าสู่ระบบ จึงให้เลือกว่าคุณเป็นเจ้าของประวัติคนใด ในระบบจริงเจ้าของประวัติเห็นและแก้ไขได้เฉพาะข้อมูลของตนเอง">เลือกแทนการเข้าสู่ระบบ</MockTag>
         </span>
-        <select value={form.person?.id ?? ""} onChange={(e) => router.push(e.target.value ? `/upkeep/new/edit?person=${e.target.value}` : "/upkeep/new/edit")} className={UPKEEP_INPUT} aria-label="เจ้าของประวัติ">
-          <option value="">เลือกเจ้าของประวัติ</option>
-          {form.people.map((p) => (
-            <option key={p.id} value={p.id}>
-              {p.name}
-            </option>
-          ))}
-        </select>
+        <Select value={form.person?.id ?? ""} onChange={(id) => router.push(id ? `/upkeep/new/edit?person=${id}` : "/upkeep/new/edit")} options={people} placeholder="เลือกเจ้าของประวัติ" label="เจ้าของประวัติ" search={PEOPLE_SEARCH} className={`${UPKEEP_INPUT} h-11!`} />
       </label>
       {form.person && item ? (
         <ActionForm action={createUpkeep.bind(null, "edit")} className="border-line flex flex-col gap-4 border-t pt-4">
@@ -140,13 +122,7 @@ export function UpkeepNewForm({ kind, form }: { kind: UpkeepKind; form: UpkeepFo
             <span className="text-ink-2 font-medium">
               รายการที่ขอแก้ไขหรือเพิ่มเติม<span className="text-danger"> *</span>
             </span>
-            <select name="f.item" value={itemKey} onChange={(e) => setItemKey(e.target.value)} className={UPKEEP_INPUT}>
-              {form.editItems.map((i) => (
-                <option key={i.key} value={i.key}>
-                  {i.label}
-                </option>
-              ))}
-            </select>
+            <Select name="f.item" value={itemKey} onChange={setItemKey} options={form.editItems.map((i) => ({ value: i.key, label: i.label }))} label="รายการที่ขอแก้ไขหรือเพิ่มเติม" className={UPKEEP_INPUT} />
           </label>
           <div className="bg-surface-muted rounded-control px-4 py-3 text-[13px]">
             <span className="text-muted block text-xs">ข้อมูลปัจจุบันในทะเบียนประวัติ</span>

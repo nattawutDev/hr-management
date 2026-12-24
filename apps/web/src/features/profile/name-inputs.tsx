@@ -2,8 +2,9 @@
 
 import { EMPTY_NAME, type PersonNameDto, namesOf, namesText } from "@mofhr/contracts"
 import { Plus, Trash2 } from "lucide-react"
-import { useId, useState } from "react"
+import { useState } from "react"
 import { Button } from "@/shared/ui/button"
+import { SuggestInput } from "@/shared/ui/select"
 
 const INPUT = "border-line-strong bg-surface focus:border-accent focus:ring-selected h-10 w-full min-w-0 rounded-control border px-3 text-sm outline-none transition-shadow focus:ring-4"
 /** Prefixes offered while typing; a rank or a title is typed in instead. */
@@ -15,19 +16,13 @@ export const CHILD_PREFIXES = ["เด็กชาย", "เด็กหญิ�
  * any), last name. Asked for by the SA team for every family member (their feedback of 11 Dec 2569).
  */
 export function NameInputs({ who, value, onChange, prefixes = ADULT_PREFIXES, optional }: { who: string; value: PersonNameDto; onChange: (next: PersonNameDto) => void; prefixes?: string[]; optional?: boolean }) {
-  const list = useId()
   const set = (key: keyof PersonNameDto, v: string): void => onChange({ ...value, [key]: v })
   const mark = optional ? null : <span className="text-danger"> *</span>
   return (
     <div className="grid gap-3 sm:grid-cols-4" role="group" aria-label={`ชื่อ–นามสกุล${who}`}>
       <label className="flex min-w-0 flex-col gap-1 text-[13px]">
         <span className="text-ink-2 text-xs font-medium">คำนำหน้าชื่อ{mark}</span>
-        <input value={value.prefix} onChange={(e) => set("prefix", e.target.value)} list={list} maxLength={40} autoComplete="off" placeholder="เลือกหรือพิมพ์" aria-label={`คำนำหน้าชื่อของ${who}`} className={INPUT} />
-        <datalist id={list}>
-          {prefixes.map((p) => (
-            <option key={p} value={p} />
-          ))}
-        </datalist>
+        <SuggestInput value={value.prefix} onChange={(v) => set("prefix", v)} options={prefixes} maxLength={40} placeholder="เลือกหรือพิมพ์" label={`คำนำหน้าชื่อของ${who}`} className={INPUT} />
       </label>
       <label className="flex min-w-0 flex-col gap-1 text-[13px]">
         <span className="text-ink-2 text-xs font-medium">ชื่อ{mark}</span>

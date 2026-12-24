@@ -1,10 +1,11 @@
 "use client"
 
-import { ArrowDown, ArrowUp, ChevronDown, ChevronsUpDown, Search, X } from "lucide-react"
+import { ArrowDown, ArrowUp, ChevronsUpDown, Search, X } from "lucide-react"
 import { type ReactNode, useMemo, useState } from "react"
 import { cn } from "@/shared/lib/cn"
 import { Pager, usePaged } from "@/shared/ui/pager"
 import { SplitBar, type SplitTone } from "@/shared/ui/split-bar"
+import { Select } from "./select"
 
 export type PillColumn = { key: string; label: string; sort?: boolean; className?: string }
 /**
@@ -60,18 +61,17 @@ export function PillTable({ label, columns, rows, filters = [], split, search, e
         <div className="flex flex-wrap items-center gap-2 px-2 pt-1.5 pb-2.5">
           {filters.map((f) =>
             choices[f.key]!.length > 1 ? (
-              <label key={f.key} className="relative min-w-[140px] flex-1 sm:max-w-[240px] sm:flex-none">
-                <span className="sr-only">{f.label}</span>
-                <select value={picked[f.key] ?? ""} onChange={(e) => (setPicked((p) => ({ ...p, [f.key]: e.target.value })), paged.setPage(1))} className={cn("pill-control w-full cursor-pointer appearance-none truncate pr-8 pl-3.5", picked[f.key] && "border-primary bg-selected text-primary font-semibold")}>
-                  <option value="">{f.label}</option>
-                  {choices[f.key]!.map((v) => (
-                    <option key={v} value={v}>
-                      {v}
-                    </option>
-                  ))}
-                </select>
-                <ChevronDown className="text-muted pointer-events-none absolute top-1/2 right-3 size-3.5 -translate-y-1/2" aria-hidden />
-              </label>
+              <Select
+                key={f.key}
+                value={picked[f.key] ?? ""}
+                onChange={(v) => (setPicked((p) => ({ ...p, [f.key]: v })), paged.setPage(1))}
+                options={choices[f.key]!.map((v) => ({ value: v, label: v, count: rows.filter((r) => r.facets?.[f.key] === v).length }))}
+                label={f.label}
+                placeholder={f.label}
+                clear="ทั้งหมด"
+                className={cn("pill-control px-3.5", picked[f.key] && "border-primary! bg-selected! text-primary! font-semibold")}
+                wrap="min-w-[140px] flex-1 sm:max-w-[240px] sm:flex-none"
+              />
             ) : null,
           )}
           {search ? (

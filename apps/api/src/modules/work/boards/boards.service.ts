@@ -15,7 +15,7 @@ const OFFICE = "สำนักงานปลัดกระทรวงกา�
 
 const lite = (r: WorkRow): Work => {
   const s = r.data as WorkState
-  return { no: r.no, kind: r.kind, personId: r.personId, open: r.status === "open", active: s.active ?? [], passed: (s.log ?? []).map((l) => l.box), startedAt: r.createdAt.toISOString().slice(0, 10) }
+  return { no: r.no, kind: r.kind, personId: r.personId, open: r.status === "open", active: s.active ?? [], passed: (s.log ?? []).map((l) => l.box), values: s.values, startedAt: r.createdAt.toISOString().slice(0, 10) }
 }
 
 /** The figures above the list of the six systems built on 21 Dec 2026 night and the two of 22 Dec (`boards.ts`). */
@@ -47,7 +47,7 @@ export class BoardsService {
   private async context(system: string, role: RoleKey): Promise<Ctx> {
     const sys = (SYSTEMS as Record<string, (typeof SYSTEMS)[keyof typeof SYSTEMS]>)[system]
     if (!sys) throw notFound("แผงข้อมูลของระบบนี้")
-    const [list, posts, rows, related] = await Promise.all([this.profile.list(), this.org.positions(), this.repo.all(system), system === "leave" ? this.repo.all("exit") : system === "time" ? this.repo.all("leave") : Promise.resolve([])])
+    const [list, posts, rows, results, related] = await Promise.all([this.profile.list(), this.org.positions(), this.repo.all(system), system === "career" ? this.repo.results() : undefined, system === "leave" ? this.repo.all("exit") : system === "time" ? this.repo.all("leave") : Promise.resolve([])])
     const people = new Map(list.filter((p) => p.status !== STATUS.left).map((p) => [p.id, p]))
     const staff: Staff[] = []
     for (const post of posts) {
@@ -77,6 +77,7 @@ export class BoardsService {
       work: rows.filter(fits).map(lite),
       kindName: Object.fromEntries(sys.kinds.map((k) => [k.key, k.name])),
       related: related.filter(fits).map(lite),
+      results,
     }
   }
 }

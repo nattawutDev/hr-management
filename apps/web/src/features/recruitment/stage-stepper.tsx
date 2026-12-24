@@ -2,7 +2,7 @@ import type { StageDto } from "@mofhr/contracts"
 import { Check } from "lucide-react"
 import { cn } from "@/shared/lib/cn"
 
-const WIDE: Record<number, string> = { 3: "md:grid-cols-3", 4: "md:grid-cols-2 xl:grid-cols-4", 6: "md:grid-cols-3 xl:grid-cols-6" }
+const WIDE: Record<number, string> = { 3: "md:grid-cols-3", 4: "md:grid-cols-2 xl:grid-cols-4", 5: "md:grid-cols-3 xl:grid-cols-5", 6: "md:grid-cols-3 xl:grid-cols-6" }
 
 /** The stages of a piece of work across the top of its page, as the stepper on the team's W15 screen: six for a recruitment case, three for an e-record, four for a change of a post. */
 export function StageStepper({ stages }: { stages: StageDto[] }) {

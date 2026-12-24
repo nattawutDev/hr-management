@@ -2,6 +2,7 @@ import type { WorkFieldDto, WorkTaskDto } from "@mofhr/contracts"
 import { Cpu, Info, ListChecks } from "lucide-react"
 import { ScoreField } from "@/features/perf/score-field"
 import { StarInput } from "@/features/perf/stars"
+import { CareerStep } from "./career-step"
 import { FileField } from "@/features/recruitment/file-field"
 import { ActionForm, type ActionResult } from "@/shared/ui/action-form"
 import { DocSamples } from "@/shared/ui/doc-sample"
@@ -107,7 +108,7 @@ export function StepInputs({ t, send }: { t: WorkTaskDto; send?: string }) {
 /** A step waiting for someone, as a task: what to do, what was recorded before it, the inputs and the buttons. */
 // No button on the card turns you into the role a step waits for (lead, 21 Dec 2026: "ไม่ต้องให้สลับ role ในหน้าปกติ ...
 // ไม่ให้สลับได้ในหน้าที่แสดงรายละเอียดของแต่ละหน้า"): the profile menu at the top right stays the one place to change role.
-export function WorkTask({ t, action }: { t: WorkTaskDto; action: (form: FormData) => Promise<ActionResult> }) {
+export function WorkTask({ t, to = t.laneName, action }: { t: WorkTaskDto; to?: string; action: (form: FormData) => Promise<ActionResult> }) {
   return (
     <article className={t.mine ? "bg-surface border-lavender-300 shadow-raised ring-selected rounded-card flex flex-col gap-4 border p-5 ring-4" : "bg-surface border-line shadow-soft rounded-card flex flex-col gap-4 border p-5"}>
       <header className="flex flex-col gap-2">
@@ -126,6 +127,8 @@ export function WorkTask({ t, action }: { t: WorkTaskDto; action: (form: FormDat
         {t.purpose ? <p className="text-ink-2 text-[14px] leading-[1.65]">{t.purpose}</p> : null}
       </header>
 
+      {t.career ? <CareerStep t={t} c={t.career} action={action} /> : null}
+
       {t.shows.length ? (
         <section aria-label="ข้อมูลที่บันทึกไว้ก่อนหน้า">
           <h3 className="text-ink-2 mb-1.5 flex items-center gap-1.5 text-[13px] font-semibold">
@@ -143,14 +146,14 @@ export function WorkTask({ t, action }: { t: WorkTaskDto; action: (form: FormDat
         </section>
       ) : null}
 
-      {t.docs?.length ? <DocSamples docs={t.docs} /> : null}
+      {t.docs?.length && !t.career ? <DocSamples docs={t.docs} /> : null}
 
-      {t.mine ? (
+      {t.mine && t.career ? null : t.mine ? (
         <ActionForm action={action} className="flex flex-col gap-4">
           <StepInputs t={t} />
         </ActionForm>
       ) : (
-        <p className="text-muted text-[13px]">ขั้นนี้รอ{t.laneName}</p>
+        <p className="text-muted text-[13px]">แจ้ง{to}แล้ว งานนี้อยู่ใน “งานของฉัน” ของผู้รับ</p>
       )}
 
       <details className="text-[13px]">

@@ -30,6 +30,17 @@ export class WorkRepository {
     const r = await (tx ?? this.prisma).workCase.findFirst({ where: { no: { startsWith: prefix } }, orderBy: { no: "desc" }, select: { no: true } })
     return r?.no ?? null
   }
+  /** The results of the evaluation forms that have one, by person and round (form PR2569-2-p05 → p05, "2569-2"). */
+  async results(personId?: string, tx?: Tx): Promise<Map<string, Record<string, string>>> {
+    const rows = await (tx ?? this.prisma).workCase.findMany({ where: { system: "perf", kind: "form", personId: personId ?? { not: null } }, select: { no: true, personId: true, data: true } })
+    const out = new Map<string, Record<string, string>>()
+    for (const r of rows) {
+      const round = /^PR(\d{4}-\d)-/.exec(r.no)?.[1]
+      const level = (r.data as { level?: string | null } | null)?.level
+      if (round && level && r.personId) out.set(r.personId, { ...out.get(r.personId), [round]: level })
+    }
+    return out
+  }
   create(row: Omit<WorkRow, "data"> & { data: object }, tx?: Tx) {
     return (tx ?? this.prisma).workCase.create({ data: { ...row, data: row.data as Prisma.InputJsonValue } })
   }

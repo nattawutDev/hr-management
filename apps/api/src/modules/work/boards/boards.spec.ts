@@ -121,15 +121,20 @@ describe("boards", () => {
       return b
     }
     // p05 is made qualified by the mock: ปฏิบัติงาน six years, so the levels ahead are three, the next one first
-    const mine = list({ ...ctx("emp", 600), work: [at(["A05"])] })
+    const mine = list({ ...ctx("emp", 600), work: [at(["A07"], { passed: ["A01", "A02", "A03", "A04", "A05"] })] })
     expect(mine.rows.map((r) => r.id)).toEqual(["ชำนาญงาน", "อาวุโส", "ทักษะพิเศษ"])
     expect(mine.rows[0]!.asks.map((a) => a.ok)).toEqual([true, true, true])
-    expect(mine.rows[0]!.action).toEqual({ label: "ตรวจคุณสมบัติและยื่นคำขอ", href: "/work/career/CP001", main: true })
+    expect(mine.rows[0]!.action).toEqual({ label: "ยื่นคำขอรับการประเมิน", href: "/work/career/CP001", main: true })
     expect(mine.rows.slice(1).every((r) => !r.action && r.note)).toBe(true)
     expect(list({ ...ctx("emp", 600), work: [at(["A09"])] }).rows[0]!.action).toEqual({ label: "ติดตามคำขอ", href: "/work/career/CP001" })
     expect(list({ ...ctx("emp", 600), work: [] }).rows[0]).toMatchObject({ note: "รอ สบค. เปิดการตรวจคุณสมบัติ" })
 
-    const hr = list({ ...ctx("hr", 600), work: [at(["A05"])] })
+    // by the criteria สบค. set on their own request, three rounds leave one side short, and the row says so
+    const short = list({ ...ctx("emp", 600), work: [at(["A06"], { values: { จำนวนรอบติดต่อกัน: "3 รอบ" } })] }).rows[0]!
+    expect(short.asks.map((a) => a.ok)).toEqual([true, false, true])
+    expect([short.tag!.text, short.action!.label]).toEqual(["ยังขาดคุณสมบัติ", "ดูคุณสมบัติที่ยังขาด"])
+
+    const hr = list({ ...ctx("hr", 600), work: [at(["A07"])] })
     expect(hr.rows[0]).toMatchObject({ id: "p05", action: { label: "ดูคำขอ" } })
     // everyone whose level has one after it by time served is in one tab and one level of the card
     expect(hr.rows).toHaveLength(staff.filter((s) => ["ปฏิบัติงาน", "ชำนาญงาน", "ปฏิบัติการ", "ชำนาญการ", "ชำนาญการพิเศษ"].includes(s.level)).length)
@@ -138,6 +143,8 @@ describe("boards", () => {
     expect(ready.length).toBeGreaterThan(0)
     expect(ready.every((r) => r.action?.href === `/work/career/new/promote?person=${r.id}`)).toBe(true)
     expect(hr.rows.filter((r) => r.tab !== "ready").every((r) => !r.action)).toBe(true)
+    // the time is served but a result falls short: a tab of its own, and no start
+    expect(hr.rows.filter((r) => r.tab === "short").every((r) => r.asks[0]!.ok && !r.asks[1]!.ok && r.note)).toBe(true)
     // only สบค. starts the work
     expect(list({ ...ctx("div", 600), work: [] }).rows.every((r) => !r.action)).toBe(true)
     expect(list({ ...ctx("board", 600), work: [at(["A09"])] }).rows[0]!.action).toEqual({ label: "ดำเนินการคำขอ", href: "/work/career/CP001", main: true })

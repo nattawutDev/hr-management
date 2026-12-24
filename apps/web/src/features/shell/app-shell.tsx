@@ -39,7 +39,7 @@ export async function AppShell({ children }: { children: ReactNode }) {
       <SeenTracker known={known} mine={mine.map((t) => ({ key: taskKey(t), path: taskPath(t.href) }))} fresh={fresh.map(taskKey)} />
       <SideNav role={role} badges={badges} folded={jar.get(NAV_COOKIE)?.value === "folded"} />
       <div className="flex min-w-0 flex-1 flex-col">
-        <TopBar role={role} mine={mine} elsewhere={elsewhere} load={load} badges={badges} />
+        <TopBar role={role} mine={mine} fresh={fresh.map(taskKey)} elsewhere={elsewhere} load={load} badges={badges} />
         {children}
       </div>
     </div>

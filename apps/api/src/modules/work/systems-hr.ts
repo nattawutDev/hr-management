@@ -1,3 +1,4 @@
+import { SEND_BACK, SEND_ON } from "./career/career"
 import type { SystemDef } from "./engine"
 import FLOWS from "./work-flows.json"
 
@@ -135,16 +136,35 @@ export const HR_SYSTEMS = {
       "ผู้บังคับบัญชา / ระบบ MOF-HR": "sys",
       "ระบบ MOF-HR (Career Path & Modules)": "sys",
     },
-    // A01 is drawn as the start, but it is the personnel staff setting the criteria on its own screen (เมนู 22.1)
-    who: { A01: "hr" },
+    // A01 is drawn as the start, but it is the personnel staff setting the criteria on its own screen (เมนู 22.1). A05 is
+    // drawn in the owner's lane, but its text and the SA's prototype of 23 Dec 2026 have the system check the three sides
+    // and open the request itself (`career/career.ts`); until then the owner chose the result of their own check
+    who: { A01: "hr", A05: "sys" },
     kinds: [
       { key: "promote", name: "ตรวจคุณสมบัติและเลื่อนระดับ", hint: "ตั้งเกณฑ์ ตรวจคุณสมบัติ ข้าราชการยื่นคำขอ ตรวจหลักฐาน เห็นชอบ จนออกคำสั่ง", entry: "A01", starts: ["hr"], subject: "person", title: "เลื่อนระดับ · {person}" },
     ],
     edges: {
       // "→ A02 (รอบถัดไป)": not qualified yet, the person waits for the next round, which is a new piece of work
       A06: [{ to: null, label: "รอตรวจคุณสมบัติรอบถัดไป", dashed: false }],
+      // the prototype lets สบค. send a request back to be corrected; the flow's table has only the way on
+      A08: [
+        { to: "A09", label: SEND_ON, dashed: false },
+        { to: "A07", label: SEND_BACK, dashed: false },
+      ],
     },
-    usual: { A05: "ครบถ้วน", A09: "เห็นชอบ" },
+    usual: { A05: "ครบถ้วน", A08: SEND_ON, A09: "เห็นชอบ" },
+    titles: {
+      A03: "ดึงคุณวุฒิ ผลการประเมิน และระยะเวลาดำรงตำแหน่ง",
+      A04: "เทียบกับเกณฑ์ และแจ้งผลให้เจ้าของประวัติ",
+      A05: "ตรวจคุณสมบัติครบทั้ง 3 ด้าน",
+      A06: "ดูคุณสมบัติที่ยังขาด",
+      A07: "ยื่นคำขอรับการประเมินเพื่อเลื่อนระดับ",
+      A10: "แจ้งผลไม่เห็นชอบพร้อมเหตุผล",
+      A11: "จัดทำคำสั่งเลื่อนระดับ",
+      A12: "บันทึกผลการพิจารณาและเลขที่คำสั่ง",
+      A13: "ส่งข้อมูลตำแหน่งใหม่เข้าทะเบียนประวัติ",
+      A14: "สิ้นสุดการพิจารณาเลื่อนระดับ",
+    },
     does: { hr: "ตั้งเกณฑ์ สั่งตรวจคุณสมบัติ และตรวจคำขอ", emp: "ดูความก้าวหน้าของตน และยื่นคำขอรับการประเมิน", board: "ผู้บังคับบัญชาและคณะกรรมการประเมินฯ เห็นชอบการเลื่อนระดับ" },
   },
 

@@ -18,7 +18,7 @@ import { UserMenu } from "./user-menu"
  * here the same day; "งานของฉัน" took the place of the Figma's bell, which did the same work without a name.
  * Below 1280px the side menu is gone: the bar starts with the drawer's button and the seal instead.
  */
-export function TopBar({ role, mine, elsewhere, load, badges }: { role: RoleKey; mine: TaskDto[]; elsewhere: LaneLoad[]; load: Record<string, number>; badges: Record<string, number> }) {
+export function TopBar({ role, mine, fresh, elsewhere, load, badges }: { role: RoleKey; mine: TaskDto[]; fresh: string[]; elsewhere: LaneLoad[]; load: Record<string, number>; badges: Record<string, number> }) {
   return (
     // Each role has its colour (its lane's colour in the SA flow): a thin band on top says whose screen this is.
     <header className="glass border-glass-line sticky top-0 z-20 border-b print:hidden" data-space={ROLE_VIEWS[role].space}>
@@ -43,7 +43,7 @@ export function TopBar({ role, mine, elsewhere, load, badges }: { role: RoleKey;
         </div>
         <div className="ml-auto flex shrink-0 items-center gap-1 xl:ml-0 xl:gap-2">
           <CommandPalette role={role} />
-          <MyTasks mine={mine} elsewhere={elsewhere} />
+          <MyTasks mine={mine} fresh={fresh} elsewhere={elsewhere} />
           {systemFor(role) ? <SystemMenu role={role} badges={badges} /> : null}
           <span className="bg-line mx-1 hidden h-7 w-px sm:block" aria-hidden />
           <UserMenu role={role} load={load} />

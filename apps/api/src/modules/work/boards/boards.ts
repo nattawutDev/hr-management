@@ -39,6 +39,8 @@ export interface Work {
   /** The boxes the work has passed, in order (its log). */
   passed: string[]
   startedAt: string
+  /** What its steps recorded, for the career path's own criteria. */
+  values?: Record<string, string>
 }
 
 /** A post of the chart, held or vacant, in the scope of the board. */
@@ -71,6 +73,8 @@ export interface Ctx {
   kindName: Record<string, string>
   /** Work of another system a board points at (the cases of illness of `exit` for the leave board, the leave for the time board's month). */
   related: Work[]
+  /** Results in the evaluation system, by person and round, for the career path. */
+  results?: Map<string, Record<string, string>>
 }
 
 type Sized = BoardDto["blocks"][number]

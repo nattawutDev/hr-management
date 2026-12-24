@@ -193,10 +193,62 @@ export const SYSTEMS: Record<WorkSystemKey, SystemDef> = {
       ],
       // "ก.พ.ค. วินิจฉัยให้เปลี่ยนแปลง → C09": an appeal is its own piece of work in อุทธรณ์; here the right is only told
       C11: [],
+      // the dashed links of the file are work beside the main line, not a second best: signing the appointment also
+      // brings up the measures during the inquiry (B06), and telling the order also writes the discipline register and
+      // passes the result to the other systems (C04 → C05 → C06). Until 22 Dec 2026 both were passed over
+      B05: [
+        { to: "B07", label: "แจ้งคำสั่ง", dashed: false },
+        { to: "B08", label: "ส่งสำเนาคำสั่ง", dashed: false },
+        { to: "B06", label: "พิจารณามาตรการ", dashed: false },
+      ],
+      C02: [
+        { to: "C03", label: "", dashed: false },
+        { to: "C07", label: "", dashed: false },
+        { to: "C04", label: "", dashed: false },
+      ],
+      // the box's own three measures, or none ("ถ้ามีเหตุ", box O06 of the overview); nothing follows it
+      B06: ["ไม่มีเหตุต้องสั่ง", "พักราชการ", "ให้ออกจากราชการไว้ก่อน", "ประจำส่วนราชการ"].map((label) => ({ to: null, label, dashed: false })),
     },
     // signing the order, telling the accused and sending a copy to the committee are done together
     forks: ["B05"],
-    usual: { A08: "มีมูล ไม่ร้ายแรง", A14: "ไม่ใช่", B02: "ไม่ใช่ ต้องสอบสวน", B14: "ครบถ้วน", B15: "ไม่มี", C08: "ไม่เปลี่ยนแปลง" },
+    aside: ["B06"],
+    // one screen of the spec serves several boxes: each step says what it is, or pressing seems to have done nothing
+    titles: {
+      A02: "รับคำกล่าวหา",
+      A05: "รายงานตามลำดับชั้นถึงผู้มีอำนาจสั่งบรรจุ",
+      A06: "พิจารณาในเบื้องต้น หรือสั่งให้สืบสวน",
+      A08: "วินิจฉัยว่ามีมูลที่ควรกล่าวหาหรือไม่",
+      A09: "สั่งยุติเรื่อง",
+      A14: "วินิจฉัยว่าผิดวินัยอย่างร้ายแรงหรือไม่",
+      A15: "ลงนามคำสั่งลงโทษ งดโทษ หรือยุติเรื่อง",
+      B02: "พิจารณาว่าต้องตั้งคณะกรรมการสอบสวนหรือไม่",
+      B05: "ลงนามคำสั่งแต่งตั้งคณะกรรมการสอบสวน",
+      B06: "พิจารณามาตรการระหว่างสอบสวน",
+      B07: "รับทราบคำสั่งแต่งตั้งคณะกรรมการสอบสวน",
+      B08: "ประชุมคณะกรรมการสอบสวนครั้งแรก",
+      B09: "รวบรวมพยานหลักฐานและสอบปากคำพยาน",
+      B10: "แจ้งข้อกล่าวหาและสรุปพยานหลักฐานต่อผู้ถูกกล่าวหา",
+      B11: "ให้ถ้อยคำและยื่นคำชี้แจงต่อคณะกรรมการ",
+      B12: "เสนอรายงานการสอบสวน",
+      B14: "ตรวจว่าการสอบสวนถูกต้องครบถ้วน",
+      B15: "พิจารณาว่ามีฝ่ายใดเห็นว่าผิดร้ายแรงหรือไม่",
+      B17: "ออกคำสั่งตามผลการพิจารณา",
+      C07: "รายงาน อ.ก.พ. กระทรวง หรือ ก.พ.",
+      C08: "พิจารณารายงานและมีมติ",
+      C10: "ส่งสำเนาคำสั่งและบันทึกสรุปให้ ก.พ.",
+      C11: "ใช้สิทธิอุทธรณ์ต่อ ก.พ.ค.",
+    },
+    // The accused may sign on paper, be told by registered post, or let the time limit pass, and the case goes on: rules
+    // R09 (A11), R16 and R17 (B07), R20 (B11), R31 (C03) and R29 (C11) of the file. Whoever told them records it; whether
+    // they may do so on screen is still asked of the OCSC (Q07 of the file)
+    records: {
+      A11: { by: "hr", title: "บันทึกคำชี้แจงของผู้ถูกกล่าวหา", ways: ["ยื่นคำชี้แจงเป็นหนังสือแล้ว", "ไม่ชี้แจงภายในเวลา ถือว่าไม่ประสงค์จะชี้แจง"], says: true },
+      B07: { by: "hr", title: "บันทึกการรับทราบคำสั่งแต่งตั้งคณะกรรมการ", ways: ["รับทราบและรับสำเนาคำสั่งแล้ว", "ส่งไปรษณีย์ลงทะเบียนตอบรับ ครบกำหนดถือว่าได้รับแจ้ง"] },
+      B11: { by: "board", title: "บันทึกถ้อยคำและคำชี้แจงของผู้ถูกกล่าวหา", ways: ["ให้ถ้อยคำหรือยื่นคำชี้แจงแล้ว", "ไม่มาพบ ส่งไปรษณีย์ลงทะเบียนตอบรับ ครบ 15 วันถือว่ารับทราบ"], says: true },
+      C03: { by: "hr", title: "บันทึกการรับทราบคำสั่ง", ways: ["ลงลายมือชื่อรับทราบแล้ว", "ส่งไปรษณีย์ลงทะเบียนตอบรับ ครบกำหนดถือว่าได้รับแจ้ง", "ไม่ยอมลงลายมือชื่อ บันทึกโดยมีพยาน"] },
+      C11: { by: "hr", title: "บันทึกผลการใช้สิทธิอุทธรณ์", ways: ["พ้นกำหนด 30 วัน ไม่ได้อุทธรณ์", "ยื่นอุทธรณ์ต่อ ก.พ.ค. แล้ว"] },
+    },
+    usual: { B06: "ไม่มีเหตุต้องสั่ง", A08: "มีมูล ไม่ร้ายแรง", A14: "ไม่ใช่", B02: "ไม่ใช่ ต้องสอบสวน", B14: "ครบถ้วน", B15: "ไม่มี", C08: "ไม่เปลี่ยนแปลง" },
     does: { div: "ผู้บังคับบัญชา: รับคำกล่าวหา รายงาน และสืบสวน", head: "ผู้มีอำนาจตามมาตรา 57: สั่งสืบสวน วินิจฉัย และลงนามคำสั่ง", hr: "กลุ่มงานวินัย: แจ้งข้อกล่าวหา ร่างคำสั่ง แจ้งคำสั่ง และรายงาน", board: "คณะกรรมการสอบสวน และ อ.ก.พ.", emp: "ผู้ถูกกล่าวหา: ชี้แจง และรับทราบคำสั่ง" },
   },
 

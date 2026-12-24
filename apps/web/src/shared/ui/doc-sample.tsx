@@ -47,7 +47,7 @@ export function DocSamples({ docs, title }: { docs: DocSampleDto[]; title?: stri
               </button>
             ))}
           </span>
-        ) : (
+        ) : doc.label === title ? null : (
           <span className="text-muted ml-auto text-xs">{doc.label}</span>
         )}
       </div>

@@ -50,8 +50,28 @@ const penalty = (c: PaperCtx): string => {
   return ["ภาคทัณฑ์", "ตัดเงินเดือน", "ลดเงินเดือน", "ปลดออก", "ไล่ออก"].find((p) => v.includes(p)) ?? "ภาคทัณฑ์"
 }
 
+/** Whether the case was closed for want of a ground (box A09), so no penalty was ever ordered. */
+const closed = (c: PaperCtx): boolean => c.passed("A09") && !c.passed("A15") && !c.passed("B17")
+
+/** ดว.7/1: the order that closes the case for want of a ground (box A09), told and reported as a penalty would be. */
+function close(c: PaperCtx, box: string): DocSampleDto[] {
+  const d: DocSampleDto = {
+    dir: "out", form: "order", label: "คำสั่งยุติเรื่อง (ดว.7/1)", no: orderNo(c, "A09", 300), date: longDate(c.day("A09")), from: OFFICE, to: "",
+    subject: `ยุติเรื่อง ${nameOf(c)}`,
+    body: [
+      `ด้วย ${whoIs(c)} มีกรณีถูกกล่าวหาว่า ${deed(c)}`,
+      "ได้พิจารณาในเบื้องต้นแล้ว เห็นว่าพยานหลักฐานไม่เพียงพอที่จะฟังได้ว่ามีการกระทำผิดวินัย กรณีไม่มีมูลที่ควรกล่าวหา",
+      `ฉะนั้น อาศัยอำนาจตามความในมาตรา 91 แห่ง${ACT} จึงให้ยุติเรื่อง`,
+      "ทั้งนี้ ตั้งแต่บัดนี้เป็นต้นไป",
+    ],
+    signer: PERM_SEC, stamp: null,
+  }
+  return [box === "A09" && !c.done ? d : { ...issued(d), dir: "in" }]
+}
+
 /** ดว.7: the order that imposes a penalty (boxes A15 and B17), with the right to appeal at its foot. */
 function punish(c: PaperCtx, box: string): DocSampleDto[] {
+  if (closed(c)) return close(c, box)
   const p = penalty(c)
   const what = p === "ภาคทัณฑ์" ? "ลงโทษภาคทัณฑ์" : p === "ตัดเงินเดือน" ? "ลงโทษตัดเงินเดือน" : `ลงโทษ${p}`
   const issueBox = box === "B17" || c.passed("B17") ? "B17" : "A15"
@@ -95,7 +115,7 @@ function toSubCommittee(c: PaperCtx): DocSampleDto[] {
     dir: "out", form: "memo", label: "รายงานการดำเนินการทางวินัย", no: letterNo(c, "C07"), date: longDate(c.day("C07")), from: DISCIPLINE, to: "ประธาน อ.ก.พ. กระทรวงการคลัง",
     subject: `รายงานการดำเนินการทางวินัย ${nameOf(c)}`,
     body: [
-      `ด้วย${OFFICE}ได้มีคำสั่ง${penalty(c) === "ภาคทัณฑ์" ? "ลงโทษภาคทัณฑ์" : `ลงโทษ${penalty(c)}`} ${whoIs(c)} กรณี${deed(c)}`,
+      `ด้วย${OFFICE}ได้มีคำสั่ง${closed(c) ? "ยุติเรื่อง" : penalty(c) === "ภาคทัณฑ์" ? "ลงโทษภาคทัณฑ์" : `ลงโทษ${penalty(c)}`} ${whoIs(c)} กรณี${deed(c)}`,
       "จึงขอรายงานการดำเนินการทางวินัยพร้อมสำเนาคำสั่ง 2 ฉบับ ต้นฉบับสำนวนการสอบสวน และบันทึกสรุปประวัติและข้อเท็จจริง มาเพื่อโปรดพิจารณา",
     ],
     signer: PERM_SEC, stamp: null,
@@ -103,7 +123,8 @@ function toSubCommittee(c: PaperCtx): DocSampleDto[] {
 }
 
 export const DISCIPLINE_PAPERS: SystemPapers = {
-  ...on(["A05", "A06", "A07", "A08", "A09"], report),
+  ...on(["A05", "A06", "A07", "A08"], report),
+  A09: (c) => [...report(c, "A09"), ...close(c, "A09")],
   ...on(["A10", "A11", "A14"], charge),
   ...on(["A15", "B17", "C01", "C02", "C03", "C04"], punish),
   ...on(["B03", "B05", "B07"], committee),

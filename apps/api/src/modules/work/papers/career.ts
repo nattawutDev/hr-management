@@ -6,7 +6,8 @@
 // order on the year's posts with its list; the letters between agencies and the order that transfers or moves.
 // [mock] Degrees, decorations, hospitals and agencies are invented where the work recorded none.
 import type { DocSampleDto } from "@mofhr/contracts"
-import { LAST_ROUNDS, climbOf, span } from "../boards/board.data"
+import { span } from "../boards/board.data"
+import { F, IDEA_SHEET, WORK_SHEET, criteriaOf, standingOf } from "../career/career"
 import { DEPUTY, HR, HR_HEAD, OFFICE, PERM_SEC, type PaperCtx, type SystemPapers, after, fiscalOf, headOf, issued, letterNo, longDate, nameOf, on, orderNo, ownPost, received, val, whoIs, yearOf } from "./paper"
 
 const ACT = "พระราชบัญญัติระเบียบข้าราชการพลเรือน พ.ศ. 2551"
@@ -24,8 +25,10 @@ const promoted = (title: string): string => {
 /** Boxes A04, A05: the check of the person against the OCSC's three conditions for the next level. */
 function qualCheck(c: PaperCtx): DocSampleDto[] {
   const title = c.person?.title ?? "ตำแหน่ง"
-  // the same figures as the overview the request is opened from
-  const up = c.person?.id ? climbOf(c.person.id, c.person.level, c.day("A04")) : null
+  // the same figures as the overview the request is opened from, by the criteria set at A01
+  const k = criteriaOf(c.values)
+  const s = c.person?.id ? standingOf({ id: c.person.id, post: title, level: c.person.level, education: c.person.education ?? "" }, c.day("A04"), k, c.results) : null
+  const up = s?.up ?? null
   return [{
     dir: "out", form: "form", label: "แบบตรวจสอบคุณสมบัติ", no: "แบบ คก. 1", date: longDate(c.day("A04")), from: HR, to: headOf(c),
     subject: `แบบตรวจสอบคุณสมบัติของบุคคลเพื่อเลื่อนขึ้นแต่งตั้งให้ดำรงตำแหน่ง${promoted(title)}`,
@@ -33,13 +36,30 @@ function qualCheck(c: PaperCtx): DocSampleDto[] {
     table: {
       head: ["คุณสมบัติ", "เกณฑ์ที่กำหนด", "ของผู้นี้", "ผล"],
       rows: [
-        ["คุณวุฒิการศึกษา", "ตามมาตรฐานกำหนดตำแหน่ง", c.person?.education || "ตามทะเบียนประวัติ", "ครบ"],
+        ["คุณวุฒิการศึกษา", "ตามมาตรฐานกำหนดตำแหน่ง", c.person?.education || "ตามทะเบียนประวัติ", s && !s.sides[2]!.ok ? "ยังไม่ครบ" : "ครบ"],
         ["ระยะเวลาดำรงตำแหน่ง", up ? `ดำรงระดับ${c.person!.level}ไม่น้อยกว่า ${up.need} ปี` : "ตามที่ ก.พ. กำหนด", up ? span(up.held) : "ตามทะเบียนประวัติ", up && !up.ready ? "ยังไม่ครบ" : "ครบ"],
-        ["ผลการประเมินการปฏิบัติราชการ", "ระดับดีขึ้นไป 2 รอบติดต่อกัน", LAST_ROUNDS, "ครบ"],
+        ["ผลการประเมินการปฏิบัติราชการ", `ไม่ต่ำกว่าระดับ${k.result} ${k.rounds} รอบติดต่อกัน`, s?.sides[1]!.has ?? "ตามผลการประเมิน", s && !s.good ? "ยังไม่ครบ" : "ครบ"],
       ],
     },
     signer: HR_HEAD, stamp: null,
   }]
+}
+
+/** Box A07: the work a request attaches and the idea to develop the work, as the reader of A08 and A09 opens them. [mock] */
+function requestSheets(c: PaperCtx): DocSampleDto[] {
+  if (!c.passed("A07")) return []
+  const v = (key: string, none: string) => c.values[key] || none
+  const sheet = (label: string, heading: string, subject: string, body: string[]): DocSampleDto => ({
+    dir: "in", form: "form", label, heading, no: "", date: longDate(c.day("A07")), from: c.person?.unit ?? OFFICE, to: "คณะกรรมการประเมินผลงาน", subject, body, signer: ownPost(c), stamp: null, signed: true,
+  })
+  return [
+    sheet(WORK_SHEET, "ผลงานประกอบการประเมินเพื่อเลื่อนระดับ", v(F.title, "ผลงานที่ผ่านมา"), [
+      `ผู้ขอรับการประเมิน ${whoIs(c)} ขอรับการประเมินเพื่อแต่งตั้งให้ดำรงตำแหน่ง${v(F.to, promoted(c.person?.title ?? "ตำแหน่ง"))}`,
+      `ระยะเวลาดำเนินการ ${v(F.period, "ตามที่ปฏิบัติจริง")} สัดส่วนการมีส่วนร่วมของผู้ขอ ร้อยละ ${v(F.share, "100")}`,
+      v(F.summary, "สรุปผลงานตามเอกสารที่แนบ"),
+    ]),
+    sheet(IDEA_SHEET, "ข้อเสนอแนวคิดเพื่อพัฒนางาน", "ข้อเสนอแนวคิดเพื่อพัฒนางาน", [v(F.idea, "ข้อเสนอแนวคิดตามเอกสารที่แนบ")]),
+  ]
 }
 
 /** Box A11: the order that raises the person to the next level, made once the committee approves. */
@@ -50,7 +70,7 @@ function promoteOrder(c: PaperCtx, box: string): DocSampleDto[] {
     subject: "เลื่อนข้าราชการขึ้นแต่งตั้งให้ดำรงตำแหน่งในระดับที่สูงขึ้น",
     body: [
       `ตามที่คณะกรรมการประเมินผลงานได้พิจารณาแล้วเห็นว่า ${whoIs(c)} มีคุณสมบัติตรงตามคุณสมบัติเฉพาะสำหรับตำแหน่ง และมีผลงานผ่านการประเมิน`,
-      `อาศัยอำนาจตามความในมาตรา 57 แห่ง${ACT} จึงเลื่อนและแต่งตั้ง ${nameOf(c)} ให้ดำรงตำแหน่ง${promoted(title)} ตำแหน่งเลขที่ ${c.person?.postNo || "........"} ${c.person?.unit ?? ""} ทั้งนี้ ตั้งแต่วันที่ ${after(c, "A11", 1)} เป็นต้นไป`,
+      `อาศัยอำนาจตามความในมาตรา 57 แห่ง${ACT} จึงเลื่อนและแต่งตั้ง ${nameOf(c)} ให้ดำรงตำแหน่ง${c.values[F.to] || promoted(title)} ตำแหน่งเลขที่ ${c.person?.postNo || "........"} ${c.person?.unit ?? ""} ทั้งนี้ ตั้งแต่วันที่ ${after(c, "A11", 1)} เป็นต้นไป`,
     ],
     signer: PERM_SEC, stamp: null,
   }
@@ -58,7 +78,8 @@ function promoteOrder(c: PaperCtx, box: string): DocSampleDto[] {
 }
 
 export const CAREER: SystemPapers = {
-  ...on(["A04", "A05", "A06", "A07", "A08", "A09"], qualCheck),
+  ...on(["A04", "A05", "A06"], qualCheck),
+  ...on(["A07", "A08", "A09"], (c) => [...qualCheck(c), ...requestSheets(c)]),
   ...on(["A11", "A12", "A13"], promoteOrder),
 }
 

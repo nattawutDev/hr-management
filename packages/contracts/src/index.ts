@@ -1819,7 +1819,8 @@ export interface WorkSummaryDto {
   person: { id: string; name: string; title: string; photo: string | null } | null
   status: "open" | "done"
   /** What waits now, each with whose turn it is. */
-  waiting: { box: string; title: string; lane: LaneKey; laneName: string }[]
+  /** `to` is whom the system told: the person by name where the step is theirs, else the lane; `mine`: the role's own. */
+  waiting: { box: string; title: string; lane: LaneKey; laneName: string; to: string; mine: boolean }[]
   /** The stage the work is in (a picture of the SA's file), when the work spans more than one. */
   stage: string | null
   startedAt: string
@@ -1871,6 +1872,32 @@ export interface WorkTaskDto {
    * own data. Empty for a step with no paper.
    */
   docs: DocSampleDto[]
+  /** What a step of เส้นทางความก้าวหน้าทางอาชีพ shows beside its inputs. */
+  career?: CareerStepDto
+}
+
+/**
+ * A step of a request to be promoted (M7A A06–A09), after the SA's prototype of 23 Dec 2026: the three sides the system
+ * checked and the rounds of evaluation behind them, the posts the owner may ask for, the request as it was sent, and
+ * what สบค. found.
+ */
+export interface CareerStepDto {
+  /** The post held now. */
+  post: string
+  /** `source` is the system the figure comes from. */
+  sides: { text: string; has: string; ok: boolean; source: string }[]
+  /** What is still missing, in words; empty when all three sides are met. */
+  gaps: string[]
+  /** Newest first; `counted` when the criteria count it. */
+  rounds: { label: string; result: string; ok: boolean; counted: boolean }[]
+  /** The posts ahead (A07); `why` says why one is closed. */
+  paths: { to: string; type: string; need: string; ok: boolean; why?: string }[]
+  /** The request as sent, on the steps that weigh it (A08, A09); `doc` is the label of the sheet among the step's `docs`. */
+  request: { to: string; type: string; title: string; period: string; share: string; summary: string; idea: string; wrong: string; files: { label: string; name: string; doc: string | null }[] } | null
+  /** สบค.'s check of the request, on the step that decides. */
+  review: { text: string; ok: boolean }[]
+  /** What สบค. asked to be corrected, when the request came back to its owner. */
+  returned: string | null
 }
 
 export interface WorkLogDto {
@@ -1892,12 +1919,14 @@ export interface WorkDetailDto extends WorkSummaryDto {
   tasks: WorkTaskDto[]
   log: WorkLogDto[]
   /** The stages of this kind of work (the pictures of the SA's file), with where the work is. */
-  stages: { title: string; state: "done" | "now" | "next" }[]
+  stages: { title: string; note?: string; state: "done" | "now" | "next" }[]
   /** The next steps by the usual way, after what waits now. */
   ahead: { title: string; laneName: string }[]
   source: string[]
   /** The papers issued or received so far, oldest first: each step that has passed, with its papers as signed. */
   papers: { box: string; title: string; at: string; docs: DocSampleDto[] }[]
+  /** How it ended, in the system's own words, where "ended" alone says too little (a promotion: the post, the order). */
+  outcome?: { tone: "ok" | "warn"; title: string; note: string }
 }
 
 export interface WorkKindDto {

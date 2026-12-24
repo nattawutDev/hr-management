@@ -34,10 +34,13 @@ export async function createWork(system: string, kind: string, form: FormData): 
     return refusal(e)
   }
   revalidatePath("/", "layout")
-  redirect(`/work/${system}/${made.no}`)
+  redirect(`/work/${system}/${made.no}?sent=start`)
 }
 
-/** Do a waiting step. The button pressed carries the choice, when the step asks for one. */
+/**
+ * Do a waiting step. The button pressed carries the choice, when the step asks for one. The step's card goes with it, so
+ * the page itself says what happened and whom the work went to (`?sent=`, `SentDock`).
+ */
 export async function workAct(system: string, no: string, box: string, form: FormData): Promise<ActionResult> {
   try {
     await api(`/work/${system}/${no}/act`, { method: "POST", body: { box, ...partsOf(form) } })
@@ -45,5 +48,5 @@ export async function workAct(system: string, no: string, box: string, form: For
     return refusal(e)
   }
   revalidatePath("/", "layout")
-  return { ok: "บันทึกแล้ว งานส่งต่อไปยังขั้นถัดไป" }
+  redirect(`/work/${system}/${no}?sent=${encodeURIComponent(box)}`)
 }

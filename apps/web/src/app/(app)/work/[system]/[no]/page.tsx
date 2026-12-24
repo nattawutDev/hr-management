@@ -1,13 +1,15 @@
-import type { SkillGapDto, WorkDetailDto } from "@mofhr/contracts"
-import { ArrowRight, CircleCheckBig, Cpu, History } from "lucide-react"
+import type { SkillGapDto, WorkDetailDto, WorkLogDto } from "@mofhr/contracts"
+import { ArrowRight, CircleAlert, CircleCheckBig, Cpu, History } from "lucide-react"
 import { notFound } from "next/navigation"
 import { workAct } from "@/features/work/actions"
+import { SentDock } from "@/features/work/sent-dock"
 import { SkillGap } from "@/features/work/skill-gap"
 import { WorkPapers } from "@/features/work/work-papers"
 import { WorkTask } from "@/features/work/work-task"
 import { StageStepper } from "@/features/recruitment/stage-stepper"
 import { OWN_PERSON } from "@/shared/lib/access"
 import { api, currentRole, notFoundOn404 } from "@/shared/lib/api"
+import { cn } from "@/shared/lib/cn"
 import { thDate } from "@/shared/lib/format"
 import { Avatar } from "@/shared/ui/avatar"
 import { Card, CardHeader } from "@/shared/ui/card"
@@ -34,9 +36,12 @@ const SYSTEM_NAME: Record<string, { name: string; module: string }> = {
   workforce: { name: "บริหารกำลังคน", module: "ภาพรวมผู้บริหาร" },
 }
 
-/** One piece of work: what waits now as tasks, the stages, the steps ahead by the usual way, and its history. */
-export default async function WorkPage({ params }: { params: Promise<{ system: string; no: string }> }) {
-  const { system, no } = await params
+/**
+ * One piece of work: what waits now as tasks, the stages, the steps ahead by the usual way, and its history. `?sent=`
+ * comes from a step just sent: the page then says at its foot whom the work went to.
+ */
+export default async function WorkPage({ params, searchParams }: { params: Promise<{ system: string; no: string }>; searchParams: Promise<{ sent?: string }> }) {
+  const [{ system, no }, { sent }] = await Promise.all([params, searchParams])
   const [w, role] = await Promise.all([api<WorkDetailDto>(`/work/${system}/${no}`).catch(notFoundOn404), currentRole()])
   // the civil servant opens work about themself only: a colleague's discipline case or claim is not theirs to read
   if (role === "emp" && w.person && w.person.id !== OWN_PERSON) notFound()
@@ -61,24 +66,34 @@ export default async function WorkPage({ params }: { params: Promise<{ system: s
               </span>
             ) : null}
             <span>เริ่มเมื่อ {thDate(w.startedAt)}</span>
-            {w.status === "done" ? <Pill tone="ok">เสร็จแล้ว</Pill> : w.mine ? <Pill tone="info">รอคุณ</Pill> : <Pill tone="warn">รอ {w.waiting.map((x) => x.laneName).join(" · ")}</Pill>}
+            {w.status === "done" ? <Pill tone="ok">เสร็จแล้ว</Pill> : w.mine ? <Pill tone="info">รอคุณ</Pill> : <Pill tone="warn">รอ{w.waiting.map((x) => x.to ?? x.laneName).join(" · ")}</Pill>}
           </>
         }
       />
-      {w.stages.length ? <StageStepper stages={w.stages.map((s) => ({ name: s.title, note: "", state: s.state === "next" ? "todo" : s.state }))} /> : null}
+      {w.stages.length ? <StageStepper stages={w.stages.map((s) => ({ name: s.title, note: s.note ?? "", state: s.state === "next" ? "todo" : s.state }))} /> : null}
 
       <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_380px]">
         <div className="flex min-w-0 flex-col gap-4">
           {w.status === "done" ? (
-            <div className="bg-ok-bg text-ok flex items-center gap-3 rounded-card px-5 py-3.5 font-semibold">
-              <CircleCheckBig className="size-5 shrink-0" aria-hidden />
-              เสร็จสิ้น: {w.ended}
-            </div>
+            w.outcome ? (
+              <div className={cn("flex items-start gap-3 rounded-card px-5 py-4", w.outcome.tone === "ok" ? "bg-ok-bg text-ok" : "bg-warn-bg text-warn")}>
+                {w.outcome.tone === "ok" ? <CircleCheckBig className="mt-1 size-5 shrink-0" aria-hidden /> : <CircleAlert className="mt-1 size-5 shrink-0" aria-hidden />}
+                <div className="min-w-0">
+                  <h2 className="text-[17px] leading-[1.5] font-semibold">{w.outcome.title}</h2>
+                  <p className="text-[14px]">{w.outcome.note}</p>
+                </div>
+              </div>
+            ) : (
+              <div className="bg-ok-bg text-ok flex items-center gap-3 rounded-card px-5 py-3.5 font-semibold">
+                <CircleCheckBig className="size-5 shrink-0" aria-hidden />
+                เสร็จสิ้น: {w.ended}
+              </div>
+            )
           ) : (
             <h2 className="text-ink-2 -mb-1 text-[13px] font-semibold">สิ่งที่ต้องทำตอนนี้{w.tasks.length > 1 ? ` (${w.tasks.length} ขั้นทำคู่กันได้)` : ""}</h2>
           )}
           {w.tasks.toSorted((a, b) => Number(b.mine) - Number(a.mine)).map((t) => (
-            <WorkTask key={t.box} t={t} action={workAct.bind(null, system, w.no, t.box)} />
+            <WorkTask key={t.box} t={t} to={w.waiting.find((x) => x.box === t.box)?.to} action={workAct.bind(null, system, w.no, t.box)} />
           ))}
           {gap ? <SkillGap g={gap} /> : null}
           {w.papers?.length ? <WorkPapers papers={w.papers} /> : null}
@@ -113,11 +128,7 @@ export default async function WorkPage({ params }: { params: Promise<{ system: s
                       {l.auto ? l.laneName : `${l.byName} · ${l.laneName}`} · {thDate(l.at)}
                     </span>
                     {l.choice ? <span className="text-ink-2 block text-xs">ผล: {l.choice}</span> : null}
-                    {l.values.map((v) => (
-                      <span key={v.label} className="text-ink-2 block text-xs">
-                        {v.label}: {v.value}
-                      </span>
-                    ))}
+                    <Recorded values={l.values} />
                     {l.note ? <span className="text-ink-2 block text-xs">หมายเหตุ: {l.note}</span> : null}
                   </span>
                 </li>
@@ -126,6 +137,23 @@ export default async function WorkPage({ params }: { params: Promise<{ system: s
           </Card>
         </div>
       </div>
+      {sent ? <SentDock w={w} /> : null}
     </>
+  )
+}
+
+/** What a step recorded; a long form folds to one line, since the history is read for who did what and when. */
+function Recorded({ values }: { values: WorkLogDto["values"] }) {
+  const lines = values.map((v) => (
+    <span key={v.label} className="text-ink-2 block text-xs">
+      {v.label}: {v.value}
+    </span>
+  ))
+  if (lines.length <= 3) return lines
+  return (
+    <details className="text-xs">
+      <summary className="text-primary w-fit cursor-pointer font-medium hover:underline">ข้อมูลที่บันทึก {lines.length} รายการ</summary>
+      {lines}
+    </details>
   )
 }

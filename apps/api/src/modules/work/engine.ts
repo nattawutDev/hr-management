@@ -110,6 +110,21 @@ export interface SystemDef {
   who?: Record<string, Who>
   /** One line of what each role does in this system, for the overview. */
   does?: Partial<Record<Who, string>>
+  /** The headline of a box, where its screen serves several boxes and one title would make two steps read the same. */
+  titles?: Record<string, string>
+  /** Steps of the person the work is about that an officer may record for them, where the rules say how. */
+  records?: Record<string, RecordDef>
+  /** Boxes beside the main line: where one of them ends is not how the work ended. */
+  aside?: string[]
+}
+
+/** How an officer records a step for the person it belongs to: signed on paper, sent by post, or its time limit passed. */
+export interface RecordDef {
+  by: RoleKey
+  title: string
+  ways: string[]
+  /** Whether the person may have something to say, which is written down too. */
+  says?: boolean
 }
 
 export interface Graph {
@@ -201,6 +216,9 @@ export function who(g: Graph, id: string): Who {
   if (byLane === "sys" || byLane === "out") return bySc && bySc !== "sys" && bySc !== "out" ? bySc : byLane
   return byLane ?? (bySc as Who)
 }
+
+/** Whether a role may do a box: its own, or one it may record for the person. */
+export const mayDo = (g: Graph, id: string, role: Who): boolean => who(g, id) === role || g.sys.records?.[id]?.by === role
 
 export const isPerson = (w: Who): w is RoleKey => w !== "sys" && w !== "out"
 
@@ -340,7 +358,7 @@ function walk(g: Graph, s: WorkState, from: string, choice: string | undefined, 
     for (const e of chosen) {
       if (e.to === null) {
         reachedEnd = true
-        ended = e.label || id
+        if (!g.sys.aside?.includes(id)) ended = e.label || id
         continue
       }
       arrive(e.to)
@@ -390,8 +408,7 @@ export function start(g: Graph, kind: KindDef, role: RoleKey, at: string, input?
 export function act(g: Graph, s: WorkState, role: RoleKey, at: string, input: ActInput, kind?: KindDef): WorkState {
   if (s.status === "done") throw new WorkError("work_done", "งานนี้เสร็จแล้ว")
   if (!s.active.includes(input.box)) throw new WorkError("not_waiting", "ขั้นนี้ไม่ได้รอดำเนินการอยู่")
-  const w = who(g, input.box)
-  if (w !== role) throw new WorkError("not_your_turn", "ขั้นนี้เป็นของบทบาทอื่น")
+  if (!mayDo(g, input.box, role)) throw new WorkError("not_your_turn", "ขั้นนี้เป็นของบทบาทอื่น")
   const decider = decidedWith(g, input.box)
   let choice: string | undefined
   if (decider) {

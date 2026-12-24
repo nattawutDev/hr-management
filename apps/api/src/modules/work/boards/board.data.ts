@@ -185,13 +185,17 @@ export function span(months: number): string {
 
 /**
  * The levels a post climbs, and the years a level must be held before the next (มาตรฐานกำหนดตำแหน่งของ ก.พ.).
- * [mock] The years are the common case (a bachelor's degree for the academic line); the rule with every degree and
- * the evaluation of ว 17 are the career system's to read from the record when it has one.
+ * [mock] The years of the general line are the common case; those of ปฏิบัติการ go by the degree (`YEARS_BY_DEGREE`).
  */
 export const TRACKS: { name: string; levels: string[]; years: Record<string, number> }[] = [
   { name: "ประเภททั่วไป", levels: ["ปฏิบัติงาน", "ชำนาญงาน", "อาวุโส", "ทักษะพิเศษ"], years: { ปฏิบัติงาน: 6, ชำนาญงาน: 6 } },
   { name: "ประเภทวิชาการ", levels: ["ปฏิบัติการ", "ชำนาญการ", "ชำนาญการพิเศษ", "เชี่ยวชาญ", "ทรงคุณวุฒิ"], years: { ปฏิบัติการ: 6, ชำนาญการ: 4, ชำนาญการพิเศษ: 3 } },
 ]
+/** How long ปฏิบัติการ is held before ชำนาญการ, by the degree (step A01 of the SA's prototype of M7A, 23 Dec 2026). */
+export const YEARS_BY_DEGREE: Record<string, number> = { ปริญญาตรี: 6, ปริญญาโท: 4, ปริญญาเอก: 2 }
+/** The degree a qualification is, by its name: "เศรษฐศาสตรมหาบัณฑิต" → ปริญญาโท; "" when it is none. */
+export const degreeOf = (education: string): string =>
+  /ดุษฎีบัณฑิต|ปริญญาเอก/.test(education) ? "ปริญญาเอก" : /มหาบัณฑิต|ปริญญาโท/.test(education) ? "ปริญญาโท" : /บัณฑิต|ปริญญาตรี/.test(education) ? "ปริญญาตรี" : ""
 export const trackOf = (level: string) => TRACKS.find((t) => t.levels.includes(level))
 
 /**
@@ -210,16 +214,31 @@ export function levelSince(id: string, today: string, own: string, need: number)
  * qualify; null for a level with none after it by time served. The overview of เส้นทางความก้าวหน้าทางอาชีพ and its
  * paper แบบตรวจสอบคุณสมบัติ both read it, so they say the same.
  */
-export function climbOf(id: string, level: string, today: string, own: string = OWN) {
+export function climbOf(id: string, level: string, today: string, own: string = OWN, education = "") {
   const track = trackOf(level)
-  const need = track?.years[level]
+  const need = (level === "ปฏิบัติการ" ? YEARS_BY_DEGREE[degreeOf(education)] : undefined) ?? track?.years[level]
   if (!track || !need) return null
   const since = levelSince(id, today, own, need)
   const due = shiftYears(since, need)
   return { track, need, since, due, held: monthsBetween(since, today), next: track.levels[track.levels.indexOf(level) + 1]!, ready: due <= today }
 }
-/** [mock] The last two rounds of evaluation, until the evaluation's own results are read. */
-export const LAST_ROUNDS = "ดีเด่น · ดีมาก"
+/** The last rounds of evaluation closed by a day, newest first: round 1 ends on 31 March, round 2 on 30 September. */
+export function closedRounds(today: string, n = 4): { key: string; label: string }[] {
+  const { year } = fiscalOf(today)
+  const m = Number(today.slice(5, 7))
+  let [y, r] = m >= 4 && m <= 9 ? [year, 1] : [year - 1, 2]
+  return Array.from({ length: n }, () => {
+    const x = { key: `${y}-${r}`, label: `รอบที่ ${r}/${y}` }
+    ;[y, r] = r === 2 ? [y, 1] : [y - 1, 2]
+    return x
+  })
+}
+/** [mock] The result of a round the evaluation system holds no form of; `i` counts back from the newest. */
+export function resultOf(id: string, i: number, key: string, own: string = OWN): string {
+  if (id === own) return ["ดีมาก", "ดีเด่น", "ดี", "ดีมาก"][i] ?? "ดีมาก"
+  const h = hash(`result|${id}|${key}`) % 100
+  return h < 22 ? "ดีเด่น" : h < 84 ? "ดีมาก" : h < 98 ? "ดี" : "พอใช้"
+}
 
 /** [mock] The classes of decoration, lowest first, with their full names. */
 export const CLASSES: { short: string; name: string }[] = [

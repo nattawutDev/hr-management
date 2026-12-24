@@ -7,7 +7,7 @@ import { MockTag } from "@/shared/ui/pill"
 /**
  * Attaching a paper to a step: choose a file from the machine and see what was chosen. [mock] Only the file's name
  * travels with the form; the prototype stores no file. Until a file is chosen the demo's own sample name stands in,
- * so a walk-through does not need a real file.
+ * so a walk-through does not need a real file. With an empty `sample` the paper is one the person may leave out.
  */
 export function FileField({ name, sample, disabled = false }: { name: string; sample: string; disabled?: boolean }) {
   const input = useRef<HTMLInputElement>(null)
@@ -17,8 +17,8 @@ export function FileField({ name, sample, disabled = false }: { name: string; sa
     <span className="border-line-strong bg-surface-muted/60 flex min-h-11 flex-wrap items-center gap-x-3 gap-y-1.5 rounded-control border border-dashed px-3 py-1.5 text-sm">
       {picked ? <FileCheck2 className="text-ok size-4 shrink-0" aria-hidden /> : <Paperclip className="text-muted size-4 shrink-0" aria-hidden />}
       <span className="min-w-0 flex-1">
-        <span className="block truncate font-medium">{shown}</span>
-        <span className="text-muted block text-xs">{picked ? `เลือกแล้ว · ${Math.max(1, Math.round(picked.size / 1024)).toLocaleString("en-US")} KB` : "ไฟล์ตัวอย่างของต้นแบบ เลือกไฟล์จากเครื่องแทนได้ (PDF หรือภาพสแกน)"}</span>
+        <span className={shown ? "block truncate font-medium" : "text-muted block"}>{shown || "ยังไม่ได้แนบ"}</span>
+        <span className="text-muted block text-xs">{!shown ? "PDF หรือภาพสแกน" : picked ? `เลือกแล้ว · ${Math.max(1, Math.round(picked.size / 1024)).toLocaleString("en-US")} KB` : "ไฟล์ตัวอย่างของต้นแบบ เลือกไฟล์จากเครื่องแทนได้ (PDF หรือภาพสแกน)"}</span>
       </span>
       {/* the picker itself carries no name: nothing is uploaded */}
       <input

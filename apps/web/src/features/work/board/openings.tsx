@@ -161,7 +161,7 @@ function Row({ r }: { r: BoardOpeningDto }) {
               ))}
             </p>
           </div>
-          <ul className={cn("flex flex-col gap-1.5", r.person ? "mt-1.5" : "mt-3")}>
+          <ul className={cn("flex", r.person ? "mt-1.5 flex-wrap gap-x-5 gap-y-1" : "mt-3 flex-col gap-1.5")}>
             {r.asks.map((a) => (
               <li key={a.text} className="flex items-start gap-2 text-[14px] leading-[1.5]">
                 {a.ok ? <CircleCheck className="text-ok mt-0.5 size-[18px] shrink-0" aria-hidden /> : <CircleDashed className="text-faint mt-0.5 size-[18px] shrink-0" aria-hidden />}

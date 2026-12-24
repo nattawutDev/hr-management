@@ -57,6 +57,7 @@ describe("work papers", () => {
     const rows = sheet!.table!.rows
     expect(rows[0]![2]).toBe("ประกาศนียบัตรวิชาชีพชั้นสูง")
     expect(rows[1]).toEqual(["ระยะเวลาดำรงตำแหน่ง", "ดำรงระดับชำนาญงานไม่น้อยกว่า 6 ปี", "6 ปี 2 เดือน", "ครบ"])
+    expect(rows[2]!.slice(1)).toEqual(["ไม่ต่ำกว่าระดับดีมาก 2 รอบติดต่อกัน", "ดีมาก · ดีเด่น", "ครบ"])
   })
 
   it("writes a post with its level, but an executive's title alone", () => {

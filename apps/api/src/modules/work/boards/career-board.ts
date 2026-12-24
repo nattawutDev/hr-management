@@ -2,7 +2,8 @@ import type { BoardBlock, BoardDto, BoardOpeningDto, BoardPersonDto } from "@mof
 import { thDate } from "../../../shared/dates"
 import { type Graph, graphOf, who } from "../engine"
 import { SYSTEMS } from "../systems"
-import { LAST_ROUNDS, TRACKS, climbOf, monthsBetween, shiftYears, span, trackOf } from "./board.data"
+import { type Climber, STAGES, criteriaOf, isPromoted, standingOf } from "../career/career"
+import { TRACKS, YEARS_BY_DEGREE, degreeOf, monthsBetween, shiftYears, span, trackOf } from "./board.data"
 import type { Ctx, Staff, Work } from "./boards"
 
 /**
@@ -13,7 +14,8 @@ import type { Ctx, Staff, Work } from "./boards"
  * up, by the level they aim at, each with the flow's own start (A01) for สบค. or the request already open. Under it the
  * stages of the flow M7A. The reference's pay range is left out: the prototype's salaries are invented. Pure.
  *
- * [mock] Since when a person has held their level, and the results of the last two rounds (`board.data.ts`).
+ * The three sides are worked out by `career/career.ts`, the same rules the system checks a request by. [mock] Since when
+ * a person has held their level, and the results of rounds the evaluation system holds no form of (`board.data.ts`).
  */
 
 type Sized = BoardDto["blocks"][number]
@@ -21,17 +23,10 @@ const S = (size: 1 | 2 | 3, block: BoardBlock): Sized => ({ size, block })
 const n = (x: number) => x.toLocaleString("th-TH")
 const person = (s: Staff): BoardPersonDto => ({ id: s.id, name: s.name, photo: s.photo, title: `${s.post} · ${s.unit}` })
 
-/** The stages of a request, by the boxes of M7A it waits at, and who has it there. */
-const STAGES: { label: string; by: string; boxes: string[] }[] = [
-  { label: "ตรวจคุณสมบัติ", by: "สบค. สั่งตรวจ ข้าราชการดูผล", boxes: ["A01", "A02", "A03", "A04", "A05", "A06"] },
-  { label: "ยื่นคำขอรับการประเมิน", by: "ข้าราชการแนบผลงาน", boxes: ["A07"] },
-  { label: "ตรวจคำขอและหลักฐาน", by: "สบค.", boxes: ["A08"] },
-  { label: "พิจารณาเลื่อนระดับ", by: "ผู้บังคับบัญชาและคณะกรรมการ", boxes: ["A09", "A10"] },
-  { label: "ออกคำสั่งและปรับทะเบียนประวัติ", by: "ระบบบันทึกให้อัตโนมัติ", boxes: ["A11", "A12", "A13", "A14"] },
-]
 const stageOf = (w: Work) => (w.open ? Math.max(0, STAGES.findIndex((s) => w.active.some((b) => s.boxes.includes(b)))) : STAGES.length)
 /** A request that ended with the order (A13); one that ended without it was not agreed to (A10) or lacked something (A06). */
-const promoted = (w: Work) => !w.open && w.passed.includes("A13")
+const promoted = (w: Work) => !w.open && isPromoted(w.passed)
+const climber = (s: Staff): Climber => ({ id: s.id, post: s.post, level: s.level, education: s.education })
 
 let graph: Graph | null = null
 /** Whether a request waits for a role, by the system's lanes. */
@@ -48,13 +43,15 @@ export function careerBoard(c: Ctx): BoardDto {
 }
 
 /** What the civil servant does next on their request, in the words of the step it waits at. */
-const MY_STEP: Record<string, string> = { A05: "ตรวจคุณสมบัติและยื่นคำขอ", A06: "ดูคุณสมบัติที่ยังขาด", A07: "ยื่นคำขอรับการประเมิน" }
+const MY_STEP: Record<string, string> = { A06: "ดูคุณสมบัติที่ยังขาด", A07: "ยื่นคำขอรับการประเมิน" }
 
 function careerMine(c: Ctx): BoardDto {
   const me = c.self
-  const up = climbOf(me.id, me.level, c.now.day, me.id)
   const track = trackOf(me.level)
   const own = c.work.find((w) => w.personId === me.id && w.open) ?? c.work.find((w) => w.personId === me.id)
+  // by the criteria of their own request, once สบค. has set them
+  const at3 = standingOf(climber(me), c.now.day, criteriaOf(own?.values), c.results?.get(me.id), me.id)
+  const up = at3.up
   const line = c.posts.find((p) => p.holder === me.id)?.title
   const at = track ? track.levels.indexOf(me.level) : -1
 
@@ -72,16 +69,12 @@ function careerMine(c: Ctx): BoardDto {
       id: level,
       title,
       meta,
-      tag: own && promoted(own) ? { text: "มีคำสั่งเลื่อนระดับแล้ว", tone: "ok" } : up.ready ? { text: "คุณสมบัติครบ", tone: "ok" } : { text: `อีก ${span(monthsBetween(c.now.day, up.due))}`, tone: "info" },
-      // the three sides the flow checks at A05
-      asks: [
-        { text: `ดำรงระดับ${me.level}ไม่น้อยกว่า ${up.need} ปี`, has: `คุณดำรงมา ${span(up.held)}`, ok: up.ready },
-        { text: "ผลการประเมินย้อนหลัง 2 รอบ", has: LAST_ROUNDS, ok: true },
-        { text: "คุณวุฒิตามมาตรฐานกำหนดตำแหน่ง", has: me.education, ok: true },
-      ],
+      tag: own && promoted(own) ? { text: "มีคำสั่งเลื่อนระดับแล้ว", tone: "ok" } : at3.ok ? { text: "คุณสมบัติครบ", tone: "ok" } : up.ready ? { text: "ยังขาดคุณสมบัติ", tone: "warn" } : { text: `อีก ${span(monthsBetween(c.now.day, up.due))}`, tone: "info" },
+      // the three sides the system checks at A05
+      asks: at3.sides.map((x, k) => ({ text: x.text, has: k === 0 ? `คุณดำรงมา ${x.has}` : x.has, ok: x.ok })),
       ...(own
         ? { action: own.open && step ? { label: MY_STEP[step]!, href: `/work/career/${own.no}`, main: true } : { label: own.open ? "ติดตามคำขอ" : "ดูผลคำขอ", href: `/work/career/${own.no}` } }
-        : { note: up.ready ? "รอ สบค. เปิดการตรวจคุณสมบัติ" : `ครบเกณฑ์ ${thDate(up.due)}` }),
+        : { note: at3.ok ? "รอ สบค. เปิดการตรวจคุณสมบัติ" : up.ready ? at3.gaps[0]! : `ครบเกณฑ์ ${thDate(up.due)}` }),
     }
   })
 
@@ -118,8 +111,9 @@ function careerUnit(c: Ctx): BoardDto {
   // whoever already has the order of promotion is not offered a new check
   const raised = new Map(c.work.toReversed().filter((w) => w.personId && promoted(w)).map((w) => [w.personId!, w]))
   const list = c.scope.flatMap((p) => {
-    const up = climbOf(p.id, p.level, c.now.day, c.self.id)
-    return up ? [{ p, up, req: asked.get(p.id) }] : []
+    const req = asked.get(p.id)
+    const s = standingOf(climber(p), c.now.day, criteriaOf(req?.values), c.results?.get(p.id), c.self.id)
+    return s.up ? [{ p, s, up: s.up, req }] : []
   })
   const rank = (x: (typeof list)[number]) => (x.req ? (waitsFor(x.req, c.role) ? 0 : 1) : raised.has(x.p.id) ? 3 : 2)
   const starts = SYSTEMS.career.kinds.find((k) => k.key === "promote")!.starts.includes(c.role)
@@ -127,21 +121,25 @@ function careerUnit(c: Ctx): BoardDto {
   const rows: BoardOpeningDto[] = list
     // those with a request first, then whoever qualified, or will, the earliest; those already raised last
     .toSorted((a, b) => rank(a) - rank(b) || a.up.due.localeCompare(b.up.due))
-    .map(({ p, up, req }) => ({
+    .map(({ p, s, up, req }) => ({
       id: p.id,
       person: person(p),
       title: p.name,
-      meta: [p.post, p.unit],
-      asks: [{ text: `เลื่อนเป็นระดับ${up.next}`, has: `ดำรงระดับมา ${span(up.held)} จากเกณฑ์ ${up.need} ปี`, ok: up.ready }],
+      meta: [p.post, p.unit, `เลื่อนเป็นระดับ${up.next}`],
+      asks: [
+        { text: "ระยะเวลา", has: span(up.held), ok: up.ready },
+        { text: "ผลประเมิน", has: s.sides[1]!.has, ok: s.sides[1]!.ok },
+        { text: "คุณวุฒิ", has: degreeOf(p.education) || p.education.replace("ประกาศนียบัตรวิชาชีพชั้นสูง", "ปวส.").replace("ประกาศนียบัตรวิชาชีพ", "ปวช."), ok: s.sides[2]!.ok },
+      ],
       group: up.next,
-      tab: up.ready ? "ready" : up.due <= soonest ? "soon" : "later",
+      tab: s.ok ? "ready" : up.ready ? "short" : up.due <= soonest ? "soon" : "later",
       ...(req
         ? { tag: { text: `คำขอ ${req.no} · ${STAGES[stageOf(req)]?.label ?? ""}`, tone: waitsFor(req, c.role) ? ("warn" as const) : ("info" as const) }, action: { label: waitsFor(req, c.role) ? "ดำเนินการคำขอ" : "ดูคำขอ", href: `/work/career/${req.no}`, main: waitsFor(req, c.role) } }
         : raised.has(p.id)
           ? { tag: { text: "มีคำสั่งเลื่อนระดับแล้ว", tone: "ok" as const }, action: { label: "ดูคำขอ", href: `/work/career/${raised.get(p.id)!.no}` } }
-        : up.ready && starts
+        : s.ok && starts
           ? { action: { label: "เริ่มตรวจคุณสมบัติ", href: `/work/career/new/promote?person=${p.id}`, main: true } }
-          : { note: up.ready ? `ครบตั้งแต่ ${thDate(up.due)}` : `ครบเกณฑ์ ${thDate(up.due)}` }),
+          : { note: s.ok ? `ครบตั้งแต่ ${thDate(up.due)}` : up.ready ? "รอผลการประเมินรอบถัดไป" : `ครบเกณฑ์ ${thDate(up.due)}` }),
     }))
 
   // the levels to aim at, each with what it asks and how many hold the level below
@@ -150,7 +148,7 @@ function careerUnit(c: Ctx): BoardDto {
       const next = t.levels[i + 1]
       const need = t.years[level]
       const held = c.scope.filter((p) => p.level === level).length
-      return next && need && held ? [{ key: next, label: next, hint: `จาก${level} ${need} ปี · มี ${n(held)} คน` }] : []
+      return next && need && held ? [{ key: next, label: next, hint: `จาก${level} ${level === "ปฏิบัติการ" ? `${Math.min(...Object.values(YEARS_BY_DEGREE))}–${need} ปีตามวุฒิ` : `${need} ปี`} · มี ${n(held)} คน` }] : []
     }),
   )
   const count = (i: number) => open.filter((w) => stageOf(w) === i).length
@@ -164,7 +162,8 @@ function careerUnit(c: Ctx): BoardDto {
         about: { label: "ระดับเป้าหมาย", text: "เลือกระดับเพื่อดูผู้ที่กำลังจะก้าวไปถึง", groups },
         tabs: [
           { key: "ready", label: "ครบเกณฑ์แล้ว" },
-          { key: "soon", label: "ครบใน 12 เดือน" },
+          { key: "short", label: "ผลประเมินยังไม่ถึงเกณฑ์" },
+          { key: "soon", label: "ครบเวลาใน 12 เดือน" },
           { key: "later", label: "เกิน 12 เดือน" },
         ],
         search: "ค้นหาชื่อ ตำแหน่ง หรือสังกัด",

@@ -58,3 +58,33 @@ describe("work engine", () => {
     }
   }
 })
+
+// การดำเนินการทางวินัย, asked of on 22 Dec 2026 ("เดินงานถูกต้องตาม flow หรือไม่"): what its dashed links bring, and the steps
+// an officer may record for the accused.
+describe("a disciplinary case", () => {
+  const g = graphOf(SYSTEMS.discipline)
+  const day = "2026-12-22"
+  const at = (...active: string[]) => ({ active, status: "open" as const, log: [], values: {} })
+  it("signing the appointment also asks the head about measures during the inquiry, which end nothing", () => {
+    const s = act(g, at("B05"), "head", day, { box: "B05" })
+    expect(s.active).toEqual(["B07", "B08", "B06"])
+    const last = act(g, { ...at("B06"), ended: "C13" }, "head", day, { box: "B06", choice: "ไม่มีเหตุต้องสั่ง" })
+    expect([last.status, last.ended]).toEqual(["done", "C13"])
+  })
+  it("telling the order writes the register and passes the result to the other systems", () => {
+    const s = act(g, at("C02"), "hr", day, { box: "C02" })
+    expect(s.active).toEqual(["C03", "C07"])
+    expect(s.log.filter((l) => l.auto).map((l) => l.box)).toEqual(["C04", "C05", "C06"])
+  })
+  it("every step of the accused may be recorded by the officer who told them, and by no other role", () => {
+    for (const id of g.order.filter((x) => who(g, x) === "emp")) {
+      const by = SYSTEMS.discipline.records![id]!.by
+      expect(act(g, at(id), by, day, { box: id }).log[0]).toMatchObject({ box: id, by })
+      for (const other of ["hr", "div", "head", "board", "ocsc"] as const) if (other !== by) expect(() => act(g, at(id), other, day, { box: id }), `${id} by ${other}`).toThrow()
+    }
+  })
+  it("no two steps in a row carry the same headline", () => {
+    const names = Object.values(SYSTEMS.discipline.titles!)
+    expect(new Set(names).size).toBe(names.length)
+  })
+})

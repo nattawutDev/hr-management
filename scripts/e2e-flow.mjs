@@ -919,7 +919,7 @@ async function walkEvery(SYSTEMS) {
       const personId = kind.subject === "person" ? form.people[0]?.id : undefined
       if (starter === "emp") check(form.people.length === 1, `${sys}/${kind.key}: a civil servant starts work about themself only`)
       check((await call(outsider, "POST", `/work/${sys}`, { kind: kind.key, personId })).status === 403, `${sys}/${kind.key}: ${outsider} may not start it`)
-      const values = Object.fromEntries((form.first?.fields ?? []).map((f) => [f.key, f.kind === "date" ? "2026-12-21" : f.kind === "number" ? "1" : "ทดสอบ"]))
+      const values = Object.fromEntries((form.first?.fields ?? []).map((f) => [f.key, f.kind === "date" ? "2026-12-21" : f.kind === "number" ? "1" : f.kind === "select" ? f.value || f.options[0] : "ทดสอบ"]))
       const made = await call(starter, "POST", `/work/${sys}`, { kind: kind.key, personId, values, choice: form.first?.choices[0] })
       check(made.status === 201 && /^[A-Z]{2}\d{3}$/.test(made.json?.no ?? ""), `${sys}/${kind.key}: started by ${starter} (${made.status})`)
       if (made.status !== 201) continue
@@ -939,7 +939,7 @@ async function walkEvery(SYSTEMS) {
         visits[t.box] = (visits[t.box] ?? 0) + 1
         // a choice changes on each visit, so a loop back (ส่งกลับแก้ไข) is walked once and then left
         const choice = t.choices.length ? t.choices[(visits[t.box] - 1) % t.choices.length] : undefined
-        const vals = Object.fromEntries(t.fields.map((f) => [f.key, f.kind === "date" ? "2026-12-21" : f.kind === "number" ? "1" : "ทดสอบ"]))
+        const vals = Object.fromEntries(t.fields.map((f) => [f.key, f.kind === "date" ? "2026-12-21" : f.kind === "number" ? "1" : f.kind === "select" ? f.value || f.options[0] : "ทดสอบ"]))
         const r = await call(t.lane, "POST", `/work/${sys}/${no}/act`, { box: t.box, choice, values: vals })
         if (r.status !== 204) {
           check(false, `${sys}/${no} ${t.box}: ${t.lane} acts (${r.status} ${r.json?.title ?? ""})`)
@@ -1134,6 +1134,33 @@ await scenario("17. หกระบบจาก flow ของ 21 ธ.ค. 2569:
   const choices = new Set((await call("hr", "GET", "/work/career/form/promote")).json.people.map((p) => p.id))
   check(toStart.length > 0 && toStart.every((r) => r.tab === "ready" && choices.has(r.id)) && able.find((r) => r.id === "p05").action.label === "ดูคำขอ", `career: สบค. starts from the row of each who qualifies (${toStart.length}), and p05's opens the request under way`)
   check((await openings("div")).rows.every((r) => !r.action || r.action.href === "/work/career/CP001"), "career: a director is offered no start")
+  // the steps after the SA's prototype of 23 Dec 2026: the system checks by the criteria set, the request is passed point by point
+  const cp = async (no) => (await call("hr", "GET", `/work/career/${no}`)).json
+  const does = (role, no, box, values, choice) => call(role, "POST", `/work/career/${no}/act`, { box, values, choice })
+  const given = (t) => Object.fromEntries(t.fields.filter((f) => f.kind !== "auto").map((f) => [f.key, f.value]))
+  let req = await cp("CP001")
+  check(req.waiting[0].box === "A07" && req.log.find((e) => e.box === "A05")?.auto && req.stages.length === 5, "career: the three sides are checked by the system, and the request waits for its owner")
+  const ask = given(req.tasks[0])
+  const evaluated = (await call("emp", "GET", "/perf/forms/PR2569-2-p05")).json.level
+  check(req.tasks[0].career.rounds[0].result === evaluated, `career: the newest round is the evaluation's own result (${evaluated})`)
+  const locked = req.tasks[0].career.paths.find((x) => !x.ok).to
+  check((await does("emp", "CP001", "A07", { ...ask, ตำแหน่งที่ขอ: locked })).status === 422 && (await does("emp", "CP001", "A07", { ...ask, เอกสารผลงาน: "" })).status === 422, "career: a post not open to them, or a paper missing, is refused")
+  check((await does("emp", "CP001", "A07", ask)).status === 204, "career: the owner sends the request")
+  req = await cp("CP001")
+  const points = given(req.tasks[0])
+  const [onward, back] = req.tasks[0].choices
+  const failed = { ...points, [Object.keys(points)[2]]: "ไม่ผ่าน" }
+  check((await does("hr", "CP001", "A08", failed, onward)).status === 422 && (await does("hr", "CP001", "A08", failed, back)).status === 422, "career: a point that fails cannot go on, nor go back without what to correct")
+  check((await does("hr", "CP001", "A08", { ...failed, รายละเอียดที่ต้องแก้ไข: "แนบหลักฐาน" }, back)).status === 204 && (await cp("CP001")).tasks[0].career.returned === "แนบหลักฐาน", "career: sent back, the owner reads what to correct")
+  await does("emp", "CP001", "A07", ask)
+  await does("hr", "CP001", "A08", points, onward)
+  check((await does("board", "CP001", "A09", {}, "ไม่เห็นชอบ")).status === 422 && (await does("board", "CP001", "A09", {}, "เห็นชอบ")).status === 204, "career: a refusal asks for its reason; agreed, the order is made")
+  req = await cp("CP001")
+  check(req.status === "done" && req.outcome.tone === "ok" && req.outcome.title.endsWith(ask.ตำแหน่งที่ขอ) && req.papers.some((x) => x.docs.some((d) => d.body.join(" ").includes(ask.ตำแหน่งที่ขอ))), `career: ${req.outcome.title}, on the page and on the order`)
+  const strict = (await call("hr", "POST", "/work/career", { kind: "promote", personId: "p05", values: { ผลการประเมินไม่ต่ำกว่าระดับ: "ดีมาก", จำนวนรอบติดต่อกัน: "3 รอบ" } })).json.no
+  await does("hr", strict, "A02", {})
+  req = await cp(strict)
+  check(req.waiting[0].box === "A06" && req.tasks[0].career.gaps.length === 1 && (await does("emp", strict, "A06", {})).status === 204 && (await cp(strict)).outcome.tone === "warn", `career: by three rounds the same person lacks one side (${req.tasks[0].career?.gaps[0]}), is told so, and the request ends there`)
   // the leave form offers the kinds the spec lists as a dropdown
   const sick = (await call("emp", "GET", "/work/leave/form/sick")).json
   const type = sick.first?.fields.find((f) => f.label === "ประเภทการลา")

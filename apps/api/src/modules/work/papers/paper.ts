@@ -30,6 +30,8 @@ export interface PaperCtx {
   staff?: { id?: string; name: string; title: string; unit: string; level: string; postNo: string }[]
   /** Everything recorded so far, by the field's name as the step's spec words it. */
   values: Record<string, string>
+  /** The person's results in the evaluation system, by round ("2569-2" → "ดีมาก"); read for the career path only. */
+  results?: Record<string, string>
   /** The day (YYYY-MM-DD) a box was taken, or today when it waits. */
   day: (box: string) => string
   today: string

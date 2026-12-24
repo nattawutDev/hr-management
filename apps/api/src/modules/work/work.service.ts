@@ -9,8 +9,9 @@ import type { Tx } from "../../shared/prisma/prisma.service"
 import { OrgService } from "../org"
 import { ProfileService, STATUS } from "../profile"
 import {
-  type Graph, type KindDef, type LogEntry, type SystemDef, type WorkState, WorkError, act, aheadOf, box, checksAfter, choicesFor, choicesOf, decidedWith, graphOf, isPerson, stagesOf, start, usualFor, usualOf, who, type PartDef,
+  type Graph, type KindDef, type LogEntry, type SystemDef, type WorkState, WorkError, act, aheadOf, box, checksAfter, choicesFor, choicesOf, decidedWith, graphOf, isPerson, mayDo, stagesOf, start, usualFor, usualOf, who, type PartDef, type RecordDef,
 } from "./engine"
+import { careerCheck, careerInput, careerOutcome, careerStages, careerStep } from "./career/career"
 import { type PaperCtx, papersOf, postTitle } from "./papers"
 import { SYSTEMS } from "./systems"
 import { WorkRepository, type WorkRow } from "./work.repository"
@@ -44,7 +45,7 @@ export function fits(row: Pick<WorkRow, "system" | "kind" | "data">): boolean {
     const w = who(g, e.box)
     if (e.auto) return !isPerson(w)
     // the first line of work whose entry is the system's is the starter's, though the box is not theirs
-    return !isPerson(e.by) || (i === 0 && e.box === kind.entry) || w === e.by
+    return !isPerson(e.by) || (i === 0 && e.box === kind.entry) || mayDo(g, e.box, e.by)
   })
 }
 const kindOf = (sys: SystemDef, key: string): KindDef => {
@@ -76,6 +77,17 @@ export const EMP_PERSON = "p05"
  */
 const actsFor = (role: RoleKey, personId: string | null) => role !== "emp" || !personId || personId === EMP_PERSON
 /**
+ * The officer's form for a step of the person the work is about (`SystemDef.records`), or undefined when the role has
+ * none there. [mock] Offered for everyone but the demo's own person, whom the role "ข้าราชการ" plays: nobody can sign in
+ * as the others, so without it a case about them waited for ever at their first step (the lead, 22 Dec 2026).
+ */
+const recordFor = (g: Graph, id: string, role: RoleKey, personId: string | null) => {
+  const r = g.sys.records?.[id]
+  return r?.by === role && personId && personId !== EMP_PERSON ? r : undefined
+}
+/** Whether a waiting box is this role's to do on screen. */
+const isMine = (g: Graph, id: string, role: RoleKey, personId: string | null) => (who(g, id) === role && actsFor(role, personId)) || !!recordFor(g, id, role, personId)
+/**
  * What the civil servant's list holds (the sheet "Side Bar", 22 Dec 2026: their own): work about them, and work about
  * no one person (an overtime request, a round) only once a step of it has come to them.
  */
@@ -96,8 +108,12 @@ const laneText = (g: Graph, id: string): string => {
   // the screen's role names the person better than a shared lane ("ผู้บังคับบัญชา / ผอ.กอง") when the box sits on it
   return plain(sc && SYSTEMS[g.sys.key as WorkSystemKey].lanes[sc.role] === w ? sc.role : box(g, id).lane)
 }
+/** How a line of the history is headed: a step by its title, a box the system passed by its own title or the box's text. */
+const passedTitle = (g: Graph, e: LogEntry): string => (e.auto ? (g.sys.titles?.[e.box] ?? plain(box(g, e.box).text)) : titleOf(g, e.box))
 /** The headline of a step: its screen's title (this system's words), else the box itself. */
 const titleOf = (g: Graph, id: string): string => {
+  const own = g.sys.titles?.[id]
+  if (own) return own
   const sc = g.screens.get(id)
   return sc ? plain(sc.title) : plain(box(g, id).text)
 }
@@ -136,6 +152,17 @@ export function fieldOf(raw: string, value = ""): WorkFieldDto {
   const opts = bracket.split(" / ").map((o) => o.trim()).filter(Boolean)
   if (opts.length >= 2 && opts.every((o) => o.length <= 40)) return { key, label: whole, hint: "", kind: "select", options: opts, value: value || opts[0]! }
   return { key, label, hint: rule, kind: fieldKind(label), options: [], value }
+}
+
+/** What an officer writes down for the person: how it was done, when, what they said, and the proof. */
+function recordFields(r: RecordDef): WorkFieldDto[] {
+  const f = (key: string, kind: WorkFieldDto["kind"], rest: Partial<WorkFieldDto> = {}): WorkFieldDto => ({ key, label: key, hint: "", kind, options: [], value: "", ...rest })
+  return [
+    f("ผลการแจ้ง", "select", { options: r.ways, value: r.ways[0]! }),
+    f("วันที่รับทราบหรือครบกำหนด", "date", { value: today() }),
+    ...(r.says ? [f("คำชี้แจง", "long", { label: "คำชี้แจงของผู้ถูกกล่าวหา (ถ้ามี)" })] : []),
+    f("หลักฐานการแจ้ง", "file", { hint: "หนังสือที่ลงลายมือชื่อ หรือใบตอบรับไปรษณีย์" }),
+  ]
 }
 
 function fieldKind(label: string): WorkFieldDto["kind"] {
@@ -205,7 +232,7 @@ export class WorkService {
   }
 
   /** What the papers of a piece of work are made from: the person, what was recorded, the day each box was taken. */
-  private paperCtx(row: Pick<WorkRow, "no" | "system" | "kind" | "personId">, s: Stored, people: Awaited<ReturnType<WorkService["people"]>>, done: boolean): PaperCtx {
+  private paperCtx(row: Pick<WorkRow, "no" | "system" | "kind" | "personId">, s: Stored, people: Awaited<ReturnType<WorkService["people"]>>, done: boolean, results?: Record<string, string>): PaperCtx {
     const g = graph(row.system)
     const p = row.personId ? people.get(row.personId) : undefined
     const now = today()
@@ -223,6 +250,7 @@ export class WorkService {
       // everyone holding a post, as the boards count the office (the month's evidence of ค่าล่วงเวลา lists them)
       staff: [...people.values()].filter((x) => x.postNo && x.status !== STATUS.left).map((x) => ({ id: x.id, name: x.name, title: postTitle(x.title, x.level), unit: x.unit, level: x.level, postNo: x.postNo })),
       values: s.values,
+      results,
       day: (b) => s.log.findLast((e) => e.box === b)?.at.slice(0, 10) ?? now,
       today: now,
       passed: (b) => s.log.some((e) => e.box === b),
@@ -231,28 +259,33 @@ export class WorkService {
     }
   }
 
-  private task(g: Graph, s: Stored, id: string, role: RoleKey, acts = true, paper?: PaperCtx, kind?: KindDef): WorkTaskDto {
+  private task(g: Graph, s: Stored, id: string, role: RoleKey, personId: string | null, paper?: PaperCtx, kind?: KindDef): WorkTaskDto {
+    const rec = recordFor(g, id, role, personId)
     const sc = g.screens.get(id)
     const decider = decidedWith(g, id)
-    const type = sc?.type ?? "form"
-    const asks = type === "form" || type === "settings" ? (sc?.fields ?? []).filter((f) => plain(f) && !/^แท็บ/.test(plain(f))).map((f) => fieldOf(f, s.values[plain(f)] ?? "")) : []
+    const type = rec ? "form" : (sc?.type ?? "form")
+    const asks = rec ? recordFields(rec) : type === "form" || type === "settings" ? (sc?.fields ?? []).filter((f) => plain(f) && !/^แท็บ/.test(plain(f))).map((f) => fieldOf(f, s.values[plain(f)] ?? "")) : []
     const shown = Object.entries(s.values).map(([key, value]) => ({ ...fieldOf(key, value), kind: "text" as const, options: [] }))
+    // the steps of a promotion ask and show what the SA's prototype of 23 Dec 2026 has them ask and show
+    const own = g.sys.key === "career" && paper ? careerStep(id, paper, s.log) : undefined
     return {
       box: id,
-      title: titleOf(g, id),
-      purpose: plain(sc?.purpose ?? ""),
+      title: rec?.title ?? titleOf(g, id),
+      purpose: rec ? `บันทึกแทน${paper?.person?.name ?? "เจ้าของเรื่อง"} ตามหนังสือหรือหลักฐานการแจ้ง` : (own?.purpose ?? plain(sc?.purpose ?? "")),
       lane: laneOf(g, id),
       laneName: laneText(g, id),
-      mine: who(g, id) === role && acts,
+      mine: isMine(g, id, role, personId),
       type,
-      fields: asks,
-      shows: type === "form" ? [] : shown,
+      fields: own?.fields ?? asks,
+      shows: own || type === "form" ? [] : shown,
       choices: decider ? choicesFor(g, kind, decider) : [],
       choiceBox: decider,
-      send: sendOf(g, id),
-      checks: checksAfter(g, id).map((c) => ({ box: c, text: plain(box(g, c).text), options: choicesOf(g, c), usual: usualOf(g, c) })),
+      send: rec ? "บันทึก" : (own?.send ?? sendOf(g, id)),
+      // a check the system works out from the records itself (A05 of a promotion) is not put to the person
+      checks: own ? [] : checksAfter(g, id).map((c) => ({ box: c, text: plain(box(g, c).text), options: choicesOf(g, c), usual: usualOf(g, c) })),
       boxes: [id, ...(decider && decider !== id ? [decider] : [])].map((b) => ({ id: b, text: plain(box(g, b).text) })),
       docs: paper ? papersOf(g.sys.key as WorkSystemKey, id, paper) : [],
+      ...(own?.step ? { career: own.step } : {}),
     }
   }
 
@@ -272,12 +305,12 @@ export class WorkService {
       title: row.title,
       person: p ? { id: p.id, name: p.name, title: p.title, photo: p.photo } : null,
       status: s.status,
-      waiting: s.active.map((b) => ({ box: b, title: titleOf(g, b), lane: laneOf(g, b), laneName: laneText(g, b) })),
+      waiting: s.active.map((b) => ({ box: b, title: recordFor(g, b, role, row.personId)?.title ?? titleOf(g, b), lane: laneOf(g, b), laneName: laneText(g, b), to: who(g, b) === "emp" && p ? p.name : laneText(g, b), mine: isMine(g, b, role, row.personId) })),
       stage: stages.length > 1 && now ? stageTitle(g, now) : null,
       startedAt: iso(row.createdAt),
       updatedAt: iso(row.updatedAt),
       ended: s.status === "done" ? (s.ended && g.boxes.has(s.ended) ? plain(box(g, s.ended).text) : (s.ended ?? "เสร็จสิ้น")) : null,
-      mine: actsFor(role, row.personId) && s.active.some((b) => who(g, b) === role),
+      mine: s.active.some((b) => isMine(g, b, role, row.personId)),
     }
   }
 
@@ -331,12 +364,12 @@ export class WorkService {
       return s.active.map((b) => ({
         kind: "work" as const,
         caseNo: r.no,
-        title: titleOf(g, b),
+        title: recordFor(g, b, role, r.personId)?.title ?? titleOf(g, b),
         href: `/work/${r.system}/${r.no}`,
         screen: `${g.sys.name} ${r.no}`,
         positionTitle: p?.name ?? r.title,
         step: { id: b, text: plain(box(g, b).text), lane: laneOf(g, b), laneName: laneText(g, b) },
-        mine: who(g, b) === role && actsFor(role, r.personId),
+        mine: isMine(g, b, role, r.personId),
       }))
     })
   }
@@ -346,9 +379,12 @@ export class WorkService {
     const kind = kindOf(g.sys, kindKey)
     const people = [...(await this.people()).values()].filter((p) => p.status !== STATUS.left && p.unit)
     const blank: Stored = { active: [], status: "open", log: [], values: {}, v: 0 }
-    const first = isPerson(who(g, kind.entry)) && who(g, kind.entry) === role ? this.task(g, blank, kind.entry, role, true, this.paperCtx({ no: `${g.sys.prefix}…`, system: key, kind: kind.key, personId: role === "emp" ? EMP_PERSON : null }, blank, await this.people(), false), kind) : null
+    const first = isPerson(who(g, kind.entry)) && who(g, kind.entry) === role ? this.task(g, blank, kind.entry, role, null, this.paperCtx({ no: `${g.sys.prefix}…`, system: key, kind: kind.key, personId: role === "emp" ? EMP_PERSON : null }, blank, await this.people(), false), kind) : null
     // [mock] a civil servant starts work about themself
-    const pool = role === "emp" ? people.filter((p) => p.id === EMP_PERSON) : people
+    const own = people.filter((p) => p.id === EMP_PERSON)
+    // [mock] and for anyone else the list opens on that same person, whom the role "ข้าราชการ" plays, so that the steps of
+    // the person the work is about reach a role of the demo
+    const pool = role === "emp" ? own : [...own, ...people.filter((p) => p.id !== EMP_PERSON)]
     return { system: key as WorkSystemKey, systemName: g.sys.name, kind: this.kindDto(kind, role), people: pool.map(({ status: _, ...p }) => p), first }
   }
 
@@ -370,6 +406,7 @@ export class WorkService {
   async detail(key: string, no: string, role: RoleKey): Promise<WorkDetailDto> {
     const [row, people] = await Promise.all([this.repo.one(no), this.people()])
     if (!row || row.system !== key || !fits(row)) throw notFound("งานนี้")
+    const results = await this.resultsFor(row)
     const g = graph(key)
     const s = row.data as Stored
     const kind = g.sys.kinds.find((k) => k.key === row.kind)
@@ -379,9 +416,9 @@ export class WorkService {
     const connector = (e: LogEntry, i: number) => e.auto && ["start", "end"].includes(box(g, e.box).kind) && !(s.status === "done" && i === s.log.length - 1)
     const log: WorkLogDto[] = s.log.filter((e, i) => !connector(e, i)).map((e: LogEntry) => ({
       box: e.box,
-      title: e.auto ? plain(box(g, e.box).text) : titleOf(g, e.box),
+      title: passedTitle(g, e),
       text: plain(box(g, e.box).text),
-      laneName: isPerson(e.by) ? laneText(g, e.box) : e.by === "out" ? plain(box(g, e.box).lane) : "ระบบ",
+      laneName: isPerson(e.by) ? (!e.auto && who(g, e.box) === "emp" && e.by !== "emp" ? `บันทึกแทน${(row.personId && people.get(row.personId)?.name) || "เจ้าของเรื่อง"}` : laneText(g, e.box)) : e.by === "out" ? plain(box(g, e.box).lane) : "ระบบ",
       byName: e.byName ?? (isPerson(e.by) ? persona(e.by) : e.by === "out" ? plain(box(g, e.box).lane) : "ระบบ"),
       choice: e.choice ?? null,
       note: e.note ?? null,
@@ -391,19 +428,25 @@ export class WorkService {
     }))
     return {
       ...this.summary(row, people, role),
-      tasks: s.active.map((b) => this.task(g, s, b, role, actsFor(role, row.personId), this.paperCtx(row, s, people, false), kind)),
+      tasks: s.active.map((b) => this.task(g, s, b, role, row.personId, this.paperCtx(row, s, people, false, results), kind)),
       log,
-      stages: flows.length > 1 ? flows.map((f, i) => ({ title: stageTitle(g, f), state: s.status === "done" || i < at ? "done" : i === at ? "now" : "next" })) : [],
+      stages: key === "career" ? careerStages(s.active, s.log, s.status === "open") : flows.length > 1 ? flows.map((f, i) => ({ title: stageTitle(g, f), state: s.status === "done" || i < at ? "done" : i === at ? "now" : "next" })) : [],
       // boxes on one screen share its title: each is listed once
       ahead: s.status === "done" ? [] : [...new Map(aheadOf(g, s, 8, kind).map((b) => [titleOf(g, b), { title: titleOf(g, b), laneName: laneText(g, b) }])).values()].filter((a) => !s.active.some((b) => titleOf(g, b) === a.title)).slice(0, 5),
       source: [...new Set(g.flows.filter((f) => flows.includes(f.id)).map((f) => f.source))],
-      papers: this.papersSoFar(g, row, s, people),
+      papers: this.papersSoFar(g, row, s, people, results),
+      ...(key === "career" ? { outcome: careerOutcome(this.paperCtx(row, s, people, true, results), s.status === "open") } : {}),
     }
   }
 
+  /** The person's results in the evaluation system, which only a promotion is checked against. */
+  private async resultsFor(row: Pick<WorkRow, "system" | "personId">, tx?: Tx): Promise<Record<string, string> | undefined> {
+    return row.system === "career" && row.personId ? (await this.repo.results(row.personId, tx)).get(row.personId) : undefined
+  }
+
   /** The papers of the boxes passed so far, oldest first, each as signed. */
-  private papersSoFar(g: Graph, row: WorkRow, s: Stored, people: Awaited<ReturnType<WorkService["people"]>>): WorkDetailDto["papers"] {
-    const ctx = this.paperCtx(row, s, people, true)
+  private papersSoFar(g: Graph, row: WorkRow, s: Stored, people: Awaited<ReturnType<WorkService["people"]>>, results?: Record<string, string>): WorkDetailDto["papers"] {
+    const ctx = this.paperCtx(row, s, people, true, results)
     // a paper that several steps show (a leave form, then its comment, then its approval) is listed once
     // a paper the waiting step still works on (a draft order awaiting its signature) is shown there, not here
     const draft = new Set(s.active.flatMap((b) => papersOf(g.sys.key as WorkSystemKey, b, this.paperCtx(row, s, people, false)).map((d) => d.label)))
@@ -413,7 +456,7 @@ export class WorkService {
         if (draft.has(doc.label)) continue
         // named by the step that first made or took it in; drawn as the last step showed it
         const first = seen.get(doc.label)
-        seen.set(doc.label, first ? { ...first, docs: [{ ...doc, signed: true }] } : { box: e.box, title: e.auto ? plain(box(g, e.box).text) : titleOf(g, e.box), at: e.at, docs: [{ ...doc, signed: true }] })
+        seen.set(doc.label, first ? { ...first, docs: [{ ...doc, signed: true }] } : { box: e.box, title: passedTitle(g, e), at: e.at, docs: [{ ...doc, signed: true }] })
       }
     }
     return [...seen.values()]
@@ -425,7 +468,15 @@ export class WorkService {
     const g = graph(key)
     const s = row.data as Stored
     const kind = g.sys.kinds.find((k) => k.key === row.kind)
-    const next = this.run(() => act(g, s, role, today(), { ...input, byName: persona(role) }, kind))
+    let step = { ...input, byName: persona(role) }
+    let next = this.run(() => act(g, s, role, today(), step, kind))
+    if (key === "career") {
+      // whose turn it is was settled above; now what was sent, and what the system finds from the records (A05)
+      const [people, results] = await Promise.all([this.people(tx), this.resultsFor(row, tx)])
+      const ctx = this.paperCtx(row, s, people, false, results)
+      step = { ...step, values: this.run(() => careerInput(input.box, input.choice, input.values, ctx)), checks: { A05: careerCheck(ctx) } }
+      next = this.run(() => act(g, s, role, today(), step, kind))
+    }
     const ok = await this.repo.move(no, s.v, { status: next.status, data: { ...next, v: s.v + 1 }, updatedAt: toDate(today()) }, tx)
     if (!ok) throw new DomainError("moved_meanwhile", 409, "มีผู้ดำเนินการงานนี้ไปแล้ว กรุณาเปิดหน้าใหม่")
   }

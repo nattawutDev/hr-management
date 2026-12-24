@@ -57,6 +57,14 @@ export class OrgRepository {
   update(no: string, data: { occupantId?: string | null; caseNo?: string | null; blockNote?: string | null; changeNo?: string | null; title?: string; level?: string; unitId?: string }, tx?: Tx) {
     return (tx ?? this.prisma).orgPosition.update({ where: { no }, data })
   }
+  /** Keep a post by its note, only while nothing else is under way on it; false when something is. */
+  async keep(no: string, note: string, tx: Tx): Promise<boolean> {
+    const done = await tx.orgPosition.updateMany({ where: { no, caseNo: null, changeNo: null, OR: [{ blockNote: null }, { blockNote: note }] }, data: { blockNote: note } })
+    return done.count === 1
+  }
+  async unkeep(no: string, note: string, tx: Tx): Promise<void> {
+    await tx.orgPosition.updateMany({ where: { no, blockNote: note }, data: { blockNote: null } })
+  }
   /** Take a vacant, free post for a request; false when it was taken meanwhile. */
   async holdForChange(no: string, changeNo: string, tx: Tx): Promise<boolean> {
     const done = await tx.orgPosition.updateMany({ where: { no, caseNo: null, changeNo: null }, data: { changeNo } })

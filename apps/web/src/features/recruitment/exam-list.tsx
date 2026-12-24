@@ -39,7 +39,7 @@ export function ExamList({ exams, canManage, own = false, initialTab, fresh }: {
           {TABS.map((t) => (
             <button key={t.key} type="button" role="tab" aria-selected={tab === t.key} onClick={() => setTab(t.key)} className={cn("flex h-8 items-center gap-2 rounded-[7px] px-3 text-[13px] font-semibold transition-colors", tab === t.key ? "bg-primary text-primary-fg" : "text-ink-2 hover:bg-surface-muted")}>
               {t.label}
-              <span className={cn("rounded-full px-1.5 text-[11px] tabular-nums", tab === t.key ? "bg-glass-dark-hover" : "bg-surface-muted text-muted")}>{count(t.key)}</span>
+              <span className={cn("rounded-full px-1.5 text-[12px] tabular-nums", tab === t.key ? "bg-glass-dark-hover" : "bg-surface-muted text-muted")}>{count(t.key)}</span>
             </button>
           ))}
         </div>

@@ -9,6 +9,7 @@ import { thDate } from "@/shared/lib/format"
 import { LinkButton } from "@/shared/ui/button"
 import { Card, CardHeader } from "@/shared/ui/card"
 import { PageHeader } from "@/shared/ui/page-header"
+import { PersonName } from "@/shared/ui/person-name"
 import { MockTag, Pill, Tag } from "@/shared/ui/pill"
 
 const todayIso = (): string => {
@@ -140,7 +141,7 @@ export default async function UpkeepItemPage({ params }: { params: Promise<{ no:
                         <td className="px-3 py-2 tabular-nums">{i + 1}</td>
                         <td className="px-3 py-2">
                           <Link href={`/upkeep/person/${row.id}`} className="text-primary font-medium underline-offset-2 hover:underline">
-                            {row.name}
+                            <PersonName name={row.name} />
                           </Link>
                         </td>
                         <td className="px-3 py-2 font-mono text-xs">{row.nationalId || "—"}</td>

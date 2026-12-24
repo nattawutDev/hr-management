@@ -78,7 +78,7 @@ function Act({ exam, n, primary }: { exam: ExamDetailDto; n: ExamNextDto; primar
       <p>{n.hint}</p>
       {n.action === "close" ? <p className="text-muted text-xs">หลังปิดแล้วเปิดรับเพิ่มไม่ได้ ผู้ที่ยังรอตรวจคุณสมบัติจะถูกตรวจในขั้นถัดไป</p> : null}
       {n.action === "announce" ? <p className="text-muted text-xs">กำหนดสอบข้อเขียน {thDate(s.writtenAt)} ผู้ไม่ผ่านคุณสมบัติจะไม่มีชื่อในประกาศ</p> : null}
-      {n.action === "appoint" ? <p className="text-muted text-xs">ระบบจะสร้างทะเบียนประวัติของผู้ได้รับการบรรจุ (สถานะทดลองปฏิบัติหน้าที่ราชการ) และตำแหน่งเลขที่ {exam.position.no} จะมีผู้ครอง ในระบบจริงขั้นนี้ต้องมีคำสั่งของผู้มีอำนาจตามมาตรา 57</p> : null}
+      {n.action === "appoint" ? <p className="text-muted text-xs">ระบบจะสร้างทะเบียนประวัติของผู้ได้รับการบรรจุ (สถานะทดลองปฏิบัติหน้าที่ราชการ) และตำแหน่งเลขที่ {exam.position.no} จะมีผู้ครอง การบรรจุต้องมีคำสั่งของผู้มีอำนาจตามมาตรา 57</p> : null}
     </ConfirmButton>
   )
 }

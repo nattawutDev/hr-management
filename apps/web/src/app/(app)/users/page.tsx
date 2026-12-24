@@ -10,6 +10,7 @@ import { Avatar } from "@/shared/ui/avatar"
 import { Card, CardHeader, StatCard } from "@/shared/ui/card"
 import { PageHeader } from "@/shared/ui/page-header"
 import { buttonClass } from "@/shared/ui/button"
+import { PersonName } from "@/shared/ui/person-name"
 import { MockTag, Pill } from "@/shared/ui/pill"
 import { SubmitButton } from "@/shared/ui/submit-button"
 
@@ -24,7 +25,7 @@ export default async function UsersPage() {
   return (
     <>
       <PageHeader
-        crumbs={[{ label: "System" }, { label: "ผู้ใช้งานและสิทธิ์" }]}
+        crumbs={[{ label: "ตั้งค่าระบบ" }, { label: "ผู้ใช้งานและสิทธิ์" }]}
         title="ผู้ใช้งานและสิทธิ์"
         meta={
           <>
@@ -61,7 +62,7 @@ export default async function UsersPage() {
                     <Link href={d.canCreate ? `/users/new?person=${w.person.id}` : `/records/${w.person.id}`} className="group hover:bg-selected -mx-3 flex items-center gap-3 rounded-control px-3 py-2.5 transition-colors">
                       <Avatar name={w.person.name} src={w.person.avatarUrl} className="size-9 text-[13px]" />
                       <span className="min-w-0 flex-1">
-                        <span className="block font-semibold">{w.person.name}</span>
+                        <span className="block font-semibold"><PersonName name={w.person.name} /></span>
                         <span className="text-muted block text-xs">{w.person.status}</span>
                       </span>
                       <span className="text-primary flex items-center gap-1 text-[13px] font-semibold whitespace-nowrap">

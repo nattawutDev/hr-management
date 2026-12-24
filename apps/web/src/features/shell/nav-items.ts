@@ -1,5 +1,5 @@
 import type { RoleKey } from "@mofhr/contracts"
-import { ArrowLeftRight, ArrowUpDown, Award, BadgeCheck, Bell, BriefcaseBusiness, CalendarClock, CalendarOff, ChartColumnBig, ChartPie, CircleHelp, ClipboardCheck, ClipboardList, Clock, Database, FileCheck2, FileClock, FilePenLine, FileSearch, Gauge, Gavel, GitCompareArrows, GraduationCap, HandCoins, House, IdCard, ListChecks, ListTodo, LogOut, type LucideIcon, Medal, MessageSquareWarning, Network, Plug, Replace, Route, Scale, Settings, Star, Target, Trophy, UserCheck, UserCog, UserSearch, Users, Wallet } from "lucide-react"
+import { ArrowLeftRight, ArrowUpDown, Award, BadgeCheck, Bell, BriefcaseBusiness, CalendarClock, CalendarOff, ChartColumnBig, ChartNoAxesColumnIncreasing, ChartPie, CircleHelp, ClipboardCheck, ClipboardList, Clock, Database, FileCheck2, FileClock, FilePenLine, FileSearch, Gauge, Gavel, GitCompareArrows, GraduationCap, HandCoins, House, IdCard, ListChecks, ListTodo, LogOut, type LucideIcon, Medal, MessageSquareWarning, Network, Plug, Replace, Route, Scale, Settings, Star, Target, Trophy, UserCheck, UserCog, UserSearch, Users, Wallet } from "lucide-react"
 import { type MenuKey, type PageKey, ROLE_VIEWS, inMenu } from "./role-views"
 
 export interface NavLeaf {
@@ -83,8 +83,8 @@ export function pagesIn(e: NavEntry | NavBranch): NavLeaf[] {
  * same update shortened three labels (ประเมินผลประจำรอบ, จัดทำรอบการเลื่อนเงินเดือน, ผลการลงโทษ).
  *
  * Pages built before the sheet that it does not name keep a place beside their nearest entry, each marked below:
- * คำขอเปลี่ยนตำแหน่ง, the record pages under จัดการข้อมูลบุคลากร, ค้นหาตามทักษะ. The hub of recruitment (/recruitment)
- * has no entry; being on it lights its menu.
+ * คำขอเปลี่ยนตำแหน่ง, the record pages under จัดการข้อมูลบุคลากร, ค้นหาตามทักษะ; so does ตั้งค่าสมรรถนะ (Competency), which the
+ * sheet has not taken in yet. The hub of recruitment (/recruitment) has no entry; being on it lights its menu.
  */
 export const NAV: NavEntry[] = [
   leaf("home", "/", "หน้าหลัก", "งานถัดไปของคุณ และภาพรวม", House),
@@ -92,7 +92,8 @@ export const NAV: NavEntry[] = [
   {
     kind: "group",
     id: SYSTEM_ID,
-    label: "System",
+    // the SA's sheet "Side Bar" calls this module "System"; the screen shows it in Thai
+    label: "ตั้งค่าระบบ",
     hint: "สิทธิ์เข้าใช้งาน ข้อมูลพื้นฐาน การเชื่อมต่อ ช่วยเหลือ และการแจ้งเตือน",
     icon: Settings,
     children: [
@@ -189,7 +190,9 @@ export const NAV: NavEntry[] = [
     children: [
       // lit by its base on a round's pages for สบค., whose rights are the set-up and probation
       branch("ประเมินการปฏิบัติราชการ", "KPI · Competency · Probation", ClipboardCheck, "/perf", [
-        { ...leaf("perf/setup", "/perf/setup", "ตั้งค่าตัวชี้วัด/ข้อตกลง (KPI)", "ตั้งรอบ ตัวชี้วัด สมรรถนะ และสร้างใบประเมิน หรือทำข้อตกลงของคุณ", Target), also: /^\/perf\/(new|[^/]+\/(criteria|kpis|competencies|forms))$/ },
+        { ...leaf("perf/setup", "/perf/setup", "ตั้งค่าตัวชี้วัด/ข้อตกลง (KPI)", "ตั้งรอบ คลังตัวชี้วัด และสร้างใบประเมิน หรือทำข้อตกลงของคุณ", Target), also: /^\/perf\/(new|[^/]+\/(criteria|kpis|forms))$/ },
+        // not in the sheet: the meeting of 22 Dec 2026 asked for the competencies to be set from an entry of their own
+        { ...leaf("perf/competency", "/perf/setup/competencies", "ตั้งค่าสมรรถนะ (Competency)", "มาตรวัด คลังสมรรถนะ และระดับที่คาดหวังของแต่ละระดับตำแหน่ง", ChartNoAxesColumnIncreasing), also: /^\/perf\/[^/]+\/competencies$/ },
         leaf("perf/round", "/perf", "ประเมินผลประจำรอบ", "รอบละ 6 เดือน: ภาพรวมของรอบ ตัวชี้วัด สถานะใบประเมิน และใบประเมินรายบุคคล", ClipboardList),
         leaf("perf/probation", "/work/probation", "ประเมินทดลองปฏิบัติหน้าที่ราชการ", "ผู้บรรจุใหม่: มอบหมายงาน พัฒนา บันทึกผล ประเมิน จนมีคำสั่ง", UserCheck),
       ]),

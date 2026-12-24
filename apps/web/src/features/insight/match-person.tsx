@@ -6,6 +6,7 @@ import { RequestAccess } from "@/features/profile/request-access"
 import { thDate } from "@/shared/lib/format"
 import { Avatar } from "@/shared/ui/avatar"
 import { Card } from "@/shared/ui/card"
+import { PersonName } from "@/shared/ui/person-name"
 import { Pill, Tag, type TagTone } from "@/shared/ui/pill"
 import { Breakdown } from "./match-facts"
 import { TIER, deptShort } from "./match-ui"
@@ -27,7 +28,7 @@ export function ProfileCard({ p, canProfile }: { p: MatchPersonDto; canProfile: 
   return (
     <Card className="text-center">
       <Avatar name={c.name} src={c.avatarUrl} className="ring-info-bg mx-auto size-24 text-3xl ring-4" />
-      <h2 className="mt-3 text-[19px] leading-snug">{c.name}</h2>
+      <h2 className="mt-3 text-[19px] leading-snug"><PersonName name={c.name} /></h2>
       <p className="text-ink-2 text-[13px]">{c.fullTitle}</p>
       <p className="text-muted text-[13px]">{c.inOrg ? `${c.unitName} · สป.กค.` : `${c.unitName} · ${c.deptName}`}</p>
       <span className="mt-3 flex flex-wrap justify-center gap-1.5">
@@ -84,7 +85,7 @@ export function SkillsCard({ p }: { p: MatchPersonDto }) {
         ))}
         {!needed.length && !c.extraSkills.length ? <li className="text-muted text-[13px]">ไม่มีข้อมูลทักษะ</li> : null}
       </ul>
-      <p className="text-faint mt-3 text-xs">สีม่วง = ทักษะที่ตำแหน่งเป้าหมายต้องการ</p>
+      <p className="text-muted mt-3 text-xs">สีม่วง = ทักษะที่ตำแหน่งเป้าหมายต้องการ</p>
     </Card>
   )
 }

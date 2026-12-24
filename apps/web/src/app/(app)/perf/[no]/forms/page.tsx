@@ -3,11 +3,14 @@ import { CircleAlert, CircleCheck, DatabaseZap } from "lucide-react"
 import Link from "next/link"
 import { generateForms } from "@/features/perf/actions"
 import { BoxDetails, RoundNav } from "@/features/perf/round-nav"
+import { SETUP, setupLeft } from "@/features/perf/setup"
 import { api, currentRole, notFoundOn404 } from "@/shared/lib/api"
 import { thDate } from "@/shared/lib/format"
 import { ActionForm } from "@/shared/ui/action-form"
+import { LinkButton } from "@/shared/ui/button"
 import { Card, CardHeader } from "@/shared/ui/card"
 import { PageHeader } from "@/shared/ui/page-header"
+import { PersonName } from "@/shared/ui/person-name"
 import { MockTag } from "@/shared/ui/pill"
 import { SubmitButton } from "@/shared/ui/submit-button"
 
@@ -20,14 +23,16 @@ type Preview = { people: { id: string; name: string; title: string; level: strin
 export default async function FormsPage({ params }: { params: Promise<{ no: string }> }) {
   const { no } = await params
   const [r, role] = await Promise.all([api<PerfRoundDto>(`/perf/${no}`).catch(notFoundOn404), currentRole()])
-  const preview = r.setup.competencies ? await api<Preview>(`/perf/${no}/import`) : { people: [] }
+  // the people come from the units the indicators are passed down to, their levels from the competencies: both first
+  const left = setupLeft(r)
+  const preview = left.length ? { people: [] } : await api<Preview>(`/perf/${no}/import`)
   const wrong = preview.people.filter((p) => p.problem)
-  const ready = r.setup.kpis && r.setup.competencies
   return (
     <>
       <PageHeader
-        crumbs={[{ label: "ประเมินผลและผลงาน" }, { label: "ประเมินการปฏิบัติราชการ", href: "/perf" }, { label: r.title, href: `/perf/${r.no}` }, { label: "สร้างใบประเมิน" }]}
-        title={`สร้างใบประเมินรายบุคคล · ${r.title}`}
+        crumbs={[{ label: "ประเมินผลและผลงาน" }, { label: "ประเมินการปฏิบัติราชการ", href: "/perf" }, { label: r.title, href: `/perf/${r.no}` }, { label: SETUP.forms.entry }]}
+        eyebrow={r.title}
+        title={SETUP.forms.entry}
         meta={<span>{thDate(r.from)} – {thDate(r.to)}</span>}
       />
       <RoundNav r={r} at="forms" />
@@ -39,8 +44,17 @@ export default async function FormsPage({ params }: { params: Promise<{ no: stri
             ดูใบประเมินของทุกคน
           </Link>
         </Card>
-      ) : !ready ? (
-        <p className="bg-warn-bg text-warn rounded-control px-4 py-3 text-[13.5px]">{!r.setup.kpis ? "ตั้งตัวชี้วัดก่อน" : "ตั้งสมรรถนะก่อน"} แล้วจึงสร้างใบประเมิน</p>
+      ) : left.length ? (
+        <Card>
+          <CardHeader title="ยังสร้างใบประเมินไม่ได้" subtitle={`เหลือ${left.map((k) => SETUP[k].name).join("และ")}ของรอบนี้`} />
+          <div className="flex flex-wrap gap-2">
+            {left.map((k) => (
+              <LinkButton key={k} href={`/perf/${r.no}/${k}`}>
+                ไป{SETUP[k].name}
+              </LinkButton>
+            ))}
+          </div>
+        </Card>
       ) : (
         <Card>
           <CardHeader
@@ -57,7 +71,13 @@ export default async function FormsPage({ params }: { params: Promise<{ no: stri
           {wrong.length ? (
             <p className="bg-danger-bg text-danger mb-3 flex items-center gap-2 rounded-control px-3 py-2 text-[13.5px]">
               <CircleAlert className="size-4 shrink-0" aria-hidden />
-              พบข้อผิดพลาด {wrong.length} รายการ แก้ระดับที่คาดหวังในขั้น &quot;ตั้งสมรรถนะ&quot; แล้วกลับมาที่หน้านี้
+              <span>
+                พบข้อผิดพลาด {wrong.length} รายการ แก้ระดับที่คาดหวังที่{" "}
+                <Link href={`/perf/${r.no}/competencies`} className="font-semibold underline">
+                  {SETUP.competencies.name}
+                </Link>{" "}
+                แล้วกลับมาที่หน้านี้
+              </span>
             </p>
           ) : (
             <p className="bg-ok-bg text-ok mb-3 flex items-center gap-2 rounded-control px-3 py-2 text-[13.5px]">
@@ -78,7 +98,7 @@ export default async function FormsPage({ params }: { params: Promise<{ no: stri
               <tbody>
                 {preview.people.map((p) => (
                   <tr key={p.id}>
-                    <td className="px-1 py-2 font-medium">{p.name}</td>
+                    <td className="px-1 py-2 font-medium"><PersonName name={p.name} /></td>
                     <td className="text-ink-2 px-1 py-2">{p.title}</td>
                     <td className="text-ink-2 px-1 py-2">{p.unit}</td>
                     <td className={p.problem ? "text-danger px-1 py-2" : "px-1 py-2"}>{p.problem || `ระดับ ${p.expected}`}</td>

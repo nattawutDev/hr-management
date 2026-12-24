@@ -329,6 +329,11 @@ function Review({ t }: { t: WorkTaskDto }) {
           {off}
         </SubmitButton>
       </div>
+      {passed < checks.length || !why.trim() ? (
+        <p className="text-muted text-[13px]">
+          {[passed < checks.length ? `“${on}” กดได้เมื่อผ่านครบ ${checks.length} ข้อ` : "", why.trim() ? "" : `“${off}” กดได้เมื่อเขียนสิ่งที่ต้องแก้`].filter(Boolean).join(" · ")}
+        </p>
+      ) : null}
     </div>
   )
 }
@@ -348,6 +353,7 @@ function Decide({ t }: { t: WorkTaskDto }) {
           {no}
         </SubmitButton>
       </div>
+      {why.trim() ? null : <p className="text-muted text-[13px]">“{no}” กดได้เมื่อเขียนเหตุผล</p>}
     </div>
   )
 }

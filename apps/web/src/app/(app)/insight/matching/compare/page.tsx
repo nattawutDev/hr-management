@@ -7,7 +7,7 @@ import { Breakdown, Checks, Develop } from "@/features/insight/match-facts"
 import { GrowthPanel } from "@/features/insight/match-growth"
 import { ConfirmDock } from "@/features/insight/match-dock"
 import { MatchSteps } from "@/features/insight/match-steps"
-import { compareHref, importBlock, listHref, personHref } from "@/features/insight/match-ui"
+import { compareHref, importBlock, isListed, listHref, personHref } from "@/features/insight/match-ui"
 import { PrintButton } from "@/features/profile/print-button"
 import { can } from "@/features/shell/role-views"
 import { api, currentRole } from "@/shared/lib/api"
@@ -31,7 +31,8 @@ export default async function MatchComparePage({ searchParams }: { searchParams:
   const chosen = keys ? m.candidates.filter((c) => keys.includes(c.key)) : []
   // No ticks: the top of the ranking, plus the person asked for when they rank lower.
   const asked = sp.pick ? m.candidates.find((c) => c.key === sp.pick) : undefined
-  const top = m.candidates.slice(0, TOP)
+  const listed = m.candidates.filter(isListed)
+  const top = (listed.length ? listed : m.candidates).slice(0, TOP)
   const list: MatchCandidateDto[] = chosen.length ? chosen : asked && !top.includes(asked) ? [...top.slice(0, TOP - 1), asked] : top
   const pick = list.find((c) => c.key === sp.pick) ?? list[0]!
   const rank = new Map(m.candidates.map((c, i) => [c.key, i + 1]))
@@ -59,14 +60,14 @@ export default async function MatchComparePage({ searchParams }: { searchParams:
         }
       />
       <MatchSteps at={1} hrefs={[listHref(position.no), compareHref(position.no, listKeys, pick.key), personHref(position.no, pick.key)]} />
-      <div className="grid items-stretch gap-4 lg:grid-cols-2 xl:grid-cols-[minmax(0,0.95fr)_minmax(0,1.2fr)_minmax(0,0.95fr)]">
-        <MatchCards list={list} pick={pick} position={position} keys={listKeys} rankOf={rankOf} total={m.candidates.length} />
+      <div className="grid grid-cols-1 items-stretch gap-4 lg:grid-cols-2 xl:grid-cols-[minmax(0,0.95fr)_minmax(0,1.2fr)_minmax(0,0.95fr)]">
+        <MatchCards list={list} pick={pick} position={position} keys={listKeys} rankOf={rankOf} total={listed.length} />
         <MatchCenter c={pick} position={position} />
         <div className="lg:col-span-2 xl:col-span-1">
           <GrowthPanel ladder={m.ladder} position={position} c={pick} />
         </div>
       </div>
-      <div className="grid items-start gap-4 lg:grid-cols-2 xl:grid-cols-3">
+      <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-2 xl:grid-cols-3">
         <Breakdown c={pick} weights={m.weights} />
         <Checks c={pick} />
         <div className="lg:col-span-2 xl:col-span-1">

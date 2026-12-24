@@ -7,7 +7,7 @@ import { SubmitButton } from "./submit-button"
 
 /**
  * A button for something that cannot be undone or that others will see: it opens a dialog that says what will
- * happen, and only the dialog's own button carries it out. `blocked` disables the button and says why on hover.
+ * happen, and only the dialog's own button carries it out. `blocked` disables the button and says why under it.
  */
 export function ConfirmButton({ action, label, title, children, confirm, pending = "กำลังบันทึก…", variant = "primary", size = "md", danger, blocked, tip, className }: {
   action: () => Promise<void>
@@ -32,10 +32,10 @@ export function ConfirmButton({ action, label, title, children, confirm, pending
   )
   return (
     <>
-      {/* A disabled button gets no pointer events, so the reason sits on a wrapper the tooltip can find. */}
       {blocked ? (
-        <span data-tip={blocked} className="inline-flex cursor-not-allowed" tabIndex={0}>
+        <span className="inline-flex max-w-full flex-col items-start gap-1">
           {button}
+          <span className="text-muted text-xs leading-[1.5] whitespace-normal">{blocked}</span>
         </span>
       ) : (
         button

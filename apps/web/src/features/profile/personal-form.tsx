@@ -7,6 +7,7 @@ import { cn } from "@/shared/lib/cn"
 import { thDate } from "@/shared/lib/format"
 import { Avatar } from "@/shared/ui/avatar"
 import { Button } from "@/shared/ui/button"
+import { DateField } from "@/shared/ui/date-field"
 import { MockTag } from "@/shared/ui/pill"
 import { saveAndSendPersonal, savePersonal } from "./actions"
 import { ChildRows, NameInputs } from "./name-inputs"
@@ -50,7 +51,7 @@ function Text({ label, value, onChange, placeholder, className, type = "text" }:
   return (
     <label className={cn("flex min-w-0 flex-col gap-1 text-[13px]", className)}>
       <span className="text-ink-2 text-xs font-medium">{label}</span>
-      <input type={type} value={value} onChange={(e) => onChange(e.target.value)} placeholder={placeholder} className={INPUT} />
+      {type === "text" ? <input value={value} onChange={(e) => onChange(e.target.value)} placeholder={placeholder} className={INPUT} /> : <DateField value={value} onChange={onChange} month={type === "month"} label={label} className={INPUT} />}
     </label>
   )
 }

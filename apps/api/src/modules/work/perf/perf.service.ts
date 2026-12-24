@@ -1,21 +1,23 @@
 import { Injectable } from "@nestjs/common"
 import {
   type NewPerfRoundInput, PERF_COMP_KINDS, PERF_LEVEL_NAMES, PERF_POST_LEVELS, type PerfActInput, type PerfCompetenciesInput, type PerfFormDto, type PerfFormSummaryDto, type PerfKpiDetailDto, type PerfKpisInput, type PerfLogDto,
-  type PerfRoundActInput, type PerfRoundDto, type PerfRoundSummaryDto, type PerfStepDto, ROLES, type RoleKey, type SkillGapDto, type TaskDto, laneName,
+  type PerfRoundActInput, type PerfRoundDto, type PerfRoundSummaryDto, type PerfStepDto, type PlanPickDto, ROLES, type RoleKey, type SkillGapDto, type TaskDto, inService, laneName,
 } from "@mofhr/contracts"
 import { DomainError, notFound } from "../../../shared/http/domain-error"
 import { toDate, today } from "../../../shared/dates"
 import type { Tx } from "../../../shared/prisma/prisma.service"
 import { OrgService } from "../../org"
-import { ProfileService, STATUS } from "../../profile"
+import { ProfileService } from "../../profile"
 import FLOWS from "../work-flows.json"
+import { levelAfter } from "../boards/board.data"
 import { WorkRepository, type WorkRow } from "../work.repository"
 import {
   type FormState, LOG_TITLE, PerfError, ROUND_STEPS, type RoundState, type RoundStep, SITTINGS, STAGE_NAMES, type Step, actForm, bestOf, checkCompetencies, checkCriteria, checkKpis,
-  criteriaOf, formStage, gapOf, inputOf, newForm, openEnd, roundDates, roundStage, roundStep, waiting,
+  criteriaOf, formStage, gapOf, inputOf, newForm, openEnd, roundDates, roundStage, roundSteps, waiting,
 } from "./perf.machine"
 import { type BoardForm, COLUMNS, board, columnOf, kpiDetail } from "./perf.board"
 import { coursesFor } from "./courses"
+import { planOptions } from "../develop/develop"
 import { DEFAULT_SCALE, SEED_UNITS, defaultCriteria, formNo, newRound, roundNo, seedRounds } from "./perf.seed"
 
 const SYSTEM = "perf"
@@ -54,21 +56,25 @@ export class PerfService {
     private readonly org: OrgService,
   ) {}
 
-  /** The civil servants in service with their posts, and the units in the chart's order with how many hold a post in each. */
-  private async staff(tx?: Tx): Promise<{ people: Map<string, Staff>; units: { id: string; name: string; people: number }[] }> {
+  /**
+   * The civil servants in service with their posts, and the units in the chart's order with how many hold a post in each.
+   * `named` has whoever has left as well, with that for a post: their form stays in its round.
+   */
+  private async staff(tx?: Tx): Promise<{ people: Map<string, Staff>; named: Map<string, Staff>; units: { id: string; name: string; people: number }[] }> {
     const [list, posts] = await Promise.all([this.profile.list(tx), this.org.positions(tx)])
-    const inService = new Map(list.filter((p) => p.status !== STATUS.left).map((p) => [p.id, p]))
+    const inOffice = new Map(list.filter((p) => inService(p.status)).map((p) => [p.id, p]))
     const people = new Map<string, Staff>()
     const units = new Map<string, { id: string; name: string; people: number }>()
     for (const p of posts) {
       const u = units.get(p.unitId) ?? { id: p.unitId, name: p.unitName, people: 0 }
       units.set(p.unitId, u)
-      const who = p.occupant ? inService.get(p.occupant.id) : undefined
+      const who = p.occupant ? inOffice.get(p.occupant.id) : undefined
       if (!who) continue
       u.people++
       people.set(who.id, { id: who.id, name: who.name, title: p.fullTitle, level: p.level, unitId: p.unitId, unit: p.unitName, photo: who.avatarUrl })
     }
-    return { people, units: [...units.values()] }
+    const gone = list.flatMap((p): [string, Staff][] => (people.has(p.id) ? [] : [[p.id, { id: p.id, name: p.name, title: inService(p.status) ? "ไม่ได้ครองตำแหน่ง" : p.status, level: "", unitId: "", unit: "", photo: p.avatarUrl }]]))
+    return { people, named: new Map([...people, ...gone]), units: [...units.values()] }
   }
 
   /** Whether any round is kept: a database seeded before the evaluation had its own pages gets the demo rounds on start. */
@@ -106,8 +112,7 @@ export class PerfService {
     return waiting(f).map((w) => this.stepDto(w.step, w.boxes, role, SITTINGS[w.step], acts))
   }
   private roundWaiting(r: RoundState, forms: FormState[], role: RoleKey): PerfStepDto[] {
-    const s = roundStep(r, forms)
-    return s ? [this.stepDto(s, ROUND_STEPS[s].boxes, role, ROUND_STEPS[s])] : []
+    return roundSteps(r, forms).map((s) => this.stepDto(s, ROUND_STEPS[s].boxes, role, ROUND_STEPS[s]))
   }
   private logDto(l: RoundState["log"]): PerfLogDto[] {
     return l.map((e) => ({ box: e.box, title: LOG_TITLE[e.box] ?? boxText(e.box), by: e.byName, at: e.at, note: e.note }))
@@ -136,7 +141,7 @@ export class PerfService {
   // ── reading ──────────────────────────────────────────────────────────────────────────────────────────────────
 
   async rounds(role: RoleKey): Promise<{ rounds: PerfRoundSummaryDto[]; canCreate: boolean; mine: PerfFormSummaryDto[] }> {
-    const [{ rounds, forms }, { people }] = await Promise.all([this.rows(), this.staff()])
+    const [{ rounds, forms }, { named: people }] = await Promise.all([this.rows(), this.staff()])
     const formsOf = (no: string) => forms.filter((x) => (x.data as FormState).round === no)
     const list = rounds.map((row) => this.summary(row, row.data as RoundState, formsOf(row.no).map((x) => x.data as FormState), role)).sort((a, b) => b.from.localeCompare(a.from))
     // the civil servant's own forms, newest round first
@@ -152,7 +157,7 @@ export class PerfService {
   }
 
   async round(no: string, role: RoleKey, unit?: string): Promise<PerfRoundDto> {
-    const [{ row, r, forms }, { people, units }] = await Promise.all([this.roundRow(no), this.staff()])
+    const [{ row, r, forms }, { named: people, units }] = await Promise.all([this.roundRow(no), this.staff()])
     const fs = forms.map((x) => x.f)
     const demo = this.demoUnit(forms.map((x) => ({ personId: x.row.personId, f: x.f })))
     const acts = (x: { row: WorkRow; f: FormState }) => this.actsOn(role, x.row.personId, x.f, demo)
@@ -194,14 +199,13 @@ export class PerfService {
 
   /** One indicator of a round, unit by unit and person by person. */
   async kpi(no: string, id: string): Promise<PerfKpiDetailDto> {
-    const [{ row, r, forms }, { people, units }] = await Promise.all([this.roundRow(no), this.staff()])
+    const [{ row, r, forms }, { named: people, units }] = await Promise.all([this.roundRow(no), this.staff()])
     const unitNames = new Map(units.map((u) => [u.id, u.name]))
     const d = kpiDetail(r, this.boardForms(forms, people, unitNames), unitNames, id, today())
     if (!d) throw notFound("ตัวชี้วัดนี้")
     return { round: { no: row.no, title: roundTitle(r), from: r.from, to: r.to }, ...d }
   }
 
-  /** What a new round starts from: the next round after the newest, with its dates and the sample criteria. */
   /**
    * A person's skill gap for the IDP (M4A A07–A09): the evaluator's levels (S3) on their newest form with every
    * competency assessed, against the level expected of their post; the courses of each gap ([mock] `courses.ts`). The
@@ -209,16 +213,8 @@ export class PerfService {
    */
   async skillGap(personId: string, role: RoleKey): Promise<SkillGapDto> {
     if (role === "emp" ? personId !== EMP_PERSON : !["hr", "div", "head", "board"].includes(role)) throw new DomainError("forbidden", 403, "ดูช่องว่างสมรรถนะได้เฉพาะของตนเอง หรือผู้บังคับบัญชาและ สบค.")
-    const [{ people }, { rounds, forms }] = await Promise.all([this.staff(), this.rows()])
-    const p = people.get(personId)
+    const { p, latest, r, plan } = await this.levelsOf(personId)
     if (!p) throw notFound("บุคลากรนี้")
-    const mine = forms
-      .filter((x) => x.personId === personId)
-      .map((x) => ({ row: x, f: x.data as FormState }))
-      .filter((x) => x.f.comps.length && x.f.comps.every((c) => c.level !== null && c.level > 0))
-      .toSorted((a, b) => b.f.round.localeCompare(a.f.round))
-    const latest = mine[0]
-    const r = latest ? (rounds.find((x) => x.no === latest.f.round)?.data as RoundState | undefined) : undefined
     const groupOf = (kind: string): SkillGapDto["skills"][number]["group"] => (/บริหาร|ผู้นำ/.test(kind) ? "Leadership" : kind === DEFAULT_KIND ? "Soft" : "Hard")
     const skills = (latest?.f.comps ?? []).map((c) => ({ id: c.id, name: c.name, kind: c.kind, group: groupOf(c.kind), target: c.expected, level: c.level!, self: c.self, gap: gapOf(c) ?? 0 }))
     return {
@@ -230,9 +226,39 @@ export class PerfService {
         .filter((x) => x.gap > 0)
         .toSorted((a, b) => b.gap - a.gap)
         .flatMap((x) => coursesFor(x.name)),
+      plan,
     }
   }
 
+  /** What a person's development plan is chosen from, for the step of the IDP that fills it (`develop/`). */
+  async planFor(personId: string): Promise<PlanPickDto> {
+    return (await this.levelsOf(personId)).plan
+  }
+
+  /**
+   * A person's newest form with every competency levelled, its round, and what a plan is chosen from: that form's levels,
+   * or, for a person without one, the newest round's library with the level it asks of their post.
+   */
+  private async levelsOf(personId: string): Promise<{ p?: Staff; latest?: { row: WorkRow; f: FormState }; r?: RoundState; plan: PlanPickDto }> {
+    const [{ people }, { rounds, forms }] = await Promise.all([this.staff(), this.rows()])
+    const p = people.get(personId)
+    const latest = forms
+      .filter((x) => x.personId === personId)
+      .map((x) => ({ row: x, f: x.data as FormState }))
+      .filter((x) => x.f.comps.length && x.f.comps.every((c) => c.level !== null && c.level > 0))
+      .toSorted((a, b) => b.f.round.localeCompare(a.f.round))[0]
+    const r = latest ? (rounds.find((x) => x.no === latest.f.round)?.data as RoundState | undefined) : undefined
+    const newest = rounds.map((x) => x.data as RoundState).filter((x) => x.done.competencies).toSorted((a, b) => b.from.localeCompare(a.from))[0]
+    const skills = latest
+      ? latest.f.comps.map((c) => ({ name: c.name, behavior: c.behavior, level: c.level, target: c.expected }))
+      : (newest?.competencies ?? []).map((c) => ({ name: c.name, behavior: c.behavior, level: null, target: (p && newest?.expected[p.level]) || 0 }))
+    const round = latest ? (r ? roundTitle(r) : latest.f.round) : null
+    const next = p && levelAfter(p.level)
+    const expected = next ? r?.expected[next] : undefined
+    return { p, latest, r, plan: planOptions({ round, scale: (r ?? newest)?.scale ?? DEFAULT_SCALE, skills, ...(next && expected ? { ahead: { level: next, expected } } : {}) }, today()) }
+  }
+
+  /** What a new round starts from: the next round after the newest, with its dates and the sample criteria. */
   async newRoundDefaults(): Promise<{ fiscalYear: number; round: 1 | 2; from: string; to: string; criteria: PerfRoundDto["criteria"] }> {
     const { rounds } = await this.rows()
     const last = rounds.map((x) => x.data as RoundState).sort((a, b) => b.from.localeCompare(a.from))[0]
@@ -243,7 +269,7 @@ export class PerfService {
   }
 
   async form(no: string, role: RoleKey): Promise<PerfFormDto> {
-    const [all, { people }] = await Promise.all([this.repo.one(no), this.staff()])
+    const [all, { named: people }] = await Promise.all([this.repo.one(no), this.staff()])
     if (!all || all.system !== SYSTEM || all.kind !== "form") throw notFound("ใบประเมินนี้")
     const f = all.data as FormState
     const roundRow = await this.repo.one(f.round)
@@ -377,7 +403,6 @@ export class PerfService {
     this.hrOnly(role)
     const { row, r } = await this.roundRow(no)
     this.unlocked(r)
-    if (!r.done.kpis) throw new DomainError("kpis_first", 422, "ตั้งตัวชี้วัดก่อน แล้วจึงตั้งสมรรถนะ")
     const competencies = input.competencies.filter((c) => c.name.trim()).map((c, i) => ({ id: `c${i + 1}`, kind: c.kind, name: c.name.trim(), behavior: c.behavior.trim() }))
     const scale = input.scale.map((s) => s.trim())
     this.run(() => checkCompetencies(competencies, scale, input.expected))
@@ -394,7 +419,7 @@ export class PerfService {
     this.hrOnly(role)
     const { row, r } = await this.roundRow(no)
     this.unlocked(r)
-    if (!r.done.kpis || !r.done.competencies) throw new DomainError("setup_first", 422, "ตั้งตัวชี้วัดและสมรรถนะให้เสร็จก่อนสร้างใบประเมิน")
+    if (!r.done.kpis || !r.done.competencies) throw new DomainError("setup_first", 422, "ตั้งค่าตัวชี้วัดและสมรรถนะให้ครบก่อนสร้างใบประเมิน")
     const { people } = await this.importPreview(no)
     if (!people.length) throw new DomainError("nobody", 422, "หน่วยงานที่เลือกยังไม่มีข้าราชการ")
     // OM01-04-D: "พบ → OM01-05 แสดงรายการข้อผิดพลาด"; the forms are made only once nothing is wrong
@@ -450,8 +475,7 @@ export class PerfService {
       return
     }
     const want: RoundStep = input.step
-    const step = roundStep(r, fs)
-    if (step !== want) {
+    if (!roundSteps(r, fs).includes(want)) {
       // KPI R6: the Permanent Secretary sees the results only after the committee has screened them
       if (want === "approve" && !r.screened) throw new DomainError("screen_first", 422, "ผลการประเมินยังไม่ผ่านคณะกรรมการกลั่นกรอง จึงเสนอปลัดกระทรวงไม่ได้")
       throw new DomainError("not_waiting", 422, "ขั้นนี้ไม่ได้รอดำเนินการอยู่")

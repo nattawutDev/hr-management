@@ -16,10 +16,11 @@ import { MockTag, Pill } from "@/shared/ui/pill"
 /**
  * The office's structure and establishment, from its own chart (สำนัก / ศูนย์ / กลุ่ม → ส่วน → ฝ่าย): the four kinds of
  * staff, every post of a civil servant, where each vacant post stands, the day the data is of, and the orders the
- * structure rests on. `?at=YYYY-MM-DD` draws the chart as it stood on an earlier day.
+ * structure rests on. `?at=YYYY-MM-DD` draws the chart as it stood on an earlier day; `?unit=` opens it at one unit, with
+ * `&vacant=1` down to that unit's vacant posts.
  */
-export default async function OrgPage({ searchParams }: { searchParams: Promise<{ at?: string }> }) {
-  const { at } = await searchParams
+export default async function OrgPage({ searchParams }: { searchParams: Promise<{ at?: string; unit?: string; vacant?: string }> }) {
+  const { at, unit, vacant } = await searchParams
   const wanted = at && /^\d{4}-\d{2}-\d{2}$/.test(at) ? at : null
   const [chart, role] = await Promise.all([api<OrgChartDto>(`/org/chart${wanted ? `?at=${wanted}` : ""}`), currentRole()])
   const { totals } = chart
@@ -31,7 +32,7 @@ export default async function OrgPage({ searchParams }: { searchParams: Promise<
     <>
       <PageHeader
         crumbs={[{ label: "โครงสร้างและอัตรากำลัง" }, { label: "ผังองค์กร" }]}
-        title="ผังองค์กรและอัตรากำลัง"
+        title="ผังองค์กร"
         meta={
           <>
             <span className="inline-flex items-center gap-1.5 font-semibold">
@@ -108,9 +109,9 @@ export default async function OrgPage({ searchParams }: { searchParams: Promise<
         <span className="text-muted text-xs">ตัวเลขสีเดียวกันบนการ์ดของแต่ละหน่วยงาน</span>
       </section>
 
-      <Card>
+      <Card id="structure" className="scroll-mt-20">
         <CardHeader title="โครงสร้างหน่วยงาน" subtitle="เลือกดูเป็นผังหรือเป็นตาราง คลิกชื่อหน่วยงานเพื่อดูตำแหน่งและอัตรากำลังของหน่วยงานนั้น" />
-        <OrgExplorer key={chart.asOf} units={chart.units} role={role} canMatch={can(role, "matching")} past={past} aside={<OrgHistory chart={chart} requests={can(role, "changes")} />} />
+        <OrgExplorer key={`${chart.asOf} ${unit ?? ""} ${vacant ?? ""}`} start={unit} vacant={vacant === "1"} units={chart.units} role={role} canMatch={can(role, "matching")} past={past} aside={<OrgHistory chart={chart} requests={can(role, "changes")} />} />
       </Card>
 
       <Card>

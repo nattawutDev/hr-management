@@ -2,9 +2,10 @@
 
 import { Plus, Search, Star } from "lucide-react"
 import Link from "next/link"
-import { useState } from "react"
+import { type CSSProperties, useState } from "react"
 import { cn } from "@/shared/lib/cn"
 import { Avatar } from "@/shared/ui/avatar"
+import { PersonName } from "@/shared/ui/person-name"
 import { Select } from "@/shared/ui/select"
 
 /** One person on the board. Whatever is null is left off the card. */
@@ -25,6 +26,9 @@ export interface BoardPerson {
   pct: number | null
 }
 
+/** Cards a column shows before it asks; the page scrolls, the columns never do. */
+const SHOWN = 12
+
 const TINT = ["var(--series-4)", "var(--series-2)", "var(--series-1)", "var(--series-5)", "var(--series-3)"]
 
 /**
@@ -43,6 +47,11 @@ export function PeopleBoard({ columns, people, unit = "", onlyMine = false, labe
   const shown = people
     .filter((p) => (!inUnit || p.unit === inUnit) && (!level || p.level === level) && (!mine || p.mine) && (!q.trim() || `${p.name} ${p.sub}`.includes(q.trim())))
     .toSorted((a, b) => Number(b.mine) - Number(a.mine) || (b.total ?? -1) - (a.total ?? -1) || a.name.localeCompare(b.name, "th"))
+  const [all, setAll] = useState<string[]>([])
+  // a column with nobody in it is a strip as wide as its heading and gives the rest to the others (unless all are empty)
+  const empty = (key: string) => shown.length > 0 && !shown.some((p) => p.column === key)
+  const tracks = columns.map((c) => (empty(c.key) ? "max-content" : "minmax(0,1fr)")).join(" ")
+  const narrowed = columns.some((c) => empty(c.key))
   const select = "pill-control bg-surface min-w-0 px-3.5 text-[13.5px]"
   return (
     <section aria-label={label} className="flex flex-col gap-3.5">
@@ -64,12 +73,13 @@ export function PeopleBoard({ columns, people, unit = "", onlyMine = false, labe
         ) : null}
         <span className="text-muted ml-auto text-[13px] tabular-nums">{shown.length} คน</span>
       </div>
-      <div className={cn("grid gap-3 sm:grid-cols-2", columns.length > 4 ? "lg:grid-cols-3 xl:grid-cols-5" : "xl:grid-cols-4")}>
+      <div className={cn("grid gap-3 sm:grid-cols-2", columns.length > 4 ? "lg:grid-cols-3 xl:grid-cols-(--tracks)" : narrowed ? "lg:grid-cols-(--tracks)" : "xl:grid-cols-4")} style={{ "--tracks": tracks } as CSSProperties}>
         {columns.map((c, i) => {
           const of = shown.filter((p) => p.column === c.key)
+          const open = all.includes(c.key)
           return (
             <section key={c.key} aria-label={`${c.name} ${of.length} คน`} className="bg-surface-muted/70 rounded-card flex min-w-0 flex-col gap-2.5 p-3">
-              <h3 className="flex items-center gap-2.5 text-[14px]">
+              <h3 className="flex items-center gap-2.5 text-[14px] whitespace-nowrap">
                 <span className="text-ink inline-flex items-center gap-2 rounded-full px-3 py-1 font-semibold" style={{ background: `color-mix(in oklab, ${TINT[i % TINT.length]} 20%, var(--surface))` }}>
                   <span className="size-2 rounded-full" style={{ background: TINT[i % TINT.length] }} aria-hidden />
                   {c.name}
@@ -77,16 +87,21 @@ export function PeopleBoard({ columns, people, unit = "", onlyMine = false, labe
                 <span className="text-ink-2 font-medium tabular-nums">{of.length}</span>
               </h3>
               {of.length ? (
-                <ul className="-mx-1 flex max-h-[38rem] flex-col gap-2.5 overflow-y-auto px-1 pb-1">
-                  {of.map((p) => (
+                <ul className="flex flex-col gap-2.5">
+                  {(open ? of : of.slice(0, SHOWN)).map((p) => (
                     <li key={p.id}>
                       <PersonCard p={p} />
                     </li>
                   ))}
                 </ul>
-              ) : (
+              ) : empty(c.key) ? null : (
                 <p className="text-muted py-6 text-center text-[13px]">ไม่มีใครอยู่ในช่วงนี้</p>
               )}
+              {of.length > SHOWN ? (
+                <button type="button" aria-expanded={open} onClick={() => setAll((v) => (open ? v.filter((k) => k !== c.key) : [...v, c.key]))} className="pill-control bg-surface text-primary cursor-pointer px-4 text-[13.5px] font-semibold">
+                  {open ? "แสดงน้อยลง" : `ดูทั้งหมด ${of.length} คน`}
+                </button>
+              ) : null}
             </section>
           )
         })}
@@ -97,12 +112,15 @@ export function PeopleBoard({ columns, people, unit = "", onlyMine = false, labe
 
 function PersonCard({ p }: { p: BoardPerson }) {
   return (
-    <Link href={p.href} scroll={false} className={cn("bg-surface shadow-soft rounded-control group flex flex-col border transition-colors", p.mine ? "border-lavender-300 ring-selected ring-2" : "border-line hover:border-lavender-300")}>
-      <span className="flex items-center gap-3 px-3.5 pt-3.5 pb-3">
+    // a column can be too narrow for a surname beside the picture (five levels of result): the picture then stands above the name
+    <Link href={p.href} scroll={false} className={cn("bg-surface shadow-soft rounded-control group @container flex flex-col border transition-colors", p.mine ? "border-lavender-300 ring-selected ring-2" : "border-line hover:border-lavender-300")}>
+      <span className="flex flex-col items-start gap-2 px-3.5 pt-3.5 pb-3 @min-[220px]:flex-row @min-[220px]:items-center @min-[220px]:gap-3">
         <Avatar name={p.name} src={p.photo} className="size-10 shrink-0" />
         <span className="min-w-0">
-          <span className="group-hover:text-primary block truncate text-[14px] font-semibold">{p.name}</span>
-          <span className="text-muted block truncate text-xs">{p.sub}</span>
+          <span className="group-hover:text-primary block text-[14px] leading-[1.4] font-semibold">
+            <PersonName name={p.name} />
+          </span>
+          <span className="text-muted block text-xs leading-[1.5] wrap-anywhere">{p.sub}</span>
         </span>
       </span>
       <span className="border-line mx-3.5 flex min-h-11 items-center justify-between gap-2 border-t py-2 text-[13px]">

@@ -1,5 +1,5 @@
 import type { CaseSummaryDto, DashboardDto, PerfRoundDto, TaskDto } from "@mofhr/contracts"
-import { ArrowRight, ArrowUpRight, BriefcaseBusiness, CircleCheck, Sparkles } from "lucide-react"
+import { ArrowLeftRight, ArrowRight, ArrowUpRight, BriefcaseBusiness, CircleCheck, ClipboardList, FileClock, IdCard, ListChecks, type LucideIcon, Sparkles } from "lucide-react"
 import Link from "next/link"
 import type { ReactNode } from "react"
 import type { Insight } from "@/features/home/insights"
@@ -26,9 +26,9 @@ export function DashCard({ title, aside, children }: { title: string; aside?: Re
   )
 }
 
-/** The part of a card that may be longer than its size allows: it scrolls inside the card. */
-export function DashScroll({ children }: { children: ReactNode }) {
-  return <div className="-mx-2 min-h-0 flex-1 overflow-y-auto overscroll-contain px-2">{children}</div>
+/** The part of a card that may be longer than its size allows: it scrolls inside the card. `fade` its foot in a low card, where a row cut in two would look like a fault. */
+export function DashScroll({ fade, children }: { fade?: boolean; children: ReactNode }) {
+  return <div className={cn("-mx-2 min-h-0 flex-1 overflow-y-auto overscroll-contain px-2", fade && "[mask-image:linear-gradient(to_bottom,#000_calc(100%-22px),transparent)]")}>{children}</div>
 }
 
 /** A quiet chip that names what the card counts (where the reference has its period picker). */
@@ -55,7 +55,7 @@ export function CornerLink({ href, label, solid }: { href: string; label: string
 }
 
 /** A rise or a plain fact beside a big figure. */
-function Chip({ tone = "ok", children }: { tone?: "ok" | "warn" | "info"; children: ReactNode }) {
+export function Chip({ tone = "ok", children }: { tone?: "ok" | "warn" | "info"; children: ReactNode }) {
   const box = tone === "ok" ? "bg-ok-bg text-ok" : tone === "warn" ? "bg-warn-bg text-warn" : "bg-info-bg text-primary"
   return <span className={cn("inline-flex items-center gap-1 rounded-[6px] px-2 py-0.5 text-[12px] font-semibold whitespace-nowrap", box)}>{children}</span>
 }
@@ -128,7 +128,7 @@ export function ScoreCard({ round, size }: { round: PerfRoundDto | null; size: "
           )
         })}
       </div>
-      <div className="mt-1.5 grid gap-1.5 text-center text-[11.5px]" style={{ gridTemplateColumns: `repeat(${s.levels.length}, minmax(0, 1fr))` }}>
+      <div className="mt-1.5 grid gap-1.5 text-center text-[12px]" style={{ gridTemplateColumns: `repeat(${s.levels.length}, minmax(0, 1fr))` }}>
         {s.levels.map((l, i) => (
           <span key={l.name} className={cn("leading-tight", i === most ? "text-ink font-semibold" : "text-muted")}>
             {l.name}
@@ -149,7 +149,7 @@ export function ScoreCard({ round, size }: { round: PerfRoundDto | null; size: "
           {s.below.slice(0, 6).map((f) => (
             <Avatar key={f.no} name={f.person.name} src={f.person.photo} className="ring-surface-muted -mr-2 size-9 ring-2" />
           ))}
-          {s.below.length > 6 ? <span className="bg-surface text-ink-2 ring-surface-muted grid size-9 place-items-center rounded-full text-[11px] font-semibold ring-2">+{s.below.length - 6}</span> : null}
+          {s.below.length > 6 ? <span className="bg-surface text-ink-2 ring-surface-muted grid size-9 place-items-center rounded-full text-[12px] font-semibold ring-2">+{s.below.length - 6}</span> : null}
         </span>
         <LinkPending className="inset-x-4" />
       </Link>
@@ -208,7 +208,7 @@ export function CasesCard({ cases, vacant, vacancy, canOpenList, size }: { cases
         ].map(([label, n, tone]) => (
           <div key={label as string}>
             <dd className={cn("text-[20px] leading-tight font-semibold tabular-nums", tone as string)}>{num(n as number)}</dd>
-            <dt className="text-muted text-[11.5px]">{label}</dt>
+            <dt className="text-muted text-[12px]">{label}</dt>
           </div>
         ))}
       </dl>
@@ -255,7 +255,7 @@ export function FillCard({ d, size }: { d: DashboardDto; size: "s" | "m" | "w" }
               </div>
               <span className={cn("mt-2 text-center text-[12px]", on ? "text-ink font-semibold" : "text-muted")}>
                 {t.type}
-                <span className="text-muted block text-[11px] font-normal tabular-nums">ว่าง {num(t.vacant)}</span>
+                <span className="text-muted block text-[12px] font-normal tabular-nums">ว่าง {num(t.vacant)}</span>
               </span>
             </div>
           )
@@ -309,7 +309,7 @@ export function PeopleCard({ d, size }: { d: DashboardDto; size: "s" | "m" }) {
           </svg>
           <span className="relative text-center">
             <span className={cn("block leading-none font-semibold tabular-nums", small ? "text-[26px]" : "text-[36px]")}>{num(d.people)}</span>
-            <span className={cn("text-muted block", small ? "text-[11.5px]" : "mt-1 text-[13px]")}>คน</span>
+            <span className={cn("text-muted block", small ? "text-[12px]" : "mt-1 text-[13px]")}>คน</span>
           </span>
         </div>
         <ul className={cn("flex flex-col text-[13px]", small ? "min-w-0 flex-1 gap-1.5" : "mt-4 gap-2")}>
@@ -333,6 +333,9 @@ export function PeopleCard({ d, size }: { d: DashboardDto; size: "s" | "m" }) {
 /** How many tasks each size has room for. */
 const TASKS_SHOWN = { s: 1, m: 4, l: 8 }
 
+// the icons of the rows of งานของฉัน (`recruitment/task-row.tsx`): a task is a piece of work, not a person
+const TASK_ICON: Record<TaskDto["kind"], LucideIcon> = { recruit: ClipboardList, record: IdCard, upkeep: FileClock, change: ArrowLeftRight, work: ListChecks }
+
 export function TasksCard({ tasks, size }: { tasks: TaskDto[]; size: "s" | "m" | "l" }) {
   const shown = tasks.slice(0, TASKS_SHOWN[size])
   return (
@@ -340,21 +343,26 @@ export function TasksCard({ tasks, size }: { tasks: TaskDto[]; size: "s" | "m" |
       {shown.length ? (
         <DashScroll>
           <ul className="divide-line flex flex-col divide-y">
-            {shown.map((t) => (
-              <li key={`${t.caseNo}-${t.step.id}`} className="flex items-center gap-3 py-2.5">
-                <Avatar name={t.positionTitle} className="size-9 text-[13px]" />
-                <span className="min-w-0 flex-1">
-                  <span className="line-clamp-2 text-[13.5px] leading-snug font-medium">{t.title}</span>
-                  <span className="text-muted line-clamp-1 text-[12px]">
-                    {t.positionTitle} · {t.screen}
+            {shown.map((t) => {
+              const Icon = TASK_ICON[t.kind]
+              return (
+                <li key={`${t.caseNo}-${t.step.id}`} className="flex items-center gap-3 py-2.5">
+                  <span className="bg-info-bg text-primary rounded-control grid size-9 shrink-0 place-items-center">
+                    <Icon className="size-[18px]" aria-hidden />
                   </span>
-                </span>
-                <Link href={t.href} aria-label={`ทำต่อ: ${t.title}`} className="bg-primary text-primary-fg hover:bg-primary-hover relative grid size-9 shrink-0 place-items-center rounded-[10px] transition-colors">
-                  <ArrowRight className="size-4" aria-hidden />
-                  <LinkPending className="inset-1" />
-                </Link>
-              </li>
-            ))}
+                  <span className="min-w-0 flex-1">
+                    <span className="line-clamp-2 text-[13.5px] leading-snug font-medium">{t.title}</span>
+                    <span className="text-muted line-clamp-1 text-[12px]">
+                      {t.positionTitle} · {t.screen}
+                    </span>
+                  </span>
+                  <Link href={t.href} aria-label={`ทำต่อ: ${t.title}`} className="bg-primary text-primary-fg hover:bg-primary-hover relative grid size-9 shrink-0 place-items-center rounded-[10px] transition-colors">
+                    <ArrowRight className="size-4" aria-hidden />
+                    <LinkPending className="inset-1" />
+                  </Link>
+                </li>
+              )
+            })}
           </ul>
         </DashScroll>
       ) : (
@@ -364,7 +372,7 @@ export function TasksCard({ tasks, size }: { tasks: TaskDto[]; size: "s" | "m" |
         </p>
       )}
       {tasks.length > shown.length ? (
-        <Link href="/tasks" className="text-primary mt-2 shrink-0 self-start text-[13px] font-semibold hover:underline">
+        <Link href="/tasks" className="text-primary relative before:absolute before:inset-x-0 before:-inset-y-3 before:content-[''] mt-2 shrink-0 self-start text-[13px] font-semibold hover:underline">
           ดูทั้งหมด {num(tasks.length)} งาน
         </Link>
       ) : null}

@@ -1,4 +1,4 @@
-import type { RoleKey } from "@mofhr/contracts"
+import type { RoleKey, WorkFieldDto } from "@mofhr/contracts"
 import FLOWS from "./work-flows.json"
 
 /**
@@ -57,6 +57,8 @@ interface FlowFile {
 export interface KindDef {
   key: string
   name: string
+  /** What a press that starts it does, as its button says; its name, where that already reads as one ("ขอลาออก…"). */
+  verb?: string
   hint: string
   /** The box a piece of work of this kind starts at. */
   entry: string
@@ -64,8 +66,16 @@ export interface KindDef {
   starts: RoleKey[]
   /** Whether it is about one person (picked when it starts). */
   subject: "person" | "none"
-  /** The title of a piece of work: {person}, {year} and {month} are filled in. */
+  /** The title of a piece of work: {person}, {year}, {month} and {leave}, the type of leave picked, are filled in. */
   title: string
+  /** How the start form names the person ("ร้องเรียนใคร"); "บุคลากรที่เกี่ยวข้อง" where left out. */
+  whom?: string
+  /**
+   * What a piece of work of this kind is about, picked from a list as it starts, whoever has its first step. It is kept
+   * with the work's record under `key` (which no later step may name a field by), so every step after shows it, and
+   * the lists show it in place of the kind's name.
+   */
+  about?: { key: string; label: string; empty: string; options: readonly { name: string; group?: string }[] }
   /**
    * The way a piece of work of this kind takes at a choice, where that way is what makes it this kind (a transfer in
    * of การโอนย้าย is a transfer at T02 and a taking-in at T03): it is offered that way only there.
@@ -85,6 +95,18 @@ export interface PartDef {
   kinds?: string[]
   at?: (box: string) => boolean
   starts: string[]
+}
+
+/** A field a system writes itself: its name, and what the name alone does not say. `today` opens it on the day it is filled in. */
+export interface Ask {
+  key: string
+  label?: string
+  hint?: string
+  kind?: WorkFieldDto["kind"]
+  /** The answers of a choice the screen lists as fields of their own; the first is taken until another is picked. */
+  options?: string[]
+  required?: boolean
+  today?: boolean
 }
 export interface SystemDef {
   key: string
@@ -112,6 +134,11 @@ export interface SystemDef {
   does?: Partial<Record<Who, string>>
   /** The headline of a box, where its screen serves several boxes and one title would make two steps read the same. */
   titles?: Record<string, string>
+  /**
+   * What a box asks to be filled in, where its screen lists the parts of a page instead of fields; each is written as a
+   * spec writes one ("name (a / b)", "name (rule)"). An empty list is a step that writes nothing down.
+   */
+  asks?: Record<string, (string | Ask)[]>
   /** Steps of the person the work is about that an officer may record for them, where the rules say how. */
   records?: Record<string, RecordDef>
   /** Boxes beside the main line: where one of them ends is not how the work ended. */
@@ -122,9 +149,14 @@ export interface SystemDef {
 export interface RecordDef {
   by: RoleKey
   title: string
+  /** How it was done, to pick from; none where the step's own choice, or the paper itself, says it. */
   ways: string[]
-  /** Whether the person may have something to say, which is written down too. */
-  says?: boolean
+  /** Whether the person may have something to say, which is written down too; its name where it is not a defence. */
+  says?: boolean | string
+  /** The step's own questions are asked as well: what the person would have filled in, from the paper they sent. */
+  own?: boolean
+  /** The names of the day and of the proof, where the step is not about being told of something; `blank` is a day that is not usually today. */
+  words?: { day: string; proof: string; blank?: boolean }
 }
 
 export interface Graph {
@@ -392,7 +424,8 @@ function walk(g: Graph, s: WorkState, from: string, choice: string | undefined, 
 /** A new piece of work, at its kind's entry. A starter whose own box the entry is does it on starting. */
 export function start(g: Graph, kind: KindDef, role: RoleKey, at: string, input?: Omit<ActInput, "box">): WorkState {
   if (!kind.starts.includes(role)) throw new WorkError("not_starter", "บทบาทนี้เริ่มงานประเภทนี้ไม่ได้")
-  const s0: WorkState = { active: [], status: "open", log: [], values: {} }
+  const about = kind.about && input?.values?.[kind.about.key]?.trim()
+  const s0: WorkState = { active: [], status: "open", log: [], values: about ? { [kind.about!.key]: about } : {} }
   const w = who(g, kind.entry)
   if (isPerson(w)) {
     const s1 = { ...s0, active: [kind.entry] }

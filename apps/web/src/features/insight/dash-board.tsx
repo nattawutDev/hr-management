@@ -6,12 +6,14 @@ import { type PointerEvent, type ReactNode, createContext, useContext, useEffect
 import { cn } from "@/shared/lib/cn"
 import { Button, buttonClass } from "@/shared/ui/button"
 import { Dock } from "@/shared/ui/dock"
-import { DEFAULT_LAYOUT, type Placed, SIZES, WIDGETS, type WidgetId, type WidgetSize, dashCookie, moveTo, writeLayout } from "./dash-layout"
+import { type Placed, SIZES, WIDGETS, type WidgetId, type WidgetSize, dashCookie, defaultLayout, moveTo, writeLayout } from "./dash-layout"
 
 interface Board {
   layout: Placed[]
   /** Show a layout; `keep` also remembers it for the next visit. */
   show: (next: Placed[], keep?: boolean) => void
+  /** The role's cards as the page first came. */
+  first: Placed[]
   reset: () => void
   editing: boolean
   setEditing: (on: boolean) => void
@@ -31,11 +33,12 @@ export function DashEdit({ role, start, children }: { role: RoleKey; start: Plac
     setLayout(next)
     if (keep) document.cookie = `${dashCookie(role)}=${writeLayout(next)}; path=/; max-age=31536000; samesite=lax`
   }
+  const first = defaultLayout(role)
   const reset = () => {
-    setLayout(DEFAULT_LAYOUT)
+    setLayout(first)
     document.cookie = `${dashCookie(role)}=; path=/; max-age=0; samesite=lax`
   }
-  return <BoardContext value={{ layout, show, reset, editing, setEditing }}>{children}</BoardContext>
+  return <BoardContext value={{ layout, show, first, reset, editing, setEditing }}>{children}</BoardContext>
 }
 
 /** Starts the arranging. The way out is on the bar at the foot, so meanwhile this one steps aside; focus comes back to it. */
@@ -83,7 +86,7 @@ interface Drag {
  * passes. `views` has every size each widget comes in, drawn by the server, so a new size shows at once.
  */
 export function DashBoard({ views }: { views: Record<WidgetId, Partial<Record<WidgetSize, ReactNode>>> }) {
-  const { layout, show, reset, editing, setEditing } = useBoard()
+  const { layout, show, first, reset, editing, setEditing } = useBoard()
   const grid = useRef<HTMLDivElement>(null)
   const cells = useRef(new Map<WidgetId, HTMLElement>())
   const before = useRef<Map<WidgetId, { x: number; y: number }> | null>(null)
@@ -338,7 +341,7 @@ export function DashBoard({ views }: { views: Record<WidgetId, Partial<Record<Wi
           <Button
             variant="inverse-quiet"
             onClick={() => {
-              change(DEFAULT_LAYOUT)
+              change(first)
               reset()
               setSaid("คืนการ์ดทุกใบเป็นแบบเริ่มต้นแล้ว")
             }}

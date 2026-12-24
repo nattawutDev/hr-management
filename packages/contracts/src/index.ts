@@ -1,5 +1,6 @@
 // Shared between apps/web and apps/api. Request bodies are zod schemas; responses are plain types.
 import { z } from "zod"
+import type { PlanPickDto } from "./plan"
 
 // ── roles ───────────────────────────────────────────────────────────────────────────────────────
 // One role per lane of the SA's swimlane. "sys" is the system lane and "auto" marks connector boxes
@@ -104,19 +105,28 @@ export interface PositionDto {
   vacancy: VacancyState | null
   /** Why a post that is `blocked` is closed. Only `budget` can be lifted by hand (สบค. records that the money has come). */
   blockKind: PostBlockKind | null
-  /** For `abolished`: the request that gave the post up to pay for another post's change (M2B box 05). */
+  /**
+   * For `abolished`: the request that gave the post up to pay for another post's change (C…, M2B box 05), or the work in
+   * which its holder left because the post was done away with (EX…).
+   */
   abolishedBy: string | null
+  /** For `move`: the approved move or transfer the post is kept for (TR…). */
+  heldFor: string | null
 }
 /**
- * Why a vacant post is closed to recruitment: no budget yet, a request to change it under way, or given up for good
- * as the offset of a request that went through.
+ * Why a vacant post is closed to recruitment: no budget yet, a request to change it under way, given up for good (the
+ * offset of a request that went through, or done away with), or kept for a move or a transfer that has been approved.
  */
-export type PostBlockKind = "budget" | "change" | "abolished"
+export type PostBlockKind = "budget" | "change" | "abolished" | "move"
 /** Why nothing can be started on this vacant post now, or null. */
 export function postBlock(p: Pick<PositionDto, "blockNote" | "changeNo">): string | null {
   if (p.changeNo) return `อยู่ระหว่างขอเปลี่ยนตำแหน่ง (คำขอ ${p.changeNo})`
   return p.blockNote
 }
+/** The standings of someone who no longer holds a post here: left the service, or transferred to another agency. */
+export const GONE = { left: "ออกจากราชการ", moved: "โอนไปส่วนราชการอื่น" } as const
+/** Whether a person, by their standing, still serves in this office. */
+export const inService = (status: string): boolean => status !== GONE.left && status !== GONE.moved
 /** The little another module needs to show a person: who, in what standing, with which picture. */
 export interface PersonRef {
   id: string
@@ -1049,10 +1059,41 @@ export interface FlowIssueDto {
 }
 export interface StepChoiceDto {
   index: number
+  /** The way out as the SA labels it: "มี". */
   label: string
+  /** The same in this system's words, where the label is too short to stand alone: "มีงบประมาณ". */
+  title: string
+  /** One line on what sets it apart from the others. */
+  note: string | null
   blocked: string | null
   /** Where the case goes when this is chosen: "ส่งต่อให้ …" or how it ends. */
   next: string
+  /** Asked for only when this is chosen: the budget's source, or why the answer is not the one the system proposes. */
+  fields: StepFieldDto[]
+}
+/** One thing the system compared: what it is, what was found, and whether it is in order. */
+export interface CheckLineDto {
+  label: string
+  value: string
+  ok: boolean
+}
+/** What the system worked out for a step, so that the person confirms it instead of answering from nowhere. */
+export interface StepFindingDto {
+  title: string
+  note: string | null
+  lines: CheckLineDto[]
+  /** The answer it proposes at a decision (a choice's index); null where it only shows what was found. */
+  propose: number | null
+}
+/** By what the applicants of a case are marked (box A22): the criteria, whose full marks add up to 100, and the total that passes. */
+export interface MarkRulesDto {
+  criteria: { name: string; full: number }[]
+  pass: number
+}
+/** The sheet of box B05: who is marked, each with the marks it opens with, in the order of the criteria. */
+export interface MarkSheetDto extends MarkRulesDto {
+  method: string | null
+  rows: { no: number; name: string; marks: number[] }[]
 }
 /** A paper the step receives, or a document it sends out, drawn as the official paper it is. [mock] No file is read or made. */
 export interface DocSampleDto {
@@ -1118,6 +1159,8 @@ export interface StartFormDto {
   /** Why a case cannot be opened on this post now; null when it can. */
   blocked: string | null
   canStart: boolean
+  /** The papers of the notice for each cause, with `{memoNo}` and `{memoDate}` left for the page to fill in while they are typed. */
+  papers: { cause: string; docs: DocSampleDto[] }[]
 }
 /**
  * A box of the flow as a task: what to do, on which screen, with what. The wording is this system's own, written from
@@ -1175,6 +1218,15 @@ export interface StepViewDto {
   task: StepTaskDto
   /** The step's time limit, when its box states one and the case has recorded what it counts from. */
   due: StepDueDto | null
+  /** What the decision needs to know of the case, beyond the head of its page. */
+  facts: { label: string; value: string }[]
+  finding: StepFindingDto | null
+  /** The step works on the table of lists: to read it, or to choose one in it. */
+  lists: "read" | "pick" | null
+  /** Box A22: what the form of the criteria opens with. */
+  rules: MarkRulesDto | null
+  /** Box B05: the sheet of marks. */
+  sheet: MarkSheetDto | null
 }
 export interface CandidateDto {
   no: number
@@ -1185,12 +1237,23 @@ export interface CandidateDto {
   /** The competitive exam: marks of part ข (of 200) and part ค (of 100); `score` is their sum. */
   b?: number | null
   c?: number | null
+  /** Channel (ก): the mark for each of the board's criteria (`CaseDetailDto.rules`); `score` is their sum. */
+  marks?: number[] | null
 }
 export interface EligibleListDto {
   agency: string
   title: string
   remain: number
   expires: string
+  /** The six points a list is chosen by, as compared today. */
+  points: CheckLineDto[]
+  usable: boolean
+  /** Why it cannot be used; null when it can. */
+  why: string | null
+  /** Its owner has refused it in this case: it is not offered again. */
+  refused: boolean
+  /** The one the system would take. */
+  best: boolean
 }
 export interface CaseLogDto {
   box: string
@@ -1201,6 +1264,8 @@ export interface CaseLogDto {
   byName: string
   at: string
   choice: string | null
+  /** The choice in this system's words: "มีงบประมาณ" for "มี", the channel's full name for "(ก)". */
+  said: string | null
   /** What was recorded on the step's form. */
   data: { label: string; value: string }[]
 }
@@ -1236,6 +1301,8 @@ export interface CaseDetailDto extends CaseSummaryDto {
   listIdx: number | null
   listsSearched: boolean
   candidates: CandidateDto[]
+  /** What the applicants of channel (ก) were marked by, once they are. */
+  rules: MarkRulesDto | null
   currentRank: number | null
   appointee: PersonRef | null
   log: CaseLogDto[]
@@ -1549,7 +1616,7 @@ export interface RecruitOverviewDto {
 // ── concept pages (not in the SA flow; every number is demo data) ──────────────────────────────
 export interface DashboardDto {
   /** The division a director's overview is of, with the names of all its units; null for the whole office. */
-  scope: { name: string; units: string[] } | null
+  scope: { id: string; name: string; units: string[] } | null
   people: number
   vacant: number
   /** Civil servants' posts in the frame: filled + vacant. */
@@ -1587,6 +1654,12 @@ export interface SkillNeedDto {
   held: boolean
 }
 export type MatchTier = "strong" | "good" | "fair" | "weak"
+/**
+ * The lowest score at which a person is offered for a post (the client's meeting of 22 Dec 2569: whoever matches less
+ * than half is neither listed nor to be ticked). Below it a person is "weak": counted, looked up on request, never
+ * put forward.
+ */
+export const MATCH_MIN = 50
 /** What placing this person in the post would be, in civil-service terms. */
 export type MatchMove = "move" | "promote" | "transfer" | "transfer-promote"
 export interface MatchCandidateDto {
@@ -1680,9 +1753,9 @@ export interface MatchNeedDto {
 export interface MatchVacancyDto extends PositionDto {
   best: number | null
   bestName: string | null
-  /** People who score 65 or more. */
+  /** People who reach `MATCH_MIN`: as many as the list of the post shows. */
   fits: number
-  /** Staff of other departments whose match is at least "fair" (50 or more): what the transfer screen counts. */
+  /** Those of them from other departments: what the transfer screen counts. */
   others: number
 }
 export type MatchChannelKey = "move" | "transfer" | "list"
@@ -1778,9 +1851,11 @@ export interface TalentSearchDto {
   skills: string[]
   scope: TalentScope
   dept: string | null
+  /** The first of the people found, the best match first: as many as were asked for (`limit`), of `total`. */
   hits: TalentHitDto[]
-  /** Every skill held in the scope, with how many people hold it, most common first: the filter chips. */
-  skillCounts: { name: string; count: number }[]
+  total: number
+  /** Every skill held in the scope, with how many people hold it, most common first; the few that stand as buttons are marked, the rest are typed. */
+  skillCounts: { name: string; count: number; button: boolean }[]
   /** Departments in the scope with the number of hits in each. */
   depts: { key: string; name: string; count: number }[]
   /** People of other departments are invented; สป.กค. staff are the demo data. */
@@ -1800,6 +1875,7 @@ export interface ProblemDto {
 
 export * from "./qr"
 export * from "./boards"
+export * from "./plan"
 
 // ── the work engine: seven systems walked box by box from the SA's flows (built 21 Dec 2026) ─────────────────────
 // the last six were built on 21 Dec 2026 from the same folder of the SA (`work/systems-hr.ts`)
@@ -1816,6 +1892,8 @@ export interface WorkSummaryDto {
   kind: string
   kindName: string
   title: string
+  /** What it is about, as picked when it started (the subject of a complaint); null where its kind asks nothing. */
+  about: string | null
   person: { id: string; name: string; title: string; photo: string | null } | null
   status: "open" | "done"
   /** What waits now, each with whose turn it is. */
@@ -1828,6 +1906,8 @@ export interface WorkSummaryDto {
   /** How it ended, in this system's words, once done. */
   ended: string | null
   mine: boolean
+  /** การโอนย้าย: the number of the post it goes to, once สบค. has chosen one. */
+  post?: string
 }
 
 export interface WorkFieldDto {
@@ -1836,11 +1916,89 @@ export interface WorkFieldDto {
   label: string
   /** The rule or example the spec gives in brackets after the name, shown under it. */
   hint: string
-  /** "auto": the system fills it in, shown, not typed; "select": one of `options`; "file": only the file's name is kept. */
-  kind: "text" | "long" | "date" | "number" | "select" | "auto" | "file"
+  /**
+   * "auto": the system fills it in, shown, not typed; "select": one of `options`; "file": only the file's name is kept;
+   * "period": from one day to another, kept as "2026-12-28/2026-12-30".
+   */
+  kind: "text" | "long" | "date" | "number" | "select" | "auto" | "file" | "period"
   options: string[]
+  /** The heading each option stands under, in the options' order, where the list has headings. */
+  groups?: string[]
+  /** Said in the field while nothing is chosen, where an answer must be picked rather than left at the first option. */
+  empty?: string
   /** What was recorded under the same name earlier in this work, shown to whoever reviews it. */
   value: string
+  /** The step is not sent without it. */
+  required?: boolean
+  /** May be left out: a file starts with nothing attached. */
+  optional?: boolean
+  /** Asked only while all of these hold (a leave form, whose questions follow from the type and the days). */
+  when?: WorkFieldWhen[]
+}
+/** What another field of the same form must hold: one of `in`; a day (a period: its first) before `before` days from today; a leave of at least `days`. */
+export interface WorkFieldWhen {
+  key: string
+  in?: string[]
+  before?: number
+  days?: number
+}
+
+/** One type of leave as its rule counts it (ระเบียบสำนักนายกรัฐมนตรีว่าด้วยการลาของข้าราชการ พ.ศ. 2555). */
+export interface LeaveRuleDto {
+  type: string
+  /** Working days only (ข้อ 10: sick, personal, vacation, and helping a wife who gave birth), or every day in a row. */
+  count: "work" | "all"
+  /** The most days: of the fiscal year where `used` is given, else of this one leave; null where the rule sets none. */
+  most: number | null
+  /** Days of this type already used this fiscal year. */
+  used: number | null
+  /** Past the most it is refused; else the days past it are without pay. */
+  firm: boolean
+  /** It must be allowed before it begins, so it cannot be asked for a day gone by. */
+  ahead: boolean
+  note: string
+}
+/** What the form counts with, so that the person sees the sums the API will record (M4.1A A02). */
+export interface LeaveSumsDto {
+  rules: LeaveRuleDto[]
+  /** Public holidays by day. */
+  holidays: Record<string, string>
+  today: string
+  /** The last day that may be asked for. */
+  until: string
+  fiscalYear: number
+}
+
+/** The two days of a period as a field keeps it; one day alone is a period of that day. */
+export function periodOf(value: string | undefined): { from: string; to: string } | null {
+  const m = /^(\d{4}-\d{2}-\d{2})(?:\/(\d{4}-\d{2}-\d{2}))?$/.exec(value ?? "")
+  return m ? { from: m[1]!, to: m[2] ?? m[1]! } : null
+}
+/** How many days a leave takes, both of its ends counted, and what was stepped over on the way. */
+export function leaveDays(from: string, to: string, count: LeaveRuleDto["count"], holidays: Record<string, string>): { days: number; weekend: number; holidays: string[] } {
+  const out = { days: 0, weekend: 0, holidays: [] as string[] }
+  const d = new Date(`${from}T00:00:00.000Z`)
+  // a leave to follow a spouse is the longest, two years at a time
+  for (let i = 0; i < 1500; i++) {
+    const iso = d.toISOString().slice(0, 10)
+    if (iso > to) break
+    const off = d.getUTCDay() === 0 || d.getUTCDay() === 6
+    if (count === "all" || (!off && !holidays[iso])) out.days += 1
+    else if (off) out.weekend += 1
+    else out.holidays.push(holidays[iso]!)
+    d.setUTCDate(d.getUTCDate() + 1)
+  }
+  return out
+}
+/** Why a leave cannot be asked for as it stands, or null. Said by the form as the days are picked, and by the API. */
+export function leaveProblem(r: LeaveRuleDto, from: string, to: string, days: number, today: string): string | null {
+  if (!from || !to) return "เลือกวันเริ่มลาและวันสิ้นสุดก่อน"
+  if (to < from) return "วันสิ้นสุดต้องไม่มาก่อนวันเริ่มลา"
+  if (r.ahead && from < today) return `${r.type}ต้องได้รับอนุญาตก่อนจึงหยุดได้ เลือกวันเริ่มลาตั้งแต่วันนี้เป็นต้นไป`
+  if (!days) return "วันที่เลือกเป็นวันหยุดทั้งหมด ไม่ต้องยื่นใบลา"
+  const unit = r.count === "work" ? "วันทำการ" : "วัน"
+  if (r.firm && r.most !== null && days > r.most - (r.used ?? 0)) return r.used === null ? `${r.type}ได้ครั้งละไม่เกิน ${r.most} ${unit} ที่เลือกไว้คือ ${days} ${unit}` : `${r.type}เหลือ ${r.most - r.used} ${unit} แต่ที่เลือกไว้คือ ${days} ${unit}`
+  return null
 }
 
 /** One step waiting for someone, as the person who does it sees it. */
@@ -1874,6 +2032,10 @@ export interface WorkTaskDto {
   docs: DocSampleDto[]
   /** What a step of เส้นทางความก้าวหน้าทางอาชีพ shows beside its inputs. */
   career?: CareerStepDto
+  /** What a leave form counts its days with. */
+  leave?: LeaveSumsDto
+  /** What a development plan is chosen from (M4A A10), for the one who fills it in. */
+  plan?: PlanPickDto
 }
 
 /**
@@ -1925,13 +2087,20 @@ export interface WorkDetailDto extends WorkSummaryDto {
   source: string[]
   /** The papers issued or received so far, oldest first: each step that has passed, with its papers as signed. */
   papers: { box: string; title: string; at: string; docs: DocSampleDto[] }[]
-  /** How it ended, in the system's own words, where "ended" alone says too little (a promotion: the post, the order). */
-  outcome?: { tone: "ok" | "warn"; title: string; note: string }
+  /**
+   * How it ended, in the system's own words, where "ended" alone says too little (a promotion: the post, the order), and
+   * where what it changed can be seen (the chart, the person's record).
+   */
+  outcome?: { tone: "ok" | "warn"; title: string; note: string; links?: { label: string; href: string }[] }
+  /** การโอนย้าย: `post` as the chart has it now; `open`, vacant, so that others may be looked for to fill it too. */
+  seat?: { no: string; title: string; unit: string; unitId: string; open: boolean }
 }
 
 export interface WorkKindDto {
   key: string
   name: string
+  /** What starting it does, as its button says ("แจ้งเรื่องร้องเรียน"). */
+  verb: string
   hint: string
   canStart: boolean
   /** Who may start it, when this role may not. */
@@ -1970,7 +2139,13 @@ export interface WorkFormDto {
   system: WorkSystemKey
   kind: WorkKindDto
   systemName: string
+  /** The menu's module the system stands in, for the breadcrumb. */
+  module: string
   people: { id: string; name: string; title: string; unit: string; photo: string | null }[]
+  /** How the form names the person, where the kind has its own words ("ร้องเรียนใคร"). */
+  whom?: string
+  /** What the work is about, asked beside the person, where the kind asks it. */
+  about?: WorkFieldDto
   /** The first step of this kind of work, which the starter does on starting it, if it is theirs. */
   first: WorkTaskDto | null
 }
@@ -2053,6 +2228,8 @@ export interface SkillGapDto {
   skills: { id: string; name: string; kind: string; group: "Hard" | "Soft" | "Leadership"; target: number; level: number; self: number | null; gap: number }[]
   /** The courses of the skills with a gap, the widest gap first. */
   courses: { skill: string; title: string; provider: string; mode: string; hours: number }[]
+  /** What the person's plan is chosen from (A10): every competency, with its courses still to begin. */
+  plan: PlanPickDto
 }
 
 /** A unit of the chart with how many hold a post in it; `inRound` when the round's indicators are passed down to it. */

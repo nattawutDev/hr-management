@@ -1,6 +1,6 @@
 "use server"
 
-import { type CaseSummaryDto, type PersonDto, type PositionDto, ROLE_COOKIE, RoleKey } from "@mofhr/contracts"
+import { type CaseSummaryDto, type PersonDto, type PositionDto, ROLE_COOKIE, RoleKey, inService } from "@mofhr/contracts"
 import { revalidatePath } from "next/cache"
 import { cookies } from "next/headers"
 import { api, currentRole } from "@/shared/lib/api"
@@ -45,7 +45,7 @@ export async function paletteData(): Promise<PaletteData> {
     can(role, "cases") ? api<CaseSummaryDto[]>("/recruitment/cases") : [],
   ])
   return {
-    people: people.filter((p) => p.status !== "ออกจากราชการ").map((p) => ({ id: p.id, name: p.name, title: positions.find((x) => x.occupant?.id === p.id)?.fullTitle ?? "", skills: p.skills })),
+    people: people.filter((p) => inService(p.status)).map((p) => ({ id: p.id, name: p.name, title: positions.find((x) => x.occupant?.id === p.id)?.fullTitle ?? "", skills: p.skills })),
     cases: cases.map((c) => ({ no: c.no, title: c.position.fullTitle, stage: c.stageName, open: c.status === "open" })),
     skills: can(role, "talent") ? [...new Set(people.flatMap((p) => p.skills))] : [],
   }

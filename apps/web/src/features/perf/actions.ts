@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache"
 import { redirect } from "next/navigation"
 import { ApiError, api } from "@/shared/lib/api"
 import type { ActionResult } from "@/shared/ui/action-form"
+import type { SetupStep } from "./setup"
 
 function refusal(e: unknown): ActionResult {
   if (e instanceof ApiError && [400, 403, 404, 409, 422].includes(e.problem.status)) return { error: e.problem.detail ?? e.problem.title }
@@ -28,7 +29,7 @@ function criteriaOf(form: FormData) {
   return { fiscalYear: text(form, "fiscalYear"), round: text(form, "round"), kpiShare: text(form, "kpiShare"), mins: ["m0", "m1", "m2", "m3"].map((k) => text(form, k)), ...dates }
 }
 
-/** KPI-01: a new round, its criteria announced; then its page, where the indicators come next. */
+/** KPI-01: a new round, its criteria announced; then its page, where the indicators and the competencies wait, either first. */
 export async function createRound(form: FormData): Promise<ActionResult> {
   let made: { no: string }
   try {
@@ -50,8 +51,8 @@ export async function saveCriteria(no: string, form: FormData): Promise<ActionRe
   return { ok: "บันทึกหลักเกณฑ์แล้ว" }
 }
 
-/** KPI-02: the indicators and the units they are passed down to; then the competencies. */
-export async function saveKpis(no: string, form: FormData): Promise<ActionResult> {
+/** KPI-02: the indicators and the units they are passed down to; then `next`, the competencies if they wait, else the forms. */
+export async function saveKpis(no: string, next: SetupStep, form: FormData): Promise<ActionResult> {
   const kpis = listOf(form, "k").map((k) => ({ group: k.group ?? "", name: k.name ?? "", target: k.target ?? "", criteria: k.criteria ?? "", weight: k.weight || "0", unit: k.unit || null, from: k.from || undefined, to: k.to || undefined }))
   try {
     await api(`/perf/${no}/kpis`, { method: "POST", body: { units: form.getAll("units").map(String), kpis } })
@@ -59,11 +60,11 @@ export async function saveKpis(no: string, form: FormData): Promise<ActionResult
     return refusal(e)
   }
   revalidatePath("/", "layout")
-  redirect(`/perf/${no}/competencies`)
+  redirect(`/perf/${no}/${next}`)
 }
 
-/** CMP-01 and CMP-02; then the import and the forms. */
-export async function saveCompetencies(no: string, form: FormData): Promise<ActionResult> {
+/** CMP-01 and CMP-02; then `next`, the indicators if they wait, else the import and the forms. */
+export async function saveCompetencies(no: string, next: SetupStep, form: FormData): Promise<ActionResult> {
   const competencies = listOf(form, "c").map((c) => ({ kind: c.kind ?? "", name: c.name ?? "", behavior: c.behavior ?? "" }))
   const expected = Object.fromEntries([...form.entries()].filter(([k]) => k.startsWith("e.")).map(([k, v]) => [k.slice(2), String(v)]))
   try {
@@ -72,7 +73,7 @@ export async function saveCompetencies(no: string, form: FormData): Promise<Acti
     return refusal(e)
   }
   revalidatePath("/", "layout")
-  redirect(`/perf/${no}/forms`)
+  redirect(`/perf/${no}/${next}`)
 }
 
 /** OM01's import confirmed, KPI-03 and CMP-03: a form for every person of the round's units. */

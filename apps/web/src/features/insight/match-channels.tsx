@@ -1,6 +1,7 @@
 import { type MatchChannelDto, type MatchChannelKey, type PositionDto, holdLabel } from "@mofhr/contracts"
 import { ArrowRight, ArrowRightLeft, Globe2, ListChecks } from "lucide-react"
 import { startCase } from "@/features/recruitment/actions"
+import { circulars } from "@/features/recruitment/channels"
 import { cn } from "@/shared/lib/cn"
 import { LinkButton } from "@/shared/ui/button"
 import { Pill } from "@/shared/ui/pill"
@@ -21,9 +22,9 @@ export function ChannelTiles({ channels, position, canStart }: { channels: Match
           <li
             key={c.key}
             className={cn("relative flex flex-col gap-2 rounded-control border p-4", c.recommended ? "border-primary bg-selected" : "border-line bg-surface")}
-            data-tip={c.rule ? `${c.name}\nอ้างอิง ${c.rule}` : c.name}
+            data-tip={c.rule ? `${c.name}\nอ้างอิง ${circulars(c.rule)}` : c.name}
           >
-            {c.recommended ? <span className="bg-primary text-primary-fg absolute -top-2.5 right-3 rounded-full px-2 py-0.5 text-[11px] font-bold">แนะนำ</span> : null}
+            {c.recommended ? <span className="bg-primary text-primary-fg absolute -top-2.5 right-3 rounded-full px-2 py-0.5 text-[12px] font-bold">แนะนำ</span> : null}
             <span className="flex items-center gap-2">
               <Icon className="text-primary size-4 shrink-0" aria-hidden />
               <span className="min-w-0 flex-1 truncate text-[14px] font-semibold">{c.name}</span>
@@ -45,7 +46,7 @@ export function ChannelTiles({ channels, position, canStart }: { channels: Match
             )}
             <span className="text-muted text-xs">{c.why}</span>
             <span className="mt-auto flex flex-wrap items-center justify-between gap-2 pt-1">
-              {c.inFlow ? <Pill tone="ok">เดินได้ครบในต้นแบบ</Pill> : c.key === "list" ? null : <Pill tone="neutral" data-tip="ใช้ปุ่มยืนยันตำแหน่ง (คัดสรร) ด้านล่างแทนได้">ผ่านปุ่มยืนยันตำแหน่ง</Pill>}
+              {c.inFlow ? <Pill tone="ok">ทำต่อได้จนสั่งบรรจุ</Pill> : c.key === "list" ? null : <Pill tone="neutral" data-tip="ใช้ปุ่มยืนยันตำแหน่ง (คัดสรร) ด้านล่างแทนได้">ผ่านปุ่มยืนยันตำแหน่ง</Pill>}
               {c.key === "list" ? <ListAction position={position} canStart={canStart} /> : null}
             </span>
           </li>

@@ -39,6 +39,8 @@ function today(): { greeting: string; date: string } {
 export function Welcome({ role }: { role: RoleKey }) {
   const info = ROLES.find((r) => r.key === role)!
   const { greeting, date } = today()
+  // one form of greeting for every role: the name without its title prefix
+  const name = info.persona.replace(/^(นางสาว|นาง|นาย)\s*/, "")
   return (
     <header className="flex flex-wrap items-end justify-between gap-x-10 gap-y-4">
       <div className="min-w-0">
@@ -47,7 +49,7 @@ export function Welcome({ role }: { role: RoleKey }) {
           {date}
         </p>
         <h1 className="mt-1 text-[28px] leading-[1.3] font-bold text-balance">
-          {greeting} <span className="text-primary">{info.persona}</span>
+          {greeting} <span className="text-primary">{name}</span>
         </h1>
         <p className="mt-1.5 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[13.5px]">
           <span className="bg-surface border-line inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 font-semibold" data-tip="บทบาทที่ใช้อยู่ตอนนี้">
@@ -280,7 +282,7 @@ export function Shortcuts({ role }: { role: RoleKey }) {
                 <s.icon className="size-5" aria-hidden />
               </span>
               <span className="min-w-0 flex-1">
-                <span className="block truncate text-[15px] font-semibold">{s.title}</span>
+                <span className="line-clamp-2 text-[15px] leading-[1.45] font-semibold">{s.title}</span>
                 <span className="text-muted block truncate text-[12.5px]">{s.note}</span>
               </span>
               <span className="bg-info-bg text-primary group-hover:bg-primary group-hover:text-primary-fg grid size-8 shrink-0 place-items-center rounded-full transition-colors duration-300">

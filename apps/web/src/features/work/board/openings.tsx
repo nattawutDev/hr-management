@@ -33,6 +33,8 @@ export function OpeningsBoard({ b }: { b: Openings }) {
   const at = !b.tabs || inTab(tab).length ? tab : (b.tabs.find((t) => inTab(t.key).length)?.key ?? tab)
   const rows = b.tabs ? inTab(at) : inGroup
   const paged = usePaged(rows, PAGE)
+  // one filled button on the list: the first request that waits for the role, or the civil servant's own next step
+  const lead = b.rows.find((r) => r.action?.main && (!r.person || r.tag))?.id
   const narrow = (fn: () => void) => () => {
     fn()
     paged.setPage(1)
@@ -58,7 +60,7 @@ export function OpeningsBoard({ b }: { b: Openings }) {
         </header>
 
         {b.tabs ? (
-          <div role="group" aria-label="ช่วงเวลาที่ครบเกณฑ์" className="mt-4 flex flex-wrap gap-2">
+          <div role="group" aria-label="กลุ่มของรายชื่อ" className="mt-4 flex flex-wrap gap-2">
             {b.tabs.map((t) => (
               <button key={t.key} type="button" aria-pressed={at === t.key} onClick={narrow(() => setTab(t.key))} className={cn("pill-control inline-flex cursor-pointer items-center gap-2 px-4", at === t.key && "border-primary! bg-selected! text-primary! font-semibold")}>
                 {t.label}
@@ -71,7 +73,7 @@ export function OpeningsBoard({ b }: { b: Openings }) {
         {rows.length ? (
           <ul className="divide-line-strong border-line-strong mt-4 divide-y border-y">
             {paged.shown.map((r) => (
-              <Row key={r.id} r={r} />
+              <Row key={r.id} r={r} lead={r.id === lead} />
             ))}
           </ul>
         ) : (
@@ -85,7 +87,7 @@ export function OpeningsBoard({ b }: { b: Openings }) {
   )
 }
 
-/** The card at the left: the person as they stand today, or the levels to aim at. */
+/** The card at the left: the person as they stand today, the levels to aim at, or the criteria in full. */
 function About({ a, group, count, pick }: { a: Openings["about"]; group: string; count: (key: string) => number; pick: (key: string) => void }) {
   return (
     <aside className="bg-surface border-line shadow-soft rounded-card min-w-0 border p-4 lg:sticky lg:top-[88px]">
@@ -115,6 +117,20 @@ function About({ a, group, count, pick }: { a: Openings["about"]; group: string;
         </dl>
       ) : null}
 
+      {a.lists?.map((l) => (
+        <section key={l.label} className="mt-3.5">
+          <h3 className="text-muted text-xs font-medium">{l.label}</h3>
+          <ul className="mt-1.5 flex flex-col gap-1.5">
+            {l.items.map((t) => (
+              <li key={t} className="flex items-start gap-2 text-[13px] leading-[1.55]">
+                {l.done ? <CircleCheck className="text-ok mt-0.5 size-4 shrink-0" aria-hidden /> : <CircleDashed className="text-faint mt-0.5 size-4 shrink-0" aria-hidden />}
+                {t}
+              </li>
+            ))}
+          </ul>
+        </section>
+      ))}
+
       {a.groups ? (
         <ul className="-mx-1.5 mt-3 flex gap-1 max-lg:overflow-x-auto max-lg:pb-1 lg:flex-col">
           {[{ key: "", label: "ทุกระดับ", hint: "" }, ...a.groups].map((g) => (
@@ -140,7 +156,7 @@ function About({ a, group, count, pick }: { a: Openings["about"]; group: string;
   )
 }
 
-function Row({ r }: { r: BoardOpeningDto }) {
+function Row({ r, lead }: { r: BoardOpeningDto; lead: boolean }) {
   return (
     <li className={cn("flex flex-wrap items-center gap-x-8 gap-y-4", r.person ? "py-5" : "py-6")}>
       <div className="flex min-w-0 flex-1 basis-80 items-start gap-4">
@@ -176,7 +192,7 @@ function Row({ r }: { r: BoardOpeningDto }) {
         </div>
       </div>
       {r.action ? (
-        <LinkButton href={r.action.href} variant={r.action.main ? "primary" : "outline"} className="max-sm:w-full">
+        <LinkButton href={r.action.href} variant={lead ? "primary" : "outline"} className="max-sm:w-full">
           {r.action.label}
           <span className="sr-only"> {r.title}</span>
         </LinkButton>

@@ -43,7 +43,7 @@ export function MobileNav({ role, badges }: { role: RoleKey; badges: Record<stri
             </button>
           </div>
           <div className="nav-scroll flex min-h-0 flex-1 flex-col overflow-y-auto px-3 pb-[max(1.5rem,env(safe-area-inset-bottom))]">
-            <p className="text-faint px-2 pt-5 pb-2 text-xs leading-4 font-medium tracking-wide">เมนูหลัก</p>
+            <p className="text-muted px-2 pt-5 pb-2 text-xs leading-4 font-medium tracking-wide">เมนูหลัก</p>
             <NavTree entries={entries} path={path} badges={badges} onGo={close} />
           </div>
         </nav>

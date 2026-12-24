@@ -1,14 +1,16 @@
 import type { ExpertApplicantDto, ExpertDto, RoleKey } from "@mofhr/contracts"
-import { Check, ChevronRight, ShieldCheck, Target } from "lucide-react"
+import { ChevronRight, ShieldCheck, Target } from "lucide-react"
 import Link from "next/link"
 import { can } from "@/features/shell/role-views"
 import { cn } from "@/shared/lib/cn"
-import { initial, thDate } from "@/shared/lib/format"
+import { thDate } from "@/shared/lib/format"
 import { Avatar } from "@/shared/ui/avatar"
 import { Card, CardHeader } from "@/shared/ui/card"
 import { ConfirmButton } from "@/shared/ui/confirm-button"
+import { PersonName } from "@/shared/ui/person-name"
 import { MockTag, Pill, statusTone } from "@/shared/ui/pill"
 import { selectExpert } from "./actions"
+import { applicantPortrait } from "./applicant-portrait"
 
 const STATUS: Record<ExpertApplicantDto["status"], { label: string; dot: string }> = {
   interview: { label: "เชิญสัมภาษณ์", dot: "bg-primary" },
@@ -98,7 +100,7 @@ export function SpecialExpert({ x, canManage, role }: { x: ExpertDto; canManage:
             <Avatar name={x.appointee.name} src={x.appointee.avatarUrl} className="size-10 text-sm" />
             <span className="text-ok font-semibold">คัดเลือกและบรรจุแล้ว: {x.appointee.name}</span>
             <Pill tone={statusTone(x.appointee.status)}>{x.appointee.status}</Pill>
-            {can(role, "profile") ? <Link href={`/people/${x.appointee.id}`} className="text-primary font-semibold underline-offset-2 hover:underline">ดู profile ›</Link> : null}
+            {can(role, "profile") ? <Link href={`/people/${x.appointee.id}`} className="text-primary font-semibold underline-offset-2 hover:underline">ดูโปรไฟล์ ›</Link> : null}
           </div>
         ) : null}
 
@@ -107,9 +109,9 @@ export function SpecialExpert({ x, canManage, role }: { x: ExpertDto; canManage:
           <ol className="grid grid-cols-2 gap-3 lg:grid-cols-4">
             {funnel.map((f, i) => (
               <li key={f.label} className="relative">
-                <span className={cn("block rounded-control px-4 py-3", i === 0 ? "bg-primary text-primary-fg" : i === 1 ? "bg-navy-700 text-primary-fg" : i === 2 ? "bg-accent text-primary-fg" : "bg-lavender-300 text-primary")}>
+                <span className={cn("block rounded-control px-4 py-3", i === 0 ? "bg-primary text-primary-fg" : i === 1 ? "bg-navy-700 text-primary-fg" : i === 2 ? "bg-lavender-300 text-primary" : "bg-selected text-primary")}>
                   <span className="block text-2xl leading-tight font-bold tabular-nums">{f.n}</span>
-                  <span className="block text-[13px] opacity-90">{f.label}</span>
+                  <span className="block text-[13px]">{f.label}</span>
                 </span>
                 {i < funnel.length - 1 ? <ChevronRight className="text-faint absolute top-1/2 -right-[14px] z-10 hidden size-4 -translate-y-1/2 lg:block" aria-hidden /> : null}
               </li>
@@ -123,69 +125,60 @@ export function SpecialExpert({ x, canManage, role }: { x: ExpertDto; canManage:
             subtitle={`เรียงตามคะแนนถ่วงน้ำหนัก · ไม่ผ่านเกณฑ์จำเป็น ${x.funnel.applicants - x.passed.length} คน (ซ่อนไว้)`}
             aside={<MockTag tip="ผู้สมัคร ผลงาน และคะแนนของคณะกรรมการเป็นข้อมูลสมมติเพื่อสาธิต ไม่ใช่บุคคลจริง">ผู้สมัครจำลอง</MockTag>}
           />
-          <div className="pill-sheet overflow-x-auto">
-            <table className="pill-table min-w-[1000px]">
+          <div className="pill-sheet">
+            {/* everyone here met every must-have (the card says so), so a row tells what differs: the work done, the score, where they stand */}
+            <table className="pill-table pill-tight pill-stack">
               <thead>
                 <tr>
-                  <th className="w-8">#</th>
-                  <th className="min-w-[280px]">ผู้สมัคร</th>
-                  <th>เกณฑ์จำเป็น</th>
-                  <th className="text-right! whitespace-nowrap">ผลงาน</th>
-                  <th className="text-right! whitespace-nowrap">ประสบการณ์</th>
+                  <th>ลำดับ / ผู้สมัคร</th>
                   <th className="text-right! whitespace-nowrap">คะแนนถ่วงน้ำหนัก</th>
                   <th>สถานะ</th>
-                  <th />
+                  {open && canManage ? <th /> : null}
                 </tr>
               </thead>
               <tbody>
                 {x.passed.map((p) => (
                   <tr key={p.key} className={cn(p.status === "appointed" && "bg-ok-bg/40")}>
-                    <td className="px-3 py-3 font-bold tabular-nums">{p.rank}</td>
-                    <td className="px-3 py-3">
-                      <span className="flex items-center gap-2.5">
-                        <span className="bg-info-bg text-primary grid size-8 shrink-0 place-items-center rounded-full text-xs font-bold" aria-hidden>
-                          {initial(p.name)}
-                        </span>
+                    <td>
+                      <span className="flex items-center gap-3">
+                        <span className="text-ink-2 w-4 shrink-0 text-right font-bold tabular-nums">{p.rank}</span>
+                        {/* once appointed they have a record, and its picture */}
+                        <Avatar name={p.name} src={(p.status === "appointed" && x.appointee?.avatarUrl) || applicantPortrait(p.key, p.name, "expert")} className="size-9" />
                         <span className="min-w-0">
-                          <span className="block font-semibold">{p.name}</span>
-                          <span className="text-muted block text-xs">{p.background}</span>
-                        </span>
-                      </span>
-                    </td>
-                    <td className="px-3 py-3 whitespace-nowrap">
-                      <span className="inline-flex items-center gap-1" data-tip={x.musts.map((m, i) => `${p.musts[i] ? "✓" : "✗"} ${m}`).join("\n")}>
-                        {p.musts.map((ok, i) => (
-                          <span key={i} className={cn("grid size-5 place-items-center rounded-full", ok ? "bg-ok-bg text-ok" : "bg-danger-bg text-danger")}>
-                            <Check className="size-3" aria-hidden />
+                          <span className="block text-[13.5px] font-semibold">
+                            <PersonName name={p.name} />
                           </span>
-                        ))}
-                        <span className="text-muted ml-1 text-xs tabular-nums">
-                          {p.musts.filter(Boolean).length}/{p.musts.length}
+                          <span className="text-muted block text-xs leading-[1.55]">{p.background}</span>
+                          <span className="text-ink-2 block text-xs leading-[1.55] tabular-nums">
+                            ผลงาน {p.works} ชิ้น · ประสบการณ์ {p.years} ปี
+                          </span>
                         </span>
                       </span>
                     </td>
-                    <td className="px-3 py-3 text-right whitespace-nowrap tabular-nums">{p.works} ชิ้น</td>
-                    <td className="px-3 py-3 text-right whitespace-nowrap tabular-nums">{p.years} ปี</td>
-                    <td className="px-3 py-3 text-right whitespace-nowrap">
-                      <b className="text-[17px] tabular-nums">{p.weighted}</b>
-                      <span className="text-muted text-xs"> / 100</span>
+                    <td data-label="คะแนน" className="sm:text-right whitespace-nowrap">
+                      <span>
+                        <b className="text-[17px] tabular-nums">{p.weighted}</b>
+                        <span className="text-muted text-xs"> / 100</span>
+                      </span>
                     </td>
-                    <td className="px-3 py-3 whitespace-nowrap">
+                    <td data-label="สถานะ" className="whitespace-nowrap">
                       <span className="inline-flex items-center gap-1.5">
                         <span className={cn("size-2 rounded-full", STATUS[p.status].dot)} aria-hidden />
                         {STATUS[p.status].label}
                       </span>
                     </td>
-                    <td className="px-3 py-2 text-right">
-                      {open && p.status === "interview" && canManage ? (
-                        <ConfirmButton action={selectExpert.bind(null, x.no, p.key)} label="คัดเลือก" title="คัดเลือกและบรรจุ" confirm="คัดเลือกและบรรจุ" variant={p.rank === 1 ? "primary" : "outline"} size="sm" tip={`บันทึกมติคณะกรรมการ: คัดเลือก ${p.name}`}>
-                          <p>
-                            บันทึกมติคณะกรรมการให้ <b>{p.name}</b> (คะแนนถ่วงน้ำหนัก {p.weighted}) เป็นผู้ได้รับคัดเลือก และบรรจุเข้าตำแหน่ง <b>{x.position.fullTitle}</b> {x.position.unitName}
-                          </p>
-                          <p className="text-muted text-xs">ระบบจะสร้างทะเบียนประวัติ ตำแหน่งเลขที่ {x.position.no} จะมีผู้ครอง และการคัดเลือกนี้จะปิด ในระบบจริงต้องมีคำสั่งของผู้มีอำนาจตามมาตรา 57</p>
-                        </ConfirmButton>
-                      ) : null}
-                    </td>
+                    {open && canManage ? (
+                      <td className="text-right">
+                        {p.status === "interview" ? (
+                          <ConfirmButton action={selectExpert.bind(null, x.no, p.key)} label="คัดเลือก" title="คัดเลือกและบรรจุ" confirm="คัดเลือกและบรรจุ" variant={p.rank === 1 ? "primary" : "outline"} size="sm" tip={`บันทึกมติคณะกรรมการ: คัดเลือก ${p.name}`}>
+                            <p>
+                              บันทึกมติคณะกรรมการให้ <b>{p.name}</b> (คะแนนถ่วงน้ำหนัก {p.weighted}) เป็นผู้ได้รับคัดเลือก และบรรจุเข้าตำแหน่ง <b>{x.position.fullTitle}</b> {x.position.unitName}
+                            </p>
+                            <p className="text-muted text-xs">ระบบจะสร้างทะเบียนประวัติ ตำแหน่งเลขที่ {x.position.no} จะมีผู้ครอง และการคัดเลือกนี้จะปิด การบรรจุต้องมีคำสั่งของผู้มีอำนาจตามมาตรา 57</p>
+                          </ConfirmButton>
+                        ) : null}
+                      </td>
+                    ) : null}
                   </tr>
                 ))}
               </tbody>

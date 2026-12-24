@@ -115,7 +115,7 @@ export function Select({ options: given, name, value, defaultValue, onChange, pl
       <span className={cn("relative block min-w-0", wrap)}>
         {/* first, so that a press on the label's words reaches it and not an answer */}
         {hidden}
-        <span role="radiogroup" aria-label={label} className={cn("bg-surface-muted rounded-control flex p-1", disabled && "opacity-60")}>
+        <span role="radiogroup" aria-label={label} className={cn("bg-surface-muted rounded-control flex p-1", disabled && "text-idle")}>
           {options.map((o, i) => {
             const on = o.value === now
             return (
@@ -247,7 +247,7 @@ function Listed({ options, now, chosen, field, placeholder, disabled, label, sea
             show(e.key)
           }
         }}
-        className={cn("flex w-full min-w-0 cursor-pointer items-center gap-2 text-left disabled:cursor-default disabled:opacity-60", className, open && "border-primary!")}
+        className={cn("flex w-full min-w-0 cursor-pointer items-center gap-2 text-left disabled:bg-surface-muted! disabled:text-idle disabled:cursor-default", className, open && "border-primary!")}
       >
         {chosen?.photo !== undefined ? <Avatar name={chosen.label} src={chosen.photo} className="-my-1 size-7 text-xs" /> : null}
         <span className="min-w-0 flex-1 truncate">
@@ -266,7 +266,7 @@ function Listed({ options, now, chosen, field, placeholder, disabled, label, sea
       <div ref={pop} popover="manual" className="picker" onClick={(e) => e.preventDefault()} onKeyDown={onKeys}>
         {open ? (
           <>
-            <Head label={label ?? placeholder} close={back} />
+            <PickerHead label={label ?? placeholder} close={back} />
             {searched ? (
               <SearchLine>
                 <input
@@ -302,7 +302,8 @@ function Listed({ options, now, chosen, field, placeholder, disabled, label, sea
 
 // ── what the two kinds of list share ────────────────────────────────────────────────────────────────────────────────
 
-function Head({ label, close }: { label?: string; close: () => void }) {
+/** The name and the way out at the head of a phone's sheet; the calendar of `DateField` has it too. */
+export function PickerHead({ label, close }: { label?: string; close: () => void }) {
   return (
     <div className="picker-head">
       <span className="min-w-0 flex-1 truncate font-semibold">{label ?? "เลือกรายการ"}</span>

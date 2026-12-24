@@ -25,11 +25,14 @@ export function defaultKpis(from: string, to: string): Kpi[] {
   return KPI_TEMPLATES.map(({ start, end, ...k }) => ({ ...k, from: addDays(from, start), to: end === null ? to : end < 0 ? addDays(to, end) : addDays(from, end) }))
 }
 
-/** A library carried into the next round: each period moves with the round, and stays inside it. */
+/**
+ * A library carried into the next round: each period moves with the round, and stays inside it. The two halves of a year
+ * are not of one length, so an indicator worked to the end of its round is worked to the end of this one too.
+ */
 function carried(kpis: Kpi[], base: RoundState, from: string, to: string): Kpi[] {
   const by = daysBetween(base.from, from)
   const inside = (d: string) => (d < from ? from : d > to ? to : d)
-  return kpis.map((k) => ({ ...k, from: inside(addDays(k.from ?? base.from, by)), to: inside(addDays(k.to ?? base.to, by)) }))
+  return kpis.map((k) => ({ ...k, from: inside(addDays(k.from ?? base.from, by)), to: !k.to || k.to === base.to ? to : inside(addDays(k.to, by)) }))
 }
 
 /**

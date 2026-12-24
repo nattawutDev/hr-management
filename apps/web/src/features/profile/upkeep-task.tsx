@@ -3,6 +3,7 @@ import { CalendarClock, ListChecks, PencilLine, Undo2 } from "lucide-react"
 import { thDate } from "@/shared/lib/format"
 import { ActionForm } from "@/shared/ui/action-form"
 import { LaneTag } from "@/shared/ui/lane"
+import { PersonName } from "@/shared/ui/person-name"
 import { MockTag, Pill } from "@/shared/ui/pill"
 import { SubmitButton } from "@/shared/ui/submit-button"
 import { upkeepAct } from "./upkeep-actions"
@@ -49,7 +50,7 @@ export function UpkeepTask({ k, today }: { k: UpkeepDetailDto; today: string }) 
         <ol className="flex flex-col gap-1.5">
           {t.todo.map((line, i) => (
             <li key={line} className="flex gap-2.5 text-[14px] leading-[1.6]">
-              <span className="bg-info-bg text-primary mt-0.5 grid size-5 shrink-0 place-items-center rounded-full text-[11px] font-bold tabular-nums">{i + 1}</span>
+              <span className="bg-info-bg text-primary mt-0.5 grid size-5 shrink-0 place-items-center rounded-full text-[12px] font-bold tabular-nums">{i + 1}</span>
               <span className="min-w-0">{line}</span>
             </li>
           ))}
@@ -118,7 +119,7 @@ export function UpkeepTask({ k, today }: { k: UpkeepDetailDto; today: string }) 
                     {k.retire.rows.map((r, i) => (
                       <tr key={r.id}>
                         <td className="px-3 py-2 tabular-nums">{i + 1}</td>
-                        <td className="px-3 py-2 font-medium">{r.name}</td>
+                        <td className="px-3 py-2 font-medium"><PersonName name={r.name} /></td>
                         <td className="px-3 py-2 tabular-nums">{r.bornAt ? thDate(r.bornAt) : "—"}</td>
                         <td className="px-3 py-1.5">
                           <input name={`f.note.${r.id}`} defaultValue={r.note} maxLength={120} aria-label={`หมายเหตุของ ${r.name}`} className={`${UPKEEP_INPUT} h-9`} />

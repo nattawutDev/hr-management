@@ -206,13 +206,13 @@ The menu "สรรหาและบรรจุ" is now a hub and one entry pe
 - **00 hub**, drawn three times on 9 Dec. First: the guide's structure in our plainest components (the lead: "ทำจาก FIGMA
   ไหม ขอสวยกว่านี้"). Second: the guide's look part by part. Third, after "สวยกว่านี้ได้ไหม": the guide's parts in the
   depth of our own home page (§5), which is what stands now:
-  - **the figures on a navy hero** (the home hero's gradient and blurred lights): the number of vacant posts as the
-    headline; under it **one segment per vacant post**, its white part showing how far that post's recruitment has come
-    (hover names the post, a click jumps to its row and lights it); three frosted tiles for under way (with a ring for
-    the share), not started, and appointed through the system;
+  - **the figures on white cards** (since 24 Dec 2026, as on the other overviews; a navy hero with frosted tiles until
+    then): the number of vacant posts first, with **one segment per vacant post** filled as far as its recruitment has
+    come, a picture only, since the table below lists the same posts to open; then under way, not started, and appointed
+    through the system;
   - a card per channel: navy icon square, the SA letter as a chip (name and rule read from the flow file in the
-    tooltip), two figures, an arrow that fills on hover, a line of the brand colours drawn along the top edge, the
-    channel's icon very faint behind the text;
+    tooltip), two figures, an arrow that fills on hover, a line of the brand colours drawn along the top edge
+    (the channel's icon behind the text was taken out on 24 Dec 2026);
   - the table of **vacant posts** flush in its card: an icon per row (the channel's, or a dashed ring when idle),
     **steps as segments** ("ขั้น 4 / 6"; the guide's bar shows approved quota, which we do not have), round channel chips,
     a dot for the status, a totals row; an idle post offers the channels it can start on, each a link with the post
@@ -280,7 +280,7 @@ is still to be confirmed: `review-2026-12-09-sa.md`. What it changed in how scre
 - **A step is a task.** The SA: the screens showed the flow's boxes ("A03 · มีงบประมาณจ้าง?", "ขั้น 1/6") and did not tell
   the user what to do, nor on which screen. Every waiting step is now a card with the same five parts, in this order:
   whose it is · the task as an instruction · what to do (numbered) · the paper that comes with it · what to record ·
-  the buttons, each saying where the work goes next. The same card serves a recruitment case (`step-card.tsx`), an
+  at a decision what the system found, then the ways out as equal cards, each saying where the work goes next, and one button. The same card serves a recruitment case (`step-card.tsx`), an
   e-record (`record-task.tsx`) and a request to change a post (`change-task.tsx`). A row in "งานของฉัน", the bell and
   the home hero names the task and "ทำที่หน้าจอ …". Box numbers live under "รายละเอียดขั้นตอนและหลักเกณฑ์".
 - **Paper is shown.** A step that receives paper shows a sample of it, and a step that sends a document out shows
@@ -349,3 +349,25 @@ stream in behind a skeleton of their own shape (`<Suspense>`), and share their r
 Checked on 11 Dec 2026 on the local dev server and on a production build served beside it: seven roles, every link on
 the page opens for its role, the search box opens the dialog, no overflow at 390 and 1100 px, the page with the API
 unreachable. Not checked: Safari and Firefox, a screen reader, the live server on :3200 (not rebuilt).
+
+## 10. The check of every screen, and the meetings of 14–22 Dec 2569 (24 Dec 2026)
+
+Every page was opened as each role on a desk screen and a phone, and what was hard to read or to find was corrected in
+the shared parts, so a new page has it by using them:
+
+- **Greys by what they are for** (`tokens.css`): `text-muted` for words of the second rank (4.5:1 or more on every ground
+  of ours, the lavender tints included), `text-idle` for what cannot be used now, `text-faint` for arrows, empty rings and
+  icons only. Nothing is set under 12px.
+- **One solid button a screen**: the thing to do next. Buttons repeated down a list are outlined. A button says what the
+  press does ("เปิดรับสมัคร HiPPS"), not the name of a document.
+- **A name is never cut.** `PersonName` breaks it between the first name and the surname; a column with nobody in it gives
+  its room away.
+- **Dates** are `DateField`: "24 ธ.ค. 2569", a calendar in years of the Buddhist Era. **Lists** are `Select`.
+- **Figures at the head of a page** are `StatCard`: white, the number with its unit, what it counts, one line more.
+- **The title of a page is the name of its menu entry**, and the same thing has the same name on cards, buttons and tasks.
+- **A page the role may not open** names the part, says whose it is, and leads to a part of the same system that it may.
+- **White ground, navy lines.** `/recruitment` joined the rest on 24 Dec 2026; the dark panel on home ("งานถัดไปของคุณ")
+  is the one left, and stays (the lead, the same day).
+- **A path is told in stages**: how many are in each, who they are, the step they wait at and whose turn it is
+  (`features/work/board/stage-rows.tsx`). A long list opens on its first rows with "ดูทั้งหมด" under them.
+- **A decision** shows the facts, what the system found, the ways out as equal cards and one button (§9).

@@ -1,7 +1,8 @@
+import { MATCH_MIN } from "@mofhr/contracts"
 import { describe, expect, it } from "vitest"
 import { PEOPLE_SEED, POSITIONS_SEED, UNITS_SEED } from "./rules.fixture"
 import { OTHER_DEPT_STAFF } from "../talent.mock"
-import { type Person, type Seat, channels, genderOf, kindOf, rank, splitTitle } from "./rules"
+import { type Person, type Seat, channels, genderOf, kindOf, rank, splitTitle, tierOf } from "./rules"
 
 const NOW_BE = 2569
 const FLOW_CHANNELS = [
@@ -36,6 +37,13 @@ function seedPool(crossDept = true): { pool: Person[]; seats: Map<string, Seat> 
     }
   return { pool, seats }
 }
+
+describe("the lowest score offered", () => {
+  it("is half: just under it a person is weak, at it they are listed", () => {
+    expect(MATCH_MIN).toBe(50)
+    expect([tierOf(MATCH_MIN - 1), tierOf(MATCH_MIN)]).toEqual(["weak", "fair"])
+  })
+})
 
 describe("levels", () => {
   it("splits a written title into line and level, longest level first", () => {

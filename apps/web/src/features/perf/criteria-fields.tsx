@@ -1,5 +1,6 @@
 import { PERF_LEVEL_NAMES, type PerfCriteriaDto } from "@mofhr/contracts"
 import { INPUT } from "./round-nav"
+import { DateField } from "@/shared/ui/date-field"
 import { Select } from "@/shared/ui/select"
 
 /**
@@ -68,7 +69,7 @@ export function CriteriaFields({ fiscalYear, round, c, fixedRound, withDates, di
           ).map(([name, label, value]) => (
             <label key={name} className="flex flex-col gap-1.5 text-[13.5px]">
               <span className="text-ink-2 font-medium">{label}</span>
-              <input name={name} type="date" defaultValue={value} disabled={disabled} className={INPUT} />
+              <DateField name={name} defaultValue={value} disabled={disabled} label={label} className={INPUT} />
             </label>
           ))}
         </fieldset>

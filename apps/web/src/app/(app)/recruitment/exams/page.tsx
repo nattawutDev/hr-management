@@ -22,12 +22,13 @@ export default async function ExamsPage({ searchParams }: { searchParams: Promis
   const byFlow = cases.filter((c) => c.channel === "exam")
   const live = d.exams.filter((e) => e.status !== "cancelled")
   const tab = TABS.find((t) => t === sp.tab) ?? "all"
+  const canStartCase = mayOpen(role, "/recruitment/cases/new")
   return (
     <>
       <PageHeader
         crumbs={[{ label: "สรรหาและบรรจุ", href: "/recruitment" }, { label: "สรรหา โดยสอบแข่งขัน" }]}
         back={{ href: "/recruitment", label: "ภาพรวมสรรหา" }}
-        title="แข่งขัน"
+        title="สรรหา โดยสอบแข่งขัน"
         meta={
           <>
             <span>สอบแข่งขันเพื่อบรรจุเข้ารับราชการในตำแหน่งที่เปิดรับ</span>
@@ -36,7 +37,7 @@ export default async function ExamsPage({ searchParams }: { searchParams: Promis
         }
         actions={
           d.canManage ? (
-            <LinkButton href="/recruitment/exams/new" variant="primary" tip="เลือกตำแหน่งว่าง แล้วกำหนดรายละเอียดการสอบ">
+            <LinkButton href="/recruitment/exams/new" variant={canStartCase ? "outline" : "primary"} tip="เลือกตำแหน่งว่าง แล้วกำหนดรายละเอียดการสอบ">
               <Plus className="size-4" aria-hidden />
               สร้างตำแหน่งสอบ
             </LinkButton>
@@ -48,7 +49,7 @@ export default async function ExamsPage({ searchParams }: { searchParams: Promis
           title="สอบแข่งขันตามขั้นตอนของงานสรรหา"
           subtitle="เริ่มจากตำแหน่งว่าง เมื่อผู้บริหารเลือกช่องทางสอบแข่งขัน งานเดินทีละขั้น: ตั้งคณะกรรมการและประกาศรับสมัคร สมัครสอบ สอบภาค ข และ ค ขึ้นบัญชี รายงานผลต่อ ก.พ. เรียกรายงานตัว จนสั่งบรรจุ"
           aside={
-            mayOpen(role, "/recruitment/cases/new") ? (
+            canStartCase ? (
               <LinkButton href="/recruitment/cases/new" variant="primary" size="sm" tip="แจ้งตำแหน่งว่างเพื่อเปิดงานสรรหา แล้วผู้บริหารเลือกช่องทางสอบแข่งขัน">
                 <Plus className="size-4" aria-hidden />
                 เริ่มสรรหา
@@ -56,6 +57,9 @@ export default async function ExamsPage({ searchParams }: { searchParams: Promis
             ) : null
           }
         />
+        {d.canManage && canStartCase ? (
+          <p className="text-ink-2 -mt-2 mb-3 text-[13px]">ใช้ “เริ่มสรรหา” เมื่อจะเดินงานสอบครบทุกขั้นจนสั่งบรรจุ ใช้ “สร้างตำแหน่งสอบ” เมื่อต้องการตำแหน่งสอบแบบย่อ 5 ขั้นด้านล่าง</p>
+        ) : null}
         {byFlow.length ? (
           <ul className="divide-line divide-y text-[13.5px]">
             {byFlow.map((c) => (

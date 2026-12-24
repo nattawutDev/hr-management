@@ -6,7 +6,7 @@ export type Variant = "primary" | "outline" | "danger" | "quiet" | "inverse" | "
 export type Size = "md" | "sm" | "lg"
 
 const BASE =
-  "inline-flex items-center justify-center gap-2 rounded-control font-semibold whitespace-nowrap transition-[background-color,border-color,color,box-shadow,scale] duration-150 active:scale-[0.97] disabled:active:scale-100 disabled:bg-surface-muted disabled:text-faint disabled:border-line"
+  "inline-flex items-center justify-center gap-2 rounded-control font-semibold whitespace-nowrap transition-[background-color,border-color,color,box-shadow,scale] duration-150 active:scale-[0.97] disabled:active:scale-100 disabled:bg-surface-muted disabled:text-idle disabled:border-line"
 const VARIANT: Record<Variant, string> = {
   primary: "bg-primary text-primary-fg border border-primary hover:bg-primary-hover shadow-soft hover:shadow-raised",
   outline: "bg-surface text-ink border border-line-strong hover:bg-surface-muted",

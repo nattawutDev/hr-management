@@ -1,7 +1,7 @@
 import type { CareerStepDto, WorkDetailDto, WorkFieldDto } from "@mofhr/contracts"
 import { YEARS_BY_DEGREE, climbOf, closedRounds, degreeOf, fiscalOf, monthsBetween, resultOf, span } from "../boards/board.data"
 import { type LogEntry, WorkError } from "../engine"
-import { type PaperCtx, after, orderNo } from "../papers/paper"
+import { type PaperCtx, after, careerOrderNo } from "../papers/paper"
 
 /**
  * The steps of เส้นทางความก้าวหน้าทางอาชีพ as the SA's working prototype draws them ("M7A เส้นทางความก้าวหน้า ·
@@ -271,7 +271,7 @@ export function careerStages(active: string[], log: LogEntry[], open: boolean): 
 /** How a request ended, in words its owner understands; undefined while it is open. `c` is the context of signed papers. */
 export function careerOutcome(c: PaperCtx, open: boolean): WorkDetailDto["outcome"] {
   if (open) return undefined
-  if (c.passed("A13")) return { tone: "ok", title: `เลื่อนและแต่งตั้งให้ดำรงตำแหน่ง${c.values[F.to] ?? "ในระดับที่สูงขึ้น"}`, note: `คำสั่ง${orderNo(c, "A11", 900)} มีผลตั้งแต่วันที่ ${after(c, "A11", 1)}` }
+  if (c.passed("A13")) return { tone: "ok", title: `เลื่อนและแต่งตั้งให้ดำรงตำแหน่ง${c.values[F.to] ?? "ในระดับที่สูงขึ้น"}`, note: `คำสั่ง ${careerOrderNo(c)} มีผลตั้งแต่วันที่ ${after(c, "A11", 1)} ปรับตำแหน่งในผังและทะเบียนประวัติแล้ว`, links: c.person?.id ? [{ label: "ดูทะเบียนประวัติ", href: `/people/${c.person.id}` }] : [] }
   if (c.passed("A10")) return { tone: "warn", title: "ไม่เห็นชอบคำขอเลื่อนระดับในรอบนี้", note: `เหตุผล: ${c.values[F.reason] ?? "ไม่ได้ระบุ"}` }
   return { tone: "warn", title: "คุณสมบัติยังไม่ครบ รอตรวจใหม่ในรอบถัดไป", note: "เจ้าของประวัติรับทราบรายการที่ขาดและวางแผนพัฒนาแล้ว" }
 }

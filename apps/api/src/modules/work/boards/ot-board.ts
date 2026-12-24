@@ -43,15 +43,14 @@ export function fiscalMonths(day: string): string[] {
     return `${start + (m >= 10 ? 0 : 1)}-${String(m).padStart(2, "0")}`
   })
 }
-/** The month before, "2026-11" for "2026-12". */
-function monthBefore(month: string): string {
-  const y = Number(month.slice(0, 4))
-  const m = Number(month.slice(5, 7))
-  return m === 1 ? `${y - 1}-12` : `${y}-${String(m - 1).padStart(2, "0")}`
+/** The month `by` months before one, "2026-11" for "2026-12" and 1. */
+export function monthsBefore(month: string, by: number): string {
+  const at = Number(month.slice(0, 4)) * 12 + Number(month.slice(5, 7)) - 1 - by
+  return `${Math.floor(at / 12)}-${String((at % 12) + 1).padStart(2, "0")}`
 }
 /** A person's lines of the same days of the month before (the 1st to today's date), to set this month's figures against. */
 export const sameDaysBefore = (id: string, today: string) => {
-  const prev = monthBefore(today.slice(0, 7))
+  const prev = monthsBefore(today.slice(0, 7), 1)
   return otPlanOf(id, prev, today).filter((l) => l.date.slice(8) <= today.slice(8))
 }
 /** A change worded for its chip: "▲ 1,250", "▼ 2", "เท่าเดิม"; `badUp` colours a rise red and a fall green. */
@@ -328,7 +327,7 @@ function overtimeUnit(c: Ctx): BoardDto {
         title: `ผู้ปฏิบัติงานนอกเวลา เดือน${monthOf(c.now.day)}`,
         subtitle: "นับเฉพาะช่วงที่อนุมัติที่ตรงกับเวลาเข้า–ออกจริง",
         columns: ["ครั้ง", "วันทำการ", "วันหยุด", "เงินตอบแทน"],
-        rows: rows.slice(0, 8).map((x) => ({
+        rows: rows.map((x) => ({
           person: person(x.p),
           cells: [
             { text: n(x.lines.filter((l) => l.state !== "ahead").length) },
@@ -337,6 +336,7 @@ function overtimeUnit(c: Ctx): BoardDto {
             x.t.cut || x.t.none ? { text: `${n(x.t.pay)} บาท`, tone: "warn" as BoardTone, tip: x.t.cut ? "มีรายการที่ระบบตัดออก" : "มีวันที่ไม่พบเวลาออก" } : { text: `${n(x.t.pay)} บาท`, tone: "ok" as BoardTone },
           ],
         })),
+        first: 8,
         foot: `ทั้งหมด ${n(rows.length)} คน · รวม ${n(sum.pay)} บาท`,
       }),
       S(1, {

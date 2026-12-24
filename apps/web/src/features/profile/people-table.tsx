@@ -6,6 +6,7 @@ import Link from "next/link"
 import { useMemo } from "react"
 import { thDate } from "@/shared/lib/format"
 import { Avatar } from "@/shared/ui/avatar"
+import { PersonName } from "@/shared/ui/person-name"
 import { Pill, statusTone } from "@/shared/ui/pill"
 import { type PillRow, PillTable } from "@/shared/ui/pill-table"
 
@@ -33,7 +34,7 @@ export function PeopleTable({ people, positions }: { people: PersonDto[]; positi
             <Avatar name={p.name} src={p.avatarUrl} className="size-9 text-[13px]" />
             <span className="min-w-0">
               <Link href={`/people/${p.id}`} className="row-target block font-semibold">
-                {p.name}
+                <PersonName name={p.name} />
               </Link>
               {p.viaCaseNo ? <span className="text-muted block text-xs">บรรจุผ่าน{holdLabel(p.viaCaseNo)}</span> : pos ? <span className="text-muted block text-xs">เลขที่ตำแหน่ง {pos.no}</span> : null}
             </span>
@@ -61,7 +62,7 @@ export function PeopleTable({ people, positions }: { people: PersonDto[]; positi
       label="รายชื่อบุคลากร"
       unit="คน"
       pageSize={15}
-      minWidth={1200}
+      minWidth={900}
       split={{ key: "type", label: "บุคลากรตามประเภทตำแหน่ง", unit: "คน", order: [...POST_TYPES], tones: { วิชาการ: "solid", ทั่วไป: "tint", อำนวยการ: "hatch", บริหาร: "line" } }}
       filters={[
         { key: "unit", label: "หน่วยงาน" },
@@ -71,15 +72,16 @@ export function PeopleTable({ people, positions }: { people: PersonDto[]; positi
         { key: "status", label: "สถานะ" },
       ]}
       search="ค้นหาชื่อ ตำแหน่ง หน่วยงาน หรือเลขที่ตำแหน่ง"
+      // narrower padding than the kit's, so that all eight columns show at 1440px beside the menu
       columns={[
-        { key: "name", label: "ชื่อ-นามสกุล", sort: true, className: "min-w-[230px]" },
-        { key: "title", label: "ตำแหน่ง", sort: true, className: "min-w-[230px]" },
-        { key: "unit", label: "หน่วยงาน", sort: true, className: "min-w-[190px]" },
-        { key: "started", label: "วันบรรจุ", sort: true },
-        { key: "retire", label: "วันครบเกษียณ", sort: true },
-        { key: "record", label: "ข้อมูล 9 รายการ" },
-        { key: "status", label: "สถานะ" },
-        { key: "go", label: "", className: "w-8" },
+        { key: "name", label: "ชื่อ-นามสกุล", sort: true, className: "min-w-[200px] px-2.5!" },
+        { key: "title", label: "ตำแหน่ง", sort: true, className: "min-w-[160px] px-2.5!" },
+        { key: "unit", label: "หน่วยงาน", sort: true, className: "min-w-[140px] px-2.5!" },
+        { key: "started", label: "วันบรรจุ", sort: true, className: "px-2.5!" },
+        { key: "retire", label: "วันครบเกษียณ", sort: true, className: "px-2.5!" },
+        { key: "record", label: "ข้อมูล 9 รายการ", className: "px-2.5!" },
+        { key: "status", label: "สถานะ", className: "px-2.5!" },
+        { key: "go", label: "", className: "w-6 px-1!" },
       ]}
       rows={rows}
       empty="ยังไม่มีบุคลากร"

@@ -9,6 +9,7 @@
   --color-ink: var(--ink);
   --color-ink-2: var(--ink-2);
   --color-muted: var(--muted);
+  --color-idle: var(--idle);
   --color-faint: var(--faint);
   --color-line: var(--line);
   --color-line-strong: var(--line-strong);
@@ -100,6 +101,11 @@
   h2,
   h3 {
     @apply leading-[1.5] font-semibold;
+  }
+  /* the browser draws it at half the field's ink, too pale to read */
+  ::placeholder {
+    color: var(--muted);
+    opacity: 1;
   }
   :focus-visible {
     outline: 2px solid var(--accent);
@@ -641,7 +647,8 @@
     border-color: var(--lavender-300);
     background-color: var(--selected-bg);
   }
-  .pill-stack tbody tr td,
+  /* named with .pill-table so it also wins over .pill-tight's own padding */
+  .pill-table.pill-stack tbody tr td,
   .pill-stack tbody tr:first-child td,
   .pill-stack tbody tr:hover td,
   .pill-stack tbody tr[data-lit] td {

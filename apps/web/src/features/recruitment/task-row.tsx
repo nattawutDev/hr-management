@@ -6,6 +6,7 @@ import { cn } from "@/shared/lib/cn"
 import { LaneTag } from "@/shared/ui/lane"
 import { DueLine } from "./due-note"
 import { LinkPending } from "@/shared/ui/link-pending"
+import { NameOrText } from "@/shared/ui/person-name"
 
 const KIND: Record<TaskDto["kind"], { icon: LucideIcon; name: string }> = {
   recruit: { icon: ClipboardList, name: "สรรหาและบรรจุ" },
@@ -24,14 +25,16 @@ export function TaskRow({ task: t, muted }: { task: TaskDto; muted?: boolean }) 
   const k = KIND[t.kind]
   return (
     <li>
-      <Link href={t.href} className={cn("group hover:bg-selected relative -mx-3 flex items-start gap-3 rounded-control px-3 py-3 transition-colors", muted && "opacity-90")}>
+      <Link href={t.href} className={cn("group hover:bg-selected relative -mx-3 flex items-start gap-3 rounded-control px-3 py-3 transition-colors")}>
         <span className="bg-info-bg text-primary mt-0.5 grid size-9 shrink-0 place-items-center rounded-control" data-tip={k.name || t.screen}>
           <k.icon className="size-[18px]" aria-hidden />
         </span>
         <span className="min-w-0 flex-1">
           <span className="block text-[14.5px] leading-[1.5] font-semibold">{t.title}</span>
           <span className="text-muted mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[13px]">
-            <span>{t.positionTitle}</span>
+            <span>
+              <NameOrText text={t.positionTitle} />
+            </span>
             <span className="inline-flex items-center gap-1" data-tip="หน้าจอที่ใช้ทำงานนี้">
               <MonitorSmartphone className="size-3.5" aria-hidden />
               ทำที่หน้าจอ {t.screen}

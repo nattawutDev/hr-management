@@ -28,7 +28,7 @@ export default async function FormPage({ params }: { params: Promise<{ no: strin
         }
         meta={
           <span className="flex flex-wrap items-center gap-x-2">
-            {f.person.title} · {f.person.unit} · ระดับ{f.person.level}
+            {[f.person.title, f.person.unit, f.person.level && `ระดับ${f.person.level}`].filter(Boolean).join(" · ")}
             {f.level ? <Pill tone="ok">{f.level}</Pill> : null}
           </span>
         }

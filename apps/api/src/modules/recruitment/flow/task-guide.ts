@@ -7,17 +7,36 @@
 // written from each box, and is to be reviewed with the SA. [mock] Sample papers and sample field values are invented.
 //
 // Words in braces are filled in from the case: {position} {no} {unit} {case} {agency} {candidate} {rank} {count} {passed} {chosen}
-// {today} {today+7} {year}.
+// {today} {today+7} {year} {lost} {called}.
 import type { DocSampleDto, StepFieldDto } from "@mofhr/contracts"
 import { MARK_SETS } from "./machine"
+import { LOST } from "./rights"
 import type { TaskContext } from "./task-view"
 
-type Field = Omit<StepFieldDto, "options" | "hint"> & { options?: string[]; hint?: string }
+export type Field = Omit<StepFieldDto, "options" | "hint"> & {
+  options?: string[]
+  hint?: string
+  /** Asked for only with this way out of a decision; "other": only when the answer is not the one the system proposes. */
+  on?: number | "other"
+  /** Recorded by a part of the screen of its own (the table of lists, the sheet of marks), not by a plain field. */
+  own?: true
+}
 type Doc = DocSampleDto
+export interface Fact {
+  label: string
+  value: string
+}
 export interface Guide {
   title: string
   todo: string[]
   fields?: Field[]
+  /** What a decision needs to know of the case, beyond the head of its page. */
+  facts?: (c: TaskContext) => Fact[]
+  /**
+   * The ways out of a decision in this system's words, in the SA's order: `title` for a label too short to stand alone
+   * ("มี"), `note` for what sets it apart, `leads` where the box it leads to does not say what that means here.
+   */
+  ways?: { title?: string; note?: string; leads?: string }[]
   /** The papers of the step; a function when they depend on what the case has recorded so far. */
   docs?: Doc[] | ((c: TaskContext) => Doc[])
   /** Button of a step with no choice. A decision's buttons are the SA's own branch labels. */
@@ -31,7 +50,9 @@ const HR = "สำนักบริหารทรัพยากรบุค�
 const text = (key: string, label: string, sample: string, hint?: string): Field => ({ key, label, kind: "text", sample, hint })
 const date = (key: string, label: string, sample = "{today}", hint?: string): Field => ({ key, label, kind: "date", sample, hint })
 const pick = (key: string, label: string, options: string[], sample = options[0]!): Field => ({ key, label, kind: "select", options, sample })
-const file = (key: string, label: string, sample: string): Field => ({ key, label, kind: "file", sample, hint: "ในต้นแบบไม่มีการอัปโหลดจริง ระบบบันทึกเฉพาะชื่อไฟล์" })
+const file = (key: string, label: string, sample: string): Field => ({ key, label, kind: "file", sample, hint: "ระบบบันทึกเฉพาะชื่อไฟล์" })
+/** Why the answer is not the one the system proposes: kept with the step, so the history says who saw what differently. */
+const REASON: Field = { ...text("reason", "เหตุผลที่ตอบต่างจากที่ระบบเสนอ", ""), on: "other" }
 
 /** The unit's own words for each cause it may give at box A01. */
 const CAUSES: Record<string, { cause: string; detail: string }> = {
@@ -41,26 +62,41 @@ const CAUSES: Record<string, { cause: string; detail: string }> = {
   "อื่น ๆ": { cause: "ตำแหน่งว่างด้วยเหตุอื่น", detail: "ด้วยตำแหน่ง{position} ตำแหน่งเลขที่ {no} ว่างลง ตามรายละเอียดในรายงานตำแหน่งว่างที่แนบ" },
 }
 /**
- * The two papers the unit sent with its notice (box A01), as the office receives them at A02: the memorandum, with
- * the number, the day and the cause the unit gave, and its report of the vacant post. The lead asked for the real
- * papers of the case in place of samples (11 Dec 2026).
+ * The two papers of the unit's notice (box A01): the memorandum, with the number, the day and the cause the unit gave,
+ * and its report of the vacant post. `sent`: as the office receives them at A02, signed and stamped (the lead asked for
+ * the real papers of the case in place of samples, 11 Dec 2026); before that, the drafts the unit reads as it types.
  */
-function noticePapers(n: NonNullable<TaskContext["notice"]>): Doc[] {
+function noticePapers(n: NonNullable<TaskContext["notice"]>, sent: boolean): Doc[] {
   const words = CAUSES[n.cause] ?? CAUSES["อื่น ๆ"]!
+  const dir = sent ? "in" : "out"
   const memo: Doc = {
-    dir: "in", form: "memo", label: "หนังสือแจ้งตำแหน่งว่าง", no: n.memoNo, date: n.memoDate, from: "{unit}", to: "ผู้อำนวยการสำนักบริหารทรัพยากรบุคคล",
+    dir, form: "memo", label: "หนังสือแจ้งตำแหน่งว่าง", no: n.memoNo, date: n.memoDate, from: "{unit}", to: "ผู้อำนวยการสำนักบริหารทรัพยากรบุคคล",
     subject: `แจ้งตำแหน่งว่าง (${words.cause}) และขอให้ดำเนินการสรรหา`,
     body: [words.detail, "จึงเรียนมาเพื่อโปรดดำเนินการสรรหาบุคคลมาดำรงตำแหน่ง{position} ตำแหน่งเลขที่ {no} ต่อไป พร้อมนี้ได้แนบรายงานตำแหน่งว่างมาด้วยแล้ว"],
-    signer: "ผู้อำนวยการ{unit}", stamp: "สบค. รับที่ ........ วันที่ {today}",
+    signer: "ผู้อำนวยการ{unit}", stamp: sent ? "สบค. รับที่ ........ วันที่ {today}" : null,
   }
   const report: Doc = {
-    dir: "in", form: "form", label: "รายงานตำแหน่งว่าง", no: `แนบท้ายหนังสือ ที่ ${n.memoNo}`, date: n.memoDate, from: "{unit}", to: "ผู้อำนวยการสำนักบริหารทรัพยากรบุคคล",
+    dir, form: "form", label: "รายงานตำแหน่งว่าง", no: `แนบท้ายหนังสือ ที่ ${n.memoNo}`, date: n.memoDate, from: "{unit}", to: "ผู้อำนวยการสำนักบริหารทรัพยากรบุคคล",
     subject: "รายงานตำแหน่งว่าง", body: ["{unit} ขอรายงานตำแหน่งข้าราชการที่ว่าง จำนวน 1 ตำแหน่ง ดังนี้"],
     table: { head: ["ลำดับ", "ตำแหน่ง", "ตำแหน่งเลขที่", "สังกัด", "เหตุที่ว่าง"], rows: [["1", "{position}", "{no}", "{unit}", words.cause]] },
     signer: "ผู้อำนวยการ{unit}", stamp: null,
   }
   return [memo, report]
 }
+/**
+ * The drafts of the notice for each cause the form offers. The review of 16 Dec 2569 found the letter itself only one
+ * step later: it is written now while the unit types. The number and the day stay as words in braces, which the page
+ * fills in as they change, since the browser never asks the API.
+ */
+export const noticeDrafts = (): { cause: string; docs: Doc[] }[] => Object.keys(CAUSES).map((cause) => ({ cause, docs: noticePapers({ cause, memoNo: "{memoNo}", memoDate: "{memoDate}" }, false) }))
+
+/** The vacancy as it was reported: for whoever decides on the budget and on the way to recruit. */
+const vacancy = (c: TaskContext): Fact[] => [
+  ...(c.why ? [{ label: "เหตุที่ตำแหน่งว่าง", value: c.why }] : []),
+  ...(c.notice ? [{ label: "หนังสือแจ้งตำแหน่งว่าง", value: `ที่ ${c.notice.memoNo} ลงวันที่ ${c.notice.memoDate}` }] : []),
+]
+/** Why a case is back at the choice of a channel, when it has been through one already. */
+const back = (c: TaskContext): Fact[] => (c.back ? [{ label: "รอบก่อน", value: c.back }] : [])
 
 /** The paper a unit sends when a post falls vacant: one sample per cause the SA's box names. */
 const vacancyMemo = (label: string, cause: string, detail: string): Doc => ({
@@ -72,10 +108,15 @@ const vacancyMemo = (label: string, cause: string, detail: string): Doc => ({
 
 /**
  * What an ending means for the post and what can be done next, in this system's words, kept beside the end box as a
- * task's wording is. The box's own text is still shown with it.
+ * task's wording is. The box's own text is in the details, as a step's is. Which one a case ended by: `endNote`.
  */
 export const END_NOTES: Record<string, string> = {
+  A04: "ตำแหน่งนี้ไม่มีงบประมาณจ้าง เริ่มงานสรรหาใหม่ได้เมื่อ สบค. บันทึกว่ามีงบประมาณแล้ว",
   A31: "ไม่มีผู้สมัครคนใดได้คะแนนถึงร้อยละ 60 ทั้งภาค ข และภาค ค จึงไม่มีการขึ้นบัญชีผู้สอบแข่งขันได้ งานสรรหานี้สิ้นสุด ตำแหน่งกลับเป็นพร้อมสรรหา และเริ่มงานสรรหาใหม่ได้",
+  B26: "ผู้ได้รับการบรรจุไม่ผ่านการตรวจผลสอบภาค ก หรือการสำเร็จการศึกษา ผู้มีอำนาจสั่งให้ออกจากราชการแล้ว ตำแหน่งกลับเป็นพร้อมสรรหา และเริ่มงานสรรหาใหม่ได้",
+  B31: "ผู้ได้รับการบรรจุผ่านการตรวจผลสอบภาค ก และการสำเร็จการศึกษา และผ่านการทดลองปฏิบัติหน้าที่ราชการแล้ว ทะเบียนประวัติครบ และรายงานสำนักงาน ก.พ. แล้ว",
+  B33: "ผู้ได้รับการบรรจุไม่ผ่านการทดลองปฏิบัติหน้าที่ราชการ ผู้มีอำนาจสั่งให้ออกจากราชการแล้ว ตำแหน่งกลับเป็นพร้อมสรรหา และเริ่มงานสรรหาใหม่ได้",
+  B41: "ผู้ที่เรียกไม่มารายงานตัวตามกำหนด ตำแหน่งกลับเป็นพร้อมสรรหา และเริ่มงานสรรหาใหม่ได้ หากมีเหตุจำเป็น หัวหน้าส่วนราชการให้คืนลำดับเดิมได้",
 }
 
 export const GUIDES: Record<string, Guide> = {
@@ -83,9 +124,9 @@ export const GUIDES: Record<string, Guide> = {
   // an upload step in the unit's own work). The box itself is the flow's start, passed as the case opens.
   A01: {
     title: "แจ้งตำแหน่งว่าง และแนบหนังสือแจ้งตำแหน่งว่างถึง สบค.",
-    todo: ["เลือกเหตุที่ตำแหน่งเลขที่ {no} {position} ว่างลง", "ระบุเลขที่และวันที่ของหนังสือแจ้งตำแหน่งว่างของ{unit}", "แนบไฟล์หนังสือแจ้งตำแหน่งว่าง และรายงานตำแหน่งว่าง แล้วกดส่งให้ สบค."],
+    todo: ["เลือกเหตุที่ตำแหน่งว่าง แล้วใส่เลขที่และวันที่ของหนังสือ", "ตรวจหนังสือและรายงานที่ระบบเขียนให้จากข้อมูลนี้", "แนบไฟล์ที่ลงนามแล้ว แล้วกดส่งให้ สบค."],
     fields: [
-      pick("cause", "เหตุที่ตำแหน่งว่าง", ["ลาออก", "ขอโอน", "เกษียณอายุราชการ", "อื่น ๆ"]),
+      pick("cause", "เหตุที่ตำแหน่งว่าง", Object.keys(CAUSES)),
       text("memoNo", "เลขที่หนังสือแจ้งตำแหน่งว่าง", "กค 0205/{no}"),
       date("memoDate", "ลงวันที่"),
       file("memo", "หนังสือแจ้งตำแหน่งว่าง", "หนังสือแจ้งตำแหน่งว่าง-{no}.pdf"),
@@ -103,7 +144,7 @@ export const GUIDES: Record<string, Guide> = {
       file("scan", "ไฟล์สแกนหนังสือ", "{memofile}"),
     ],
     // a case opened from the unit's notice shows that notice; one opened without it (the seeded cases) shows a sample per cause
-    docs: (c) => c.notice ? noticePapers(c.notice) : [
+    docs: (c) => c.notice ? noticePapers(c.notice, true) : [
       vacancyMemo("กรณีลาออก", "ลาออกจากราชการ", "ด้วยข้าราชการผู้ดำรงตำแหน่ง{position} ตำแหน่งเลขที่ {no} ได้ยื่นหนังสือขอลาออกจากราชการ และผู้มีอำนาจได้อนุญาตให้ลาออกแล้ว ทำให้ตำแหน่งดังกล่าวว่างลง"),
       vacancyMemo("กรณีขอโอน", "โอนไปส่วนราชการอื่น", "ด้วยข้าราชการผู้ดำรงตำแหน่ง{position} ตำแหน่งเลขที่ {no} ได้รับอนุมัติให้โอนไปรับราชการที่ส่วนราชการอื่นแล้ว ทำให้ตำแหน่งดังกล่าวว่างลง"),
       vacancyMemo("กรณีอื่น ๆ", "เกษียณอายุราชการ", "ด้วยข้าราชการผู้ดำรงตำแหน่ง{position} ตำแหน่งเลขที่ {no} พ้นจากราชการเพราะเกษียณอายุ เมื่อสิ้นปีงบประมาณที่ผ่านมา ทำให้ตำแหน่งดังกล่าวว่างลง"),
@@ -112,19 +153,33 @@ export const GUIDES: Record<string, Guide> = {
   },
   A03: {
     title: "ตรวจว่ามีงบประมาณจ้างสำหรับตำแหน่งนี้หรือไม่",
-    todo: ["ตรวจอัตราเงินเดือนของตำแหน่งเลขที่ {no} ในบัญชีถือจ่าย", "มี: งานไปต่อที่การเสนอผู้บริหารเลือกช่องทางสรรหา", "ไม่มี: งานสรรหานี้สิ้นสุด และตำแหน่งจะแสดงในผังว่า ยังสรรหาไม่ได้"],
-    fields: [text("budget", "แหล่งงบประมาณ", "งบบุคลากร ปีงบประมาณ {year+1}")],
+    todo: ["ตรวจอัตราเงินเดือนของตำแหน่งเลขที่ {no} ในบัญชีถือจ่าย แล้วเลือกผลการตรวจ"],
+    facts: (c) => [...vacancy(c), { label: "ในผังอัตรากำลัง", value: c.blockNote ?? "ไม่มีหมายเหตุว่าขาดงบประมาณ" }],
+    ways: [{ title: "มีงบประมาณ" }, { title: "ไม่มีงบประมาณ", leads: "งานสรรหานี้สิ้นสุด และตำแหน่งจะแสดงในผังว่า ยังสรรหาไม่ได้" }],
+    fields: [{ ...text("budget", "แหล่งงบประมาณ", "งบบุคลากร ปีงบประมาณ {year+1}"), on: 0 }],
+    done: "บันทึกผลการตรวจ",
   },
   A05: {
     title: "เสนอผู้บริหารเลือกช่องทางสรรหาสำหรับตำแหน่งนี้",
     todo: ["สรุปข้อมูลตำแหน่งว่าง และผู้ที่เหมาะสมจากระบบจับคู่ตำแหน่ง ประกอบการเสนอ", "ส่งเรื่องให้หัวหน้าส่วนราชการเลือก 1 ใน 4 ช่องทาง"],
+    facts: back,
     // The reviewers followed this to the matching screen and found nothing to press there (10 Dec 2569): it is an aid.
     link: { href: "/insight/matching?position={no}", label: "ดูผู้เหมาะสมกับตำแหน่งนี้", aid: true },
     done: "ส่งเรื่องให้ผู้บริหารเลือกช่องทาง",
   },
   A06: {
     title: "เลือกช่องทางสรรหาสำหรับตำแหน่งนี้",
-    todo: ["พิจารณาข้อมูลที่ สบค. เสนอ", "เลือก 1 ช่องทาง ในต้นแบบนี้ช่องทาง (ก) คัดเลือกจากบัญชี และ (ข) สอบแข่งขัน เดินต่อในงานนี้ได้จนสั่งบรรจุ ช่องทางอื่นเปิดได้จากเมนูสรรหาและบรรจุ"],
+    todo: ["เลือก 1 ช่องทาง งานจะไปต่อตามช่องทางที่เลือก"],
+    facts: (c) => [...vacancy(c), ...(c.budget ? [{ label: "งบประมาณ", value: c.budget }] : []), ...back(c)],
+    // the names of the channels are the SA's own, read from the flow file; these lines say what sets them apart, from
+    // the boxes each leads to (A07–A17 · A25–A30) and the menu's own pages for the two this case does not follow
+    ways: [
+      { note: "ใช้บัญชีที่ส่วนราชการอื่นสอบไว้แล้ว ไม่ต้องจัดสอบเอง" },
+      { note: "จัดสอบเอง เปิดรับสมัครอย่างน้อย 15 วันทำการ แล้วขึ้นบัญชี" },
+      { note: "ผู้เชี่ยวชาญเฉพาะทาง และนักเรียนทุนรัฐบาล", leads: "ไม่ได้ทำต่อในงานสรรหานี้ มีหน้าของตัวเองที่เมนู สรรหา โดยคัดเลือกพิเศษ" },
+      { note: "รับโอนข้าราชการ หรือบรรจุผู้เคยรับราชการกลับ", leads: "ไม่ได้ทำต่อในงานสรรหานี้ มีหน้าของตัวเองที่เมนู สรรหา โดยรับโอน" },
+    ],
+    done: "ยืนยันช่องทาง",
   },
   // ── channel (ข), the competitive exam: the boxes the SA marks "Flow เดิม" (A25–A34, B38–B42), followed since the SA's
   // answer of 11 Dec 2569 until สป.กค. sends the new flow. The wording is this system's own, written from each box.
@@ -166,7 +221,7 @@ export const GUIDES: Record<string, Guide> = {
     fields: [
       pick("maker", "การออกข้อสอบ", ["คณะกรรมการออกข้อสอบเอง", "จ้างหน่วยงานภายนอก"]),
       date("examAt", "วันสอบ"),
-      { ...pick("marks", "ผลคะแนนของผู้สมัคร (ข้อมูลจำลอง)", MARK_SETS), hint: "ในต้นแบบคะแนนเป็นข้อมูลจำลอง เลือกชุดที่จะบันทึก ชุดที่ไม่มีผู้ผ่านเกณฑ์ใช้ดูเส้นทางที่งานสรรหาสิ้นสุดโดยไม่ขึ้นบัญชี" },
+      { ...pick("marks", "ผลคะแนนของผู้สมัคร", MARK_SETS), hint: "เลือกชุดคะแนนที่จะบันทึก ถ้าไม่มีผู้ผ่านเกณฑ์ งานสรรหานี้จะสิ้นสุดโดยไม่ขึ้นบัญชี" },
     ],
     done: "บันทึกคะแนนสอบ",
   },
@@ -206,16 +261,20 @@ export const GUIDES: Record<string, Guide> = {
   },
   A07: {
     title: "ค้นหาบัญชีผู้สอบแข่งขันได้ในตำแหน่งเดียวกัน จากระบบของสำนักงาน ก.พ.",
-    todo: ["ค้นบัญชีที่ยังไม่หมดอายุ ในตำแหน่ง{position}", "ผลการค้นหาจะแสดงในตาราง บัญชีผู้สอบแข่งขันได้ที่ค้นพบ ด้านล่างของหน้านี้"],
+    todo: ["ค้นบัญชีในตำแหน่ง{position} จากทุกส่วนราชการ", "ระบบจะเทียบทุกบัญชีที่ค้นเจอกับเกณฑ์ 6 ข้อของคู่มือ ก.พ. ให้"],
     done: "ค้นหาบัญชี",
   },
   A08: {
-    title: "ดูผลค้นหา แล้วบันทึกว่าพบบัญชีที่ใช้ได้หรือไม่",
-    todo: ["ดูตาราง บัญชีผู้สอบแข่งขันได้ที่ค้นพบ ด้านล่าง", "ใช้ได้เมื่อเป็นตำแหน่งเดียวกัน ยังไม่หมดอายุ และยังมีผู้สอบได้คงเหลือ"],
+    title: "ตรวจผลค้นหา แล้วยืนยันว่าพบบัญชีที่ใช้ได้หรือไม่",
+    todo: ["ระบบเทียบทุกบัญชีกับเกณฑ์ 6 ข้อแล้ว ดูผลในตาราง แล้วยืนยัน"],
+    ways: [{ title: "พบบัญชีที่ใช้ได้" }, { title: "ไม่พบ ให้เปลี่ยนช่องทางสรรหา" }],
+    fields: [REASON],
+    done: "ยืนยันผลค้นหา",
   },
   A09: {
     title: "เลือกบัญชีที่เหมาะสมที่สุดจากบัญชีที่ค้นพบ",
-    todo: ["เทียบบัญชีในตารางด้านล่างตามเกณฑ์ 6 ข้อของคู่มือ ก.พ.", "ระบบเลือกบัญชีลำดับแรกให้ก่อน ถ้าเจ้าของบัญชีไม่ให้ใช้ งานจะกลับมาให้เลือกบัญชีถัดไป"],
+    todo: ["เลือกบัญชีในตาราง บัญชีที่ใช้ได้ต้องผ่านเกณฑ์ครบทั้ง 6 ข้อ ถ้าเจ้าของบัญชีไม่ให้ใช้ งานจะกลับมาให้เลือกบัญชีอื่น"],
+    fields: [{ ...text("list", "บัญชีที่เลือก", ""), own: true }],
     done: "ยืนยันบัญชีที่เลือก",
   },
   A10: {
@@ -242,7 +301,7 @@ export const GUIDES: Record<string, Guide> = {
     docs: [{
       dir: "out", form: "letter", label: "หนังสือถึงเจ้าของบัญชี", no: "กค 0201.3/{case}", date: "{today}", from: OFFICE, to: "อธิบดี{agency}",
       subject: "ขอใช้บัญชีผู้สอบแข่งขันได้",
-      body: [`ด้วย${OFFICE}มีตำแหน่ง{position}ว่าง จำนวน 1 อัตรา และประสงค์จะคัดเลือกจากบัญชีผู้สอบแข่งขันได้ของ{agency} ตามหนังสือสำนักงาน ก.พ. ที่ นร 1004/ว 27 ลงวันที่ 29 ธันวาคม 2566`, "จึงเรียนมาเพื่อโปรดพิจารณาอนุญาตให้ใช้บัญชี และจัดส่งรายชื่อพร้อมข้อมูลติดต่อของผู้สอบแข่งขันได้ จำนวน 5 เท่าของตำแหน่งว่าง แต่ไม่น้อยกว่า 15 คน"],
+      body: [`ด้วย${OFFICE}มีตำแหน่ง{position}ว่าง จำนวน 1 อัตรา และประสงค์จะคัดเลือกจากบัญชีผู้สอบแข่งขันได้ของ{agency} ตามหนังสือสำนักงาน ก.พ. ที่ นร 1004/ว 27 ลงวันที่ 24 พฤศจิกายน 2566`, "จึงเรียนมาเพื่อโปรดพิจารณาอนุญาตให้ใช้บัญชี และจัดส่งรายชื่อพร้อมข้อมูลติดต่อของผู้สอบแข่งขันได้ จำนวน 5 เท่าของตำแหน่งว่าง แต่ไม่น้อยกว่า 15 คน"],
       signer: "รองปลัดกระทรวงการคลัง ปฏิบัติราชการแทนปลัดกระทรวงการคลัง", stamp: null,
     }],
     done: "เห็นชอบและลงนาม",
@@ -261,11 +320,16 @@ export const GUIDES: Record<string, Guide> = {
   },
   A14: {
     title: "ตอบ สป.กค. ว่าให้ใช้บัญชีหรือไม่",
-    todo: ["ให้ใช้: จัดส่งรายชื่อและข้อมูลติดต่อให้ สป.กค. ในขั้นถัดไป", "ไม่ให้ใช้: สป.กค. จะเลือกบัญชีของส่วนราชการอื่น"],
+    todo: ["ถ้าให้ใช้ หน่วยงานของคุณจัดส่งรายชื่อและข้อมูลติดต่อในขั้นถัดไป ถ้าไม่ให้ใช้ สป.กค. จะหาบัญชีของส่วนราชการอื่น"],
+    ways: [{ title: "ให้ใช้บัญชี" }, { title: "ไม่ให้ใช้บัญชี" }],
+    done: "ส่งคำตอบ",
   },
   A15: {
     title: "ตรวจว่ายังมีบัญชีของส่วนราชการอื่นให้เลือกหรือไม่",
-    todo: ["ดูตาราง บัญชีผู้สอบแข่งขันได้ที่ค้นพบ ด้านล่าง", "มี: กลับไปเลือกบัญชีถัดไป", "ไม่มี: เสนอผู้บริหารเลือกช่องทางสรรหาใหม่"],
+    todo: ["ระบบดูบัญชีที่เหลือให้แล้ว บัญชีที่เจ้าของไม่ให้ใช้จะไม่นำมาเสนออีก"],
+    ways: [{ title: "มีบัญชีอื่น" }, { title: "ไม่มีบัญชีอื่น" }],
+    fields: [REASON],
+    done: "ยืนยันผล",
   },
   A16: {
     title: "ทำบันทึกเสนอรองปลัดกระทรวงการคลังด้านบริหาร เพื่อรับบัญชีจากส่วนราชการเจ้าของบัญชี",
@@ -309,8 +373,12 @@ export const GUIDES: Record<string, Guide> = {
   },
   A22: {
     title: "ประชุมกำหนดแผน วิธีประเมิน และเกณฑ์การคัดเลือก",
-    todo: ["กำหนดแผนและระยะเวลาดำเนินการ", "กำหนดวิธีประเมินความเหมาะสมกับตำแหน่ง เกณฑ์ตัดสิน และการเรียงลำดับ", "กำหนดวิธีแจ้ง และวิธีเรียกรายงานตัว"],
-    fields: [pick("method", "วิธีประเมิน", ["สัมภาษณ์", "ทดสอบปฏิบัติและสัมภาษณ์", "ประเมินจากเอกสารและสัมภาษณ์"]), text("pass", "เกณฑ์ตัดสิน", "ได้คะแนนไม่ต่ำกว่าร้อยละ 60")],
+    todo: ["กำหนดแผน ระยะเวลา วิธีแจ้ง และวิธีเรียกรายงานตัว", "กำหนดวิธีประเมิน เกณฑ์ และคะแนนที่ผ่าน กรรมการจะให้คะแนนผู้สมัครตามเกณฑ์นี้ และระบบเรียงลำดับตามคะแนนรวม"],
+    fields: [
+      pick("method", "วิธีประเมิน", ["สัมภาษณ์", "ทดสอบปฏิบัติและสัมภาษณ์", "ประเมินจากเอกสารและสัมภาษณ์"]),
+      { ...text("criteria", "เกณฑ์ประเมิน", ""), own: true },
+      { ...text("pass", "คะแนนที่ผ่าน", ""), own: true },
+    ],
     done: "บันทึกมติที่ประชุม",
   },
   B02: {
@@ -350,17 +418,21 @@ export const GUIDES: Record<string, Guide> = {
   },
   B05: {
     title: "ประเมินความเหมาะสมกับตำแหน่งของผู้สมัคร และบันทึกคะแนน",
-    todo: ["ประเมินตามวิธีและเกณฑ์ที่ที่ประชุมกำหนด", "บันทึกคะแนนของผู้สมัครแต่ละคน คะแนนจะแสดงในตารางรายชื่อด้านล่าง"],
+    todo: ["ให้คะแนนผู้สมัครทุกคนตามเกณฑ์ที่กรรมการกำหนดไว้ ระบบรวมคะแนนและบอกผลให้"],
+    // one line of marks for each of the names on the list, "35,27,26" in the order of the criteria (marks.ts)
+    fields: Array.from({ length: 15 }, (_, i): Field => ({ ...text(`m${i + 1}`, "คะแนน", ""), own: true })),
     done: "บันทึกผลการประเมิน",
   },
   B06: {
     title: "จัดทำประกาศขึ้นบัญชีผู้ได้รับการคัดเลือก",
-    todo: ["ระบบเรียงลำดับผู้ผ่านเกณฑ์ตามคะแนนให้ ดูได้ในตารางรายชื่อด้านล่าง", "ตรวจร่างประกาศ แล้วออกประกาศการขึ้นบัญชีและการยกเลิกบัญชี"],
-    docs: [{
+    todo: ["ระบบเรียงผู้ผ่านเกณฑ์ตามคะแนนรวมให้แล้ว ถ้าคะแนนเท่ากัน ผู้ที่อยู่ก่อนในบัญชีเดิมขึ้นก่อน", "ตรวจร่างประกาศและบัญชีแนบท้าย แล้วออกประกาศการขึ้นบัญชีและการยกเลิกบัญชี"],
+    docs: (c) => [{
       dir: "out", form: "notice", label: "ร่างประกาศ", no: "", date: "{today}", from: OFFICE, to: "",
       subject: "การขึ้นบัญชีและการยกเลิกบัญชีผู้ได้รับการคัดเลือก ตำแหน่ง{position}",
-      body: ["คณะกรรมการดำเนินการคัดเลือกได้ประเมินความเหมาะสมกับตำแหน่งเสร็จสิ้นแล้ว", "จึงประกาศขึ้นบัญชีผู้ได้รับการคัดเลือก เรียงตามลำดับคะแนน ตามบัญชีแนบท้ายประกาศนี้ บัญชีนี้เป็นอันยกเลิกเมื่อบรรจุครบตามจำนวนตำแหน่งว่าง"],
+      // the list lives as long as the one it was drawn from (ว 27/2566 ข้อ 6, the condition of box B06)
+      body: ["คณะกรรมการดำเนินการคัดเลือกได้ประเมินความเหมาะสมกับตำแหน่งเสร็จสิ้นแล้ว", c.ranked && !c.ranked.length ? "ไม่มีผู้ผ่านเกณฑ์การประเมิน จึงไม่มีผู้ได้รับการขึ้นบัญชีเป็นผู้ได้รับการคัดเลือก" : `จึงประกาศขึ้นบัญชีผู้ได้รับการคัดเลือก เรียงตามลำดับคะแนน ตามบัญชีแนบท้ายประกาศนี้ บัญชีนี้ใช้ได้เท่ากับอายุบัญชีผู้สอบแข่งขันได้ของ{agency}${c.expires ? ` คือถึงวันที่ ${c.expires}` : ""}`],
       signer: "ปลัดกระทรวงการคลัง", stamp: null,
+      ...(c.ranked?.length ? { annex: { title: `บัญชีรายชื่อผู้ได้รับการคัดเลือก แนบท้ายประกาศ${OFFICE}`, head: ["ลำดับที่", "ชื่อ-นามสกุล", "คะแนนรวม"], rows: c.ranked.map((r, i) => [String(i + 1), r.name, String(r.score)]) } } : {}),
     }],
     done: "ออกประกาศขึ้นบัญชี",
   },
@@ -371,22 +443,27 @@ export const GUIDES: Record<string, Guide> = {
     done: "บันทึกว่าส่งแล้ว",
   },
   B08: {
-    title: "ขอให้เจ้าของบัญชีตรวจสิทธิของผู้ที่จะเรียกมารายงานตัว",
-    todo: ["ผู้ที่จะเรียก: ลำดับที่ {rank} {candidate}", "ส่งเรื่องให้{agency}ยืนยันสิทธิก่อนเรียกรายงานตัว (จุดที่ 1)"],
+    title: "ขอให้เจ้าของบัญชีตรวจสิทธิของ {called} ก่อนเรียกมารายงานตัว",
+    todo: ["ส่งให้{agency}ตรวจก่อนส่งหนังสือเรียก (จุดที่ 1) ว่าบัญชียังใช้ได้ และผู้นี้ยังไม่ได้รับการบรรจุหรือสละสิทธิ"],
     done: "ส่งขอตรวจสิทธิ",
   },
   B09: {
-    title: "ตรวจสิทธิของผู้ที่จะถูกเรียกรายงานตัว จากข้อมูลบัญชีของหน่วยงาน (จุดที่ 1)",
-    todo: ["ตรวจว่า {candidate} ยังไม่ได้รับการบรรจุ ไม่ได้สละสิทธิ และบัญชียังไม่ถูกยกเลิก", "กรณีหมดสิทธิ ดูหลักเกณฑ์ข้อ 4.7.1–4.7.3"],
+    title: "ตรวจสิทธิของ {candidate} ก่อนเรียกมารายงานตัว (จุดที่ 1)",
+    todo: ["ตรวจก่อนที่ สป.กค. จะส่งหนังสือเรียก ระบบเทียบเงื่อนไขกับข้อมูลบัญชีให้แล้ว ตรวจทานทีละข้อ"],
     done: "บันทึกว่าตรวจแล้ว",
   },
   B10: {
-    title: "แจ้งผลตรวจสิทธิให้ สป.กค.",
-    todo: ["มีสิทธิ: สป.กค. ส่งหนังสือเรียกรายงานตัว", "หมดสิทธิ: สป.กค. เรียกผู้ได้รับการคัดเลือกลำดับถัดไป"],
+    title: "แจ้งผลตรวจสิทธิของ {candidate} ให้ สป.กค.",
+    todo: ["ยืนยันผลที่ระบบเทียบได้ หรือเลือกอีกทางเมื่อข้อมูลของหน่วยงานต่างไป"],
+    ways: [{ title: "ยังมีสิทธิ" }, { title: "หมดสิทธิ" }],
+    fields: [{ ...pick("cause", "เหตุที่หมดสิทธิ", [...LOST], "{lost}"), on: 1 }, REASON],
+    done: "แจ้งผล",
   },
   B11: {
     title: "ตรวจว่ายังมีผู้ได้รับการคัดเลือกลำดับถัดไปหรือไม่",
-    todo: ["ดูบัญชีผู้ได้รับการคัดเลือกในตารางรายชื่อด้านล่าง", "มี: เรียกลำดับถัดไป", "ไม่มี: งานกลับไปให้เสนอผู้บริหารเลือกช่องทางสรรหาใหม่"],
+    todo: ["ระบบดูลำดับถัดไปจากบัญชีผู้ได้รับการคัดเลือกให้แล้ว ยืนยันเพื่อให้งานเดินต่อ"],
+    ways: [{ title: "มีลำดับถัดไป" }, { title: "ไม่มีลำดับถัดไป" }],
+    done: "ยืนยันผล",
   },
   B12: {
     title: "ส่งหนังสือเรียก {candidate} มารายงานตัว ก่อนวันรายงานตัวอย่างน้อย 5 วัน",
@@ -402,21 +479,26 @@ export const GUIDES: Record<string, Guide> = {
   },
   B13: {
     title: "บันทึกว่า {candidate} มารายงานตัวตามกำหนดหรือไม่",
-    todo: ["มา: ตรวจสิทธิ และให้กรอกเอกสารในวันรายงานตัว", "ไม่มา: เรียกผู้ได้รับการคัดเลือกลำดับถัดไป"],
+    todo: ["บันทึกเมื่อถึงวันรายงานตัวตามหนังสือเรียก"],
+    ways: [{ title: "มารายงานตัว" }, { title: "ไม่มารายงานตัว" }],
+    done: "บันทึกผล",
   },
   B14: {
     title: "ในวันรายงานตัว ตรวจสิทธิของผู้มารายงานตัว และให้กรอกเอกสารหมายเลข 12 และ 13",
-    todo: ["ตรวจหลักฐานประจำตัวของ {candidate}", "ให้กรอกแบบแสดงความจำนงรับการบรรจุ (เอกสารหมายเลข 12) และแบบสละสิทธิจากบัญชี (เอกสารหมายเลข 13)", "ส่งเรื่องให้เจ้าของบัญชียืนยันสิทธิอีกครั้ง (จุดที่ 2)"],
+    todo: ["ตรวจหลักฐานประจำตัวของ {candidate}", "ให้กรอกแบบแสดงความจำนงรับการบรรจุ (เอกสารหมายเลข 12) และแบบสละสิทธิจากบัญชี (เอกสารหมายเลข 13)", "ส่งให้เจ้าของบัญชีตรวจสิทธิอีกครั้ง (จุดที่ 2) เพราะระหว่างรอ ผู้นี้อาจได้รับการบรรจุที่อื่น หรือบัญชีหมดอายุ"],
     done: "บันทึกว่าตรวจแล้ว",
   },
   B15: {
-    title: "ตรวจสิทธิของผู้มารายงานตัวอีกครั้ง ในวันรายงานตัว (จุดที่ 2)",
-    todo: ["ตรวจจากข้อมูลบัญชีของหน่วยงาน ณ วันรายงานตัว ว่า {candidate} ยังมีสิทธิได้รับการบรรจุ"],
+    title: "ตรวจสิทธิของ {candidate} อีกครั้ง ในวันรายงานตัว (จุดที่ 2)",
+    todo: ["ตรวจซ้ำ ณ วันรายงานตัว เพราะระหว่างรอ ผู้นี้อาจได้รับการบรรจุที่อื่น หรือบัญชีหมดอายุ ระบบเทียบเงื่อนไขให้แล้ว ตรวจทานทีละข้อ"],
     done: "บันทึกว่าตรวจแล้ว",
   },
   B16: {
-    title: "แจ้งผลตรวจสิทธิ ณ วันรายงานตัว ให้ สป.กค.",
-    todo: ["มีสิทธิ: ผู้มารายงานตัวลงนามแสดงความจำนงรับการบรรจุ", "หมดสิทธิ: สป.กค. เรียกผู้ได้รับการคัดเลือกลำดับถัดไป"],
+    title: "แจ้งผลตรวจสิทธิของ {candidate} ณ วันรายงานตัว ให้ สป.กค.",
+    todo: ["ยืนยันผลที่ระบบเทียบได้ หรือเลือกอีกทางเมื่อข้อมูลของหน่วยงานต่างไป"],
+    ways: [{ title: "ยังมีสิทธิ" }, { title: "หมดสิทธิ" }],
+    fields: [{ ...pick("cause", "เหตุที่หมดสิทธิ", [...LOST], "{lost}"), on: 1 }, REASON],
+    done: "แจ้งผล",
   },
   B17: {
     title: "ลงนามแสดงความจำนงรับการบรรจุ และสละสิทธิจากบัญชีผู้สอบแข่งขันได้",
@@ -498,7 +580,12 @@ export const GUIDES: Record<string, Guide> = {
   },
   B25: {
     title: "บันทึกผลตรวจสอบภาค ก และวุฒิการศึกษา",
-    todo: ["ผ่าน: เรื่องการตรวจคุณสมบัติสิ้นสุด", "ไม่ผ่าน: เสนอผู้มีอำนาจสั่งให้ออกจากราชการโดยพลัน ตาม ม.67 งานทุกเรื่องของงานสรรหานี้ยุติ"],
+    todo: ["ดูผลสอบภาค ก จากสำนักงาน ก.พ. และคำตอบของสถานศึกษา แล้วเลือกผลการตรวจ"],
+    ways: [
+      { title: "ผ่านการตรวจ", leads: "เรื่องการตรวจคุณสมบัติสิ้นสุด" },
+      { title: "ไม่ผ่านการตรวจ", leads: "เสนอผู้มีอำนาจสั่งให้ออกจากราชการโดยพลัน ตาม ม.67 และงานทุกเรื่องของงานสรรหานี้ยุติ" },
+    ],
+    done: "บันทึกผลการตรวจ",
   },
   B27: {
     title: "รายงานผลการคัดเลือกให้สำนักงาน ก.พ.",
@@ -519,10 +606,17 @@ export const GUIDES: Record<string, Guide> = {
   },
   B30: {
     title: "พิจารณาผลการทดลองปฏิบัติหน้าที่ราชการ",
-    todo: ["ผ่านไม่ต่ำกว่าร้อยละ 60 ทั้งสองส่วน: มีคำสั่งให้รับราชการต่อไป", "ไม่ผ่าน: พิจารณาว่าจะขยายเวลา หรือสั่งให้ออก"],
+    todo: ["ผ่านเมื่อได้คะแนนไม่ต่ำกว่าร้อยละ 60 ทั้งสองส่วน"],
+    ways: [{ title: "ผ่านการทดลองปฏิบัติหน้าที่", leads: "มีคำสั่งให้รับราชการต่อไป เรื่องการทดลองปฏิบัติหน้าที่สิ้นสุด" }, { title: "ไม่ผ่านการทดลองปฏิบัติหน้าที่" }],
+    done: "บันทึกผลการพิจารณา",
   },
   B32: {
     title: "ตัดสินว่าจะขยายเวลาทดลองปฏิบัติหน้าที่หรือไม่",
-    todo: ["ขยายเวลา: กลับไปทดลองปฏิบัติหน้าที่ต่อ", "ไม่ขยาย: สั่งให้ออกภายใน 5 วันทำการ และส่งสำเนาคำสั่งให้ ก.พ."],
+    todo: ["ดูผลการประเมินที่ผ่านมา แล้วตัดสิน"],
+    ways: [
+      { title: "ขยายเวลา", leads: "กลับไปทดลองปฏิบัติหน้าที่ต่อ" },
+      { title: "ไม่ขยายเวลา", leads: "สั่งให้ออกภายใน 5 วันทำการ และส่งสำเนาคำสั่งให้ ก.พ." },
+    ],
+    done: "บันทึกคำตัดสิน",
   },
 }

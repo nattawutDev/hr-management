@@ -1,8 +1,9 @@
 import type { CaseSummaryDto, FlowInfoDto, TaskDto } from "@mofhr/contracts"
 import { BriefcaseBusiness, ChevronRight, ListTodo, Plus } from "lucide-react"
 import Link from "next/link"
+import { circulars } from "@/features/recruitment/channels"
 import { TaskList } from "@/features/recruitment/task-row"
-import { ROLE_VIEWS, mayOpen } from "@/features/shell/role-views"
+import { PAGE_NAMES, ROLE_VIEWS, mayOpen } from "@/features/shell/role-views"
 import { api, currentRole } from "@/shared/lib/api"
 import { thDate } from "@/shared/lib/format"
 import { Banner } from "@/shared/ui/banner"
@@ -74,9 +75,9 @@ export default async function CasesPage({ searchParams }: { searchParams: Promis
       <PageHeader
         crumbs={[{ label: "สรรหาและบรรจุ", href: "/recruitment" }, { label: "สรรหา โดยคัดเลือกจากบัญชี" }]}
         back={{ href: "/recruitment", label: "ภาพรวมสรรหา" }}
+        title={PAGE_NAMES.cases}
         // The channel's name is the SA's own, read from the flow file, never retyped.
-        title={sa ? sa.name.replace(/<[^>]+>/g, "").replace(/^\(.\)\s*/, "") : "คัดเลือกจากบัญชี"}
-        meta={sa ? <span className="flow-text" dangerouslySetInnerHTML={{ __html: `ช่องทาง ${sa.name} · ${sa.rule}` }} /> : null}
+        meta={sa ? <span className="flow-text" dangerouslySetInnerHTML={{ __html: `ช่องทาง ${sa.name} · ${circulars(sa.rule)}` }} /> : null}
         actions={
           mayOpen(role, "/recruitment/cases/new") ? (
             <LinkButton href="/recruitment/cases/new?channel=list" variant="primary" tip="เลือกตำแหน่งว่างจากรายการ แล้วเริ่มงานสรรหาจากบัญชีที่ขั้นค้นหาบัญชีผู้สอบแข่งขันได้">

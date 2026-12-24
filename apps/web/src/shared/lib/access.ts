@@ -55,6 +55,9 @@ export const MENU_ROLES = {
   "decor/registry": ["hr", "emp"],
   // ประเมินผลและผลงาน
   "perf/setup": ["hr", "div", "emp"],
+  // not in the sheet (the meeting of 22 Dec 2026): สบค. sets the competencies, the evaluator reads the levels expected;
+  // the civil servant checks theirs on their own form, which the entry above opens
+  "perf/competency": ["hr", "div"],
   "perf/round": ["div", "emp", "head"],
   "perf/probation": ["div", "board", "hr"],
   hipps: ["hr", "head", "board", "ocsc"],
@@ -197,7 +200,8 @@ export function mayOpen(role: RoleKey, href: string): boolean {
   if (a === "perf") {
     // the address itself only leads on to the round under way
     if (!b) return inMenu(role, "perf/round") || inMenu(role, "perf/setup")
-    if (b === "setup" || b === "new" || /^(criteria|kpis|competencies|forms)$/.test(c ?? "")) return inMenu(role, "perf/setup")
+    if (c === "competencies") return inMenu(role, "perf/competency") || (b !== "setup" && inMenu(role, "perf/setup"))
+    if (b === "setup" || b === "new" || /^(criteria|kpis|forms)$/.test(c ?? "")) return inMenu(role, "perf/setup")
     // the civil servant reads their own form, not a colleague's nor an indicator person by person
     if (role === "emp" && c && c !== OWN_PERSON) return false
     return ROUND_ROLES.includes(role)

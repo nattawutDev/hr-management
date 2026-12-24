@@ -1,8 +1,8 @@
 import { randomBytes } from "node:crypto"
 import { Injectable } from "@nestjs/common"
 import {
-  type AccountDto, type AccountListDto, EMPTY_NAME, familyProblem, type AccountPolicyInput, type NewRecordInput, OTHER_DEPTS, PERSONAL_ITEMS, type PersonDetailDto, type PersonDto, type PersonRef, type PersonalDto, type PersonalInput, type ProfileActInput, type ProfileSetupDto, ROLES,
-  type RecordActInput, type RecordDto, type RecordSignatureDto, type RecordStep, type RecordSummaryDto, type RecordTaskDto, type RecordVerifyDto, type RoleKey, type TaskDto, personalDone, readPersonal, retireDate,
+  type AccountDto, type AccountListDto, EMPTY_NAME, GONE, familyProblem, type AccountPolicyInput, type NewRecordInput, OTHER_DEPTS, PERSONAL_ITEMS, type PersonDetailDto, type PersonDto, type PersonRef, type PersonalDto, type PersonalInput, type ProfileActInput, type ProfileSetupDto, ROLES,
+  type RecordActInput, type RecordDto, type RecordSignatureDto, type RecordStep, type RecordSummaryDto, type RecordTaskDto, type RecordVerifyDto, type RoleKey, type TaskDto, inService, personalDone, readPersonal, retireDate,
 } from "@mofhr/contracts"
 import { addDays, addWorkingDays, beYear, iso, thDate, toDate, today } from "../../shared/dates"
 import { DomainError, notFound } from "../../shared/http/domain-error"
@@ -15,7 +15,7 @@ import { M1A, RECORD_TASKS, RecordError, type RecordLog, type RecordState, act, 
 /** A record as it is stored: M1A's own state, then the profile made ready after it (M1A-PF). */
 type Stored = RecordState & { pf?: SetupState; linked?: boolean }
 
-export const STATUS = { active: "รับราชการ", probation: "ทดลองปฏิบัติหน้าที่ราชการ", left: "ออกจากราชการ" } as const
+export const STATUS = { active: "รับราชการ", probation: "ทดลองปฏิบัติหน้าที่ราชการ", ...GONE } as const
 
 type ListRow = Awaited<ReturnType<ProfileRepository["list"]>>[number]
 type FullRow = NonNullable<Awaited<ReturnType<ProfileRepository["find"]>>>
@@ -103,6 +103,10 @@ export class ProfileService {
   async addLedger(id: string, entry: { at: string; type: string; text: string }, tx?: Tx): Promise<void> {
     await this.repo.addLedger(id, { at: toDate(entry.at), type: entry.type, text: entry.text }, tx)
   }
+  /** Someone who no longer serves here signs in no more: "ปิดสิทธิ์เข้าระบบ" (box F09 of การออกจากราชการ). */
+  async closeAccount(personId: string, tx?: Tx): Promise<void> {
+    await this.repo.setAccountStatus(personId, "closed", tx)
+  }
 
   // ── the e-record (M1A) ───────────────────────────────────────────────────────────────────────
   /** Every record made in this system, the ones still under way first. */
@@ -177,7 +181,7 @@ export class ProfileService {
     // national id that signs in someone still in service cannot begin a second record
     const holder = await this.repo.holderOfNationalId(made.data!.nationalId!)
     const old = holder ? await this.repo.find(holder.id) : null
-    if (holder && old?.status !== STATUS.left) throw new DomainError("national_id_taken", 409, `เลขประจำตัวประชาชนนี้เป็นของ ${holder.name} ซึ่งมีทะเบียนประวัติในระบบแล้ว หนึ่งคนมีได้หนึ่งบัญชี`)
+    if (holder && (!old || inService(old.status))) throw new DomainError("national_id_taken", 409, `เลขประจำตัวประชาชนนี้เป็นของ ${holder.name} ซึ่งมีทะเบียนประวัติในระบบแล้ว หนึ่งคนมีได้หนึ่งบัญชี`)
     const by = ROLES.find((r) => r.key === role)!
     made.time = clock()
     made.byName = signName(by.persona)
@@ -339,7 +343,7 @@ export class ProfileService {
     const has = new Set(rows.map((a) => a.personId))
     return {
       accounts: rows.map((a) => accountDto(a, name.get(a.personId) ?? "—", byId.get(a.personId))),
-      waiting: people.filter((p) => !has.has(p.id) && p.status !== STATUS.left).map((p) => ({ person: toDto(p), recordStep: (p.record as unknown as RecordState | null)?.step ?? null })),
+      waiting: people.filter((p) => !has.has(p.id) && inService(p.status)).map((p) => ({ person: toDto(p), recordStep: (p.record as unknown as RecordState | null)?.step ?? null })),
       creators,
       options: CREATOR_OPTIONS.map((r) => ({
         role: r, name: ROLES.find((x) => x.key === r)!.name, fixed: r === REGISTRAR,
@@ -495,10 +499,12 @@ export function maskId(id: string): string {
   return /^\d{13}$/.test(id) ? `${id[0]}-${id.slice(1, 5)}-${id[5]}XXXX-XX-X` : id
 }
 
-export function personalOf(row: { personal?: unknown }, seesId: boolean): PersonalDto | null {
+export function personalOf(row: { personal?: unknown } & Partial<Pictured>, seesId: boolean): PersonalDto | null {
   // read through `readPersonal`: a record saved before 13 Dec 2026 keeps its family's names as one string each
   const p = readPersonal(row.personal)
-  return p ? { ...p, nationalId: seesId ? p.nationalId : maskId(p.nationalId) } : null
+  if (!p) return null
+  const photo = p.photo && row.id && GENERATED.test(row.id) && p.photo.url.startsWith(POOL) ? { ...p.photo, url: pictureOf(row as Pictured) } : p.photo
+  return { ...p, photo, nationalId: seesId ? p.nationalId : maskId(p.nationalId) }
 }
 
 /** [mock] Box 04: name, national id, date of birth and registered address as the civil registry would give them. */
@@ -529,9 +535,19 @@ function newcomerAvatar(name: string, id: string): string {
   return `/avatars/pool/${pool[n % pool.length]}.jpg`
 }
 
-/** Every person has a picture: their own, or the pool portrait an invented person stands for. [mock] */
-export function pictureOf(r: { id: string; name: string; bornBe: number; avatarUrl: string | null }): string {
-  return r.avatarUrl ?? `/avatars/pool/${portraitOf(r.id, r.name, r.bornBe)}.jpg`
+type Pictured = { id: string; name: string; bornBe: number; avatarUrl: string | null }
+const POOL = "/avatars/pool/"
+/** The ids of the people made up to fill the chart's posts (`generatedStaff`); the named ones have a portrait of their own. */
+const GENERATED = /^s\d+$/
+
+/**
+ * Every person has a picture: their own, or the pool portrait an invented person stands for [mock]. For a person made
+ * up to fill a post it is worked out each time it is read, whatever the seed once wrote, so a better spread of the
+ * faces (U13 of the screen check, 24 Dec 2026) shows without a reset.
+ */
+export function pictureOf(r: Pictured): string {
+  const pool = `${POOL}${portraitOf(r.id, r.name, r.bornBe)}.jpg`
+  return GENERATED.test(r.id) && r.avatarUrl?.startsWith(POOL) ? pool : (r.avatarUrl ?? pool)
 }
 
 export function toDto(r: ListRow | FullRow): PersonDto {

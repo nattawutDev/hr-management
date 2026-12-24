@@ -196,12 +196,14 @@ export function checkCompetencies(competencies: Competency[], scale: string[], e
   }
 }
 
-/** Which set-up step comes next, in the order the lead gave: the round, the indicators, the competencies, the forms. */
-export function setupNext(r: RoundState): "kpis" | "competencies" | "forms" | null {
-  if (!r.done.kpis) return "kpis"
-  if (!r.done.competencies) return "competencies"
-  if (!r.done.forms) return "forms"
-  return null
+/**
+ * The set-up steps waiting once the round itself is set (KPI-01). The indicators and the competencies are two flows of
+ * the SA's, KPI-01 → 02 → 03 and CMP-01 → 02 → 03, with no order between them, so both wait at once and either may be set
+ * first (the meeting of 22 Dec 2026; until 24 Dec the competencies had to wait for the indicators); the forms need both.
+ */
+export function setupWaiting(r: RoundState): ("kpis" | "competencies" | "forms")[] {
+  const open = (["kpis", "competencies"] as const).filter((k) => !r.done[k])
+  return open.length ? open : r.done.forms ? [] : ["forms"]
 }
 
 /** Where a round stands, worked out from it and its forms. KPI R6: no approval before the committee has screened. */
@@ -226,8 +228,8 @@ export const STAGE_NAMES: Record<PerfRoundStage, string> = {
 
 export type RoundStep = "kpis" | "competencies" | "forms" | "screen" | "approve" | "file" | "announce"
 export const ROUND_STEPS: Record<RoundStep, { boxes: string[]; who: RoleKey; title: string; purpose: string }> = {
-  kpis: { boxes: ["KPI-02"], who: "hr", title: "ตั้งตัวชี้วัด", purpose: "บันทึกคลังตัวชี้วัด ค่าเป้าหมาย เกณฑ์ให้คะแนน และกรอบน้ำหนัก แล้วถ่ายทอดลงหน่วยงานที่เข้ารอบ" },
-  competencies: { boxes: ["CMP-01", "CMP-02"], who: "hr", title: "ตั้งสมรรถนะ", purpose: "กำหนดมาตรวัด รายการสมรรถนะ และระดับที่คาดหวังของแต่ละระดับตำแหน่ง" },
+  kpis: { boxes: ["KPI-02"], who: "hr", title: "ตั้งค่าตัวชี้วัด", purpose: "บันทึกคลังตัวชี้วัด ค่าเป้าหมาย เกณฑ์ให้คะแนน และกรอบน้ำหนัก แล้วถ่ายทอดลงหน่วยงานที่เข้ารอบ" },
+  competencies: { boxes: ["CMP-01", "CMP-02"], who: "hr", title: "ตั้งค่าสมรรถนะ", purpose: "กำหนดมาตรวัด รายการสมรรถนะ และระดับที่คาดหวังของแต่ละระดับตำแหน่ง" },
   forms: { boxes: ["OM01-02", "OM01-07", "KPI-03", "CMP-03"], who: "hr", title: "นำเข้ารายชื่อและสร้างใบประเมิน", purpose: "นำเข้าข้อมูลบุคลากรของหน่วยงานที่เข้ารอบ ตรวจข้อผิดพลาด แล้วสร้างใบประเมินให้ทุกคน" },
   screen: { boxes: ["KPI-17"], who: "board", title: "กลั่นกรองผลการประเมิน", purpose: "ดูการกระจายผลของแต่ละหน่วยงานว่าได้มาตรฐานและเป็นธรรม แล้วเสนอความเห็นต่อปลัดกระทรวง" },
   approve: { boxes: ["KPI-18"], who: "head", title: "พิจารณาเห็นชอบผลการประเมิน", purpose: "ดูผลที่ผ่านการกลั่นกรองแล้ว และให้ความเห็นชอบ" },
@@ -235,11 +237,11 @@ export const ROUND_STEPS: Record<RoundStep, { boxes: string[]; who: RoleKey; tit
   announce: { boxes: ["KPI-20"], who: "div", title: "ประกาศรายชื่อผู้มีผลระดับดีเด่นและดีมาก", purpose: "ระบบจัดทำรายชื่อให้แล้ว ตรวจและประกาศให้ทราบทั่วกัน" },
 }
 
-/** The round's own step waiting now, if any (the forms' steps are their own). */
-export function roundStep(r: RoundState, forms: FormState[]): RoundStep | null {
+/** The round's own steps waiting now (the forms' steps are their own): two at once while it is being set up, else one or none. */
+export function roundSteps(r: RoundState, forms: FormState[]): RoundStep[] {
   const stage = roundStage(r, forms)
-  if (stage === "setup") return setupNext(r)
-  return stage === "screening" ? "screen" : stage === "approval" ? "approve" : stage === "filing" ? "file" : stage === "announce" ? "announce" : null
+  if (stage === "setup") return setupWaiting(r)
+  return stage === "screening" ? ["screen"] : stage === "approval" ? ["approve"] : stage === "filing" ? ["file"] : stage === "announce" ? ["announce"] : []
 }
 
 // ── the form of one person ─────────────────────────────────────────────────────────────────────────────────────

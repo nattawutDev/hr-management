@@ -4,7 +4,7 @@
 // The cards on the canvas: a unit card (level accent, head, counts), the root card, and the branch toggle on its edge.
 
 import type { UnitDto } from "@mofhr/contracts"
-import { ChevronRight, Lock, Minus } from "lucide-react"
+import { Lock, Minus } from "lucide-react"
 import Link from "next/link"
 import { createContext, memo, useContext } from "react"
 import { cn } from "@/shared/lib/cn"
@@ -47,9 +47,9 @@ function BranchToggle({ unit, kids, open, compact, orientation, onToggle }: Pick
       data-tip={label}
       onClick={() => onToggle(unit.id)}
       className={cn(
-        "absolute flex items-center justify-center gap-0.5 rounded-full border font-semibold tabular-nums shadow-sm transition-colors after:absolute after:-inset-2.5 after:content-['']",
+        "absolute flex items-center justify-center gap-0.5 rounded-full border font-semibold tabular-nums shadow-sm transition-colors after:absolute after:content-['']",
         // far out the toggle grows with the text, so it stays something a finger or a pointer can hit
-        compact ? "h-10 min-w-10 px-2.5 text-lg" : "h-6 min-w-6 px-1.5 text-xs",
+        compact ? "h-10 min-w-10 px-2.5 text-lg after:-inset-2.5" : "h-6 min-w-6 px-1.5 text-xs after:-inset-4",
         orientation === "h" ? cn("top-1/2 -translate-y-1/2", compact ? "-right-5" : "-right-3") : cn("left-1/2 -translate-x-1/2", compact ? "-bottom-5" : "-bottom-3"),
         open ? "bg-surface text-ink-2 border-line-strong hover:text-ink" : "bg-primary text-primary-fg border-primary hover:bg-primary-hover",
       )}
@@ -108,7 +108,7 @@ function Head({ unit }: { unit: UnitDto }) {
       <Avatar name={unit.headName ?? unit.headTitle} src={unit.headAvatarUrl} className="size-8 text-xs" />
       <span className="flex min-w-0 flex-1 flex-col leading-tight">
         <span className={cn("truncate text-xs", unit.headName ? "text-ink-2 group-hover:text-primary font-medium" : "text-muted")}>{unit.headName ?? "ตำแหน่งว่าง"}</span>
-        <span className="text-muted truncate text-[11px]">{unit.headTitle}</span>
+        <span className="text-muted truncate text-[12px]">{unit.headTitle}</span>
       </span>
     </>
   )
@@ -116,7 +116,6 @@ function Head({ unit }: { unit: UnitDto }) {
   return person ? (
     <Link href={`/people/${person.id}`} title={`ดูโปรไฟล์ ${person.name}`} className={cn(row, "group hover:bg-selected transition-colors")}>
       {body}
-      <ChevronRight className="text-primary size-3.5 shrink-0 opacity-0 transition-opacity group-hover:opacity-100" aria-hidden />
     </Link>
   ) : (
     <div className={row} title={unit.headName ? `${unit.headName} · ${unit.headTitle}` : unit.headTitle}>

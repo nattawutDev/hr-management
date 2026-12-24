@@ -17,15 +17,24 @@ const MODES: [Mode, string, typeof Network, string][] = [
   ["table", "ตาราง", ListTree, "ดูเป็นรายการเรียงตามลำดับชั้น พร้อมตัวเลขอัตรากำลังทุกประเภท ค้นหาชื่อหน่วยงานได้"],
 ]
 
-/** The org chart page body: the structure as a chart or as a table, the selected unit's positions under it, and `aside`. */
-export function OrgExplorer({ units, role, canMatch = false, past = false, aside }: { units: UnitDto[]; role: RoleKey; canMatch?: boolean; past?: boolean; aside?: ReactNode }) {
+/**
+ * The org chart page body: the structure as a chart or as a table, the selected unit's positions under it, and `aside`.
+ * `start` opens it at one unit (`/org?unit=`); with `vacant` the way down to each of its vacant posts is open and only the
+ * units that have one stay bright (the bars of the workforce overview lead here).
+ */
+export function OrgExplorer({ units, role, canMatch = false, past = false, aside, start, vacant = false }: { units: UnitDto[]; role: RoleKey; canMatch?: boolean; past?: boolean; aside?: ReactNode; start?: string; vacant?: boolean }) {
   const index = useMemo(() => buildIndex(units), [units])
   // Opens on the first unit that has a vacant post ready to recruit: the next thing someone can act on.
-  const [selectedId, setSelectedId] = useState<string | null>(() => units.find((u) => u.positions.some((p) => p.vacancy === "ready"))?.id ?? null)
+  const asked = units.find((u) => u.id === start)?.id ?? null
+  const [selectedId, setSelectedId] = useState<string | null>(() => asked ?? units.find((u) => u.positions.some((p) => p.vacancy === "ready"))?.id ?? null)
   const [mode, setMode] = useState<Mode>("chart")
-  const [vacantOnly, setVacantOnly] = useState(false)
+  const [vacantOnly, setVacantOnly] = useState(vacant && !!asked)
   if (!index) return <p className="text-muted text-[13px]">ยังไม่มีข้อมูลโครงสร้างองค์กร</p>
   const chosen = (selectedId && index.find(selectedId)) || index.root
+  // the units under the one asked for that hold a vacant post of their own: the chart opens down to each of them
+  const wayTo = vacant && asked ? units.filter((u) => u.positions.some((p) => !p.occupant) && index.path(u.id).some((x) => x.id === asked)).map((u) => u.id) : undefined
+  // where the vacant posts under the chosen unit are, when they are not its own
+  const below = units.filter((u) => u.id !== chosen.id && u.positions.some((p) => !p.occupant) && index.path(u.id).some((x) => x.id === chosen.id)).map((u) => ({ id: u.id, name: u.name, vacant: u.positions.filter((p) => !p.occupant).length }))
   const withVacancy = units.filter((u) => u.id !== index.root.id && u.positions.some((p) => !p.occupant)).length
   const openUnit = (id: string) => {
     setSelectedId(id)
@@ -71,14 +80,14 @@ export function OrgExplorer({ units, role, canMatch = false, past = false, aside
 
       {mode === "chart" ? (
         <PeopleLinks value={can(role, "profile")}>
-          <OrgCanvas index={index} selectedId={selectedId} vacantOnly={vacantOnly} onSelect={setSelectedId} onOpenUnit={openUnit} />
+          <OrgCanvas index={index} selectedId={selectedId} vacantOnly={vacantOnly} onSelect={setSelectedId} onOpenUnit={openUnit} start={asked ?? undefined} wayTo={wayTo} />
         </PeopleLinks>
       ) : (
         <OrgTable index={index} selectedId={selectedId} vacantOnly={vacantOnly} onOpenUnit={openUnit} />
       )}
 
       <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_420px]">
-        <UnitPanel unit={chosen} kids={index.children(chosen.id).length} role={role} canMatch={canMatch} past={past} />
+        <UnitPanel unit={chosen} kids={index.children(chosen.id).length} role={role} canMatch={canMatch} past={past} below={chosen.id === index.root.id ? [] : below} onOpenUnit={openUnit} />
         <div className="min-w-0">{aside}</div>
       </div>
     </div>

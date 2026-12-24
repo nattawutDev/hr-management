@@ -11,7 +11,7 @@ export function RequestAccess({ dept }: { dept: string }) {
   const [sent, setSent] = useState(false)
   if (sent)
     return (
-      <span className="text-ok inline-flex items-center gap-1.5 text-[13px] font-semibold" data-tip={`จำลอง: ส่งคำขอถึง ${dept} แล้ว ระบบจริงจะแจ้งเมื่ออนุมัติ`}>
+      <span className="text-ok inline-flex items-center gap-1.5 text-[13px] font-semibold" data-tip={`ส่งคำขอถึง${dept}แล้ว ระบบจะแจ้งเมื่ออนุมัติ`}>
         <Check className="size-4" aria-hidden />
         ส่งคำขอแล้ว · รอ{dept}
       </span>

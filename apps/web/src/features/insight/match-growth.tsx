@@ -24,13 +24,13 @@ export function Ladder({ ladder, position, c }: { ladder: LadderStepDto[]; posit
                   <ArrowUp className="size-3" />
                 </li>
               ) : null}
-              <li className={cn("flex items-center gap-2 rounded-control border px-3 py-2 text-[13px]", seat ? "bg-primary border-primary text-primary-fg" : me ? "border-primary bg-selected" : next ? "border-accent border-dashed bg-surface" : "bg-surface-muted border-transparent")}>
+              <li className={cn("flex flex-wrap items-center gap-x-2 gap-y-1.5 rounded-control border px-3 py-2 text-[13px] whitespace-nowrap", seat ? "bg-primary border-primary text-primary-fg" : me ? "border-primary bg-selected" : next ? "border-accent border-dashed bg-surface" : "bg-surface-muted border-transparent")}>
                 <b className="font-semibold">{s.level}</b>
                 <span className={cn("text-xs", seat ? "opacity-80" : "text-muted")}>ระดับ {s.band}</span>
                 <span className="ml-auto flex gap-1">
-                  {me ? <span className={cn("rounded-tag px-1.5 py-0.5 text-[11px] font-bold", seat ? "bg-surface text-primary" : "bg-primary text-primary-fg")}>ปัจจุบัน</span> : null}
-                  {seat ? <span className="bg-surface text-primary rounded-tag px-1.5 py-0.5 text-[11px] font-bold">ตำแหน่งนี้</span> : null}
-                  {next ? <span className="bg-lavender-300 text-primary rounded-tag px-1.5 py-0.5 text-[11px] font-bold">เป้าหมายถัดไป</span> : null}
+                  {me ? <span className={cn("rounded-tag px-1.5 py-0.5 text-[12px] font-bold", seat ? "bg-surface text-primary" : "bg-primary text-primary-fg")}>ปัจจุบัน</span> : null}
+                  {seat ? <span className="bg-surface text-primary rounded-tag px-1.5 py-0.5 text-[12px] font-bold">ตำแหน่งนี้</span> : null}
+                  {next ? <span className="bg-lavender-300 text-primary rounded-tag px-1.5 py-0.5 text-[12px] font-bold">เป้าหมายถัดไป</span> : null}
                 </span>
               </li>
             </Fragment>
@@ -59,8 +59,8 @@ export function SkillGap({ c }: { c: MatchCandidateDto }) {
           return (
             <li key={s.name} className="flex items-center gap-2 text-[13px]">
               <span className={cn("size-2 shrink-0 rounded-full", state === "ok" ? "bg-ok-dot" : state === "danger" ? "bg-danger-dot" : "bg-warn-dot")} aria-hidden />
-              <span className="min-w-0 flex-1 truncate">{s.name}</span>
-              <Tag tone="neutral" className="text-[11px]">
+              <span className="min-w-0 flex-1 leading-[1.4]">{s.name}</span>
+              <Tag tone="neutral" className="text-[12px]">
                 {s.core ? "หลัก" : "เสริม"}
               </Tag>
               <span className={cn("w-28 shrink-0 text-right text-xs font-semibold", state === "ok" ? "text-ok" : state === "danger" ? "text-danger" : "text-warn")}>{s.held ? "พร้อม" : s.core ? "ต้องพัฒนาเร่งด่วน" : "ควรพัฒนา"}</span>
@@ -80,7 +80,7 @@ export function GrowthPanel({ ladder, position, c }: { ladder: LadderStepDto[]; 
         <TrendingUp className="text-primary size-[18px]" aria-hidden />
         เส้นทางความก้าวหน้า
       </h2>
-      <p className="text-muted mt-0.5 mb-4 truncate text-[13px]">
+      <p className="text-muted mt-0.5 mb-4 text-[13px] leading-[1.6]">
         {c.fullTitle} → {position.fullTitle}
       </p>
       <Ladder ladder={ladder} position={position} c={c} />

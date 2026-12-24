@@ -103,7 +103,7 @@ export function PillTable({ label, columns, rows, filters = [], split, search, e
                   return (
                     <th key={c.key} className={c.className} aria-sort={on ? (by!.up ? "ascending" : "descending") : undefined}>
                       {c.sort ? (
-                        <button type="button" onClick={() => setBy(on ? (by!.up ? { key: c.key, up: false } : null) : { key: c.key, up: true })} className={cn("hover:text-ink inline-flex cursor-pointer items-center gap-1 font-[inherit]", on && "text-primary font-semibold")}>
+                        <button type="button" onClick={() => setBy(on ? (by!.up ? { key: c.key, up: false } : null) : { key: c.key, up: true })} className={cn("hover:text-ink relative inline-flex cursor-pointer items-center gap-1 font-[inherit] before:absolute before:-inset-x-2 before:-inset-y-3 before:content-['']", on && "text-primary font-semibold")}>
                           {on ? by!.up ? <ArrowUp className="size-3.5" aria-hidden /> : <ArrowDown className="size-3.5" aria-hidden /> : <ChevronsUpDown className="size-3.5 opacity-60" aria-hidden />}
                           {c.label}
                         </button>

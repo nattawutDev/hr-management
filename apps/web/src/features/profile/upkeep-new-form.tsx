@@ -7,6 +7,7 @@ import { useState } from "react"
 import { FileField } from "@/features/recruitment/file-field"
 import { thDate } from "@/shared/lib/format"
 import { ActionForm } from "@/shared/ui/action-form"
+import { DateField } from "@/shared/ui/date-field"
 import { MockTag, Pill } from "@/shared/ui/pill"
 import { SubmitButton } from "@/shared/ui/submit-button"
 import { createUpkeep } from "./upkeep-actions"
@@ -56,13 +57,13 @@ export function UpkeepNewForm({ kind, form, posts }: { kind: UpkeepKind; form: U
             <span className="text-ink-2 font-medium">
               ลงวันที่<span className="text-danger"> *</span>
             </span>
-            <input name="f.orderDate" type="date" required defaultValue={form.today} max={form.today} className={UPKEEP_INPUT} />
+            <DateField name="f.orderDate" required defaultValue={form.today} max={form.today} label="ลงวันที่" className={UPKEEP_INPUT} />
           </label>
           <label className={LABEL}>
             <span className="text-ink-2 font-medium">
               วันที่ได้รับแจ้งหรือรับทราบ<span className="text-danger"> *</span>
             </span>
-            <input name="f.receivedAt" type="date" required defaultValue={form.today} max={form.today} className={UPKEEP_INPUT} />
+            <DateField name="f.receivedAt" required defaultValue={form.today} max={form.today} label="วันที่ได้รับแจ้งหรือรับทราบ" className={UPKEEP_INPUT} />
             <span className="text-muted text-xs">กำหนด 5 วันทำการนับจากวันนี้</span>
           </label>
         </div>
@@ -98,7 +99,7 @@ export function UpkeepNewForm({ kind, form, posts }: { kind: UpkeepKind; form: U
         </fieldset>
         <div className="flex flex-wrap items-center gap-3">
           <SubmitButton disabled={!year}>เริ่มรอบ และจัดทำบัญชีรายชื่อ</SubmitButton>
-          <span className="text-muted text-xs">ระบบจัดรายชื่อให้จากวัน เดือน ปีเกิดในทะเบียนประวัติ</span>
+          <span className="text-muted text-[13px]">{year ? "ระบบจัดรายชื่อให้จากวัน เดือน ปีเกิดในทะเบียนประวัติ" : "ยังเริ่มไม่ได้: ทุกปีงบประมาณข้างบนมีรอบแล้ว หรือไม่มีผู้ที่อายุครบ 60 ปี"}</span>
         </div>
       </ActionForm>
     )

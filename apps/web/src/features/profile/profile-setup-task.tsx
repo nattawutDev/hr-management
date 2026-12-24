@@ -48,7 +48,7 @@ export function ProfileSetupTask({ id, profile }: { id: string; profile: Profile
         <ol className="flex flex-col gap-1.5">
           {t.todo.map((line, i) => (
             <li key={line} className="flex gap-2.5 text-[14px] leading-[1.6]">
-              <span className="bg-info-bg text-primary mt-0.5 grid size-5 shrink-0 place-items-center rounded-full text-[11px] font-bold tabular-nums">{i + 1}</span>
+              <span className="bg-info-bg text-primary mt-0.5 grid size-5 shrink-0 place-items-center rounded-full text-[12px] font-bold tabular-nums">{i + 1}</span>
               <span className="min-w-0">{line}</span>
             </li>
           ))}

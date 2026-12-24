@@ -5,6 +5,7 @@ import { Suspense } from "react"
 import { TransferView } from "@/features/insight/transfer-view"
 import { can } from "@/features/shell/role-views"
 import { BoardSkeleton, SystemBoard } from "@/features/work/board/system-board"
+import { mayOpen } from "@/shared/lib/access"
 import { api, currentRole } from "@/shared/lib/api"
 import { cn } from "@/shared/lib/cn"
 import { thDate } from "@/shared/lib/format"
@@ -14,6 +15,7 @@ import { Card, CardHeader } from "@/shared/ui/card"
 import { LinkPending } from "@/shared/ui/link-pending"
 import { PageHeader } from "@/shared/ui/page-header"
 import { Pill } from "@/shared/ui/pill"
+import { Strip } from "@/shared/ui/strip"
 
 const load = (position?: string) => api<MatchDto>(`/insight/matching${position ? `?position=${encodeURIComponent(position)}` : ""}`)
 
@@ -28,7 +30,7 @@ async function OwnTransfer() {
     <>
       <PageHeader
         crumbs={[{ label: "สรรหาและบรรจุ" }, { label: "สรรหา โดยรับโอน" }]}
-        title="รับโอน"
+        title="สรรหา โดยรับโอน"
         meta={<span>แจ้งความประสงค์ขอโอนหรือย้าย และติดตามว่าคำขอของคุณอยู่ขั้นไหน</span>}
         actions={
           start ? (
@@ -78,7 +80,10 @@ export default async function TransferPage({ searchParams }: { searchParams: Pro
   const [sp, role] = await Promise.all([searchParams, currentRole()])
   if (role === "emp") return <OwnTransfer />
   const asked = sp.position && /^[0-9A-Za-z-]{1,12}$/.test(sp.position) ? sp.position : undefined
-  let m = await load(asked)
+  // the requests of การโอนย้าย that take someone into the same posts: this page finds people, that one carries a request
+  // from the other agency's letter to the order
+  const [first, moves] = await Promise.all([load(asked), mayOpen(role, "/work/relocate") ? api<WorkSystemDto>("/work/relocate").catch(() => null) : null])
+  let m = first
   if (!asked && m.position) {
     const best = m.vacancies.filter((v) => !v.caseNo).sort((a, b) => b.others - a.others)[0]
     if (best && best.others > 0 && best.no !== m.position.no) m = await load(best.no)
@@ -88,12 +93,19 @@ export default async function TransferPage({ searchParams }: { searchParams: Pro
       <PageHeader
         crumbs={[{ label: "สรรหาและบรรจุ", href: can(role, "recruitment") ? "/recruitment" : undefined }, { label: "สรรหา โดยรับโอน" }]}
         back={can(role, "recruitment") ? { href: "/recruitment", label: "ภาพรวมสรรหา" } : undefined}
-        title="รับโอน"
+        title="สรรหา โดยรับโอน"
         meta={<span>รับโอนข้าราชการจากกรมอื่นในกระทรวง เพื่อเติมตำแหน่งที่ว่าง เลือกตำแหน่งปลายทาง แล้วดูว่าใครเข้าเกณฑ์และคำขออยู่ขั้นไหน</span>}
+        actions={
+          moves ? (
+            <LinkButton href="/work/relocate" variant="outline" tip="เรื่องขอโอนและขอย้าย ตั้งแต่รับหนังสือจนมีคำสั่งและรายงานตัว">
+              การโอนย้าย
+            </LinkButton>
+          ) : null
+        }
       />
       {m.position ? (
         <>
-          <nav aria-label="ตำแหน่งปลายทาง" className="flex gap-2 overflow-x-auto pb-1">
+          <Strip at={m.position.no} label="ตำแหน่งปลายทาง">
             {m.vacancies.map((v) => {
               const on = v.no === m.position!.no
               return (
@@ -107,10 +119,15 @@ export default async function TransferPage({ searchParams }: { searchParams: Pro
                 </Link>
               )
             })}
-          </nav>
+          </Strip>
           {m.crossDept ? null : <Banner tone="warn">บทบาทนี้ดูข้อมูลบุคลากรของกรมอื่นไม่ได้ จึงไม่มีรายชื่อผู้เข้าเกณฑ์รับโอน</Banner>}
           {m.blocked ? <Banner tone="warn">{m.blocked} ดูรายชื่อได้ แต่ยังขอรับโอนเข้าตำแหน่งนี้ไม่ได้</Banner> : null}
-          <TransferView key={m.position.no} m={m} />
+          <TransferView
+            key={m.position.no}
+            m={m}
+            moves={(moves?.items ?? []).filter((i) => i.status === "open" && i.post === m.position!.no).map((i) => ({ no: i.no, title: i.kindName, to: i.mine ? "รอคุณ" : `รอ${i.waiting[0]?.to ?? ""}` }))}
+            start={moves?.kinds.some((k) => k.key === "incoming" && k.canStart) ? { href: "/work/relocate/new/incoming", label: moves.kinds.find((k) => k.key === "incoming")!.verb } : null}
+          />
           {m.transferred.length ? (
             <Card>
               <CardHeader title="รับโอนแล้ว" subtitle="ข้าราชการกรมอื่นที่เข้ามาดำรงตำแหน่งใน สป.กค. ผ่านระบบนี้" />
@@ -124,7 +141,7 @@ export default async function TransferPage({ searchParams }: { searchParams: Pro
                     </span>
                     {n.personId && can(role, "profile") ? (
                       <Link href={`/people/${n.personId}`} className="text-primary font-semibold underline-offset-2 hover:underline">
-                        ดู profile ›
+                        ดูโปรไฟล์ ›
                       </Link>
                     ) : null}
                   </li>

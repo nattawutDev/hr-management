@@ -9,9 +9,10 @@ const PHONE = 640
  * The list of a `Select` or a `SuggestInput`: a `popover="manual"` in the top layer, so no card, table or panel cuts
  * it off, hung under its field, or over it where it would not fit and there is more room. It is as wide as its longest row allows and keeps
  * that width while it is searched. A press outside closes it; it follows its field when the page scrolls. On a phone
- * it is a sheet from the foot of the screen, unless `sheet` is false.
+ * it is a sheet from the foot of the screen, unless `sheet` is false. With `own` it is as wide as what it holds and no
+ * wider (a calendar), however wide its field.
  */
-export function useListPopup(anchor: RefObject<HTMLElement | null>, pop: RefObject<HTMLElement | null>, onOpen?: () => void, sheet = true) {
+export function useListPopup(anchor: RefObject<HTMLElement | null>, pop: RefObject<HTMLElement | null>, onOpen?: () => void, sheet = true, own = false) {
   const [open, setOpen] = useState(false)
   const close = useCallback(() => setOpen(false), [])
 
@@ -33,7 +34,7 @@ export function useListPopup(anchor: RefObject<HTMLElement | null>, pop: RefObje
       const [vw, vh] = [document.documentElement.clientWidth, window.innerHeight]
       if (!width) {
         el.style.width = "max-content"
-        width = Math.min(Math.max(Math.ceil(r.width), Math.min(Math.ceil(el.getBoundingClientRect().width), 520)), vw - 24)
+        width = Math.min(Math.max(own ? 0 : Math.ceil(r.width), Math.min(Math.ceil(el.getBoundingClientRect().width), 520)), vw - 24)
         el.style.width = `${width}px`
         height = Math.min(420, el.offsetHeight)
       }

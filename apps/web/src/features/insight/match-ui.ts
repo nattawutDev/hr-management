@@ -1,4 +1,4 @@
-import type { CheckState, MatchCandidateDto, MatchTier, NominationStatus } from "@mofhr/contracts"
+import { type CheckState, MATCH_MIN, type MatchCandidateDto, type MatchTier, type NominationStatus } from "@mofhr/contracts"
 import type { Tone } from "@/shared/ui/pill"
 
 // Addresses of the three matching screens (the SANHA guide's 01 list, 01b compare, 01c person). Everything a
@@ -46,10 +46,16 @@ export function isLive(status: NominationStatus | undefined): boolean {
   return status === "consent" || status === "approved"
 }
 
+/** Whether the list of a post offers this person: they match enough, or a request about them is already under way. */
+export function isListed(c: MatchCandidateDto): boolean {
+  return c.tier !== "weak" || isLive(c.nomination?.status)
+}
+
 /** Why this person cannot be put forward for the post right now, or null when they can. */
 export function importBlock(m: { canNominate: boolean; blocked: string | null }, c: MatchCandidateDto): string | null {
   if (!m.canNominate) return "ยืนยันตำแหน่งได้เฉพาะ ส่วนบริหารงานบุคคล (สบค.)"
   if (m.blocked) return m.blocked
+  if (c.tier === "weak") return `ตรงกับตำแหน่งนี้ ${c.score}% ต้องตรงตั้งแต่ ${MATCH_MIN}% จึงยืนยันตำแหน่งได้`
   const failed = c.checks.filter((x) => x.state === "fail")
   if (failed.length) return `ยังไม่ผ่านคุณสมบัติตามหลักเกณฑ์ ก.พ.: ${failed.map((x) => x.label).join(", ")}`
   return null

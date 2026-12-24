@@ -7,6 +7,7 @@ import { useMemo, useState } from "react"
 import { cn } from "@/shared/lib/cn"
 import { thDate } from "@/shared/lib/format"
 import { Avatar } from "@/shared/ui/avatar"
+import { PersonName } from "@/shared/ui/person-name"
 import { Select } from "@/shared/ui/select"
 
 type Row = DashboardDto["retiring"][number]
@@ -25,8 +26,9 @@ function left(today: string, at: string): { text: string; tone: "danger" | "warn
 
 const TONE = { danger: "bg-danger-bg text-danger", warn: "bg-warn-bg text-warn", neutral: "bg-surface-muted text-ink-2" }
 
-/** The rows each size has room for before "แสดงทั้งหมด"; the smallest is the list alone, without the tools. */
-const ROWS = { m: 5, l: 7, w: 4 }
+/** The rows each size has room for before "แสดงทั้งหมด", most names taking two lines in a narrow card; the smallest is
+ *  the list alone, without the tools. */
+const ROWS = { m: 4, l: 6, w: 4 }
 
 /**
  * Who leaves on reaching 60 within the dashboard's horizon, as the reference's table of people: a search, a filter
@@ -81,15 +83,19 @@ export function RetiringTable({ rows, withinBe, today, canOpen, size }: { rows: 
                       <Avatar name={r.name} src={r.avatarUrl} className="size-8" />
                       <span className="min-w-0">
                         {canOpen ? (
-                          <Link href={`/people/${r.id}`} className="row-target line-clamp-1 font-medium">
-                            {r.name}
+                          <Link href={`/people/${r.id}`} className="row-target block leading-[1.45] font-medium">
+                            <PersonName name={r.name} />
                           </Link>
                         ) : (
-                          <span className="line-clamp-1 font-medium">{r.name}</span>
+                          <span className="block leading-[1.45] font-medium">
+                            <PersonName name={r.name} />
+                          </span>
                         )}
-                        <span className="text-muted line-clamp-1 text-[12px]" data-tip={`${r.title} · ${r.unitName}`}>
-                          <span className="@[460px]:hidden">{thDate(r.retireAt)} · </span>
-                          {r.title} · {r.unitName}
+                        <span className="text-muted block text-[12px]" data-tip={`${r.title} · ${r.unitName}`}>
+                          <span className="@[460px]:hidden">{thDate(r.retireAt)}</span>
+                          <span className="hidden @[460px]:line-clamp-1">
+                            {r.title} · {r.unitName}
+                          </span>
                         </span>
                       </span>
                     </span>
@@ -112,7 +118,7 @@ export function RetiringTable({ rows, withinBe, today, canOpen, size }: { rows: 
         </table>
       </div>
       {shown.length > ROWS[size] ? (
-        <button type="button" onClick={() => setAll((v) => !v)} className="text-primary mt-2.5 shrink-0 self-start text-[13px] font-semibold hover:underline">
+        <button type="button" onClick={() => setAll((v) => !v)} className="text-primary relative before:absolute before:inset-x-0 before:-inset-y-3 before:content-[''] mt-2.5 shrink-0 self-start text-[13px] font-semibold hover:underline">
           {all ? "แสดงน้อยลง" : `แสดงทั้งหมด ${shown.length} คน`}
         </button>
       ) : null}

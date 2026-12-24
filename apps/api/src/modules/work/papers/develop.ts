@@ -4,8 +4,8 @@
 // announcement, orders and letters to the OCSC; the salary order with its attached list. [mock] Courses, costs,
 // salaries and other people's details are invented where the work recorded none; the attached lists name people of
 // the chart.
-import type { DocSampleDto } from "@mofhr/contracts"
-import { salaryOf } from "../boards/pay"
+import { type DocSampleDto, periodOf, planCost } from "@mofhr/contracts"
+import { leftOut, salaryOf } from "../boards/pay"
 import { HR, HR_HEAD, OFFICE, PERM_SEC, type PaperCtx, type SystemPapers, after, fiscalOf, headOf, issued, letterNo, longDate, nameOf, on, orderNo, ownPost, received, val, whoIs, yearOf } from "./paper"
 
 const ACT = "พระราชบัญญัติระเบียบข้าราชการพลเรือน พ.ศ. 2551"
@@ -17,15 +17,30 @@ const baht = (n: number): string => n.toLocaleString("en-US")
 
 // ── พัฒนาบุคลากร ──────────────────────────────────────────────────────────────────────────────────────────────────
 
+/** Whether the plan was made by choosing (box A10): its course, days, hours and cost are then the papers' own. */
+const planned = (c: PaperCtx): boolean => !!c.values["หลักสูตร"]
+/** The days of the course: those of the plan; [mock] a month after the request where the plan gives them in words. */
+function trainingDays(c: PaperCtx): string {
+  const d = periodOf(c.values["ระยะเวลา"])
+  if (!d) return `ระหว่างวันที่ ${after(c, "A16", 30)} ถึงวันที่ ${after(c, "A16", 32)}`
+  return d.from === d.to ? `ในวันที่ ${longDate(d.from)}` : `ระหว่างวันที่ ${longDate(d.from)} ถึงวันที่ ${longDate(d.to)}`
+}
+/** What it costs: as the request records it, else as the plan did. */
+function trainingCost(c: PaperCtx): string {
+  const fee = planCost(val(c, "ค่าลงทะเบียน", planned(c) ? String(planCost(c.values["ค่าใช้จ่าย"])) : "8,500"))
+  const travel = planCost(val(c, "ค่าเดินทาง", planned(c) ? "0" : "600"))
+  const sums = [fee ? `ค่าลงทะเบียน ${baht(fee)} บาท` : "", travel ? `ค่าเดินทาง ${baht(travel)} บาท` : ""].filter(Boolean)
+  return sums.length ? `โดยมี${sums.join(" และ")} เบิกจ่ายจากงบประมาณพัฒนาบุคลากรรายบุคคล` : "โดยไม่มีค่าใช้จ่าย"
+}
+
 /** Box A16: the person asks to attend a course, with what it costs. */
 function trainingRequest(c: PaperCtx, box: string): DocSampleDto[] {
-  const fee = val(c, "ค่าลงทะเบียน", "8,500")
   const d: DocSampleDto = {
     dir: "out", form: "memo", label: "บันทึกขออนุมัติเข้ารับการฝึกอบรม", no: letterNo(c, "A16", "กค 0205"), date: longDate(c.day("A16")), from: c.person?.unit ?? OFFICE, to: headOf(c),
     subject: `ขออนุมัติเข้ารับการฝึกอบรมหลักสูตร${COURSE(c)}`,
     body: [
-      `ด้วย${INSTITUTE(c)} จัดฝึกอบรมหลักสูตร${COURSE(c)} ระหว่างวันที่ ${after(c, "A16", 30)} ถึงวันที่ ${after(c, "A16", 32)} ซึ่งตรงกับสมรรถนะที่ต้องพัฒนาตามแผนพัฒนารายบุคคล (IDP) ของข้าพเจ้า`,
-      `ข้าพเจ้า ${whoIs(c)} จึงขออนุมัติเข้ารับการฝึกอบรมดังกล่าว โดยมีค่าลงทะเบียน ${fee} บาท และค่าเดินทาง ${val(c, "ค่าเดินทาง", "600")} บาท เบิกจ่ายจากงบประมาณพัฒนาบุคลากรรายบุคคล`,
+      `ด้วย${INSTITUTE(c)} จัดฝึกอบรมหลักสูตร${COURSE(c)} ${trainingDays(c)} ซึ่งตรงกับสมรรถนะที่ต้องพัฒนาตามแผนพัฒนารายบุคคล (IDP) ของข้าพเจ้า`,
+      `ข้าพเจ้า ${whoIs(c)} จึงขออนุมัติเข้ารับการฝึกอบรมดังกล่าว ${trainingCost(c)}`,
       "จึงเรียนมาเพื่อโปรดพิจารณาอนุมัติ",
     ],
     signer: ownPost(c), stamp: null,
@@ -39,7 +54,7 @@ function trainingOrder(c: PaperCtx, box: string): DocSampleDto[] {
     dir: "out", form: "order", label: "คำสั่งให้ไปฝึกอบรม", no: orderNo(c, "A18", 500), date: longDate(c.day("A18")), from: OFFICE, to: "",
     subject: `ให้ข้าราชการเข้ารับการฝึกอบรมหลักสูตร${COURSE(c)}`,
     body: [
-      `ด้วย${INSTITUTE(c)} จัดฝึกอบรมหลักสูตร${COURSE(c)} ระหว่างวันที่ ${after(c, "A16", 30)} ถึงวันที่ ${after(c, "A16", 32)}`,
+      `ด้วย${INSTITUTE(c)} จัดฝึกอบรมหลักสูตร${COURSE(c)} ${trainingDays(c)}`,
       `เพื่อให้เป็นไปตามแผนพัฒนาบุคลากรประจำปีงบประมาณ พ.ศ. ${fiscalOf(c.day("A18"))} จึงให้ ${whoIs(c)} เข้ารับการฝึกอบรมหลักสูตรดังกล่าว โดยให้เบิกค่าใช้จ่ายจากงบประมาณพัฒนาบุคลากรของ${OFFICE} และเมื่อเสร็จสิ้นการฝึกอบรมแล้วให้รายงานผลภายใน 30 วัน`,
     ],
     signer: FOR_DEPUTY, stamp: null,
@@ -50,12 +65,15 @@ const FOR_DEPUTY = "รองปลัดกระทรวงการคลั
 
 /** Box A24: the report after the course. */
 function trainingReport(c: PaperCtx, box: string): DocSampleDto[] {
+  const learnt = planned(c) && c.values["สมรรถนะ"]
+    ? `ได้พัฒนาด้าน ${c.values["สมรรถนะ"].split(" · ").map((s) => `“${s}”`).join(" และ ")} ตามแผนพัฒนารายบุคคล (IDP) ซึ่งจะนำมาใช้ในงานที่รับผิดชอบต่อไป`
+    : "ได้รับความรู้ด้านการจัดเตรียมข้อมูล การวิเคราะห์เชิงสถิติ และการนำเสนอข้อมูลเพื่อประกอบการตัดสินใจ ซึ่งจะนำมาใช้ในการจัดทำรายงานวิเคราะห์ของหน่วยงาน"
   const d: DocSampleDto = {
     dir: "out", form: "memo", label: "รายงานผลการฝึกอบรม", no: letterNo(c, "A24", "กค 0205"), date: longDate(c.day("A24")), from: c.person?.unit ?? OFFICE, to: headOf(c),
     subject: `รายงานผลการฝึกอบรมหลักสูตร${COURSE(c)}`,
     body: [
-      `ตามคำสั่ง${OFFICE} ให้ข้าพเจ้าเข้ารับการฝึกอบรมหลักสูตร${COURSE(c)} ณ ${INSTITUTE(c)} รวม 18 ชั่วโมง นั้น`,
-      "ข้าพเจ้าได้เข้ารับการฝึกอบรมครบตามหลักสูตรและผ่านการทดสอบหลังเรียน ได้รับความรู้ด้านการจัดเตรียมข้อมูล การวิเคราะห์เชิงสถิติ และการนำเสนอข้อมูลเพื่อประกอบการตัดสินใจ ซึ่งจะนำมาใช้ในการจัดทำรายงานวิเคราะห์ของหน่วยงาน",
+      `ตามคำสั่ง${OFFICE} ให้ข้าพเจ้าเข้ารับการฝึกอบรมหลักสูตร${COURSE(c)} ณ ${INSTITUTE(c)} รวม ${c.values["ชั่วโมง"] || "18"} ชั่วโมง นั้น`,
+      `ข้าพเจ้าได้เข้ารับการฝึกอบรมครบตามหลักสูตรและผ่านการทดสอบหลังเรียน ${learnt}`,
       "จึงเรียนมาเพื่อโปรดทราบ พร้อมนี้ได้แนบวุฒิบัตรและแบบประเมินความพึงพอใจมาด้วยแล้ว",
     ],
     signer: ownPost(c), stamp: null,
@@ -234,22 +252,36 @@ export const HIPPS: SystemPapers = {
 
 // ── บริหารวงเงินและค่าตอบแทน ─────────────────────────────────────────────────────────────────────────────────────
 
-/** Box A15: the order raising salaries, with its attached list of the chart's people. */
+/** How many lines of the attached list are drawn: an order of the whole office runs to nine sheets. */
+const LISTED = 20
+
+/** Box A15: the order raising salaries, with its attached list: everyone the round does not leave out. */
 function salaryOrder(c: PaperCtx, box: string): DocSampleDto[] {
   const day = c.day("A15")
   const april = Number(day.slice(5, 7)) < 10 && Number(day.slice(5, 7)) >= 4
   const effective = april ? `1 ตุลาคม ${yearOf(day)}` : `1 เมษายน ${fiscalOf(day)}`
-  const rows = c.roster.map((p, i) => {
-    const base = salaryOf(p.postNo)
-    const pct = [3, 2.5, 3.5, 2, 3, 2.5][i % 6]!
-    const up = Math.round((base * pct) / 100 / 10) * 10
-    return [String(i + 1), p.name, p.title, p.postNo, baht(base), `${pct}`, baht(up), baht(base + up)]
-  })
+  // the executives at the head of the chart, the signer among them, come last
+  const head = (level: string) => Number(level.startsWith("บริหาร"))
+  const raised = (c.staff ?? c.roster)
+    .filter((p) => !leftOut(p.id ?? p.name))
+    .toSorted((a, b) => head(a.level) - head(b.level) || a.postNo.localeCompare(b.postNo, "th", { numeric: true }))
+    .map((p, i) => {
+      const base = salaryOf(p.postNo, p.level)
+      const pct = [3, 2.5, 3.5, 2, 3, 2.5][i % 6]!
+      return { p, base, pct, up: Math.round((base * pct) / 100 / 10) * 10 }
+    })
+  const sum = (f: (x: (typeof raised)[number]) => number) => baht(raised.reduce((a, x) => a + f(x), 0))
+  const more = raised.length - LISTED
+  const rows = [
+    ...raised.slice(0, LISTED).map((x, i) => [String(i + 1), x.p.name, x.p.title, x.p.postNo, baht(x.base), `${x.pct}`, baht(x.up), baht(x.base + x.up)]),
+    ...(more > 0 ? [["", `และอีก ${more} ราย ตามบัญชีฉบับเต็ม`, "", "", "", "", "", ""]] : []),
+    ["", `รวม ${raised.length} ราย`, "", "", sum((x) => x.base), "", sum((x) => x.up), sum((x) => x.base + x.up)],
+  ]
   const d: DocSampleDto = {
     dir: "out", form: "order", label: "คำสั่งเลื่อนเงินเดือน", no: orderNo(c, "A15", 800), date: longDate(day), from: OFFICE, to: "",
     subject: "เลื่อนเงินเดือนข้าราชการพลเรือนสามัญ",
     body: [
-      `อาศัยอำนาจตามความในมาตรา 57 และมาตรา 76 แห่ง${ACT} และกฎ ก.พ. ว่าด้วยการเลื่อนเงินเดือน พ.ศ. 2564 จึงเลื่อนเงินเดือนข้าราชการพลเรือนสามัญ จำนวน ${rows.length} ราย ตามบัญชีรายละเอียดแนบท้ายคำสั่งนี้`,
+      `อาศัยอำนาจตามความในมาตรา 57 และมาตรา 76 แห่ง${ACT} และกฎ ก.พ. ว่าด้วยการเลื่อนเงินเดือน พ.ศ. 2564 จึงเลื่อนเงินเดือนข้าราชการพลเรือนสามัญ จำนวน ${raised.length} ราย ตามบัญชีรายละเอียดแนบท้ายคำสั่งนี้`,
       `ทั้งนี้ ตั้งแต่วันที่ ${effective} เป็นต้นไป`,
     ],
     signer: PERM_SEC, stamp: null,

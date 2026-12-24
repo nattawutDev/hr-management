@@ -81,7 +81,7 @@ export function SideNav({ role, badges, folded: foldedAtFirst }: { role: RoleKey
         </nav>
       ) : (
         <nav aria-label="หน้าในระบบ" className="nav-scroll flex min-h-0 flex-1 flex-col overflow-x-hidden overflow-y-auto px-3 pb-6">
-          <p className="text-faint px-2 pt-5 pb-2 text-xs leading-4 font-medium tracking-wide">เมนูหลัก</p>
+          <p className="text-muted px-2 pt-5 pb-2 text-xs leading-4 font-medium tracking-wide">เมนูหลัก</p>
           <NavTree entries={entries} path={path} badges={badges} />
         </nav>
       )}
@@ -142,7 +142,7 @@ function CountBadge({ n, small }: { n: number; small?: boolean }) {
     <span
       className={cn(
         "bg-warn-bg text-warn flex shrink-0 items-center gap-1 rounded-full font-semibold tabular-nums",
-        small ? "ring-surface absolute -top-1 -right-1 px-1.5 text-[10px] leading-4 ring-2" : "px-2 text-xs leading-5",
+        small ? "ring-surface absolute -top-1 -right-1 px-1.5 text-[12px] leading-4 ring-2" : "px-2 text-xs leading-5",
       )}
     >
       {small ? null : <span className="bg-warn-dot size-1.5 rounded-full" aria-hidden />}
@@ -178,7 +178,7 @@ function SoonRow({ item }: { item: NavSoon }) {
       aria-disabled="true"
       tabIndex={0}
       data-tip={`${item.label}\n${item.hint}\nยังไม่เปิดใช้ อยู่ระหว่างพัฒนา`}
-      className="nav-row text-faint flex cursor-not-allowed flex-col rounded-lg px-3 py-1.5 text-[13px] leading-5 select-none"
+      className="nav-row text-idle flex cursor-not-allowed flex-col rounded-lg px-3 py-1.5 text-[13px] leading-5 select-none"
     >
       <span className="flex items-center gap-2">
         <Lock className="size-3 shrink-0 opacity-70" aria-hidden />
@@ -340,7 +340,7 @@ function LaterFold({ items, folds }: { items: NavSoon[]; folds: boolean }) {
           aria-expanded={shown}
           aria-controls={list}
           data-tip="ระบบในแผนที่ยังไม่เปิดใช้"
-          className="nav-row text-faint hover:text-muted flex h-8 w-full items-center gap-2 rounded-lg px-3 text-left text-xs leading-4 transition-colors"
+          className="nav-row text-idle hover:text-ink-2 flex h-8 w-full items-center gap-2 rounded-lg px-3 text-left text-xs leading-4 transition-colors"
         >
           <span className="min-w-0 flex-1">
             รอพัฒนา <span className="tabular-nums">· {items.length} ระบบ</span>
@@ -459,7 +459,7 @@ function RailGroup({ group, on, path, lit, badges }: { group: NavGroup; on: bool
           )}
           {later.length ? (
             <div className={cn("flex flex-col", built.length > 0 && "border-line mt-1.5 border-t border-dashed pt-1.5")}>
-              <p className="text-faint px-3 pb-0.5 text-xs">รอพัฒนา · {later.length} ระบบ</p>
+              <p className="text-idle px-3 pb-0.5 text-xs">รอพัฒนา · {later.length} ระบบ</p>
               {later.map((c) => (
                 <SoonRow key={c.label} item={c} />
               ))}

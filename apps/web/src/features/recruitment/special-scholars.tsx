@@ -3,11 +3,13 @@ import { CircleCheck, Clock3, GraduationCap, Send, UserRoundCheck, Users } from 
 import Link from "next/link"
 import { ScoreRing } from "@/features/insight/score-ring"
 import { cn } from "@/shared/lib/cn"
-import { initial } from "@/shared/lib/format"
+import { Avatar } from "@/shared/ui/avatar"
 import { Banner } from "@/shared/ui/banner"
 import { ConfirmButton } from "@/shared/ui/confirm-button"
+import { PersonName } from "@/shared/ui/person-name"
 import { MockTag, Tag } from "@/shared/ui/pill"
 import { askSeat, placeScholar } from "./actions"
+import { applicantPortrait } from "./applicant-portrait"
 import { FigureCard } from "./figure-card"
 
 const STATE: Record<ScholarState, { label: string; dot: string }> = {
@@ -41,7 +43,7 @@ export function SpecialScholars({ d, canProfile }: { d: SpecialDto; canProfile: 
       </div>
       <p className="text-muted flex items-center gap-2 text-xs">
         <MockTag tip="รายชื่อนักเรียนทุน วุฒิ และสถาบันเป็นข้อมูลสมมติ ตำแหน่งที่จับคู่เป็นตำแหน่งว่างจริงของผังองค์กรสาธิต">นักเรียนทุนจำลอง</MockTag>
-        ในระบบจริงรายชื่อมาจากไฟล์ตามแม่แบบ หรือดึงจากระบบของสำนักงาน ก.พ.
+        รายชื่อนักเรียนทุนมาจากสำนักงาน ก.พ.
       </p>
     </div>
   )
@@ -52,13 +54,12 @@ function ScholarCard({ x, canManage, canProfile }: { x: ScholarDto; canManage: b
   const waiting = x.state === "busy" || x.state === "no-seat" || x.state === "asked"
   return (
     <article className="bg-surface border-line shadow-soft rounded-card flex min-w-0 flex-col gap-4 border p-5">
-      <header className="flex flex-wrap items-start justify-between gap-x-3 gap-y-2">
+      <header className="flex items-start justify-between gap-x-3 gap-y-2 max-sm:flex-col">
         <div className="flex min-w-0 items-center gap-3">
-          <span className="bg-info-bg text-primary grid size-12 shrink-0 place-items-center rounded-full text-base font-bold" aria-hidden>
-            {initial(x.name)}
-          </span>
+          {/* once placed they have a record, and its picture */}
+          <Avatar name={x.name} src={x.person?.avatarUrl ?? applicantPortrait(x.id, x.name, "graduate")} className="size-12" />
           <div className="min-w-0">
-            <h3 className="text-[17px] font-bold">{x.name}</h3>
+            <h3 className="text-[17px] font-bold"><PersonName name={x.name} /></h3>
             <p className="mt-1 flex flex-wrap gap-1.5">
               <Tag tone="info">
                 <GraduationCap className="size-3.5" aria-hidden />
@@ -109,21 +110,21 @@ function ScholarCard({ x, canManage, canProfile }: { x: ScholarDto; canManage: b
                 <li key={w}>{w}</li>
               ))}
             </ul>
-            <p className="text-muted text-xs">ในระบบจริงขั้นนี้ต้องมีคำสั่งของผู้มีอำนาจตามมาตรา 57 ผู้ได้รับการบรรจุเริ่มที่สถานะทดลองปฏิบัติหน้าที่ราชการ</p>
+            <p className="text-muted text-xs">การบรรจุต้องมีคำสั่งของผู้มีอำนาจตามมาตรา 57 ผู้ได้รับการบรรจุเริ่มที่สถานะทดลองปฏิบัติหน้าที่ราชการ</p>
           </ConfirmButton>
         ) : null}
         {x.state === "no-seat" && canManage ? (
-          <ConfirmButton action={askSeat.bind(null, x.id)} label={<><Send className="size-4" aria-hidden />แจ้งต้นสังกัดขออัตรา</>} title="แจ้งต้นสังกัดขออัตรา" confirm="ส่งแจ้งต้นสังกัด" variant="outline" tip={`แจ้ง${x.unitName}ให้ขออัตรา${x.line}เพิ่ม`}>
+          <ConfirmButton action={askSeat.bind(null, x.id)} label={<><Send className="size-4" aria-hidden />แจ้งต้นสังกัดขออัตรา</>} title="แจ้งต้นสังกัดขออัตรา" confirm="บันทึกคำขอ" variant="outline" tip={`แจ้ง${x.unitName}ให้ขออัตรา${x.line}เพิ่ม`}>
             <p>
               แจ้ง <b>{x.unitName}</b> ว่ายังไม่มีตำแหน่ง{x.line}ที่ว่างสำหรับ <b>{x.name}</b> ซึ่งต้องบรรจุตามสัญญา{x.fund}
             </p>
-            <p className="text-muted text-xs">ต้นแบบบันทึกคำขอไว้เท่านั้น ยังไม่มีการส่งหนังสือจริง</p>
+            <p className="text-muted text-xs">ระบบบันทึกคำขอไว้ ไม่ได้ส่งหนังสือให้ ต้องส่งหนังสือถึงหน่วยงานเอง</p>
           </ConfirmButton>
         ) : null}
-        {x.state === "asked" ? <span className="text-muted text-[13px] font-semibold">ส่งคำขอแล้ว</span> : null}
+        {x.state === "asked" ? <span className="text-muted text-[13px] font-semibold">บันทึกคำขอแล้ว</span> : null}
         {x.state === "placed" && x.person && canProfile ? (
           <Link href={`/people/${x.person.id}`} className="text-primary text-[13px] font-semibold underline-offset-2 hover:underline">
-            ดู profile ›
+            ดูโปรไฟล์ ›
           </Link>
         ) : null}
       </div>

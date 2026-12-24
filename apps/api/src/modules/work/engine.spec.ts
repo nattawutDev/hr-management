@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest"
 import { act, box, choicesFor, choicesOf, decidedWith, graphOf, isPerson, reach, start, usualFor, who } from "./engine"
+import { ACCUSATIONS, SUBJECT } from "./accusations"
 import { SYSTEMS } from "./systems"
 
 // Every kind of work of the thirteen systems walks to its end by the usual choices, and every box it can reach has a role.
@@ -82,6 +83,13 @@ describe("a disciplinary case", () => {
       expect(act(g, at(id), by, day, { box: id }).log[0]).toMatchObject({ box: id, by })
       for (const other of ["hr", "div", "head", "board", "ocsc"] as const) if (other !== by) expect(() => act(g, at(id), other, day, { box: id }), `${id} by ${other}`).toThrow()
     }
+  })
+  it("keeps the subject picked as it starts, whichever role starts it, and no later step names a field so", () => {
+    const kind = SYSTEMS.discipline.kinds[0]!
+    expect(kind.about!.key).toBe(SUBJECT)
+    for (const by of kind.starts) expect(start(g, kind, by, day, { values: { [SUBJECT]: ACCUSATIONS[3]!.name } }).values[SUBJECT], by).toBe(ACCUSATIONS[3]!.name)
+    // a value of the same name asked further on would write over it
+    for (const sc of g.screens.values()) for (const f of sc.fields) expect(f).not.toContain(SUBJECT)
   })
   it("no two steps in a row carry the same headline", () => {
     const names = Object.values(SYSTEMS.discipline.titles!)

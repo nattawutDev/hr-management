@@ -2,17 +2,18 @@
 // after the forms of the OCSC Rule on Disciplinary Proceedings B.E. 2556 (แบบ ดว.1 appointing an inquiry committee,
 // ดว.7 imposing a penalty, ดว.8 a new order after a decision), a grievance and an appeal as the person writes them, and
 // the letters to the Merit System Protection Commission (ก.พ.ค.). An order that punishes ends with the right to appeal
-// and its time limit, as the rule requires. [mock] The allegation, the witnesses and the committee are invented when
-// the work recorded none.
+// and its time limit, as the rule requires. What the papers of a case say was done, by which section and on what evidence
+// follows the subject picked when it started (`accusations.ts`), where the steps recorded nothing of their own.
+// [mock] The witnesses and the committee are invented.
 import type { DocSampleDto } from "@mofhr/contracts"
+import { accusationOf } from "../accusations"
 import { OFFICE, PERM_SEC, type PaperCtx, type SystemPapers, after, headOf, issued, letterNo, longDate, nameOf, on, orderNo, ownPost, received, val, whoIs } from "./paper"
 
 const ACT = "พระราชบัญญัติระเบียบข้าราชการพลเรือน พ.ศ. 2551"
 const DISCIPLINE = "กลุ่มงานวินัย สำนักบริหารทรัพยากรบุคคล"
 const OCSC_MSPC = "ประธานกรรมการพิทักษ์ระบบคุณธรรม"
-/** [mock] What the person is said to have done, when the work recorded nothing. */
-const deed = (c: PaperCtx): string =>
-  val(c, "ข้อเท็จจริงหรือพฤติการณ์", `ไม่มาปฏิบัติราชการโดยไม่ยื่นใบลาตามระเบียบ ระหว่างวันที่ ${after(c, "A01", -20)} ถึงวันที่ ${after(c, "A01", -18)} รวม 3 วันทำการ`)
+/** What the person is said to have done: the facts the case recorded, else [mock] those of its subject. */
+const deed = (c: PaperCtx): string => val(c, "ข้อเท็จจริงหรือพฤติการณ์", accusationOf(c.values).deed((n) => after(c, "A01", n)))
 
 /** Box A05: the superior's report up the line, with the four things it must say. */
 function report(c: PaperCtx, box: string): DocSampleDto[] {
@@ -20,8 +21,8 @@ function report(c: PaperCtx, box: string): DocSampleDto[] {
     dir: "out", form: "memo", label: "รายงานกรณีถูกกล่าวหา", no: letterNo(c, "A05", "กค 0205"), date: longDate(c.day("A05")), from: c.person?.unit ?? OFFICE, to: PERM_SEC,
     subject: `รายงานกรณี${nameOf(c)} ถูกกล่าวหาว่ากระทำผิดวินัย`,
     body: [
-      `ด้วยได้รับแจ้งจาก${val(c, "ชื่อผู้กล่าวหา", "หัวหน้ากลุ่มงานในสังกัด")} ว่า ${whoIs(c)} ระดับ${c.person?.level || "ปฏิบัติการ"} ${deed(c)}`,
-      `ข้าพเจ้าได้ตรวจสอบบันทึกเวลาปฏิบัติราชการและสอบถามผู้เกี่ยวข้องในเบื้องต้นแล้ว พยานหลักฐานเท่าที่มี ได้แก่ ${val(c, "พยานหลักฐาน", "รายงานการมาปฏิบัติราชการประจำเดือน และบันทึกถ้อยคำของหัวหน้ากลุ่มงาน")}`,
+      `ด้วยได้รับแจ้งจาก${val(c, "ชื่อผู้กล่าวหา", "หัวหน้ากลุ่มงานในสังกัด")} ว่า ${whoIs(c)} ${deed(c)}`,
+      `ข้าพเจ้าได้ตรวจสอบ${accusationOf(c.values).checked}และสอบถามผู้เกี่ยวข้องในเบื้องต้นแล้ว พยานหลักฐานเท่าที่มี ได้แก่ ${val(c, "พยานหลักฐานเท่าที่มี", accusationOf(c.values).proof)}`,
       "จึงเรียนมาเพื่อโปรดพิจารณาดำเนินการตามมาตรา 90 แห่งพระราชบัญญัติระเบียบข้าราชการพลเรือน พ.ศ. 2551 ต่อไป",
     ],
     signer: headOf(c), stamp: null,
@@ -35,8 +36,8 @@ function charge(c: PaperCtx, box: string): DocSampleDto[] {
     dir: "out", form: "memo", label: "แจ้งข้อกล่าวหา", no: letterNo(c, "A10", "กค 0201.3"), date: longDate(c.day("A10")), from: DISCIPLINE, to: nameOf(c),
     subject: "แจ้งข้อกล่าวหาและสรุปพยานหลักฐานที่สนับสนุนข้อกล่าวหา",
     body: [
-      `ด้วยปรากฏว่าท่าน ${val(c, "ข้อกล่าวหา", deed(c))} กรณีมีมูลที่ควรกล่าวหาว่ากระทำผิดวินัยอย่างไม่ร้ายแรง ตามมาตรา 82 (2) และ (5) แห่ง${ACT}`,
-      `สรุปพยานหลักฐานที่สนับสนุนข้อกล่าวหา ${val(c, "สรุปพยานหลักฐาน", "บันทึกเวลาปฏิบัติราชการของระบบบันทึกเวลา ไม่ปรากฏการบันทึกเวลาเข้าและออกในวันดังกล่าว และไม่ปรากฏใบลาในระบบการลา")}`,
+      `ด้วยปรากฏว่าท่าน ${val(c, "ข้อกล่าวหา", deed(c))} กรณีมีมูลที่ควรกล่าวหาว่ากระทำผิดวินัยอย่างไม่ร้ายแรง ตาม${accusationOf(c.values).law} แห่ง${ACT}`,
+      `สรุปพยานหลักฐานที่สนับสนุนข้อกล่าวหา ${val(c, "สรุปพยานหลักฐาน", accusationOf(c.values).sum)}`,
       `จึงแจ้งให้ท่านทราบ และหากประสงค์จะชี้แจงหรือนำสืบแก้ข้อกล่าวหา ให้ทำคำชี้แจงเป็นหนังสือยื่นภายใน ${val(c, "กำหนดวันให้ชี้แจง", `วันที่ ${after(c, "A10", 15)}`)} หากพ้นกำหนดจะถือว่าท่านไม่ประสงค์จะชี้แจง`,
     ],
     signer: PERM_SEC, stamp: null,
@@ -44,10 +45,17 @@ function charge(c: PaperCtx, box: string): DocSampleDto[] {
   return [box === "A10" && !c.done ? d : { ...issued(d), dir: "in" }]
 }
 
-/** The penalty the order imposes, from the work's record. */
+/** Whether the inquiry found the breach a serious one (box B15), which the sub-committee then rules on (B16). */
+const serious = (c: PaperCtx): boolean => c.choice("B15")?.startsWith("มี") === true
+/**
+ * The penalty the order imposes, from the work's record: a serious breach is punished by discharge or dismissal and by
+ * nothing less (section 97), any other by one of the three of section 96, whose reprimand is for a slight breach only.
+ * [mock] Which of them, where the record does not say.
+ */
 const penalty = (c: PaperCtx): string => {
   const v = val(c, "โทษ", "")
-  return ["ภาคทัณฑ์", "ตัดเงินเดือน", "ลดเงินเดือน", "ปลดออก", "ไล่ออก"].find((p) => v.includes(p)) ?? "ภาคทัณฑ์"
+  const of = serious(c) ? ["ปลดออก", "ไล่ออก"] : ["ภาคทัณฑ์", "ตัดเงินเดือน", "ลดเงินเดือน"]
+  return of.find((p) => v.includes(p)) ?? (serious(c) ? "ปลดออก" : accusationOf(c.values).slight ? "ภาคทัณฑ์" : "ตัดเงินเดือน")
 }
 
 /** Whether the case was closed for want of a ground (box A09), so no penalty was ever ordered. */
@@ -73,17 +81,20 @@ function close(c: PaperCtx, box: string): DocSampleDto[] {
 function punish(c: PaperCtx, box: string): DocSampleDto[] {
   if (closed(c)) return close(c, box)
   const p = penalty(c)
-  const what = p === "ภาคทัณฑ์" ? "ลงโทษภาคทัณฑ์" : p === "ตัดเงินเดือน" ? "ลงโทษตัดเงินเดือน" : `ลงโทษ${p}`
+  const what = `ลงโทษ${p}`
+  const about = accusationOf(c.values)
   const issueBox = box === "B17" || c.passed("B17") ? "B17" : "A15"
   const d: DocSampleDto = {
     dir: "out", form: "order", label: "คำสั่งลงโทษ (ดว.7)", no: orderNo(c, issueBox, 300), date: longDate(c.day(issueBox)), from: OFFICE, to: "",
-    subject: `${what} ${nameOf(c)}`,
+    subject: `${what}${serious(c) ? "จากราชการ" : ""} ${nameOf(c)}`,
     body: [
-      `ด้วย ${whoIs(c)} ${deed(c)} การกระทำของ ${nameOf(c)} เป็นการไม่ปฏิบัติตามระเบียบของทางราชการและละทิ้งหน้าที่ราชการโดยไม่มีเหตุผลอันสมควร อันเป็นความผิดวินัยอย่างไม่ร้ายแรง ตามมาตรา 82 (2) และ (5) แห่ง${ACT}`,
-      p === "ภาคทัณฑ์"
-        ? `แต่เนื่องจากเป็นการกระทำผิดครั้งแรกและได้ชี้แจงรับสารภาพ จึงมีเหตุอันควรลดหย่อนโทษ ฉะนั้น อาศัยอำนาจตามความในมาตรา 96 และมาตรา 100 แห่ง${ACT} จึงให้ลงโทษภาคทัณฑ์ ${nameOf(c)}`
-        : `ฉะนั้น อาศัยอำนาจตามความในมาตรา 96 และมาตรา 100 แห่ง${ACT} จึงให้${what} ${nameOf(c)} ร้อยละ 2 ของเงินเดือน เป็นเวลา 1 เดือน`,
-      "ทั้งนี้ ตั้งแต่วันที่ได้รับแจ้งคำสั่งเป็นต้นไป",
+      `ด้วย ${whoIs(c)} ${deed(c)} การกระทำของ ${nameOf(c)} ${about.breach} อันเป็นความผิดวินัยอย่าง${serious(c) ? `ร้ายแรง ตาม${about.grave}` : `ไม่ร้ายแรง ตาม${about.law}`} แห่ง${ACT}`,
+      serious(c)
+        ? `คณะกรรมการสอบสวนได้สอบสวนแล้ว และ อ.ก.พ. สามัญมีมติให้${what} ฉะนั้น อาศัยอำนาจตามความในมาตรา 97 แห่ง${ACT} จึงให้ลงโทษ${p.replace("ออก", "")} ${nameOf(c)} ออกจากราชการ`
+        : p === "ภาคทัณฑ์"
+          ? `โดยเป็นกรณีกระทำผิดวินัยเล็กน้อยและเป็นการกระทำผิดครั้งแรก ฉะนั้น อาศัยอำนาจตามความในมาตรา 96 แห่ง${ACT} จึงให้ลงโทษภาคทัณฑ์ ${nameOf(c)}`
+          : `ฉะนั้น อาศัยอำนาจตามความในมาตรา 96 แห่ง${ACT} จึงให้${what} ${nameOf(c)} ในอัตราร้อยละ 2 ของเงินเดือน${p === "ตัดเงินเดือน" ? " เป็นเวลา 1 เดือน" : ""}`,
+      "ทั้งนี้ ตั้งแต่วันที่มีคำสั่งเป็นต้นไป",
       "ผู้ใดประสงค์จะอุทธรณ์คำสั่งนี้ ให้ยื่นอุทธรณ์ต่อคณะกรรมการพิทักษ์ระบบคุณธรรม (ก.พ.ค.) ภายใน 30 วันนับแต่วันที่ได้รับแจ้งคำสั่ง",
     ],
     signer: PERM_SEC, stamp: null,
@@ -202,7 +213,7 @@ function appealed(c: PaperCtx): DocSampleDto[] {
     subject: `ลงโทษตัดเงินเดือน ${nameOf(c)}`,
     body: [
       `ด้วย ${whoIs(c)} ไม่มาปฏิบัติราชการโดยไม่ยื่นใบลาตามระเบียบ รวม 5 วันทำการ อันเป็นความผิดวินัยอย่างไม่ร้ายแรง ตามมาตรา 82 (2) และ (5) แห่ง${ACT}`,
-      `ฉะนั้น อาศัยอำนาจตามความในมาตรา 96 และมาตรา 100 แห่ง${ACT} จึงให้ลงโทษตัดเงินเดือน ${nameOf(c)} ร้อยละ 2 ของเงินเดือน เป็นเวลา 1 เดือน ทั้งนี้ ตั้งแต่วันที่ได้รับแจ้งคำสั่งเป็นต้นไป`,
+      `ฉะนั้น อาศัยอำนาจตามความในมาตรา 96 แห่ง${ACT} จึงให้ลงโทษตัดเงินเดือน ${nameOf(c)} ร้อยละ 2 ของเงินเดือน เป็นเวลา 1 เดือน ทั้งนี้ ตั้งแต่วันที่ได้รับแจ้งคำสั่งเป็นต้นไป`,
       "ผู้ใดประสงค์จะอุทธรณ์คำสั่งนี้ ให้ยื่นอุทธรณ์ต่อคณะกรรมการพิทักษ์ระบบคุณธรรม (ก.พ.ค.) ภายใน 30 วันนับแต่วันที่ได้รับแจ้งคำสั่ง",
     ],
     signer: PERM_SEC, stamp: null,

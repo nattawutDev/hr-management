@@ -1,5 +1,5 @@
 import { type PositionDto, ROLES, type RoleKey, type TaskDto, type WorkSystemDto } from "@mofhr/contracts"
-import { ChevronRight, FilePlus2, FileUp, type LucideIcon, MonitorSmartphone } from "lucide-react"
+import { ChevronDown, ChevronRight, FilePlus2, FileUp, type LucideIcon, MonitorSmartphone } from "lucide-react"
 import Link from "next/link"
 import { ROLE_VIEWS, mayOpen } from "@/features/shell/role-views"
 import { TaskList } from "@/features/recruitment/task-row"
@@ -42,7 +42,7 @@ async function startsOf(role: RoleKey): Promise<Start[]> {
   for (const [system, kind] of mine) {
     const s = systems.find((x) => x?.key === system)
     const k = s?.kinds.find((x) => x.key === kind)
-    if (s && k?.canStart) out.push({ href: `/work/${system}/new/${kind}`, title: k.name, note: k.hint, screen: s.name, icon: FilePlus2 })
+    if (s && k?.canStart) out.push({ href: `/work/${system}/new/${kind}`, title: k.verb, note: k.hint, screen: s.name, icon: FilePlus2 })
   }
   return out
 }
@@ -53,7 +53,9 @@ export default async function TasksPage() {
   // The reviewers asked to see that step among the unit's work (10 Dec 2569), so it stands here beside what waits.
   const starts = await startsOf(role)
   const info = ROLES.find((r) => r.key === role)!
-  const mine = tasks.filter((t) => t.mine)
+  // the role's own steps: past their limit first, then close to it, the rest in the order they came
+  const urgency = (t: TaskDto) => (t.due?.state === "late" ? 0 : t.due && t.due.state !== "ok" ? 1 : 2)
+  const mine = tasks.filter((t) => t.mine).toSorted((a, b) => urgency(a) - urgency(b))
   const others = tasks.filter((t) => !t.mine)
   // a step past its time limit is said in the heading, so it is seen before the list is read
   const late = mine.filter((t) => t.due?.state === "late").length
@@ -98,21 +100,42 @@ export default async function TasksPage() {
       ) : null}
       {ROLE_VIEWS[role].seesOthersQueue ? (
       <Card>
-        <CardHeader title={`รอผู้รับผิดชอบอื่น ${others.length} งาน`} subtitle="เปิดดูได้ แต่ดำเนินการแทนไม่ได้ ระบบแจ้งผู้รับผิดชอบแต่ละงานให้แล้ว" />
         {groups.length ? (
-          <div className="flex flex-col gap-5">
-            {groups.map((g) => (
-              <section key={g.name} aria-label={g.name}>
-                <div className="bg-surface-muted/70 mb-1 flex flex-wrap items-center gap-2 rounded-control px-3 py-2 text-[13px]">
-                  <LaneTag lane={g.list[0]!.step.lane} name={g.name} />
-                  <span className="text-muted">· {g.list.length} งาน</span>
-                </div>
-                <TaskList tasks={g.list} muted empty="ไม่มี" />
-              </section>
-            ))}
-          </div>
+          // folded: the viewer cannot act on these; the heading keeps the total and each role's count in sight
+          <details className="group">
+            <summary className="flex cursor-pointer list-none items-start gap-3 rounded-control [&::-webkit-details-marker]:hidden">
+              <span className="min-w-0 flex-1">
+                <h2 className="text-[17px]">รอผู้รับผิดชอบอื่น {others.length} งาน</h2>
+                <span className="text-muted mt-0.5 block text-[13px]">เปิดดูได้ แต่ดำเนินการแทนไม่ได้ ระบบแจ้งผู้รับผิดชอบแต่ละงานให้แล้ว</span>
+                <span className="mt-2.5 flex flex-wrap gap-x-4 gap-y-1">
+                  {groups.map((g) => (
+                    <span key={g.name} className="inline-flex items-center gap-1.5 text-[13px]">
+                      <LaneTag lane={g.lane} name={g.name} />
+                      <span className="text-muted tabular-nums">{g.list.length}</span>
+                    </span>
+                  ))}
+                </span>
+              </span>
+              <span className="text-primary flex shrink-0 items-center gap-1 text-[13px] font-semibold">
+                <span className="group-open:hidden">ดูรายการ</span>
+                <span className="hidden group-open:inline">ซ่อนรายการ</span>
+                <ChevronDown className="size-4 transition-transform group-open:rotate-180" aria-hidden />
+              </span>
+            </summary>
+            <div className="mt-4 flex flex-col gap-5">
+              {groups.map((g) => (
+                <section key={g.name} aria-label={g.name}>
+                  <div className="bg-surface-muted/70 mb-1 flex flex-wrap items-center gap-2 rounded-control px-3 py-2 text-[13px]">
+                    <LaneTag lane={g.lane} name={g.name} />
+                    <span className="text-muted">· {g.list.length} งาน</span>
+                  </div>
+                  <TaskList tasks={g.list} muted empty="ไม่มี" />
+                </section>
+              ))}
+            </div>
+          </details>
         ) : (
-          <p className="text-muted text-[13px]">ไม่มี</p>
+          <CardHeader title="รอผู้รับผิดชอบอื่น 0 งาน" subtitle="ไม่มี" />
         )}
       </Card>
       ) : (

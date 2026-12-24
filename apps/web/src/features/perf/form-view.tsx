@@ -10,6 +10,7 @@ import { thDate } from "@/shared/lib/format"
 import { Avatar } from "@/shared/ui/avatar"
 import { LinkButton } from "@/shared/ui/button"
 import { Card, CardHeader } from "@/shared/ui/card"
+import { PersonName } from "@/shared/ui/person-name"
 import { Pill } from "@/shared/ui/pill"
 import { EvaluateForm } from "./evaluate-form"
 import { FormStep } from "./form-step"
@@ -38,7 +39,7 @@ export function FormBody({ f, sheet = false, cancel }: { f: PerfFormDto; sheet?:
     const l = [...f.log].reverse().find((x) => x.box === box)
     return l ? `${l.by} · ${thDate(l.at)}` : null
   }
-  const grid = cn("grid gap-3", !sheet && "lg:grid-cols-2")
+  const grid = cn("grid grid-cols-1 gap-3", !sheet && "lg:grid-cols-2")
   return (
     <>
       {sheet ? null : <StageStepper stages={STAGES.map((s, i) => ({ ...s, state: f.stage > i ? "done" : f.stage === i ? "now" : "todo" }))} />}
@@ -60,7 +61,7 @@ export function FormBody({ f, sheet = false, cancel }: { f: PerfFormDto; sheet?:
       )}
 
       {rest.length ? (
-        <div className={cn("grid gap-4", rest.length > 1 && !sheet && "lg:grid-cols-2")}>
+        <div className={cn("grid grid-cols-1 gap-4", rest.length > 1 && !sheet && "lg:grid-cols-2")}>
           {rest.map((w) => (
             <FormStep key={w.key} f={f} w={w} />
           ))}
@@ -248,10 +249,8 @@ export async function FormSheet({ no, person, people, close }: { no: string; per
         <div className="flex flex-wrap items-center gap-x-4 gap-y-3">
           <Avatar name={f.person.name} src={f.person.photo} className="size-14" />
           <div className="min-w-0 flex-1">
-            <p className="text-[18px] leading-tight font-semibold">{f.person.name}</p>
-            <p className="text-ink-2 mt-1 text-[13.5px]">
-              {f.person.title} · {f.person.unit}
-            </p>
+            <p className="text-[18px] leading-tight font-semibold"><PersonName name={f.person.name} /></p>
+            <p className="text-ink-2 mt-1 text-[13.5px]">{[f.person.title, f.person.unit].filter(Boolean).join(" · ")}</p>
           </div>
           <Pill tone={f.stage > 4 ? "ok" : "info"}>{f.stage > 4 ? "ผ่านความเห็นชอบแล้ว" : STAGES[f.stage]?.name}</Pill>
         </div>

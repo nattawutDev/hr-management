@@ -31,8 +31,8 @@ export function SystemMenu({ role, badges }: { role: RoleKey; badges: Record<str
         type="button"
         popoverTarget={id}
         aria-expanded={open}
-        aria-label={`${group.label} ตั้งค่าระบบ`}
-        data-tip={`${group.label} · ตั้งค่าระบบ\n${group.hint}`}
+        aria-label={group.label}
+        data-tip={`${group.label}\n${group.hint}`}
         className={cn(
           "relative grid size-10 shrink-0 place-items-center rounded-full transition-colors sm:size-9 sm:rounded-lg",
           open ? "bg-selected text-primary" : here ? "bg-highlight-bg text-highlight" : "text-ink-2 hover:bg-surface-muted/80 hover:text-ink",
@@ -40,7 +40,7 @@ export function SystemMenu({ role, badges }: { role: RoleKey; badges: Record<str
       >
         <Icon className="size-5" strokeWidth={here || open ? 2 : 1.75} aria-hidden />
         {count ? (
-          <span className="bg-danger-dot text-primary-fg ring-surface absolute -top-0.5 -right-0.5 grid h-4 min-w-4 place-items-center rounded-full px-1 text-[10px] leading-none font-bold tabular-nums ring-2">
+          <span className="bg-danger-dot text-primary-fg ring-surface absolute -top-0.5 -right-0.5 grid h-[18px] min-w-[18px] place-items-center rounded-full px-1 text-[12px] leading-none font-bold tabular-nums ring-2">
             {count}
             <span className="sr-only"> งานรออยู่</span>
           </span>
@@ -48,10 +48,7 @@ export function SystemMenu({ role, badges }: { role: RoleKey; badges: Record<str
       </button>
       <div ref={pop} id={id} popover="auto" className="pop">
         <div className="glass-strong border-glass-edge shadow-float w-[min(360px,calc(100vw-24px))] overflow-hidden rounded-card border">
-          <p className="border-glass-line flex items-baseline gap-1.5 border-b px-4 py-3">
-            <span className="font-semibold">{group.label}</span>
-            <span className="text-muted text-[13px]">· ตั้งค่าระบบ</span>
-          </p>
+          <p className="border-glass-line border-b px-4 py-3 font-semibold">{group.label}</p>
           <ul className="flex flex-col gap-0.5 p-1.5">
             {group.children.map((c) => (c.kind === "leaf" ? <PageRow key={c.href} item={c} here={leafActive(c, path)} count={badges[c.href] ?? 0} onPick={close} /> : <SoonRow key={`soon:${c.label}`} item={c} />))}
           </ul>
@@ -89,7 +86,7 @@ function SoonRow({ item }: { item: NavSoon }) {
   const Icon = item.icon
   return (
     <li>
-      <span role="link" aria-disabled="true" tabIndex={0} className="text-faint flex cursor-not-allowed items-start gap-3 rounded-control px-3 py-2.5 select-none">
+      <span role="link" aria-disabled="true" tabIndex={0} className="text-idle flex cursor-not-allowed items-start gap-3 rounded-control px-3 py-2.5 select-none">
         <span className="bg-surface-muted grid size-8 shrink-0 place-items-center rounded-control">
           <Icon className="size-4" aria-hidden />
         </span>
@@ -97,7 +94,7 @@ function SoonRow({ item }: { item: NavSoon }) {
           <span className="block text-[13px] leading-[1.5] font-medium">{item.label}</span>
           <span className="block text-xs">{item.hint}</span>
         </span>
-        <span className="border-line mt-0.5 shrink-0 rounded-full border px-1.5 text-[11px] leading-4">รอพัฒนา</span>
+        <span className="border-line mt-0.5 shrink-0 rounded-full border px-1.5 text-[12px] leading-4">รอพัฒนา</span>
       </span>
     </li>
   )

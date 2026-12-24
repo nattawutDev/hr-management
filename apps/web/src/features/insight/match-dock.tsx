@@ -38,7 +38,7 @@ export function StatusDock({ p }: { p: MatchPersonDto }) {
   )
   if (n.status === "consent")
     return (
-      <Dock key="consent" visual={face} title={`รอความยินยอมจาก${consentFrom(c)}`} note={`${c.name} · ระบบจริงจะรับคำตอบผ่าน Integration Hub ต้นแบบให้ตอบแทนที่นี่`}>
+      <Dock key="consent" visual={face} title={`รอความยินยอมจาก${consentFrom(c)}`} note={`${c.name} · เมื่อได้รับคำตอบ ให้บันทึกที่นี่`}>
         {withdraw}
         <form action={replyNomination.bind(null, n.id, false)}>
           <SubmitButton variant="inverse-outline">ไม่ยินยอม</SubmitButton>
@@ -53,7 +53,7 @@ export function StatusDock({ p }: { p: MatchPersonDto }) {
       key="approved"
       visual={face}
       title={`ต้นสังกัดยินยอมแล้ว ยืนยันให้ ${c.name} ดำรงตำแหน่งนี้`}
-      note={c.inOrg ? `ตำแหน่งเดิมที่${c.unitName}จะกลายเป็นตำแหน่งว่าง และบันทึกการย้ายในทะเบียนประวัติ` : `ระบบสร้างทะเบียนประวัติรับโอนจาก${c.deptName} (ข้อมูลจำลอง)`}
+      note={c.inOrg ? `ตำแหน่งเดิมที่${c.unitName}จะกลายเป็นตำแหน่งว่าง และบันทึกการย้ายในทะเบียนประวัติ` : `ระบบสร้างทะเบียนประวัติรับโอนจาก${c.deptName}`}
     >
       {withdraw}
       <form action={importNomination.bind(null, n.id)}>

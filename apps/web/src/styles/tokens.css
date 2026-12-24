@@ -12,7 +12,8 @@
   --lavender-100: #ebebf7;
   --grey-950: #17181f;
   --grey-700: #3f4252;
-  --grey-500: #6b6f80;
+  --grey-600: #5d6172;
+  --grey-500: #666a7b;
   --grey-400: #9396a5;
   --grey-300: #d4d5dc;
   --grey-200: #e6e6ea;
@@ -41,7 +42,12 @@
   --surface-muted: var(--grey-100);
   --ink: var(--grey-950);
   --ink-2: var(--grey-700);
-  --muted: var(--grey-500);
+  /* Words of the second rank: 4.5:1 or more on every ground of ours, the lavender tints included (24 Dec 2026; the grey
+     before it, #6b6f80, gave 4.2:1 on lavender). */
+  --muted: var(--grey-600);
+  /* Words of what cannot be used now, a system not built yet or a disabled button: 4.7:1 on grey, 5.4:1 on white. */
+  --idle: var(--grey-500);
+  /* Arrows, empty rings and icons only (2.9:1 on white): never words. */
   --faint: var(--grey-400);
   --line: var(--grey-200);
   --line-strong: var(--grey-300);
@@ -85,12 +91,13 @@
   --lane-auto: var(--grey-400);
 
   /* A series of the evaluation's timeline (the lead's picture of 21 Dec 2026: blue, violet, magenta, amber bars), one
-     per indicator in the library's order; toned down to sit beside the navy brand. */
+     per indicator in the library's order; toned down to sit beside the navy brand, and dark enough each for white words
+     on it (4.5:1 or more; the amber and the teal were made darker for that on 24 Dec 2026). */
   --series-1: #2f5bea;
   --series-2: #7a4fd6;
-  --series-3: #c2479a;
-  --series-4: #d98a1f;
-  --series-5: #1f8f83;
+  --series-3: #bd3f94;
+  --series-4: #a8650f;
+  --series-5: #1b7f74;
   --series-6: #4f63c9;
 
   /* depth: frosted glass, soft light behind the page, layered shadows.

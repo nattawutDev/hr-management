@@ -18,6 +18,9 @@ const BY_NAME: { match: RegExp; courses: Omit<Course, "skill">[] }[] = [
 ]
 const ANY: Omit<Course, "skill">[] = [C("หลักสูตรพัฒนาสมรรถนะตามแผนพัฒนารายบุคคล", "สถาบันพัฒนาข้าราชการฝ่ายการคลัง", "ห้องเรียน", 12), C("การสอนงานโดยผู้บังคับบัญชา (Coaching)", "สป.กค.", "เรียนรู้จากการปฏิบัติงาน", 10)]
 
+/** Whether a title is one of the courses above, whose runs the plan of an IDP takes from here (`develop/`). */
+export const isCourse = (title: string): boolean => [...BY_NAME.flatMap((x) => x.courses), ...ANY].some((c) => c.title === title)
+
 /** The courses recommended for one competency. */
 export function coursesFor(skill: string): Course[] {
   return (BY_NAME.find((x) => x.match.test(skill))?.courses ?? ANY).map((c) => ({ skill, ...c }))

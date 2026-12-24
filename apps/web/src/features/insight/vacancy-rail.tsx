@@ -1,6 +1,6 @@
 "use client"
 
-import { type MatchVacancyDto, holdLabel, postBlock } from "@mofhr/contracts"
+import { MATCH_MIN, type MatchVacancyDto, holdLabel, postBlock } from "@mofhr/contracts"
 import { ChevronLeft, ChevronRight, Search } from "lucide-react"
 import Link from "next/link"
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
@@ -27,8 +27,9 @@ const FILTERS = [
 /**
  * Every vacant post as a card in a row (the lead, 22 Dec 2026, of the menu that did this: "ตรงเลือกตำแหน่งที่จะจับคู่
  * ยังดูโบราณไป"): the post, its unit and number, the best person's score as a ring, whether it is free and how many
- * people fit. The post being matched is lit and brought into view; a card picked opens its list in place. A search and
- * pills by state (free, being recruited, closed for now) narrow the row.
+ * people reach half (`MATCH_MIN`), as many as its list shows. The post being matched is lit and brought into view; a
+ * card picked opens its list in place. A search and pills by state (free, being recruited, closed for now) narrow the
+ * row.
  */
 export function VacancyRail({ vacancies, at }: { vacancies: MatchVacancyDto[]; at: string }) {
   const [kind, setKind] = useState<(typeof FILTERS)[number]["key"]>("")
@@ -77,13 +78,13 @@ export function VacancyRail({ vacancies, at }: { vacancies: MatchVacancyDto[]; a
               onClick={() => setKind(f.key)}
               className={cn("cursor-pointer rounded-full border px-3 py-1 text-[13px] font-medium transition-colors", kind === f.key ? "bg-highlight-bg text-highlight border-transparent" : "border-line text-ink-2 bg-surface hover:bg-surface-muted")}
             >
-              {f.label} <span className="tabular-nums opacity-70">{counts[f.key]}</span>
+              {f.label} <span className="font-normal tabular-nums">{counts[f.key]}</span>
             </button>
           ))}
         </div>
         <label className="pill-control flex w-full items-center gap-2 px-3.5 sm:w-64">
           <Search className="text-muted size-4 shrink-0" aria-hidden />
-          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="ค้นหาตำแหน่ง หน่วยงาน หรือเลขที่" aria-label="ค้นหาตำแหน่งว่าง" className="placeholder:text-faint min-w-0 flex-1 bg-transparent outline-none" />
+          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="ค้นหาตำแหน่ง หน่วยงาน หรือเลขที่" aria-label="ค้นหาตำแหน่งว่าง" className="min-w-0 flex-1 bg-transparent outline-none" />
         </label>
       </div>
 
@@ -108,7 +109,7 @@ export function VacancyRail({ vacancies, at }: { vacancies: MatchVacancyDto[]; a
                       {v.best !== null ? (
                         <ScoreRing value={v.best} size={50} label="คะแนนของผู้ที่เหมาะที่สุด" />
                       ) : (
-                        <span className="border-line text-faint grid size-[50px] shrink-0 place-items-center rounded-full border-[3px] border-dashed text-xs" aria-label="ยังไม่มีผู้เข้าเกณฑ์">
+                        <span className="border-line text-muted grid size-[50px] shrink-0 place-items-center rounded-full border-[3px] border-dashed text-xs" aria-label="ยังไม่มีผู้เข้าเกณฑ์">
                           –
                         </span>
                       )}
@@ -124,7 +125,7 @@ export function VacancyRail({ vacancies, at }: { vacancies: MatchVacancyDto[]; a
                         <span className={cn("size-1.5 shrink-0 rounded-full", s.dot)} aria-hidden />
                         <span className="truncate">{s.text}</span>
                       </span>
-                      <span className="text-muted shrink-0 tabular-nums">{v.fits ? `เหมาะสม ${v.fits} คน` : v.best === null ? "ไม่มีผู้เข้าเกณฑ์" : "ยังไม่มีผู้ถึง 65%"}</span>
+                      <span className="text-muted shrink-0 tabular-nums">{v.fits ? `ตรง ${v.fits} คน` : v.best === null ? "ไม่มีผู้เข้าเกณฑ์" : `ยังไม่มีใครถึง ${MATCH_MIN}%`}</span>
                     </span>
                     <LinkPending />
                   </Link>

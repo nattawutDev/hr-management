@@ -5,11 +5,15 @@ import { ArrowDownUp, ChevronLeft, ChevronRight, Download, Search, X } from "luc
 import { useMemo, useRef, useState } from "react"
 import { ScoreRing } from "@/features/insight/score-ring"
 import { cn } from "@/shared/lib/cn"
-import { initial, num, thDate } from "@/shared/lib/format"
+import { downloadCsv } from "@/shared/lib/csv"
+import { num, thDate } from "@/shared/lib/format"
+import { Avatar } from "@/shared/ui/avatar"
 import { buttonClass } from "@/shared/ui/button"
+import { PersonName } from "@/shared/ui/person-name"
 import { MockTag, Pill, type Tone } from "@/shared/ui/pill"
 import { SplitBar } from "@/shared/ui/split-bar"
 import { Select } from "@/shared/ui/select"
+import { applicantPortrait } from "./applicant-portrait"
 
 type Tab = "all" | QualState
 type Sort = "fit" | "date" | "no" | "score"
@@ -69,11 +73,7 @@ export function ExamApplicants({ exam }: { exam: Pick<ExamDetailDto, "no" | "lis
   const exportCsv = () => {
     const head = ["เลขที่สมัคร", "ชื่อ-นามสกุล", "วุฒิการศึกษา", "สถาบัน", "เกรดเฉลี่ย", "ภาค ก", "คุณสมบัติ", "ความเหมาะสม", "วันที่สมัคร", "ข้อเขียน", "สัมภาษณ์", "รวม", "ลำดับ"]
     const body = rows.map((a) => [a.no, a.name, a.degree, a.school, a.gpa.toFixed(2), a.partA ? "ผ่าน" : "ไม่มีผลสอบ", QUAL[a.qual].label + (a.qualNote ? ` (${a.qualNote})` : ""), a.fit, thDate(a.appliedAt), a.written ?? "", a.interview ?? "", a.total ?? "", a.rank ?? ""])
-    const csv = [head, ...body].map((r) => r.map((c) => `"${String(c).replace(/"/g, '""')}"`).join(",")).join("\r\n")
-    const url = URL.createObjectURL(new Blob(["﻿", csv], { type: "text/csv;charset=utf-8" }))
-    const link = Object.assign(document.createElement("a"), { href: url, download: `ผู้สมัคร-${exam.no}.csv` })
-    link.click()
-    URL.revokeObjectURL(url)
+    downloadCsv(`ผู้สมัคร-${exam.no}.csv`, [head, ...body])
   }
 
   const STATS: { key: Tab; label: string; value: number; dot?: string }[] = [
@@ -149,10 +149,8 @@ export function ExamApplicants({ exam }: { exam: Pick<ExamDetailDto, "no" | "lis
                   <td className="text-ink-2 font-mono text-xs whitespace-nowrap">{a.no}</td>
                   <td>
                     <span className="flex items-center gap-2.5">
-                      <span className="bg-info-bg text-primary grid size-8 shrink-0 place-items-center rounded-full text-xs font-bold" aria-hidden>
-                        {initial(a.name)}
-                      </span>
-                      <span className="font-semibold">{a.name}</span>
+                      <Avatar name={a.name} src={applicantPortrait(a.no, a.name, "graduate")} className="size-8" />
+                      <span className="font-semibold"><PersonName name={a.name} /></span>
                     </span>
                   </td>
                   <td>
@@ -208,9 +206,7 @@ export function ExamApplicants({ exam }: { exam: Pick<ExamDetailDto, "no" | "lis
           <div className="flex flex-col gap-4 p-6">
             <header className="flex items-start justify-between gap-3">
               <div className="flex items-center gap-3">
-                <span className="bg-info-bg text-primary grid size-12 shrink-0 place-items-center rounded-full text-base font-bold" aria-hidden>
-                  {initial(open.name)}
-                </span>
+                <Avatar name={open.name} src={applicantPortrait(open.no, open.name, "graduate")} className="size-12" />
                 <div>
                   <h2 id="applicant-title" className="text-[18px]">
                     {open.name}

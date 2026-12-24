@@ -31,7 +31,7 @@ export const MOVE_SYSTEMS = {
     // at, which is what tells the system to read the chart afresh (W02)
     who: { W01: "hr" },
     kinds: [
-      { key: "plan", name: "แผนและคำขอใช้กรอบอัตรากำลัง", hint: "ดูโครงสร้างและตำแหน่ง วิเคราะห์อัตรากำลัง จัดทำแผนและคำสั่ง ขออนุมัติกรอบ แล้วส่งต่อสรรหาและบรรจุ", entry: "W01", starts: ["hr"], subject: "none", title: "แผนและคำขอใช้อัตรากำลัง ปีงบประมาณ {year}" },
+      { key: "plan", name: "แผนและคำขอใช้กรอบอัตรากำลัง", verb: "จัดทำแผนอัตรากำลัง", hint: "ดูโครงสร้างและตำแหน่ง วิเคราะห์อัตรากำลัง จัดทำแผนและคำสั่ง ขออนุมัติกรอบ แล้วส่งต่อสรรหาและบรรจุ", entry: "W01", starts: ["hr"], subject: "none", title: "แผนและคำขอใช้อัตรากำลัง {scope}" },
     ],
     edges: {
       // "W10 / Loop → W02": the line back is the post's state being updated in the central data, which W10 says it does;
@@ -64,12 +64,12 @@ export const MOVE_SYSTEMS = {
       T14: "emp",
     },
     kinds: [
-      { key: "request", name: "คำขอโอนย้าย", hint: "ข้าราชการยื่นคำขอเอง สบค. แยกเป็นการโอนหรือการย้ายภายในกรม จนมีคำสั่งและรายงานตัว", entry: "T01A", starts: ["emp"], subject: "person", title: "คำขอโอนย้าย · {person}" },
+      { key: "request", name: "คำขอโอนย้าย", verb: "ยื่นคำขอโอนย้าย", hint: "ข้าราชการยื่นคำขอเอง สบค. แยกเป็นการโอนหรือการย้ายภายในกรม จนมีคำสั่งและรายงานตัว", entry: "T01A", starts: ["emp"], subject: "person", title: "คำขอโอนย้าย · {person}", way: { T03: "ส่งโอนออกนอกกรม" } },
       // T01B, สบค. opening the matter, starts two kinds: about one of the office's own people (another agency's letter
       // asking for them, or a nomination by the executives), who can only be let go or moved, never taken in; or about
       // someone of another agency, who has no record here yet and can only be taken in
-      { key: "named", name: "หนังสือขอตัวหรือการเสนอชื่อ", hint: "ลงรับหนังสือขอตัวจากส่วนราชการอื่น หรือการเสนอชื่อของฝ่ายบริหาร แล้วส่งโอนหรือย้ายภายในกรม", entry: "T01B", starts: ["hr"], subject: "person", title: "โอนย้าย · {person}", way: { T03: "ส่งโอนออกนอกกรม" } },
-      { key: "incoming", name: "รับโอนจากส่วนราชการอื่น", hint: "เปิดรายการรับโอน ตรวจตำแหน่งว่างและคุณสมบัติ ขอความยินยอมหน่วยงานเดิม เสนอผู้มีอำนาจ แล้วออกคำสั่งรับโอน", entry: "T01B", starts: ["hr"], subject: "none", title: "รับโอนจากส่วนราชการอื่น ปีงบประมาณ {year}", way: { T02: "การโอน (ภายนอกกรม)", T03: "รับโอนเข้ากรม" } },
+      { key: "named", name: "หนังสือขอตัวหรือการเสนอชื่อ", verb: "ลงรับหนังสือขอตัวหรือการเสนอชื่อ", hint: "ลงรับหนังสือขอตัวจากส่วนราชการอื่น หรือการเสนอชื่อของฝ่ายบริหาร แล้วส่งโอนหรือย้ายภายในกรม", entry: "T01B", starts: ["hr"], subject: "person", title: "โอนย้าย · {person}", way: { T03: "ส่งโอนออกนอกกรม" } },
+      { key: "incoming", name: "รับโอนจากส่วนราชการอื่น", verb: "เปิดรายการรับโอน", hint: "เปิดรายการรับโอน ตรวจตำแหน่งว่างและคุณสมบัติ ขอความยินยอมหน่วยงานเดิม เสนอผู้มีอำนาจ แล้วออกคำสั่งรับโอน", entry: "T01B", starts: ["hr"], subject: "none", title: "รับโอนจากส่วนราชการอื่น ปีงบประมาณ {year}", way: { T02: "การโอน (ภายนอกกรม)", T03: "รับโอนเข้ากรม" } },
     ],
     edges: {
       // "T03 / T09" carries no labels: the box's text names the two lines, the transfer and the move within the department
@@ -87,6 +87,12 @@ export const MOVE_SYSTEMS = {
         { to: "T13", label: "อนุมัติ", dashed: false },
         { to: null, label: "ไม่อนุมัติ", dashed: false },
       ],
+    },
+    // Reporting is the person's own step. Whoever is taken in has no account here until it is done, and nobody signs in
+    // as an officer other than the demo's own person: สบค., who receives them, records it, as in a disciplinary case
+    // [to be confirmed by the lead]
+    records: {
+      T14: { by: "hr", title: "บันทึกการรายงานตัวและส่งมอบงาน", ways: [], own: true, words: { day: "วันเข้าปฏิบัติหน้าที่ในหน่วยงานใหม่", proof: "หนังสือรายงานตัวหรือบันทึกการส่งมอบงาน" } },
     },
     usual: { T02: "การย้าย (ภายในกรม)", T03: "ส่งโอนออกนอกกรม", T12: "อนุมัติ" },
     does: { emp: "ยื่นคำขอโอนย้าย รายงานตัว และส่งมอบงาน", div: "ผอ.กองเห็นชอบให้โอนออก", hr: "ลงรับหนังสือ จำแนกเรื่อง ตรวจตำแหน่งและคุณสมบัติ ขอความยินยอม ร่างคำสั่ง และออกคำสั่ง", head: "ผู้มีอำนาจและ อ.ก.พ. กรม อนุมัติการโอนหรือย้าย" },

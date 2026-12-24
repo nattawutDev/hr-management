@@ -157,7 +157,7 @@ function RoleList({ role, load, onDone }: { role: RoleKey; load: Load; onDone: (
                   <span className={cn("block truncate text-[13px]", on ? "text-primary font-semibold" : "font-medium")}>{r.name}</span>
                   <span className="text-muted block truncate text-xs">{r.persona}</span>
                 </span>
-                {count ? <span className="bg-warn-bg text-warn rounded-full px-2 py-0.5 text-[11px] font-bold whitespace-nowrap">รอ {count} งาน</span> : null}
+                {count ? <span className="bg-warn-bg text-warn rounded-full px-2 py-0.5 text-[12px] font-bold whitespace-nowrap">รอ {count} งาน</span> : null}
                 <span className="grid size-5 shrink-0 place-items-center">
                   {pending && target === r.key ? (
                     <LoaderCircle className="text-primary size-4 animate-spin" aria-label="กำลังสลับ" />

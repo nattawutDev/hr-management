@@ -7,11 +7,16 @@ import { OrgService } from "../org"
 import { ProfileService, STATUS } from "../profile"
 import { EXAM_STAGES, FLOW, STAGES, stageOf } from "./flow/flow"
 import { dateProblem, dueOf } from "./flow/deadlines"
-import { type CaseState, type Effect, autoStep, channelOf, choiceBlocked, choicesOf, complete, current, examPassed, newCase, partsOf, settle, skipToList } from "./flow/machine"
+import { backOf, findingOf, valueProblem } from "./flow/findings"
+import { best, judge, searchLists } from "./flow/lists"
+import { marksOf, ranking, rulesOf, sheetOf } from "./flow/marks"
+import { rightsOf } from "./flow/rights"
+import { type CaseState, type Effect, autoStep, calledAt, channelOf, choiceBlocked, choicesOf, complete, current, examPassed, newCase, partsOf, settle, skipToList } from "./flow/machine"
 
 /** The stages of a case, in the words of the channel it runs through. */
 const stagesFor = (k: CaseState): { name: string; note: string }[] => (channelOf(k) === "exam" ? EXAM_STAGES : STAGES)
-import { type TaskContext, cleanFields, endNote, fieldsOf, fill, guideOf, labelled, longDate, nextText, samplesOf, taskOf } from "./flow/task-view"
+import { type TaskContext, askedWith, cleanFields, endNote, fieldsOf, fill, guideOf, labelled, longDate, nextText, noticePreview, reasonOwed, samplesOf, taskOf } from "./flow/task-view"
+import { GUIDES } from "./flow/task-guide"
 import { ExamService } from "./channels/exam.service"
 import { OpeningRepository } from "./channels/opening.repository"
 import { SpecialService } from "./channels/special.service"
@@ -55,7 +60,7 @@ export class RecruitmentService {
         const last = [...k.log].reverse().find((e) => e.by !== "auto")
         if (!last || !post(k)) return []
         const title = fill(guideOf(FLOW.byId.get(last.box)!).title, contextOf(k, post(k)!))
-        return [{ no: k.no, title: post(k)!.fullTitle, at: last.at, text: title + (last.choice ? ` → ${last.choice.replace(/<[^>]+>/g, "")}` : "") }]
+        return [{ no: k.no, title: post(k)!.fullTitle, at: last.at, text: title + (last.choice ? ` → ${wayTitle(last.box, last.choice)}` : "") }]
       }),
     }
   }
@@ -85,21 +90,30 @@ export class RecruitmentService {
     const people = k.personId && !holder ? await this.profile.summaries([k.personId]) : new Map(holder ? [[holder.id, holder]] : [])
     const reached = k.log.reduce((m, e) => Math.max(m, stageOf(e.box)), 0)
     const now = k.tokens.map(stageOf)
+    const ctx = contextOf(k, position)
+    const lists = judge(k, ctx.today)
+    const first = best(lists)
+    // the marks by each criterion, once the applicants of channel (ก) have them (the exam has its own two parts)
+    const marks = channelOf(k) === "list" && k.cands.some((c) => c.score !== null) ? marksOf(k) : null
+    // a line of the history names who was being called then, not who is now
+    const called = calledAt(k)
     return {
       ...summary(k, position),
       stages: stagesFor(k).map((s, i) => ({ ...s, state: now.includes(i) ? "now" : i <= reached ? "done" : "todo" })),
-      active: k.tokens.map((t) => stepView(k, t, role, contextOf(k, position))),
-      lists: k.lists,
+      active: k.tokens.map((t) => stepView(k, t, role, ctx)),
+      lists: lists.map(({ list, points, usable, why, refused, index }) => ({ agency: list.agency, title: list.title, remain: list.remain, expires: list.expires, points, usable, why, refused, best: index === first?.index })),
       listIdx: k.listIdx,
       listsSearched: k.log.some((e) => e.box === "A07"),
       // a case of the competitive exam shows each applicant's two parts beside their sum
-      candidates: channelOf(k) === "exam" ? k.cands.map((c) => ({ ...c, b: partsOf(c, k)?.b ?? null, c: partsOf(c, k)?.c ?? null })) : k.cands,
+      candidates: channelOf(k) === "exam" ? k.cands.map((c) => ({ ...c, b: partsOf(c, k)?.b ?? null, c: partsOf(c, k)?.c ?? null })) : k.cands.map((c) => ({ ...c, marks: c.score === null ? null : (marks?.get(c.no) ?? null) })),
+      rules: marks ? rulesOf(k) : null,
       currentRank: current(k)?.rank ?? null,
       appointee: k.personId ? (people.get(k.personId) ?? null) : null,
-      log: [...k.log].reverse().map((e) => {
+      log: k.log.map((e, i) => {
         const s = FLOW.byId.get(e.box)!
-        return { box: e.box, text: s.text, title: fill(guideOf(s).title, contextOf(k, position)), by: e.by, byName: laneName(e.by), at: e.at, choice: e.choice, data: labelled(s, e.data) }
-      }),
+        const then = called[i]
+        return { box: e.box, text: s.text, title: fill(guideOf(s).title, { ...ctx, candidate: then?.name ?? ctx.chosen ?? ctx.candidate, rank: then?.rank ? String(then.rank) : "–" }), by: e.by, byName: laneName(e.by), at: e.at, choice: e.choice, said: e.choice === null ? null : wayTitle(e.box, e.choice), data: labelled(s, e.data) }
+      }).reverse(),
     }
   }
 
@@ -113,7 +127,7 @@ export class RecruitmentService {
     const s = FLOW.byId.get("A01")!
     const c = contextOf(newCase("", positionNo, today(), []), pos)
     const g = guideOf(s)
-    return { position: pos, title: fill(g.title, c), todo: g.todo.map((t) => fill(t, c)), fields: fieldsOf(s, c), blocked, canStart: MAY_START.includes(role) }
+    return { position: pos, title: fill(g.title, c), todo: g.todo.map((t) => fill(t, c)), fields: fieldsOf(s, c), blocked, canStart: MAY_START.includes(role), papers: noticePreview(c) }
   }
 
   /** Open a case for a vacant post. A01 ("the unit has a vacancy") is recorded as done, with what the unit reported. */
@@ -129,11 +143,7 @@ export class RecruitmentService {
     const blocked = postBlock(pos)
     if (blocked) throw new DomainError("post_blocked", 409, `ตำแหน่งนี้ยังสรรหาไม่ได้: ${blocked}`)
     const no = `R${String(await this.repo.nextNumber("recruit_case", tx)).padStart(3, "0")}`
-    // [mock] Lists found in the OCSC system: invented agencies and figures.
-    const k = newCase(no, positionNo, at, [
-      { agency: "กรม ก (สมมติ)", title: pos.fullTitle, remain: 42, expires: addDays(today(), 300) },
-      { agency: "กรม ข (สมมติ)", title: pos.fullTitle, remain: 18, expires: addDays(today(), 140) },
-    ])
+    const k = newCase(no, positionNo, at, searchLists(pos.fullTitle, today()))
     settle(FLOW, k, at)
     // the vacancy as the unit reported it stays with the first line of the case's history
     const first = k.log.find((e) => e.box === "A01")
@@ -158,16 +168,25 @@ export class RecruitmentService {
     // Read and check before opening the transaction; the conditional write in save() catches a race.
     const k = await this.mustLoad(no)
     const s = FLOW.byId.get(box)
-    if (!s || !k.tokens.includes(box)) throw new DomainError("step_not_waiting", 409, `ขั้นตอน ${box} ไม่ได้รออยู่ในงานสรรหานี้`)
-    if (s.lk !== "sys" && s.lk !== role) throw new DomainError("role_mismatch", 403, `ขั้นตอน ${box} เป็นงานของ ${laneName(s.lk)}`)
+    if (!s || !k.tokens.includes(box)) throw new DomainError("step_not_waiting", 409, "ขั้นตอนนี้ไม่ได้รออยู่ หรือมีผู้ดำเนินการไปแล้ว โหลดหน้าใหม่แล้วลองอีกครั้ง")
+    if (s.lk !== "sys" && s.lk !== role) throw new DomainError("role_mismatch", 403, `ขั้นตอนนี้เป็นงานของ ${laneName(s.lk)}`)
     if (choicesOf(FLOW, box)) {
-      if (choice === null) throw new DomainError("choice_required", 400, `ขั้นตอน ${box} ต้องเลือกทางใดทางหนึ่ง`)
-      const blocked = choiceBlocked(FLOW, k, box, choice)
+      if (choice === null) throw new DomainError("choice_required", 400, "เลือก 1 ทางก่อน แล้วกดอีกครั้ง")
+      const blocked = choiceBlocked(FLOW, k, box, choice, today())
       if (blocked) throw new DomainError("choice_blocked", 409, blocked)
     }
     const before = snapshot(k)
     // what the person typed into the step's form is kept with the step, in the case's log
-    const data = fields ? cleanFields(s, contextOf(k, await this.org.position(k.positionNo)), fields) : null
+    const ctx = fields ? contextOf(k, await this.org.position(k.positionNo)) : null
+    const data = fields ? cleanFields(s, ctx!, fields) : null
+    if (ctx) {
+      // the list chosen, the criteria and the marks: given and wrong, they are refused; left out, the samples stand
+      const bad = valueProblem(k, box, fields!, today())
+      if (bad) throw new DomainError(bad.code, 422, bad.title)
+      // a person may answer other than the system proposes, and says why; a call with no form at all is not asked
+      const owed = choice === null ? null : reasonOwed(s, ctx, choice, findingOf(FLOW, k, box, today())?.propose ?? null, data)
+      if (owed) throw new DomainError("reason_required", 422, owed)
+    }
     // the limits the box states for the dates on its form (at least 5 days before, open for 3 working days, …)
     const wrong = dateProblem(box, data)
     if (wrong) throw new DomainError("date_rule", 422, wrong)
@@ -255,7 +274,7 @@ function summary(k: CaseState, position: PositionDto): CaseSummaryDto {
     stageName: k.tokens.length ? stagesFor(k)[stageOf(k.tokens[0]!)]!.name : "ปิดแล้ว",
     waitingFor: waiting,
     nextTask: k.tokens.length ? fill(guideOf(FLOW.byId.get(k.tokens[0]!)!).title, contextOf(k, position)) : null,
-    outcome: k.outcome && k.status === "closed" ? { box: k.outcome, text: FLOW.byId.get(k.outcome)!.text, ...(endNote(k.outcome) ? { note: endNote(k.outcome) } : {}) } : null,
+    outcome: k.outcome && k.status === "closed" ? { box: k.outcome, text: FLOW.byId.get(k.outcome)!.text, note: endNote(k) } : null,
     candidateCount: k.cands.length,
     stageAt: k.tokens.length ? stageOf(k.tokens[0]!) + 1 : STAGES.length,
     stageCount: STAGES.length,
@@ -269,10 +288,17 @@ function contextOf(k: CaseState, position: PositionDto): TaskContext {
   // what the unit recorded when it reported the vacancy: the papers the office receives are made from it
   const sent = k.log.find((e) => e.box === "A01")?.data ?? null
   const notice = sent?.cause && sent.memoNo && /^\d{4}-\d{2}-\d{2}$/.test(sent.memoDate ?? "") ? { cause: sent.cause, memoNo: sent.memoNo, memoDate: longDate(sent.memoDate!) } : null
+  const lately = (box: string) => [...k.log].reverse().find((e) => e.box === box)?.data ?? null
+  const list = k.listIdx === null ? undefined : k.lists[k.listIdx]
+  const day = today()
   return {
+    why: notice?.cause ?? lately("A02")?.cause ?? null, budget: lately("A03")?.budget ?? null, blockNote: position.blockNote, back: backOf(k),
+    expires: list ? longDate(list.expires) : null,
+    ranked: k.tokens.includes("B06") ? ranking(k.cands).map((c) => ({ name: c.name, score: c.score ?? 0 })) : null,
+    lost: k.tokens.includes("B10") ? rightsOf(k, 1, day).cause : k.tokens.includes("B16") ? rightsOf(k, 2, day).cause : null,
     notice, cause: notice ? (["ลาออก", "ขอโอน"].includes(notice.cause) ? notice.cause : "อื่น ๆ") : "ลาออก", memofile: sent?.memo ?? `หนังสือแจ้งตำแหน่งว่าง-${position.no}.pdf`,
-    caseNo: k.no, position: position.fullTitle, no: position.no, unit: position.unitName, agency: k.listIdx !== null ? (k.lists[k.listIdx]?.agency ?? "ส่วนราชการเจ้าของบัญชี") : "ส่วนราชการเจ้าของบัญชี",
-    candidate: cur?.name ?? (exam ? "ผู้สอบแข่งขันได้" : "ผู้ได้รับการคัดเลือก"), rank: cur?.rank ? String(cur.rank) : "–", count: String(k.cands.length || (exam ? 12 : 15)), person: k.personId ?? "", today: today(),
+    caseNo: k.no, position: position.fullTitle, no: position.no, unit: position.unitName, agency: list?.agency ?? "ส่วนราชการเจ้าของบัญชี",
+    candidate: cur?.name ?? (exam ? "ผู้สอบแข่งขันได้" : "ผู้ได้รับการคัดเลือก"), rank: cur?.rank ? String(cur.rank) : "–", count: String(k.cands.length || (exam ? 12 : 15)), person: k.personId ?? "", today: day,
     passed: exam ? String(k.cands.filter((c) => examPassed(c, k)).length) : "–", chosen: exam ? "ผู้สอบแข่งขันได้" : "ผู้ได้รับการคัดเลือก",
   }
 }
@@ -281,6 +307,11 @@ function stepView(k: CaseState, box: string, role: RoleKey, ctx: TaskContext): S
   const s = FLOW.byId.get(box)!
   const options = choicesOf(FLOW, box)
   const system = s.lk === "sys"
+  const finding = findingOf(FLOW, k, box, ctx.today)
+  const g = guideOf(s)
+  // box B11 hands the call to the next rank, so what follows it names that person, not the one who lost their right
+  const next = box === "B11" ? k.cands.find((c) => c.rank === (k.ptr ?? 0) + 2) : undefined
+  const after = next ? { ...ctx, candidate: next.name, rank: String(next.rank) } : ctx
   return {
     id: s.id, spk: s.spk, text: s.text, source: s.tag, lane: s.lk, laneName: laneName(s.lk), pending: s.pend,
     condition: s.t1?.cond ?? null, rule: s.t1?.rule ?? null, issues: s.issues,
@@ -289,10 +320,25 @@ function stepView(k: CaseState, box: string, role: RoleKey, ctx: TaskContext): S
       return o ? [{ id: o.id, text: o.text, lane: o.lk, laneName: laneName(o.lk) }] : []
     }),
     canAct: system || s.lk === role, system,
-    choices: options ? options.map((c) => ({ index: c.index, label: channelLabel(box, c.label) + (c.note ? ` · ${c.note}` : ""), blocked: choiceBlocked(FLOW, k, box, c.index), next: nextText(FLOW, box, c.index, ctx) })) : null,
+    choices: options ? options.map((c) => {
+      const way = g.ways?.[c.index]
+      const shut = choiceBlocked(FLOW, k, box, c.index, ctx.today)
+      return {
+        index: c.index, label: channelLabel(box, c.label) + (c.note ? ` · ${c.note}` : ""), title: wayTitle(box, c.label), note: way?.note ?? null,
+        // a channel this case does not follow says which menu it is under, rather than only that it is shut
+        blocked: shut && !c.inScope ? (way?.leads ?? shut) : shut,
+        next: way?.leads ?? nextText(FLOW, box, c.index, after),
+        // what the system proposes with no condition behind it (nobody passed, so nobody is checked) has no cause to give
+        fields: finding?.propose === c.index && !finding.lines.length ? [] : askedWith(s, ctx, c.index, finding?.propose ?? null),
+      }
+    }) : null,
     fork: options ? 0 : s.main.length,
     task: taskOf(FLOW, s, ctx, !!options),
     due: dueOf(k, box, ctx.today),
+    facts: g.facts?.(ctx) ?? [], finding,
+    lists: box === "A09" ? "pick" : box === "A08" || box === "A15" ? "read" : null,
+    rules: box === "A22" ? rulesOf(k) : null,
+    sheet: box === "B05" ? { ...rulesOf(k), method: [...k.log].reverse().find((e) => e.box === "A22")?.data?.method ?? null, rows: sheetOf(k) } : null,
   }
 }
 
@@ -300,4 +346,9 @@ function stepView(k: CaseState, box: string, role: RoleKey, ctx: TaskContext): S
 function channelLabel(box: string, label: string): string {
   if (box !== "A06") return label
   return FLOW.channels.find((c) => c.name.startsWith(label))?.name ?? label
+}
+/** A way out in this system's words: the guide's, else the channel's name, else the SA's label. */
+function wayTitle(box: string, label: string): string {
+  const at = (choicesOf(FLOW, box) ?? []).findIndex((c) => c.label === label)
+  return GUIDES[box]?.ways?.[at]?.title ?? channelLabel(box, label)
 }

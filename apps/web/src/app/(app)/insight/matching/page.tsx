@@ -27,7 +27,7 @@ export default async function MatchingPage({ searchParams }: { searchParams: Pro
     <>
       <PageHeader
         crumbs={[{ label: "สรรหาและบรรจุ", href: can(role, "recruitment") ? "/recruitment" : undefined }, { label: "สรรหา โดยจับคู่ตำแหน่งว่าง" }]}
-        title="จับคู่บุคลากรกับตำแหน่งว่าง"
+        title="สรรหา โดยจับคู่ตำแหน่งว่าง"
         meta={
           <>
             <span>หาคนที่มีอยู่แล้วในสังกัดและข้ามกรมที่เหมาะกับตำแหน่งว่าง เรียงตามความเหมาะสม แล้วยืนยันตำแหน่ง</span>
@@ -41,7 +41,7 @@ export default async function MatchingPage({ searchParams }: { searchParams: Pro
           <MatchSteps at={0} hrefs={[listHref(m.position.no), null, null]} />
           <VacancyRail vacancies={m.vacancies} at={m.position.no} />
           <MatchTarget m={m} position={m.position} canStart={MAY_START.includes(role)} />
-          <MatchTable m={m} position={m.position} />
+          <MatchTable m={m} position={m.position} canStart={MAY_START.includes(role)} />
         </>
       ) : (
         <Card className="flex flex-col items-center gap-3 py-10 text-center">

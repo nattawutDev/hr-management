@@ -1,12 +1,13 @@
 import type { PositionDto, StageDto, StartFormDto } from "@mofhr/contracts"
-import { ArrowRight, Briefcase, CircleCheck, ListChecks, Network, PencilLine } from "lucide-react"
+import { ArrowRight, Briefcase, CircleCheck, ListChecks, Network } from "lucide-react"
 import Link from "next/link"
 import { reportVacancy } from "@/features/recruitment/actions"
+import { NoticeForm } from "@/features/recruitment/notice-form"
 import { StageStepper } from "@/features/recruitment/stage-stepper"
-import { Field } from "@/features/recruitment/step-card"
 import { can } from "@/features/shell/role-views"
 import { api, currentRole } from "@/shared/lib/api"
 import { cn } from "@/shared/lib/cn"
+import { ActionForm } from "@/shared/ui/action-form"
 import { Banner } from "@/shared/ui/banner"
 import { Card, CardHeader } from "@/shared/ui/card"
 import { PageHeader } from "@/shared/ui/page-header"
@@ -116,7 +117,7 @@ export default async function NewCasePage({ searchParams }: { searchParams: Prom
                   <span className="bg-info-bg text-primary grid size-12 shrink-0 place-items-center rounded-control">
                     <Briefcase className="size-6" aria-hidden />
                   </span>
-                  <div className="min-w-0 flex-1">
+                  <div className="min-w-[190px] flex-1">
                     <p className="text-muted text-xs">ตำแหน่งที่แจ้งว่าง</p>
                     <p className="text-[18px] font-bold">{form.position.fullTitle}</p>
                     <p className="text-ink-2 text-[13.5px]">
@@ -129,7 +130,7 @@ export default async function NewCasePage({ searchParams }: { searchParams: Prom
               {form.blocked ? <Banner tone="warn">{form.blocked}</Banner> : null}
               {form.canStart ? null : <Banner tone="warn">เริ่มงานสรรหาได้เฉพาะบทบาท กอง / สำนัก หรือ สบค.</Banner>}
               {list ? (
-                <form action={reportVacancy.bind(null, form.position.no)} className="bg-surface border-lavender-300 shadow-raised ring-selected rounded-card flex flex-col gap-4 border p-5 ring-4">
+                <ActionForm action={reportVacancy.bind(null, form.position.no)} className="bg-surface border-lavender-300 shadow-raised ring-selected rounded-card flex flex-col gap-4 border p-5 ring-4">
                   <input type="hidden" name="channel" value="list" />
                   <h2 className="text-[19px] leading-[1.45] text-balance">เริ่มสรรหาตำแหน่งนี้โดยคัดเลือกจากบัญชี</h2>
                   <section aria-label="ขั้นตอนที่ระบบผ่านให้">
@@ -154,42 +155,9 @@ export default async function NewCasePage({ searchParams }: { searchParams: Prom
                     </SubmitButton>
                     <span className="text-muted text-[13px]">งานเริ่มที่ขั้นตอนที่ 3: ส่วนบริหารงานบุคคล (สบค.) ค้นหาบัญชีผู้สอบแข่งขันได้จากระบบของ ก.พ.</span>
                   </div>
-                </form>
+                </ActionForm>
               ) : (
-              <form action={reportVacancy.bind(null, form.position.no)} className="bg-surface border-lavender-300 shadow-raised ring-selected rounded-card flex flex-col gap-4 border p-5 ring-4">
-                <h2 className="text-[19px] leading-[1.45] text-balance">{form.title}</h2>
-                <section aria-label="สิ่งที่ต้องทำ">
-                  <h3 className="text-ink-2 mb-1.5 flex items-center gap-1.5 text-[13px] font-semibold">
-                    <ListChecks className="text-primary size-4" aria-hidden />
-                    สิ่งที่คุณต้องทำ
-                  </h3>
-                  <ol className="flex flex-col gap-1.5">
-                    {form.todo.map((line, i) => (
-                      <li key={line} className="flex gap-2.5 text-[14px] leading-[1.6]">
-                        <span className="bg-info-bg text-primary mt-0.5 grid size-5 shrink-0 place-items-center rounded-full text-[11px] font-bold tabular-nums">{i + 1}</span>
-                        <span className="min-w-0">{line}</span>
-                      </li>
-                    ))}
-                  </ol>
-                </section>
-                <fieldset className="border-line border-t pt-4" disabled={!form.canStart || !!form.blocked}>
-                  <legend className="text-ink-2 float-left mb-3 flex w-full items-center gap-1.5 text-[13px] font-semibold">
-                    <PencilLine className="text-primary size-4" aria-hidden />
-                    ข้อมูลและเอกสารที่แนบ
-                  </legend>
-                  <div className="clear-both grid gap-x-4 gap-y-3 sm:grid-cols-2">
-                    {form.fields.map((f) => (
-                      <Field key={f.key} f={f} disabled={!form.canStart || !!form.blocked} wide={false} />
-                    ))}
-                  </div>
-                </fieldset>
-                <div className="flex flex-wrap items-center gap-3">
-                  <SubmitButton disabled={!form.canStart || !!form.blocked} pendingLabel="กำลังส่ง…">
-                    แจ้งตำแหน่งว่างและเริ่มสรรหา
-                  </SubmitButton>
-                  <span className="text-muted text-[13px]">เสร็จแล้วงานไปที่ ส่วนบริหารงานบุคคล (สบค.): ลงรับหนังสือ แล้วตรวจว่าตำแหน่งว่างจริง</span>
-                </div>
-              </form>
+                <NoticeForm key={form.position.no} form={form} />
               )}
             </>
           ) : (

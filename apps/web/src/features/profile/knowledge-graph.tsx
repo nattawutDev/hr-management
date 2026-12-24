@@ -96,7 +96,7 @@ export function KnowledgeGraph({ person, position, canSearch }: { person: Person
           return (
             <button key={t.key} type="button" role="tab" aria-selected={on} onClick={() => setTab(t.key)} className={cn("flex h-8 shrink-0 items-center gap-1 rounded-full px-2.5 text-[13px] whitespace-nowrap transition-[background-color,color,box-shadow]", on ? "bg-surface text-primary shadow-soft font-semibold" : "text-muted hover:text-ink")}>
               {t.label}
-              <span className={cn("text-[11px] tabular-nums", on ? "text-primary" : "text-faint")}>{count}</span>
+              <span className={cn("text-[12px] tabular-nums", on ? "text-primary" : "text-muted")}>{count}</span>
             </button>
           )
         })}

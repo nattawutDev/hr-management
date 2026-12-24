@@ -32,14 +32,15 @@ const COMPACT_BELOW = 0.58
 /** The smallest zoom "พอดีจอ" goes to top-down: under it even the compact card's name is too small. */
 const READABLE = 0.5
 
-export function OrgCanvas({ index, selectedId, vacantOnly = false, onSelect, onOpenUnit }: { index: OrgIndex; selectedId: string | null; vacantOnly?: boolean; onSelect: (id: string | null) => void; onOpenUnit: (id: string) => void }) {
+/** `start` is a unit the page was opened at: the first view is of its branch; `wayTo` are units whose way down is open too. */
+export function OrgCanvas({ index, selectedId, vacantOnly = false, onSelect, onOpenUnit, start, wayTo }: { index: OrgIndex; selectedId: string | null; vacantOnly?: boolean; onSelect: (id: string | null) => void; onOpenUnit: (id: string) => void; start?: string; wayTo?: string[] }) {
   const frameRef = useRef<HTMLDivElement>(null)
   const [orientation, setOrientation] = useState<Orientation>("v")
   // Set when the reader turns the chart: once the new layout is drawn, the camera takes it in.
   const refit = useRef(false)
   const instant = useRef(false)
   // The root and the path down to the selected unit start open.
-  const [openIds, setOpenIds] = useState<Set<string>>(() => new Set([index.root.id, ...index.path(selectedId ?? index.root.id).map((u) => u.id)]))
+  const [openIds, setOpenIds] = useState<Set<string>>(() => new Set([index.root.id, ...index.path(selectedId ?? index.root.id).map((u) => u.id), ...(wayTo ?? []).flatMap((id) => index.path(id).slice(0, -1).map((u) => u.id))]))
   const [hoverId, setHoverId] = useState<string | null>(null)
   const [frameSize, setFrameSize] = useState({ w: 0, h: 0 })
 
@@ -125,7 +126,15 @@ export function OrgCanvas({ index, selectedId, vacantOnly = false, onSelect, onO
       placed.current = true
       const fitted = viewOf(bounds(layout.boxes.values()), 1)
       const rootBox = layout.boxes.get(index.root.id)
-      const target = fitted && fitted.k < 0.5 && rootBox ? { k: 0.6, x: node.clientWidth / 2 - (rootBox.x + rootBox.w / 2) * 0.6, y: TOP_MARGIN - rootBox.y * 0.6 } : fitted
+      // opened at one unit: that unit at the top with what is open under it, at a zoom its cards can be read at
+      const own = start ? layout.boxes.get(start) : undefined
+      let near: View | null = null
+      if (own && start) {
+        const branch = bounds([...layout.boxes.keys()].filter((key) => lineOfCommand(key, layout.links).has(start)).map((key) => layout.boxes.get(key)!))
+        const k = clamp(Math.min((node.clientWidth - 96) / Math.max(branch.w, 1), (node.clientHeight - TOP_MARGIN * 2) / Math.max(branch.h, 1)), 0.8, 1)
+        near = { k, x: node.clientWidth / 2 - (branch.x + branch.w / 2) * k, y: TOP_MARGIN - own.y * k }
+      }
+      const target = near ?? (fitted && fitted.k < 0.5 && rootBox ? { k: 0.6, x: node.clientWidth / 2 - (rootBox.x + rootBox.w / 2) * 0.6, y: TOP_MARGIN - rootBox.y * 0.6 } : fitted)
       if (target)
         raf = requestAnimationFrame(() => {
           raf = 0
@@ -140,7 +149,7 @@ export function OrgCanvas({ index, selectedId, vacantOnly = false, onSelect, onO
         placed.current = false
       }
     }
-  }, [layout, viewOf, index.root.id, setView])
+  }, [layout, viewOf, index.root.id, setView, start])
 
   // The reader turned the chart: the cards glide to their new places while the camera takes the new shape in.
   useEffect(() => {

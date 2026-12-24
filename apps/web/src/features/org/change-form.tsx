@@ -115,7 +115,7 @@ export function ChangeForm({ form, preset }: { form: OrgChangeFormDto; preset: s
             4. สรุปแบบบรรยายลักษณะงานของตำแหน่งที่ขอ <span className="text-muted font-normal">(ถ้ามี)</span>
           </span>
           <textarea value={duty} onChange={(e) => setDuty(e.target.value)} rows={3} maxLength={600} placeholder="หน้าที่ความรับผิดชอบหลักของตำแหน่งหลังเปลี่ยน" className="border-line-strong bg-surface focus:border-accent focus:ring-selected w-full rounded-control border px-3 py-2 text-sm outline-none transition-shadow focus:ring-4" />
-          <span className="text-muted text-xs">ในระบบจริงแนบแบบบรรยายลักษณะงานและบันทึกเสนอ อ.ก.พ. กระทรวง เป็นไฟล์</span>
+          {/* [mock] the job description itself and the memo to the ministry's committee would be attached as files */}
         </label>
 
         <div className="border-line flex flex-wrap items-center gap-3 border-t pt-4">

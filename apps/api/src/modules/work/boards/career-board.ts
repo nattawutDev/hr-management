@@ -2,7 +2,7 @@ import type { BoardBlock, BoardDto, BoardOpeningDto, BoardPersonDto } from "@mof
 import { thDate } from "../../../shared/dates"
 import { type Graph, graphOf, who } from "../engine"
 import { SYSTEMS } from "../systems"
-import { type Climber, STAGES, criteriaOf, isPromoted, standingOf } from "../career/career"
+import { type Climber, F, STAGES, type Standing, criteriaOf, isPromoted, standingOf } from "../career/career"
 import { TRACKS, YEARS_BY_DEGREE, degreeOf, monthsBetween, shiftYears, span, trackOf } from "./board.data"
 import type { Ctx, Staff, Work } from "./boards"
 
@@ -23,10 +23,21 @@ const S = (size: 1 | 2 | 3, block: BoardBlock): Sized => ({ size, block })
 const n = (x: number) => x.toLocaleString("th-TH")
 const person = (s: Staff): BoardPersonDto => ({ id: s.id, name: s.name, photo: s.photo, title: `${s.post} · ${s.unit}` })
 
-const stageOf = (w: Work) => (w.open ? Math.max(0, STAGES.findIndex((s) => w.active.some((b) => s.boxes.includes(b)))) : STAGES.length)
+export const stageOf = (w: Work) => (w.open ? Math.max(0, STAGES.findIndex((s) => w.active.some((b) => s.boxes.includes(b)))) : STAGES.length)
 /** A request that ended with the order (A13); one that ended without it was not agreed to (A10) or lacked something (A06). */
-const promoted = (w: Work) => !w.open && isPromoted(w.passed)
-const climber = (s: Staff): Climber => ({ id: s.id, post: s.post, level: s.level, education: s.education })
+export const promoted = (w: Work) => !w.open && isPromoted(w.passed)
+/**
+ * The order that raised a person, while the level it gives is still the one ahead of them. Once the chart holds the new
+ * level (`effects.ts`, 24 Dec 2026) that order says nothing of the level after it; one made earlier may name no post.
+ */
+export function orderFor(work: Work[], p: Staff): Work | undefined {
+  const last = work.find((w) => w.personId === p.id && promoted(w))
+  const to = last?.values?.[F.to]
+  const track = trackOf(p.level)
+  const next = track?.levels[track.levels.indexOf(p.level) + 1]
+  return !to || (next && to.endsWith(next)) ? last : undefined
+}
+export const climber = (s: Staff): Climber => ({ id: s.id, post: s.post, level: s.level, education: s.education })
 
 let graph: Graph | null = null
 /** Whether a request waits for a role, by the system's lanes. */
@@ -44,18 +55,21 @@ export function careerBoard(c: Ctx): BoardDto {
 
 /** What the civil servant does next on their request, in the words of the step it waits at. */
 const MY_STEP: Record<string, string> = { A06: "ดูคุณสมบัติที่ยังขาด", A07: "ยื่นคำขอรับการประเมิน" }
+/** Said of a level with none after it by time served. */
+export const NO_NEXT = "ระดับนี้ไม่มีระดับถัดไปที่เลื่อนด้วยระยะเวลาดำรงตำแหน่ง"
 
-function careerMine(c: Ctx): BoardDto {
-  const me = c.self
+/**
+ * The levels ahead of a person in their own line, the next one with the three sides the system checks at A05, where
+ * they stand and, for the owner, what to do on their request (`own`). Their profile says the next one too
+ * (`career-person.ts`).
+ */
+export function levelsAhead(c: Ctx, me: Staff, at3: Standing, own?: Work): BoardOpeningDto[] {
   const track = trackOf(me.level)
-  const own = c.work.find((w) => w.personId === me.id && w.open) ?? c.work.find((w) => w.personId === me.id)
-  // by the criteria of their own request, once สบค. has set them
-  const at3 = standingOf(climber(me), c.now.day, criteriaOf(own?.values), c.results?.get(me.id), me.id)
   const up = at3.up
   const line = c.posts.find((p) => p.holder === me.id)?.title
   const at = track ? track.levels.indexOf(me.level) : -1
 
-  const rows: BoardOpeningDto[] = (track?.levels.slice(at + 1) ?? []).map((level, i) => {
+  return (track?.levels.slice(at + 1) ?? []).map((level, i) => {
     const posts = c.posts.filter((p) => p.title === line && p.level === level)
     const vacant = posts.filter((p) => !p.holder).length
     const before = track!.levels[at + i]!
@@ -77,7 +91,16 @@ function careerMine(c: Ctx): BoardDto {
         : { note: at3.ok ? "รอ สบค. เปิดการตรวจคุณสมบัติ" : up.ready ? at3.gaps[0]! : `ครบเกณฑ์ ${thDate(up.due)}` }),
     }
   })
+}
 
+function careerMine(c: Ctx): BoardDto {
+  const me = c.self
+  const own = c.work.find((w) => w.personId === me.id && w.open) ?? c.work.find((w) => w.personId === me.id)
+  const ahead = own && promoted(own) ? orderFor(c.work, me) : own
+  // by the criteria of their own request, once สบค. has set them
+  const at3 = standingOf(climber(me), c.now.day, criteriaOf(ahead?.values), c.results?.get(me.id), me.id)
+  const up = at3.up
+  const rows = levelsAhead(c, me, at3, ahead)
   const stage = own ? stageOf(own) : -1
   return {
     blocks: [
@@ -91,7 +114,7 @@ function careerMine(c: Ctx): BoardDto {
           action: { label: "ดูแผนพัฒนาของคุณ", href: "/work/develop" },
         },
         rows,
-        empty: "ระดับนี้ไม่มีระดับถัดไปที่เลื่อนด้วยระยะเวลาดำรงตำแหน่ง",
+        empty: NO_NEXT,
       }),
       S(3, {
         kind: "steps",
@@ -103,21 +126,34 @@ function careerMine(c: Ctx): BoardDto {
   }
 }
 
+/**
+ * What a role but the owner finds at the end of a person's row, and on their profile: the request under way, the order
+ * already made, the start of a check for the role that starts one (A01), else where the person stands.
+ */
+export function stepFor(c: Ctx, p: Staff, s: Standing, req?: Work, raised?: Work): Pick<BoardOpeningDto, "tag" | "action" | "note"> {
+  if (req) {
+    const mine = waitsFor(req, c.role)
+    return { tag: { text: `คำขอ ${req.no} · ${STAGES[stageOf(req)]?.label ?? ""}`, tone: mine ? "warn" : "info" }, action: { label: mine ? "ดำเนินการคำขอ" : "ดูคำขอ", href: `/work/career/${req.no}`, main: mine } }
+  }
+  if (raised) return { tag: { text: "มีคำสั่งเลื่อนระดับแล้ว", tone: "ok" }, action: { label: "ดูคำขอ", href: `/work/career/${raised.no}` } }
+  const starts = SYSTEMS.career.kinds.find((k) => k.key === "promote")!.starts.includes(c.role)
+  if (s.ok && starts) return { action: { label: "เริ่มตรวจคุณสมบัติ", href: `/work/career/new/promote?person=${p.id}`, main: true } }
+  return s.up ? { note: s.ok ? `ครบตั้งแต่ ${thDate(s.up.due)}` : s.up.ready ? "รอผลการประเมินรอบถัดไป" : `ครบเกณฑ์ ${thDate(s.up.due)}` } : {}
+}
+
 function careerUnit(c: Ctx): BoardDto {
   const soonest = shiftYears(c.now.day, 1)
   const open = c.work.filter((w) => w.open)
   // the newest request about each person; one waiting for this role comes before the rest
   const asked = new Map(open.toReversed().filter((w) => w.personId).map((w) => [w.personId!, w]))
   // whoever already has the order of promotion is not offered a new check
-  const raised = new Map(c.work.toReversed().filter((w) => w.personId && promoted(w)).map((w) => [w.personId!, w]))
+  const raised = new Map(c.scope.flatMap((p) => orderFor(c.work, p) ?? []).map((w) => [w.personId!, w]))
   const list = c.scope.flatMap((p) => {
     const req = asked.get(p.id)
     const s = standingOf(climber(p), c.now.day, criteriaOf(req?.values), c.results?.get(p.id), c.self.id)
     return s.up ? [{ p, s, up: s.up, req }] : []
   })
   const rank = (x: (typeof list)[number]) => (x.req ? (waitsFor(x.req, c.role) ? 0 : 1) : raised.has(x.p.id) ? 3 : 2)
-  const starts = SYSTEMS.career.kinds.find((k) => k.key === "promote")!.starts.includes(c.role)
-
   const rows: BoardOpeningDto[] = list
     // those with a request first, then whoever qualified, or will, the earliest; those already raised last
     .toSorted((a, b) => rank(a) - rank(b) || a.up.due.localeCompare(b.up.due))
@@ -133,13 +169,7 @@ function careerUnit(c: Ctx): BoardDto {
       ],
       group: up.next,
       tab: s.ok ? "ready" : up.ready ? "short" : up.due <= soonest ? "soon" : "later",
-      ...(req
-        ? { tag: { text: `คำขอ ${req.no} · ${STAGES[stageOf(req)]?.label ?? ""}`, tone: waitsFor(req, c.role) ? ("warn" as const) : ("info" as const) }, action: { label: waitsFor(req, c.role) ? "ดำเนินการคำขอ" : "ดูคำขอ", href: `/work/career/${req.no}`, main: waitsFor(req, c.role) } }
-        : raised.has(p.id)
-          ? { tag: { text: "มีคำสั่งเลื่อนระดับแล้ว", tone: "ok" as const }, action: { label: "ดูคำขอ", href: `/work/career/${raised.get(p.id)!.no}` } }
-        : s.ok && starts
-          ? { action: { label: "เริ่มตรวจคุณสมบัติ", href: `/work/career/new/promote?person=${p.id}`, main: true } }
-          : { note: s.ok ? `ครบตั้งแต่ ${thDate(up.due)}` : up.ready ? "รอผลการประเมินรอบถัดไป" : `ครบเกณฑ์ ${thDate(up.due)}` }),
+      ...stepFor(c, p, s, req, raised.get(p.id)),
     }))
 
   // the levels to aim at, each with what it asks and how many hold the level below

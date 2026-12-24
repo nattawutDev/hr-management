@@ -144,9 +144,9 @@ export function OrgTable({ index, selectedId, vacantOnly, onOpenUnit }: { index:
                         <Pill tone="ok">ครบ</Pill>
                       )}
                     </td>
-                    <td className={cn(NUM, "border-l")}>{u.staff?.emp ?? <span className="text-faint">—</span>}</td>
-                    <td className={NUM}>{u.staff?.perm ?? <span className="text-faint">—</span>}</td>
-                    <td className={NUM}>{u.staff?.temp ?? <span className="text-faint">—</span>}</td>
+                    <td className={cn(NUM, "border-l")}>{u.staff?.emp ?? <span className="text-muted">—</span>}</td>
+                    <td className={NUM}>{u.staff?.perm ?? <span className="text-muted">—</span>}</td>
+                    <td className={NUM}>{u.staff?.temp ?? <span className="text-muted">—</span>}</td>
                   </tr>
                 )
               })}

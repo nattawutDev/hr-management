@@ -1,5 +1,6 @@
 import type { SkillGapDto, WorkDetailDto, WorkLogDto } from "@mofhr/contracts"
 import { ArrowRight, CircleAlert, CircleCheckBig, Cpu, History } from "lucide-react"
+import Link from "next/link"
 import { notFound } from "next/navigation"
 import { workAct } from "@/features/work/actions"
 import { SentDock } from "@/features/work/sent-dock"
@@ -7,11 +8,12 @@ import { SkillGap } from "@/features/work/skill-gap"
 import { WorkPapers } from "@/features/work/work-papers"
 import { WorkTask } from "@/features/work/work-task"
 import { StageStepper } from "@/features/recruitment/stage-stepper"
-import { OWN_PERSON } from "@/shared/lib/access"
+import { OWN_PERSON, mayOpen } from "@/shared/lib/access"
 import { api, currentRole, notFoundOn404 } from "@/shared/lib/api"
 import { cn } from "@/shared/lib/cn"
 import { thDate } from "@/shared/lib/format"
 import { Avatar } from "@/shared/ui/avatar"
+import { buttonClass } from "@/shared/ui/button"
 import { Card, CardHeader } from "@/shared/ui/card"
 import { PageHeader } from "@/shared/ui/page-header"
 import { Pill } from "@/shared/ui/pill"
@@ -59,6 +61,7 @@ export default async function WorkPage({ params, searchParams }: { params: Promi
         title={w.title}
         meta={
           <>
+            {w.about ? <span className="text-ink font-semibold">{w.about}</span> : null}
             {w.person ? (
               <span className="inline-flex items-center gap-2">
                 <Avatar name={w.person.name} src={w.person.photo} className="size-6" />
@@ -81,6 +84,18 @@ export default async function WorkPage({ params, searchParams }: { params: Promi
                 <div className="min-w-0">
                   <h2 className="text-[17px] leading-[1.5] font-semibold">{w.outcome.title}</h2>
                   <p className="text-[14px]">{w.outcome.note}</p>
+                  {/* where the end shows: the chart, the person's record */}
+                  {w.outcome.links?.some((l) => mayOpen(role, l.href)) ? (
+                    <p className="mt-2 flex flex-wrap gap-2">
+                      {w.outcome.links
+                        .filter((l) => mayOpen(role, l.href))
+                        .map((l) => (
+                          <Link key={l.href} href={l.href} className={buttonClass("outline", "sm")}>
+                            {l.label}
+                          </Link>
+                        ))}
+                    </p>
+                  ) : null}
                 </div>
               </div>
             ) : (
@@ -95,7 +110,7 @@ export default async function WorkPage({ params, searchParams }: { params: Promi
           {w.tasks.toSorted((a, b) => Number(b.mine) - Number(a.mine)).map((t) => (
             <WorkTask key={t.box} t={t} to={w.waiting.find((x) => x.box === t.box)?.to} action={workAct.bind(null, system, w.no, t.box)} />
           ))}
-          {gap ? <SkillGap g={gap} /> : null}
+          {gap ? <SkillGap g={gap} graph={mayOpen(role, `/people/${gap.person.id}`) ? `/people/${gap.person.id}?from=${w.no}#graph` : undefined} /> : null}
           {w.papers?.length ? <WorkPapers papers={w.papers} /> : null}
         </div>
 
@@ -116,6 +131,7 @@ export default async function WorkPage({ params, searchParams }: { params: Promi
               </ol>
             </Card>
           ) : null}
+          {w.status === "open" ? <Seat w={w} may={(href) => mayOpen(role, href)} /> : null}
           <Card>
             <CardHeader title="ประวัติการดำเนินการ" subtitle={`${people.length} ขั้นโดยผู้รับผิดชอบ`} />
             <ol className="flex flex-col gap-3 text-[13px]">
@@ -139,6 +155,42 @@ export default async function WorkPage({ params, searchParams }: { params: Promi
       </div>
       {sent ? <SentDock w={w} /> : null}
     </>
+  )
+}
+
+/**
+ * การโอนย้าย: the post the work goes to, with the chart and the page that finds people of other departments for the same
+ * post; for a transfer in that has none yet, that page alone, which says who fits which vacancy.
+ */
+function Seat({ w, may }: { w: WorkDetailDto; may: (href: string) => boolean }) {
+  const s = w.seat
+  if (!s && w.kind !== "incoming") return null
+  const links = [
+    ...(s ? [{ href: `/org?unit=${s.unitId}`, label: "ดูในผังองค์กร" }] : []),
+    ...(!s || s.open ? [{ href: `/recruitment/transfer${s ? `?position=${s.no}` : ""}`, label: s ? "ดูผู้เหมาะสมรับโอน" : "ดูตำแหน่งที่เปิดรับโอน" }] : []),
+  ].filter((l) => may(l.href))
+  if (!s && !links.length) return null
+  return (
+    <Card>
+      <CardHeader title="ตำแหน่งที่จะไปดำรง" subtitle={s ? undefined : "ยังไม่ได้เลือก"} />
+      {s ? (
+        <p className="text-[13.5px]">
+          <span className="block font-semibold">{s.title}</span>
+          <span className="text-muted">
+            เลขที่ {s.no} · {s.unit}
+          </span>
+        </p>
+      ) : null}
+      {links.length ? (
+        <p className={cn("flex flex-wrap gap-2", s && "mt-3")}>
+          {links.map((l) => (
+            <Link key={l.href} href={l.href} className={buttonClass("outline", "sm")}>
+              {l.label}
+            </Link>
+          ))}
+        </p>
+      ) : null}
+    </Card>
   )
 }
 

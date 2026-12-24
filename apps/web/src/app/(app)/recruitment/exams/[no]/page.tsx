@@ -13,6 +13,7 @@ import { Avatar } from "@/shared/ui/avatar"
 import { Banner } from "@/shared/ui/banner"
 import { Card, CardHeader } from "@/shared/ui/card"
 import { PageHeader } from "@/shared/ui/page-header"
+import { PersonName } from "@/shared/ui/person-name"
 import { Pill, statusTone } from "@/shared/ui/pill"
 
 /** Channel (ข), the SANHA guide's screen 02c: one exam, what to do on it now, and its applicants. */
@@ -53,7 +54,7 @@ export default async function ExamPage({ params }: { params: Promise<{ no: strin
           <Avatar name={e.appointee.name} src={e.appointee.avatarUrl} className="size-10 text-sm" />
           <span className="text-ok font-semibold">บรรจุแล้ว: {e.appointee.name}</span>
           <Pill tone={statusTone(e.appointee.status)}>{e.appointee.status}</Pill>
-          {can(role, "profile") ? <Link href={`/people/${e.appointee.id}`} className="text-primary font-semibold underline-offset-2 hover:underline">ดู profile ›</Link> : null}
+          {can(role, "profile") ? <Link href={`/people/${e.appointee.id}`} className="text-primary font-semibold underline-offset-2 hover:underline">ดูโปรไฟล์ ›</Link> : null}
           {can(role, "org") ? <Link href="/org" className="text-primary font-semibold underline-offset-2 hover:underline">ดูในผังองค์กร ›</Link> : null}
         </div>
       ) : null}
@@ -88,7 +89,7 @@ export default async function ExamPage({ params }: { params: Promise<{ no: strin
               <tbody>
                 {e.parts.map((p) => (
                   <tr key={p.key}>
-                    <td className="px-3 py-2.5">{p.name}</td>
+                    <td className="px-3 py-2.5"><PersonName name={p.name} /></td>
                     <td className="text-ink-2 px-3 py-2.5">{p.method}</td>
                     <td className="px-3 py-2.5 text-center font-semibold tabular-nums">{p.full ?? "—"}</td>
                     <td className="px-3 py-2.5 text-center font-semibold tabular-nums">{p.pass ?? "ต้องผ่าน"}</td>

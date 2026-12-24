@@ -6,6 +6,7 @@ import { api } from "@/shared/lib/api"
 import { cn } from "@/shared/lib/cn"
 import { Avatar } from "@/shared/ui/avatar"
 import { LinkButton } from "@/shared/ui/button"
+import { PersonName } from "@/shared/ui/person-name"
 import { SheetFrame } from "./sheet-frame"
 import { Delta, FILL, INK } from "./system-board"
 import { TimeMonth } from "./time-month"
@@ -67,7 +68,7 @@ export async function PersonSheet({ base, id, month, role }: { base: string; id:
         <div className="flex flex-wrap items-start gap-x-5 gap-y-4">
           <Avatar name={m.person.name} src={m.person.photo} className="ring-highlight-bg size-[76px] ring-4" />
           <div className="min-w-0 flex-1">
-            <h2 className="text-[22px] leading-tight font-semibold">{m.person.name}</h2>
+            <h2 className="text-[22px] leading-tight font-semibold"><PersonName name={m.person.name} /></h2>
             <dl className="mt-2.5 flex flex-wrap gap-x-8 gap-y-2">
               <div className="min-w-0">
                 <dt className="text-muted text-xs">ตำแหน่ง</dt>

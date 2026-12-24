@@ -60,3 +60,6 @@ export function addWorkingDays(s: string, n: number): string {
   }
   return iso(d)
 }
+
+/** A period as a screen says it; one day alone is said once. */
+export const thDates = (from: string, to: string): string => (from === to ? thDate(from) : `${thDate(from)} – ${thDate(to)}`)

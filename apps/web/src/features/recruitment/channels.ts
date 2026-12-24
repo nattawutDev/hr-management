@@ -2,8 +2,8 @@ import type { ChannelKey, ExamTone, HoldRef } from "@mofhr/contracts"
 import { ArrowLeftRight, Award, GitCompareArrows, ListChecks, type LucideIcon, Trophy } from "lucide-react"
 import type { PageKey } from "@/features/shell/role-views"
 
-// The five ways to fill a vacant post, as the recruitment menu shows them. The split and the words of four of them
-// follow the SANHA guide's menu (คัดสรร, แข่งขัน, คัดเลือกพิเศษ, รับโอน); "คัดเลือกจากบัญชี" is the SA's channel (ก), the
+// The five ways to fill a vacant post, as the recruitment menu shows them and by the menu's names, less the "สรรหา
+// โดย" they all begin with. The split follows the SANHA guide's menu; "คัดเลือกจากบัญชี" is the SA's channel (ก), the
 // only one the SA's flow draws. Where each comes from is for the team (docs/design-reference.md §8), not for the
 // screen: the reviewers asked on 9 Dec 2569 that no label on a page say "SA".
 export interface ChannelMeta {
@@ -16,12 +16,15 @@ export interface ChannelMeta {
 }
 
 export const CHANNELS: ChannelMeta[] = [
-  { key: "select", name: "คัดสรร", href: "/insight/matching", page: "matching", icon: GitCompareArrows, blurb: "คัดจากข้าราชการที่มีอยู่แล้ว ค้นตามสายงาน อายุ เพศ ทักษะ แล้วดูผลจับคู่กับตำแหน่ง" },
+  { key: "select", name: "จับคู่ตำแหน่งว่าง", href: "/insight/matching", page: "matching", icon: GitCompareArrows, blurb: "คัดจากข้าราชการที่มีอยู่แล้ว ค้นตามสายงาน อายุ เพศ ทักษะ แล้วดูผลจับคู่กับตำแหน่ง" },
   { key: "list", name: "คัดเลือกจากบัญชี", href: "/recruitment/cases", page: "cases", icon: ListChecks, blurb: "ขอใช้บัญชีผู้สอบแข่งขันได้ของส่วนราชการอื่น ทำทีละงานตามผู้รับผิดชอบ จนสั่งบรรจุ" },
-  { key: "exam", name: "แข่งขัน", href: "/recruitment/exams", page: "exams", icon: Trophy, blurb: "สร้างตำแหน่งสอบแข่งขัน เปิดรับสมัคร ติดตามผู้สมัคร คะแนน และประกาศผล" },
+  { key: "exam", name: "สอบแข่งขัน", href: "/recruitment/exams", page: "exams", icon: Trophy, blurb: "สร้างตำแหน่งสอบแข่งขัน เปิดรับสมัคร ติดตามผู้สมัคร คะแนน และประกาศผล" },
   { key: "special", name: "คัดเลือกพิเศษ", href: "/recruitment/special", page: "special", icon: Award, blurb: "ผู้เชี่ยวชาญเฉพาะทาง และนักเรียนทุนรัฐบาล ตามเกณฑ์จำเป็น" },
   { key: "transfer", name: "รับโอน", href: "/recruitment/transfer", page: "transfer", icon: ArrowLeftRight, blurb: "รับโอนข้าราชการจากกรมอื่นในกระทรวง เพื่อเติมตำแหน่งที่ว่าง" },
 ]
+
+/** The circulars a channel stands on, as the flow file gives them, less that file's own index of documents ("(D4)"). */
+export const circulars = (rule: string): string => rule.replace(/\s*\(D\d[^)]*\)/g, "")
 
 export const CHANNEL = Object.fromEntries(CHANNELS.map((c) => [c.key, c])) as Record<ChannelKey, ChannelMeta>
 

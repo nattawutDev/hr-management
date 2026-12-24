@@ -8,6 +8,7 @@ import { thRange } from "@/shared/lib/format"
 import { Avatar } from "@/shared/ui/avatar"
 import { Card, CardHeader } from "@/shared/ui/card"
 import { PageHeader } from "@/shared/ui/page-header"
+import { PersonName } from "@/shared/ui/person-name"
 import { Pill } from "@/shared/ui/pill"
 
 /** One indicator of a round: unit by unit, then person by person, each opening that person's form. */
@@ -79,7 +80,7 @@ export default async function KpiPage({ params, searchParams }: { params: Promis
                 <span className="flex min-w-0 items-center gap-3">
                   <Avatar name={p.name} src={p.photo} className="size-9" />
                   <span className="min-w-0">
-                    <span className="block truncate text-[14px] font-semibold">{p.name}</span>
+                    <span className="block text-[14px] leading-[1.4] font-semibold"><PersonName name={p.name} /></span>
                     <span className="text-muted block truncate text-xs">
                       {p.title} · {p.unit}
                     </span>

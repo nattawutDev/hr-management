@@ -98,14 +98,24 @@ export default async function RoundPage({ params, searchParams }: { params: Prom
 
       {!r.setup.forms ? (
         <Card>
-          <CardHeader title="ยังไม่ได้สร้างใบประเมิน" subtitle="ตั้งรอบ ตัวชี้วัด และสมรรถนะให้ครบ แล้วระบบจะสร้างใบประเมินให้ทุกคน ภาพรวมของรอบจะแสดงที่นี่" />
-          {roundMine[0] ? (
-            <LinkButton href={`/perf/${r.no}/${roundMine[0].key === "forms" ? "forms" : roundMine[0].key}`} variant="primary">
-              {roundMine[0].title}
-              <ArrowRight className="size-4" aria-hidden />
-            </LinkButton>
+          <CardHeader title="ยังไม่ได้สร้างใบประเมิน" subtitle="เมื่อสร้างใบประเมินแล้ว ภาพรวมของรอบจะแสดงที่นี่" />
+          {roundMine.length ? (
+            // the steps waiting in the set-up: two side by side while neither is done, since either may come first
+            <ul className="grid gap-3 sm:grid-cols-2">
+              {roundMine.map((w) => (
+                <li key={w.key}>
+                  <Link href={`/perf/${r.no}/${w.key}`} className="border-line hover:border-primary hover:bg-selected group flex h-full items-start gap-3 rounded-control border px-4 py-3.5 transition-colors">
+                    <span className="min-w-0 flex-1">
+                      <span className="block text-[15px] font-semibold">{w.title}</span>
+                      <span className="text-muted mt-0.5 block text-[13px]">{w.purpose}</span>
+                    </span>
+                    <ArrowRight className="text-primary mt-1 size-4 shrink-0 transition-transform group-hover:translate-x-0.5" aria-hidden />
+                  </Link>
+                </li>
+              ))}
+            </ul>
           ) : (
-            <p className="text-muted text-[13.5px]">{r.waiting[0] ? `ขั้นถัดไป: ${r.waiting[0].title} (${r.waiting[0].laneName})` : ""}</p>
+            <p className="text-muted text-[13.5px]">{r.waiting[0] ? `ขั้นถัดไป: ${r.waiting.map((w) => w.title).join("และ")} (${r.waiting[0].laneName})` : ""}</p>
           )}
         </Card>
       ) : (

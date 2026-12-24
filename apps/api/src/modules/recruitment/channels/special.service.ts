@@ -142,9 +142,9 @@ export class SpecialService {
     const [rows, chart] = await Promise.all([this.repo.list(["scholar"]), this.org.chart()])
     const batch = batchOf(rows)
     const now = scholarsOf(batch, chart.units, chart.units.flatMap((u) => u.positions)).find((x) => x.id === id)!
-    if (now.state !== "no-seat") throw new DomainError("scholar_state", 409, now.state === "asked" ? "ส่งคำขอไปแล้ว" : "นักเรียนทุนคนนี้มีตำแหน่งรองรับแล้ว")
+    if (now.state !== "no-seat") throw new DomainError("scholar_state", 409, now.state === "asked" ? "บันทึกคำขอไปแล้ว" : "นักเรียนทุนคนนี้มีตำแหน่งรองรับแล้ว")
     const day = today()
-    await this.saveBatch(rows, { ...batch, asked: { ...batch.asked, [id]: day }, events: [...batch.events, { at: day, text: `แจ้ง${now.unitName}ขออัตรา${s.line} สำหรับ ${s.name}` }] })
+    await this.saveBatch(rows, { ...batch, asked: { ...batch.asked, [id]: day }, events: [...batch.events, { at: day, text: `บันทึกคำขออัตรา${s.line}จาก${now.unitName} สำหรับ ${s.name}` }] })
   }
 
   /** Demo data: a selection of an expert with the interviews done, and this year's scholars. */
@@ -248,6 +248,6 @@ function openMatch(s: MockScholar, unitName: string, fit: (p: PositionDto) => No
   if (busy) return { match: fit(busy), state: "busy", note: `ตำแหน่งนี้มี${holdLabel(busy.caseNo!)} เปิดอยู่ ต้องรอผลของช่องทางนั้นก่อน` }
   const asked = batch.asked[s.id]
   return asked
-    ? { match: null, state: "asked", note: `แจ้ง${unitName}ขออัตราแล้วเมื่อ ${thDate(asked)} รอคำตอบ` }
+    ? { match: null, state: "asked", note: `บันทึกคำขออัตราจาก${unitName}แล้วเมื่อ ${thDate(asked)} รอคำตอบ` }
     : { match: null, state: "no-seat", note: `${unitName}ยังไม่มีตำแหน่ง${s.line}ที่ว่าง` }
 }

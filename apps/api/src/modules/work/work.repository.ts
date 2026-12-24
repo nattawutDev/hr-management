@@ -55,6 +55,16 @@ export class WorkRepository {
     })
     return done.count === 1
   }
+  transaction<T>(work: (tx: Tx) => Promise<T>): Promise<T> {
+    return this.prisma.$transaction(work, { timeout: 60_000, maxWait: 20_000 })
+  }
+  /**
+   * Write the post a person is leaving into every piece of work about them that names none yet, so that its papers go on
+   * saying the post it was done in. One statement, whatever the number; a step taken from an older reading is refused.
+   */
+  async keepPost(personId: string, was: object, tx: Tx): Promise<void> {
+    await tx.$executeRaw`UPDATE work_case SET data = jsonb_set(jsonb_set(data, '{was}', ${JSON.stringify(was)}::jsonb), '{v}', to_jsonb(COALESCE((data->>'v')::int, 0) + 1)) WHERE person_id = ${personId} AND system <> 'perf' AND NOT jsonb_exists(data, 'was')`
+  }
   /** The systems that hold any work. */
   async systems(): Promise<string[]> {
     return (await this.prisma.workCase.findMany({ distinct: ["system"], select: { system: true } })).map((r) => r.system)

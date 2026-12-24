@@ -53,7 +53,7 @@ export function MockTag(_: { children?: ReactNode; tip?: string }): null {
 
 export function statusTone(status: string): Tone {
   if (["รับราชการ", "บรรจุแล้ว", "ผ่านเกณฑ์", "ขึ้นบัญชี", "รายงานตัวแล้ว"].includes(status)) return "ok"
-  if (["ออกจากราชการ", "หมดสิทธิ", "ไม่ผ่านเกณฑ์"].includes(status)) return "danger"
+  if (["ออกจากราชการ", "โอนไปส่วนราชการอื่น", "หมดสิทธิ", "ไม่ผ่านเกณฑ์"].includes(status)) return "danger"
   if (["ทดลองปฏิบัติหน้าที่ราชการ", "เรียกรายงานตัว", "สมัครแล้ว"].includes(status)) return "warn"
   return "neutral"
 }

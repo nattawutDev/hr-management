@@ -8,7 +8,10 @@
 import type { DocSampleDto } from "@mofhr/contracts"
 import { span } from "../boards/board.data"
 import { F, IDEA_SHEET, WORK_SHEET, criteriaOf, standingOf } from "../career/career"
-import { DEPUTY, HR, HR_HEAD, OFFICE, PERM_SEC, type PaperCtx, type SystemPapers, after, fiscalOf, headOf, issued, letterNo, longDate, nameOf, on, orderNo, ownPost, received, val, whoIs, yearOf } from "./paper"
+import { salaryOf } from "../boards/pay"
+import { X, askedDay, byLaw, exitDay, purposeOf } from "../exit/exit"
+import { K, NOMINATED, STRANGER, WITHIN, chosen, lineOf as moveLine, readPost, titleAt } from "../move/move"
+import { DEPUTY, HR, HR_HEAD, OFFICE, PERM_SEC, type PaperCtx, type SystemPapers, after, careerOrderNo, exitOrderNo, fiscalOf, headOf, issued, letterNo, longDate, moveOrderNo, nameOf, on, orderNo, ownPost, received, val, whoIs, yearOf } from "./paper"
 
 const ACT = "พระราชบัญญัติระเบียบข้าราชการพลเรือน พ.ศ. 2551"
 const FOR_DEPUTY = "รองปลัดกระทรวงการคลัง ปฏิบัติราชการแทนปลัดกระทรวงการคลัง"
@@ -66,7 +69,7 @@ function requestSheets(c: PaperCtx): DocSampleDto[] {
 function promoteOrder(c: PaperCtx, box: string): DocSampleDto[] {
   const title = c.person?.title ?? "ตำแหน่ง"
   const d: DocSampleDto = {
-    dir: "out", form: "order", label: "คำสั่งเลื่อนระดับ", no: orderNo(c, "A11", 900), date: longDate(c.day("A11")), from: OFFICE, to: "",
+    dir: "out", form: "order", label: "คำสั่งเลื่อนระดับ", no: careerOrderNo(c), date: longDate(c.day("A11")), from: OFFICE, to: "",
     subject: "เลื่อนข้าราชการขึ้นแต่งตั้งให้ดำรงตำแหน่งในระดับที่สูงขึ้น",
     body: [
       `ตามที่คณะกรรมการประเมินผลงานได้พิจารณาแล้วเห็นว่า ${whoIs(c)} มีคุณสมบัติตรงตามคุณสมบัติเฉพาะสำหรับตำแหน่ง และมีผลงานผ่านการประเมิน`,
@@ -207,14 +210,22 @@ function resignation(c: PaperCtx, box: string): DocSampleDto[] {
     dir: "out", form: "form", label: "หนังสือขอลาออกจากราชการ", place: OFFICE, no: "", date: longDate(c.day("A01")), from: c.person?.unit ?? OFFICE, to: PERM_SEC,
     subject: "ขอลาออกจากราชการ",
     body: [
-      `ข้าพเจ้า ${nameOf(c)} ตำแหน่ง${c.person?.title ?? ""} สังกัด${c.person?.unit ?? ""} ${OFFICE} ได้รับเงินเดือน ${val(c, "เงินเดือน", "28,750")} บาท`,
-      `มีความประสงค์ขอลาออกจากราชการ เนื่องจาก${val(c, "เหตุผล", "จะไปประกอบอาชีพส่วนตัว")} จึงขอลาออกจากราชการตั้งแต่วันที่ ${val(c, "วันขอลาออก", after(c, "A01", 31))} เป็นต้นไป`,
+      `ข้าพเจ้า ${nameOf(c)} ตำแหน่ง${c.person?.title ?? ""} สังกัด${c.person?.unit ?? ""} ${OFFICE} ได้รับเงินเดือน ${salaryOf(c.person?.postNo ?? "", c.person?.level ?? "").toLocaleString("en-US")} บาท`,
+      // a letter that names no day says so by leaving it out, which is what box A05 looks for
+      `มีความประสงค์ขอลาออกจากราชการ${purposeOf(c.values)} เนื่องจาก${c.values[X.why]?.trim() || "จะไปประกอบอาชีพส่วนตัว"} จึงขอลาออกจากราชการ${c.values[X.day] ? `ตั้งแต่วันที่ ${longDate(askedDay(c.values, c.day("A01")))} เป็นต้นไป` : ""}`,
+      ...(c.values[X.soon]?.trim() ? [`เหตุผลและความจำเป็นที่ยื่นล่วงหน้าน้อยกว่า 30 วัน คือ ${c.values[X.soon]!.trim()}`] : []),
       "ข้าพเจ้าไม่มีภาระผูกพันกับทางราชการ ทั้งในเรื่องทุนการศึกษาและการชดใช้เงิน และได้ส่งมอบงานและทรัพย์สินของทางราชการในความครอบครองเรียบร้อยแล้ว",
     ],
     signer: ownPost(c), stamp: null, close: "ขอแสดงความนับถือ",
     boxes: [
-      { title: "ความเห็นผู้บังคับบัญชา", lines: [c.passed("A04") ? `ได้รับหนังสือเมื่อวันที่ ${longDate(c.day("A04"))} เห็นควรอนุญาต` : "........................................"], signer: headOf(c), signed: c.passed("A04") },
-      { title: "คำสั่ง", lines: [c.passed("A13") ? "☑ อนุญาต   ☐ ยับยั้ง" : "☐ อนุญาต   ☐ ยับยั้ง"], signer: PERM_SEC, signed: c.passed("A13") },
+      {
+        title: "ความเห็นผู้บังคับบัญชา",
+        lines: c.passed("A04") ? [`ได้รับหนังสือเมื่อวันที่ ${val(c, "วันที่รับหนังสือ", longDate(c.day("A04")))}`, c.passed("A07") ? c.values[X.opinion]?.trim() || "เห็นควรอนุญาต" : "........................................"] : ["........................................"],
+        signer: headOf(c), signed: c.passed("A07"),
+      },
+      byLaw(c)
+        ? { title: "คำสั่ง", lines: ["☐ อนุญาต   ☑ ยับยั้ง", `ถึงวันที่ ${longDate(c.values[X.until] || askedDay(c.values, c.day("A01")))}`], signer: PERM_SEC, signed: true }
+        : { title: "คำสั่ง", lines: [c.passed("A11") ? "☑ อนุญาต   ☐ ยับยั้ง" : "☐ อนุญาต   ☐ ยับยั้ง"], signer: PERM_SEC, signed: c.passed("A11") },
     ],
   }
   return [box === "A01" && !c.done ? d : received({ ...d, signed: true }, c, "สบค.", "A01")]
@@ -223,16 +234,32 @@ function resignation(c: PaperCtx, box: string): DocSampleDto[] {
 /** The order that ends service, worded by how the work began (box A13 or F01). */
 function exitOrder(c: PaperCtx, box: string): DocSampleDto[] {
   const at = c.kind === "resign" ? "A13" : "F01"
+  const asked = longDate(askedDay(c.values, c.day("A01")))
+  const from = longDate(exitDay(c))
+  // withheld to its last day, it takes effect by law: a memorandum tells the person the day (A12, A13)
+  if (byLaw(c)) {
+    const told: DocSampleDto = {
+      dir: "out", form: "memo", label: "หนังสือแจ้งวันออกจากราชการ", no: letterNo(c, "A13"), date: longDate(c.day("A13")), from: HR, to: nameOf(c),
+      subject: "แจ้งวันที่การลาออกจากราชการมีผล",
+      body: [
+        `ตามที่ท่านได้ยื่นหนังสือขอลาออกจากราชการ ตั้งแต่วันที่ ${asked} และได้มีคำสั่งยับยั้งการลาออกไว้ถึงวันที่ ${longDate(c.values[X.until] || askedDay(c.values, c.day("A01")))} เนื่องจาก${c.values[X.whyHold]?.trim() || "มีความจำเป็นเพื่อประโยชน์แก่ราชการ"} นั้น`,
+        `เมื่อครบกำหนดเวลาที่ยับยั้งแล้ว การลาออกของท่านจะมีผลตั้งแต่วันที่ ${from} เป็นต้นไป ตามมาตรา 109 แห่ง${ACT}`,
+        "จึงเรียนมาเพื่อทราบ",
+      ],
+      signer: PERM_SEC, stamp: null,
+    }
+    return [box === at && !c.done ? told : { ...issued(told), dir: "in" }]
+  }
   const why: Record<string, [string, string]> = {
-    resign: ["อนุญาตให้ข้าราชการลาออกจากราชการ", `ด้วย ${whoIs(c)} ได้ยื่นหนังสือขอลาออกจากราชการ ตั้งแต่วันที่ ${after(c, "A01", 31)} อาศัยอำนาจตามความในมาตรา 109 แห่ง${ACT} จึงอนุญาตให้ ${nameOf(c)} ลาออกจากราชการ ทั้งนี้ ตั้งแต่วันที่ ${after(c, "A01", 31)} เป็นต้นไป`],
-    sick: ["ให้ข้าราชการออกจากราชการเพราะเจ็บป่วย", `ด้วย ${whoIs(c)} เจ็บป่วยไม่อาจปฏิบัติราชการได้โดยสม่ำเสมอ ตามความเห็นของแพทย์ที่ทางราชการรับรอง อาศัยอำนาจตามความในมาตรา 110 (1) แห่ง${ACT} จึงให้ ${nameOf(c)} ออกจากราชการเพื่อรับบำเหน็จบำนาญเหตุทดแทน ทั้งนี้ ตั้งแต่วันที่ ${after(c, at, 1)} เป็นต้นไป`],
-    perf: ["ให้ข้าราชการออกจากราชการกรณีไม่มีประสิทธิภาพ", `ด้วย ${whoIs(c)} มีผลการปฏิบัติราชการต่ำกว่าระดับที่ทางราชการกำหนด แม้ได้ให้โอกาสพัฒนาปรับปรุงตนเองตามคำมั่นแล้ว อาศัยอำนาจตามความในมาตรา 110 (6) แห่ง${ACT} และมติ อ.ก.พ. กระทรวงการคลัง จึงให้ ${nameOf(c)} ออกจากราชการ ทั้งนี้ ตั้งแต่วันที่ ${after(c, at, 1)} เป็นต้นไป`],
-    second: ["ให้ข้าราชการออกจากราชการไปปฏิบัติงานตามความประสงค์ของทางราชการ", `ด้วย ${whoIs(c)} ได้แสดงความสมัครใจไปปฏิบัติงานตามความประสงค์ของทางราชการ อาศัยอำนาจตามความในมาตรา 57 และมาตรา 61 แห่ง${ACT} จึงให้ ${nameOf(c)} ออกจากราชการ ทั้งนี้ ตั้งแต่วันที่ ${after(c, at, 1)} เป็นต้นไป`],
-    abolish: ["ให้ข้าราชการออกจากราชการเพราะเลิกหรือยุบตำแหน่ง", `ด้วยทางราชการได้ยุบเลิกตำแหน่งที่ ${whoIs(c)} ดำรงอยู่ และผู้นั้นแจ้งความประสงค์ไม่รับราชการต่อไป อาศัยอำนาจตามความในมาตรา 110 (2) แห่ง${ACT} จึงให้ ${nameOf(c)} ออกจากราชการ ทั้งนี้ ตั้งแต่วันที่ ${after(c, at, 1)} เป็นต้นไป`],
+    resign: ["อนุญาตให้ข้าราชการลาออกจากราชการ", `ด้วย ${whoIs(c)} ได้ยื่นหนังสือขอลาออกจากราชการ ตั้งแต่วันที่ ${asked} อาศัยอำนาจตามความในมาตรา 109 แห่ง${ACT} จึงอนุญาตให้ ${nameOf(c)} ลาออกจากราชการ ทั้งนี้ ตั้งแต่วันที่ ${from} เป็นต้นไป`],
+    sick: ["ให้ข้าราชการออกจากราชการเพราะเจ็บป่วย", `ด้วย ${whoIs(c)} เจ็บป่วยไม่อาจปฏิบัติราชการได้โดยสม่ำเสมอ ตามความเห็นของแพทย์ที่ทางราชการรับรอง อาศัยอำนาจตามความในมาตรา 110 (1) แห่ง${ACT} จึงให้ ${nameOf(c)} ออกจากราชการเพื่อรับบำเหน็จบำนาญเหตุทดแทน ทั้งนี้ ตั้งแต่วันที่ ${from} เป็นต้นไป`],
+    perf: ["ให้ข้าราชการออกจากราชการกรณีไม่มีประสิทธิภาพ", `ด้วย ${whoIs(c)} มีผลการปฏิบัติราชการต่ำกว่าระดับที่ทางราชการกำหนด แม้ได้ให้โอกาสพัฒนาปรับปรุงตนเองตามคำมั่นแล้ว อาศัยอำนาจตามความในมาตรา 110 (6) แห่ง${ACT} และมติ อ.ก.พ. กระทรวงการคลัง จึงให้ ${nameOf(c)} ออกจากราชการ ทั้งนี้ ตั้งแต่วันที่ ${from} เป็นต้นไป`],
+    second: ["ให้ข้าราชการออกจากราชการไปปฏิบัติงานตามความประสงค์ของทางราชการ", `ด้วย ${whoIs(c)} ได้แสดงความสมัครใจไปปฏิบัติงานตามความประสงค์ของทางราชการ อาศัยอำนาจตามความในมาตรา 57 และมาตรา 61 แห่ง${ACT} จึงให้ ${nameOf(c)} ออกจากราชการ ทั้งนี้ ตั้งแต่วันที่ ${from} เป็นต้นไป`],
+    abolish: ["ให้ข้าราชการออกจากราชการเพราะเลิกหรือยุบตำแหน่ง", `ด้วยทางราชการได้ยุบเลิกตำแหน่งที่ ${whoIs(c)} ดำรงอยู่ และผู้นั้นแจ้งความประสงค์ไม่รับราชการต่อไป อาศัยอำนาจตามความในมาตรา 110 (2) แห่ง${ACT} จึงให้ ${nameOf(c)} ออกจากราชการ ทั้งนี้ ตั้งแต่วันที่ ${from} เป็นต้นไป`],
   }
   const [subject, line] = why[c.kind] ?? why.resign!
   const d: DocSampleDto = {
-    dir: "out", form: "order", label: "คำสั่งออกจากราชการ", no: orderNo(c, at, 1000), date: longDate(c.day(at)), from: OFFICE, to: "", subject,
+    dir: "out", form: "order", label: "คำสั่งออกจากราชการ", no: exitOrderNo(c), date: longDate(c.day(at)), from: OFFICE, to: "", subject,
     body: [line, ...(c.kind === "resign" ? [] : ["ผู้ใดประสงค์จะอุทธรณ์คำสั่งนี้ ให้ยื่นอุทธรณ์ต่อคณะกรรมการพิทักษ์ระบบคุณธรรม (ก.พ.ค.) ภายใน 30 วันนับแต่วันที่ได้รับแจ้งคำสั่ง"])],
     signer: PERM_SEC, stamp: null,
   }
@@ -242,7 +269,7 @@ function exitOrder(c: PaperCtx, box: string): DocSampleDto[] {
 /** Box B09: the letter sending the person to a state hospital to be examined. */
 function toHospital(c: PaperCtx): DocSampleDto[] {
   return [{
-    dir: "out", form: "letter", label: "หนังสือส่งตัวรับการตรวจ", no: letterNo(c, "B09"), date: longDate(c.day("B09")), from: OFFICE, to: "ผู้อำนวยการโรงพยาบาลราชวิถี",
+    dir: "out", form: "letter", label: "หนังสือส่งตัวรับการตรวจ", no: letterNo(c, "B09"), date: longDate(c.day("B09")), from: OFFICE, to: `ผู้อำนวยการ${c.values[X.hospital] || "โรงพยาบาลราชวิถี"}`,
     subject: "ขอส่งตัวข้าราชการเข้ารับการตรวจร่างกายและจิตใจ",
     body: [
       `ด้วย ${whoIs(c)} ได้ลาป่วยบ่อยครั้งจนไม่อาจปฏิบัติราชการได้โดยสม่ำเสมอ ${OFFICE}จึงขอส่งตัวผู้นี้เข้ารับการตรวจจากคณะกรรมการแพทย์ของโรงพยาบาล`,
@@ -270,7 +297,7 @@ function volunteer(c: PaperCtx): DocSampleDto[] {
   return [{
     dir: "out", form: "form", label: "หนังสือแสดงความสมัครใจ", place: OFFICE, no: "", date: longDate(c.day("D03")), from: c.person?.unit ?? OFFICE, to: PERM_SEC,
     subject: "แสดงความสมัครใจไปปฏิบัติงานตามความประสงค์ของทางราชการ",
-    body: [`ข้าพเจ้า ${whoIs(c)}`, `มีความสมัครใจออกจากราชการเพื่อไปปฏิบัติงาน ณ ${val(c, "หน่วยงาน", "สำนักงานคณะกรรมการกำกับหลักทรัพย์และตลาดหลักทรัพย์")} ตามความประสงค์ของทางราชการ มีกำหนด 2 ปี และจะกลับเข้ารับราชการภายในกำหนดเวลาที่ ก.พ. กำหนด`],
+    body: [`ข้าพเจ้า ${whoIs(c)}`, `มีความสมัครใจออกจากราชการเพื่อไปปฏิบัติงาน ณ ${c.values[X.agency]?.trim() || "สำนักงานคณะกรรมการกำกับหลักทรัพย์และตลาดหลักทรัพย์"} ตามความประสงค์ของทางราชการ มีกำหนด 2 ปี และจะกลับเข้ารับราชการภายในกำหนดเวลาที่ ก.พ. กำหนด`],
     signer: ownPost(c), stamp: null, close: "ขอแสดงความนับถือ",
   }]
 }
@@ -281,7 +308,7 @@ function abolishNotice(c: PaperCtx): DocSampleDto[] {
     dir: "out", form: "memo", label: "หนังสือแจ้งการยุบเลิกตำแหน่ง", no: letterNo(c, "E04"), date: longDate(c.day("E04")), from: HR, to: nameOf(c),
     subject: "แจ้งการยุบเลิกตำแหน่งและขอให้แสดงความประสงค์",
     body: [
-      `ด้วย${OFFICE}ได้ปรับปรุงโครงสร้างส่วนราชการ โดยยุบเลิก${c.person?.unit || "หน่วยงาน"} ส่งผลให้ตำแหน่ง${c.person?.title ?? ""} ตำแหน่งเลขที่ ${c.person?.postNo || "........"} ซึ่งท่านดำรงอยู่ถูกยุบเลิก ตั้งแต่วันที่ ${after(c, "E04", 60)}`,
+      `ด้วย${OFFICE}ได้ปรับปรุงโครงสร้างส่วนราชการ โดยยุบเลิก${c.person?.unit || "หน่วยงาน"} ส่งผลให้ตำแหน่ง${c.person?.title ?? ""} ตำแหน่งเลขที่ ${c.person?.postNo || "........"} ซึ่งท่านดำรงอยู่ถูกยุบเลิก ตั้งแต่วันที่ ${val(c, X.abolished, after(c, "E04", 60))}`,
       "จึงขอให้ท่านแสดงความประสงค์เป็นหนังสือภายใน 30 วันนับแต่วันที่ได้รับแจ้ง ว่าประสงค์จะรับราชการต่อไปโดยย้ายหรือโอนไปดำรงตำแหน่งอื่น หรือประสงค์จะออกจากราชการ",
     ],
     signer: FOR_DEPUTY, stamp: null,
@@ -398,24 +425,28 @@ export const WORKFORCE: SystemPapers = {
 
 /** The other agency: the one T01B registered, or the one whose letter T07 took in. [mock] A department when none. */
 const OTHER = (c: PaperCtx): string => val(c, /^(ส่วนราชการอื่น|หน่วยงานปลายทาง)$/, "กรมบัญชีกลาง")
-/** [mock] The person a transfer in is about, who has no record here yet: a civil servant of the other agency. */
-const STRANGER = { name: "นายธีรวัฒน์ ใจกว้าง", title: "นักวิชาการเงินและบัญชีชำนาญการ", unit: "กองการเงินและบัญชี", level: "ชำนาญการ", postNo: "412" }
-const withPerson = (c: PaperCtx): PaperCtx => (c.person ? c : { ...c, person: { ...STRANGER, unit: `${STRANGER.unit} ${OTHER(c)}` } })
+/** A transfer in is about a civil servant of the other agency, who has no record here yet: of the line of the post they come to. */
+const withPerson = (c: PaperCtx): PaperCtx =>
+  c.person ? c : { ...c, person: { name: c.values[K.who]?.trim() || STRANGER.name, title: chosen(c.values)?.title ?? "นักวิชาการเงินและบัญชีปฏิบัติการ", unit: `${STRANGER.unit} ${OTHER(c)}`, level: "ปฏิบัติการ", postNo: STRANGER.postNo } }
 const MOVE = "การย้าย (ภายในกรม)"
-const TRANSFER = "การโอน (ภายนอกกรม)"
 /** Which line a piece of work is on, from its kind and the choices taken at T02 and T03. */
-const lineOf = (c: PaperCtx): "in" | "out" | "move" =>
-  c.kind === "incoming" || c.choice("T03") === "รับโอนเข้ากรม" ? "in" : c.choice("T02") === TRANSFER ? "out" : "move"
+const lineOf = (c: PaperCtx) => moveLine(c.kind, ["T02", "T03"].map((box) => ({ box, choice: c.choice(box) })))
+/** A post as an order writes it: "เจ้าพนักงานธุรการชำนาญงาน ตำแหน่งเลขที่ 206 ฝ่ายกิจกรรมพิเศษ". */
+const seatText = (p: { no: string; title: string; unit: string }) => `${p.title} ตำแหน่งเลขที่ ${p.no} ${p.unit}`
 
 /** Box T01A: the person's request to move, to the head of HR. */
 function moveRequest(c: PaperCtx, box: string): DocSampleDto[] {
-  const kind = val(c, "ประเภทความประสงค์", "ย้ายภายในกรม")
+  // a post of the office's chart when they ask to move, a post of the agency they name when they ask to transfer
+  const verb = val(c, "ประเภทความประสงค์", WITHIN).includes("โอน") ? "โอน" : "ย้าย"
+  const post = readPost(c.values[K.goal])
+  const title = verb === "โอน" ? val(c, K.away, c.person?.title ?? "") : (post?.title ?? val(c, K.goal, c.person?.title ?? ""))
+  const where = verb === "โอน" ? ` ${OTHER(c)}` : post ? ` ตำแหน่งเลขที่ ${post.no} ${post.unit}` : val(c, /^สังกัด$/, "") ? ` สังกัด${val(c, /^สังกัด$/, "")}` : ""
   const d: DocSampleDto = {
     dir: "out", form: "memo", label: "บันทึกขอโอนย้าย", no: letterNo(c, "T01A", "กค 0205"), date: longDate(c.day("T01A")), from: c.person?.unit ?? OFFICE, to: HR_HEAD,
-    subject: `ขอ${kind.includes("โอน") ? "โอน" : "ย้าย"}ไปดำรงตำแหน่ง${val(c, "ตำแหน่งเป้าหมาย", c.person?.title ?? "")}`,
+    subject: `ขอ${verb}ไปดำรงตำแหน่ง${title}`,
     body: [
-      `ข้าพเจ้า ${whoIs(c)} มีความประสงค์ขอ${kind.includes("โอน") ? "โอน" : "ย้าย"}ไปดำรงตำแหน่ง${val(c, "ตำแหน่งเป้าหมาย", c.person?.title ?? "")} สังกัด${val(c, /^สังกัด$/, "สำนักบริหารการคลังท้องถิ่น")}`,
-      `เนื่องจาก${val(c, "เหตุผลความจำเป็น", "ต้องการพัฒนาประสบการณ์ในงานด้านการคลังท้องถิ่นซึ่งตรงกับคุณวุฒิ และเพื่อดูแลบิดามารดาซึ่งพักอาศัยใกล้หน่วยงานดังกล่าว")} พร้อมนี้ได้แนบสำเนา ก.พ. 7 และเอกสารประกอบมาด้วยแล้ว`,
+      `ข้าพเจ้า ${whoIs(c)} มีความประสงค์ขอ${verb}ไปดำรงตำแหน่ง${title}${where}${post?.holder ? ` โดยย้ายสับเปลี่ยนกับ ${post.holder}` : ""}`,
+      `เนื่องจาก${val(c, "เหตุผลความจำเป็น", "ต้องการพัฒนาประสบการณ์ในงานที่ตรงกับคุณวุฒิ และเพื่อดูแลบิดามารดาซึ่งพักอาศัยใกล้หน่วยงานดังกล่าว")} พร้อมนี้ได้แนบสำเนา ก.พ. 7 และเอกสารประกอบมาด้วยแล้ว`,
       "จึงเรียนมาเพื่อโปรดพิจารณา",
     ],
     signer: ownPost(c), stamp: null,
@@ -450,7 +481,9 @@ function nominated(c: PaperCtx): DocSampleDto[] {
 function opening(c: PaperCtx, box: string): DocSampleDto[] {
   if (c.kind === "request") return moveRequest(c, box)
   if (c.kind === "incoming") return []
-  return c.choice("T02") === MOVE ? nominated(c) : askedFor(c)
+  // as สบค. registered it at T01B; by the way it was sent at T02 where nothing says
+  const source = val(c, /^ที่มา/, "")
+  return source === NOMINATED || (!source && c.choice("T02") === MOVE) ? nominated(c) : askedFor(c)
 }
 
 /** Box T05: asking the person's present agency to consent to the transfer in, within the 90 days it may hold it. */
@@ -473,16 +506,19 @@ function moveOrder(c: PaperCtx, box: string): DocSampleDto[] {
   const kind = line === "out" ? "ให้โอน" : line === "in" ? "รับโอน" : "ย้าย"
   const draftBox = line === "move" ? "T11" : "T06"
   const from = `${c.person?.title ?? ""} ตำแหน่งเลขที่ ${c.person?.postNo || "........"} ${c.person?.unit ?? ""}`
-  const to = val(c, "ตำแหน่งและหน่วยงานเดิม → ใหม่", "").split("→")[1]?.trim() || `${c.person?.title ?? ""} ${line === "out" ? OTHER(c) : "สำนักบริหารการคลังท้องถิ่น"}`
+  // the post สบค. chose from the chart; one typed into work begun before that is read as it was typed
+  const seat = chosen(c.values)
+  const typed = (key: string) => val(c, key, "").split("→")[1]?.trim()
+  const to = seat ? seatText(line === "move" ? { ...seat, title: titleAt(seat.title, c.person?.level ?? "") } : seat) : typed(line === "move" ? K.fromToMove : K.fromTo) || `${c.person?.title ?? ""} ${line === "out" ? "" : "ตำแหน่งเลขที่ ........"}`.trim()
   const d: DocSampleDto = {
-    dir: "out", form: "order", label: `คำสั่ง${kind}`, no: orderNo(c, "T13", 1200), date: longDate(c.day(box === draftBox ? draftBox : "T13")), from: OFFICE, to: "",
+    dir: "out", form: "order", label: `คำสั่ง${kind}`, no: moveOrderNo(c), date: c.done && c.passed("T13") ? val(c, /^วันที่สั่ง$/, longDate(c.day("T13"))) : longDate(c.day(box === draftBox ? draftBox : "T13")), from: OFFICE, to: "",
     subject: `${kind}ข้าราชการ`,
     body: [
       line === "move"
-        ? `อาศัยอำนาจตามความในมาตรา 57 และมาตรา 63 แห่ง${ACT} จึงย้าย ${nameOf(c)} ตำแหน่ง${from} ไปดำรงตำแหน่ง${to}`
+        ? `อาศัยอำนาจตามความในมาตรา 57 และมาตรา 63 แห่ง${ACT} จึงย้าย ${nameOf(c)} ตำแหน่ง${from} ไปดำรงตำแหน่ง${to}${seat?.holder ? ` และย้าย ${seat.holder} ตำแหน่ง${to} ไปดำรงตำแหน่ง${from}` : ""}`
         : line === "out"
-          ? `ด้วย${OTHER(c)}ขอรับโอน ${nameOf(c)} และ${OFFICE}ได้ให้ความยินยอมแล้ว อาศัยอำนาจตามความในมาตรา 57 และมาตรา 63 แห่ง${ACT} จึงให้ ${nameOf(c)} ตำแหน่ง${from} โอนไปดำรงตำแหน่ง${to}`
-          : `ด้วย${OTHER(c)}ได้ให้ความยินยอมให้โอน ${whoIs(c)} แล้ว อาศัยอำนาจตามความในมาตรา 57 และมาตรา 63 แห่ง${ACT} จึงรับโอน ${nameOf(c)} มาแต่งตั้งให้ดำรงตำแหน่ง${val(c, "เลขที่ตำแหน่งเดิม → ใหม่", "").split("→")[1]?.trim() || `${c.person?.title ?? ""} ตำแหน่งเลขที่ 216 สำนักบริหารการคลังท้องถิ่น ${OFFICE}`}`,
+          ? `ด้วย${OTHER(c)}ขอรับโอน ${nameOf(c)} และ${OFFICE}ได้ให้ความยินยอมแล้ว อาศัยอำนาจตามความในมาตรา 57 และมาตรา 63 แห่ง${ACT} จึงให้ ${nameOf(c)} ตำแหน่ง${from} โอนไปดำรงตำแหน่ง${typed(K.fromTo) || val(c, K.away, c.person?.title ?? "")} ${OTHER(c)}`
+          : `ด้วย${OTHER(c)}ได้ให้ความยินยอมให้โอน ${whoIs(c)} แล้ว อาศัยอำนาจตามความในมาตรา 57 และมาตรา 63 แห่ง${ACT} จึงรับโอน ${nameOf(c)} มาแต่งตั้งให้ดำรงตำแหน่ง${to} ${OFFICE}`,
       `ทั้งนี้ ตั้งแต่วันที่ ${val(c, "วันที่มีผลบังคับใช้", after(c, "T13", 15))} เป็นต้นไป`,
     ],
     signer: PERM_SEC, stamp: null,

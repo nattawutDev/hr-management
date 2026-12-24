@@ -1,8 +1,10 @@
 import type { PerfBoardCardDto, PerfBoardDto, PerfBoardKpiDto, PerfBoardUnitDto, PerfCriteriaDto } from "@mofhr/contracts"
 import Link from "next/link"
+import type { CSSProperties } from "react"
 import { cn } from "@/shared/lib/cn"
 import { thDate, thRange } from "@/shared/lib/format"
 import { Avatar } from "@/shared/ui/avatar"
+import { PersonName } from "@/shared/ui/person-name"
 import { Pill } from "@/shared/ui/pill"
 
 /**
@@ -66,7 +68,7 @@ export function KpiTimeline({ no, from, to, board, unitQuery }: { no: string; fr
                   <span className="text-muted block truncate text-xs">
                     เป้าหมาย {k.target} · {k.people} คน
                   </span>
-                  <span className="mt-0.5 flex flex-wrap gap-x-2 text-[11px]">
+                  <span className="mt-0.5 flex flex-wrap gap-x-2 text-[12px]">
                     {k.people ? (
                       <>
                         <span className="text-ok">{words.met} {k.reached}</span>
@@ -117,17 +119,30 @@ function Bar({ k, color, left, width }: { k: PerfBoardKpiDto; color: string; lef
 
 /** The forms in four columns, by where they are: per unit for the whole round, per person for one unit. */
 export function StatusBoard({ no, board, unitQuery }: { no: string; board: PerfBoardDto; unitQuery: string }) {
+  // a column with nothing in it is a narrow strip; twelve cards show before the rest are asked for
+  const narrowed = board.columns.some((c) => !c.cards.length) && board.columns.some((c) => c.cards.length)
+  const tracks = board.columns.map((c) => (c.cards.length ? "minmax(0,1fr)" : "6.5rem")).join(" ")
+  const card = (x: PerfBoardCardDto) => <BoardCard key={x.kind === "unit" ? x.id : x.no} no={no} x={x} unitQuery={unitQuery} />
   return (
-    <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+    <div className={cn("grid gap-3 sm:grid-cols-2", narrowed ? "lg:grid-cols-(--tracks)" : "min-[1400px]:grid-cols-4")} style={{ "--tracks": tracks } as CSSProperties}>
       {board.columns.map((c) => {
         const count = c.cards.reduce((a, x) => a + (x.kind === "unit" ? x.count : 1), 0)
         return (
           <section key={c.key} className="bg-surface-muted/60 rounded-card flex min-w-0 flex-col gap-2 p-2.5">
-            <h3 className="text-muted flex items-center justify-between px-1 text-xs font-semibold tracking-[0.08em]">
+            <h3 className="text-muted flex items-start justify-between gap-1.5 px-1 text-xs leading-[1.5] font-semibold">
               {c.name}
-              <span className="bg-surface text-ink-2 rounded-full px-2 py-0.5 text-[11px]">{count}</span>
+              <span className="bg-surface text-ink-2 rounded-full px-2 py-0.5 text-[12px]">{count}</span>
             </h3>
-            {c.cards.length ? c.cards.map((x) => <BoardCard key={x.kind === "unit" ? x.id : x.no} no={no} x={x} unitQuery={unitQuery} />) : <p className="text-faint px-1 py-3 text-center text-xs">ไม่มีใบประเมิน</p>}
+            {c.cards.length ? c.cards.slice(0, 12).map(card) : narrowed ? null : <p className="text-muted px-1 py-3 text-center text-xs">ไม่มีใบประเมิน</p>}
+            {c.cards.length > 12 ? (
+              <details className="group">
+                <summary className="pill-control bg-surface text-primary flex cursor-pointer list-none items-center justify-center px-4 text-[13.5px] font-semibold [&::-webkit-details-marker]:hidden">
+                  <span className="group-open:hidden">ดูทั้งหมด {count} คน</span>
+                  <span className="hidden group-open:inline">แสดงน้อยลง</span>
+                </summary>
+                <div className="mt-2 flex flex-col gap-2">{c.cards.slice(12).map(card)}</div>
+              </details>
+            ) : null}
           </section>
         )
       })}
@@ -142,7 +157,7 @@ function Progress({ pct }: { pct: number | null }) {
       <span className="bg-line h-1.5 flex-1 overflow-hidden rounded-full">
         <span className="bg-primary block h-full rounded-full" style={{ width: `${Math.min(100, pct)}%` }} />
       </span>
-      <span className="text-ink-2 text-[11px] font-semibold">{pct}%</span>
+      <span className="text-ink-2 text-[12px] font-semibold">{pct}%</span>
     </span>
   )
 }
@@ -168,12 +183,14 @@ function BoardCard({ no, x, unitQuery }: { no: string; x: PerfBoardCardDto; unit
       </Link>
     )
   return (
-    <Link href={`/perf/${no}/${x.personId}${unitQuery}`} className={cn("bg-surface shadow-soft flex flex-col gap-2 rounded-control border p-3 transition-colors", x.mine ? "border-lavender-300 ring-selected ring-2" : "border-line hover:border-lavender-300")}>
-      <span className="flex items-center gap-2.5">
+    <Link href={`/perf/${no}/${x.personId}${unitQuery}`} className={cn("bg-surface shadow-soft @container flex flex-col gap-2 rounded-control border p-3 transition-colors", x.mine ? "border-lavender-300 ring-selected ring-2" : "border-line hover:border-lavender-300")}>
+      <span className="flex flex-col items-start gap-1.5 @min-[190px]:flex-row @min-[190px]:items-center @min-[190px]:gap-2.5">
         <Avatar name={x.name} src={x.photo} className="size-8" />
-        <span className="min-w-0">
-          <span className="block truncate text-[13px] font-semibold">{x.name}</span>
-          <span className="text-muted block truncate text-xs">{x.title}</span>
+        <span className="w-full min-w-0">
+          <span className="block text-[13px] leading-[1.4] font-semibold">
+            <PersonName name={x.name} />
+          </span>
+          <span className="text-muted block text-xs leading-[1.5] wrap-anywhere">{x.title}</span>
         </span>
       </span>
       <span className="text-ink-2 text-xs leading-[1.45]">{x.step}</span>
@@ -247,7 +264,7 @@ export function UnitRings({ no, units, unit, scored }: { no: string; units: Perf
                 </svg>
                 <span className="relative text-[12px] font-bold">{pct ?? "–"}</span>
               </span>
-              <span className="text-ink-2 line-clamp-2 text-[11px] leading-[1.3]">{u.name}</span>
+              <span className="text-ink-2 line-clamp-2 text-[12px] leading-[1.3]">{u.name}</span>
             </Link>
           </li>
         )

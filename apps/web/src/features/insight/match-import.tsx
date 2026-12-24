@@ -7,6 +7,7 @@ import { useRef } from "react"
 import { cn } from "@/shared/lib/cn"
 import { Avatar } from "@/shared/ui/avatar"
 import { type Size, buttonClass } from "@/shared/ui/button"
+import { PersonName } from "@/shared/ui/person-name"
 import { SubmitButton } from "@/shared/ui/submit-button"
 import { nominate } from "./actions"
 import { consentFrom, isLive, personHref } from "./match-ui"
@@ -72,7 +73,9 @@ export function ImportButton({ position, c, block, size = "md", variant = "prima
             <div className="border-line flex items-center gap-3 rounded-control border p-3">
               <Avatar name={c.name} src={c.avatarUrl} className="size-11 text-sm" />
               <div className="min-w-0 flex-1">
-                <p className="truncate font-semibold">{c.name}</p>
+                <p className="font-semibold">
+                  <PersonName name={c.name} />
+                </p>
                 <p className="text-muted truncate text-xs">
                   {c.fullTitle} · {c.inOrg ? c.unitName : c.deptName}
                 </p>
@@ -91,7 +94,7 @@ export function ImportButton({ position, c, block, size = "md", variant = "prima
               <ol className="flex flex-col gap-1.5 text-[13px]">
                 {NEXT_STEPS.map((s, i) => (
                   <li key={s} className="flex items-center gap-2">
-                    <span className={cn("grid size-5 shrink-0 place-items-center rounded-full text-[11px] font-bold", i < 2 ? "bg-ok-bg text-ok" : i === 2 ? "bg-primary text-primary-fg" : "bg-surface-muted text-muted")}>
+                    <span className={cn("grid size-5 shrink-0 place-items-center rounded-full text-[12px] font-bold", i < 2 ? "bg-ok-bg text-ok" : i === 2 ? "bg-primary text-primary-fg" : "bg-surface-muted text-muted")}>
                       {i < 2 ? <Check className="size-3" aria-hidden /> : i + 1}
                     </span>
                     <span className={i === 2 ? "font-semibold" : undefined}>

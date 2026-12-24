@@ -1,5 +1,5 @@
 import type { ChannelDto, ChannelKey, RecruitActivityDto, RecruitOverviewDto, RoleKey, VacancyRowDto } from "@mofhr/contracts"
-import { ArrowRight, ChevronRight, CircleDashed, Clock3, Lock, Plus, UserCheck } from "lucide-react"
+import { ArrowRight, ChevronRight, CircleDashed, Clock3, Lock, Plus, UserCheck, UserSearch } from "lucide-react"
 import Link from "next/link"
 import type { ReactNode } from "react"
 import { can } from "@/features/shell/role-views"
@@ -7,13 +7,13 @@ import { cn } from "@/shared/lib/cn"
 import { num, thDate } from "@/shared/lib/format"
 import { LinkPending } from "@/shared/ui/link-pending"
 import { MockTag } from "@/shared/ui/pill"
+import { StatCard } from "@/shared/ui/stat-card"
 import { SubmitButton } from "@/shared/ui/submit-button"
 import { startCase } from "./actions"
 import { CHANNEL, CHANNELS, type ChannelMeta, refHref, refPage } from "./channels"
 
 // The hub keeps the parts of the SANHA guide's screen 00 (figures, a card per channel, the table of vacant posts,
-// the activity list) and draws them in the depth of our own home page: a navy hero with frosted tiles for the
-// figures, solid white for what is read. Every colour, radius and shadow comes from tokens.css.
+// the activity list), flat on white. Every colour, radius and shadow comes from tokens.css.
 
 const plain = (html: string) => html.replace(/<[^>]+>/g, "")
 const CHIP = "bg-info-bg text-primary inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-semibold whitespace-nowrap"
@@ -29,105 +29,40 @@ export function ChannelChip({ channel, href, children, tip }: { channel: Channel
   )
 }
 
-/** A share out of 100 as a ring on the navy hero. */
-function Ring({ value, size = 60 }: { value: number; size?: number }) {
-  const r = size / 2 - 5
-  const c = 2 * Math.PI * r
-  return (
-    <span className="relative inline-grid shrink-0 place-items-center" style={{ width: size, height: size }} role="img" aria-label={`${value} เปอร์เซ็นต์`}>
-      <svg width={size} height={size} className="-rotate-90">
-        <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke="var(--glass-dark-edge)" strokeWidth={6} />
-        <circle className="ring-draw" cx={size / 2} cy={size / 2} r={r} fill="none" stroke="var(--white)" strokeWidth={6} strokeLinecap="round" strokeDasharray={`${(value / 100) * c} ${c}`} />
-      </svg>
-      <span className="absolute text-[13px] font-bold tabular-nums">{value}%</span>
-    </span>
-  )
-}
-
 /**
- * The figures of the hub on one navy panel. The headline is the number of vacant posts; under it every post is one
- * segment whose white part is how far its recruitment has come (a segment leads to the post's row in the table).
- * Three frosted tiles carry the other figures.
+ * The figures of the hub on white cards, as the other overviews have theirs (the lead, 24 Dec 2026: "ให้ปรับเป็นพื้นขาวเรียบ";
+ * until then a navy panel with frosted tiles). The first is the number of vacant posts with one segment a post, filled
+ * as far as its recruitment has come: a picture only, for the table below lists the same posts to open.
+ * [mock] Which posts are vacant and who was appointed; the structure and the frame are the office's own chart.
  */
-export function HubHero({ o }: { o: RecruitOverviewDto }) {
+export function HubFigures({ o }: { o: RecruitOverviewDto }) {
   const t = o.totals
   const share = t.vacant ? Math.round((t.recruiting / t.vacant) * 100) : 0
   return (
-    <section className="text-primary-fg shadow-float rounded-hero relative isolate overflow-hidden bg-[linear-gradient(135deg,var(--navy-900)_0%,var(--navy-800)_55%,var(--navy-700)_100%)]">
-      <span aria-hidden className="orb -top-28 -left-20 size-96 opacity-60" style={{ background: "var(--accent)" }} />
-      <span aria-hidden className="orb bg-sky top-6 right-[-7rem] size-80 opacity-30" />
-      <span aria-hidden className="orb bg-lavender-300 -bottom-40 left-1/3 size-96 opacity-25" />
-
-      <div className="relative grid gap-7 p-6 md:p-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)] lg:items-center">
-        <div className="min-w-0">
-          <p className="flex flex-wrap items-center gap-2">
-            <span className="glass-dark border-glass-dark-edge inline-flex items-center gap-2 rounded-full border px-3 py-1 text-xs font-semibold">
-              <span className="bg-ok-dot size-2 rounded-full" aria-hidden />
-              ข้อมูล ณ {thDate(o.asOf)}
+    <section aria-label="ตัวเลขการสรรหา" className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 xl:grid-cols-[minmax(0,1.6fr)_repeat(3,minmax(0,1fr))]">
+      <StatCard value={t.vacant} unit="ตำแหน่ง" label={`อัตราว่างใน ${t.units} หน่วยงาน`} className="col-span-2 sm:col-span-3 xl:col-span-1">
+        <div className="mt-3 flex gap-1" role="img" aria-label={`กำลังสรรหา ${t.recruiting} จาก ${t.vacant} ตำแหน่ง`}>
+          {o.vacancies.map((v) => (
+            <span key={v.position.no} className="bg-line-strong h-2 min-w-0 flex-1 overflow-hidden rounded-full">
+              {v.progress ? <span className="grow-x bg-primary block h-full rounded-full" style={{ width: `${(v.progress.at / v.progress.of) * 100}%` }} /> : null}
             </span>
-            <MockTag tip="โครงสร้างและกรอบอัตรากำลังเป็นของ สป.กค. ตามแผนภูมิ ส่วนตำแหน่งที่ว่างและรายชื่อเป็นข้อมูลสมมติเพื่อสาธิต ตัวเลขนับจากข้อมูลชุดนั้นจริง">ข้อมูลสาธิต</MockTag>
-          </p>
-          <h2 className="mt-4 flex flex-wrap items-baseline gap-x-3 gap-y-1 font-bold">
-            <span className="text-[60px] leading-[1.05] tracking-tight tabular-nums">{t.vacant}</span>
-            <span className="text-[24px]">อัตราว่าง</span>
-            <span className="text-lavender-300 text-[14.5px] font-normal">ใน {t.units} หน่วยงานของ สป.กค.</span>
-          </h2>
-          <p className="text-lavender-300 mt-1.5 max-w-xl text-[14px] leading-relaxed">ทุกคนที่สรรหาได้จะถูกบรรจุเข้าตำแหน่งว่างเหล่านี้ แต่ละช่องด้านล่างคือหนึ่งตำแหน่ง ส่วนสีขาวคือความคืบหน้าของการสรรหา</p>
-
-          <div className="mt-5 flex gap-1.5" role="list" aria-label="ความคืบหน้าของแต่ละตำแหน่งว่าง">
-            {o.vacancies.map((v) => {
-              const p = v.progress
-              return (
-                <a
-                  key={v.position.no}
-                  href={`#post-${v.position.no}`}
-                  role="listitem"
-                  data-tip={`${v.position.fullTitle} · เลขที่ ${v.position.no}\n${v.channel ? `${CHANNEL[v.channel].name} · ` : ""}${p ? p.label : v.blocked ? `ยังสรรหาไม่ได้: ${v.blocked}` : "ยังไม่เริ่มสรรหา"}`}
-                  className="bg-glass-dark-edge hover:bg-glass-dark-hover relative h-3 min-w-0 flex-1 overflow-hidden rounded-full transition-[background-color,scale] duration-300 hover:scale-y-150"
-                >
-                  {p ? <span className="grow-x bg-surface block h-full rounded-full" style={{ width: `${(p.at / p.of) * 100}%` }} /> : null}
-                  <span className="sr-only">{v.position.fullTitle}</span>
-                </a>
-              )
-            })}
-          </div>
-          <p className="text-lavender-300 mt-3 flex flex-wrap gap-x-5 gap-y-1 text-xs">
-            <span className="inline-flex items-center gap-1.5">
-              <span className="bg-surface h-1.5 w-4 rounded-full" aria-hidden />
-              อยู่ระหว่างสรรหา {t.recruiting} ตำแหน่ง
-            </span>
-            <span className="inline-flex items-center gap-1.5">
-              <span className="bg-glass-dark-edge h-1.5 w-4 rounded-full" aria-hidden />
-              พร้อมสรรหา {t.idle} · ยังสรรหาไม่ได้ {t.blocked}
-            </span>
-          </p>
+          ))}
         </div>
-
-        <ul className="grid gap-3 sm:grid-cols-3">
-          <HeroTile visual={<Ring value={share} />} value={t.recruiting} unit="ตำแหน่ง" label="อยู่ระหว่างสรรหา" caption={`ผ่าน ${t.channelsInUse} ช่องทางการสรรหา`} tip="ตำแหน่งว่างที่มีงานสรรหา การสอบ การคัดเลือก หรือคำขอยืนยันตำแหน่งเดินอยู่ คิดเป็นร้อยละของอัตราว่างทั้งหมด" />
-          <HeroTile visual={<Clock3 />} value={t.idle} unit="อัตรา" label="พร้อมสรรหา ยังไม่เริ่ม" caption={t.blocked ? `อีก ${t.blocked} อัตรายังสรรหาไม่ได้` : "เลือกช่องทางได้จากตาราง"} tip="ตำแหน่งว่างที่มีงบประมาณและยังไม่มีช่องทางใดเดินอยู่ เลือกช่องทางได้จากตาราง ตำแหน่งที่ยังสรรหาไม่ได้คือตำแหน่งที่ไม่มีงบประมาณ หรืออยู่ระหว่างขอเปลี่ยนตำแหน่ง" />
-          <HeroTile visual={<UserCheck />} value={t.appointed} unit="คน" label="บรรจุแล้วผ่านระบบนี้" caption="บรรจุ ย้าย และรับโอน" tip="บุคลากรที่เข้าตำแหน่งจากงานในเมนูนี้" />
-        </ul>
-      </div>
+        <p className="text-muted mt-1.5 text-xs">หนึ่งช่องคือหนึ่งตำแหน่ง สีน้ำเงินคือความคืบหน้า</p>
+      </StatCard>
+      <StatCard value={t.recruiting} unit="ตำแหน่ง" label="อยู่ระหว่างสรรหา" icon={UserSearch} tip="ตำแหน่งว่างที่มีงานสรรหา การสอบ การคัดเลือก หรือคำขอยืนยันตำแหน่งเดินอยู่ คิดเป็นร้อยละของอัตราว่างทั้งหมด">
+        <p className={CAPTION}>ร้อยละ {share} ของอัตราว่าง ผ่าน {t.channelsInUse} ช่องทาง</p>
+      </StatCard>
+      <StatCard value={t.idle} unit="ตำแหน่ง" label="พร้อมสรรหา ยังไม่เริ่ม" icon={Clock3} tip="ตำแหน่งว่างที่มีงบประมาณและยังไม่มีช่องทางใดเดินอยู่ เลือกช่องทางได้จากตาราง ตำแหน่งที่ยังสรรหาไม่ได้คือตำแหน่งที่ไม่มีงบประมาณ หรืออยู่ระหว่างขอเปลี่ยนตำแหน่ง">
+        <p className={CAPTION}>{t.blocked ? `อีก ${t.blocked} ตำแหน่งยังสรรหาไม่ได้` : "เลือกช่องทางได้จากตาราง"}</p>
+      </StatCard>
+      <StatCard value={t.appointed} unit="คน" label="บรรจุแล้วผ่านระบบนี้" icon={UserCheck} className="max-sm:col-span-2" tip="บุคลากรที่เข้าตำแหน่งจากงานในเมนูนี้">
+        <p className={CAPTION}>บรรจุ ย้าย และรับโอน</p>
+      </StatCard>
     </section>
   )
 }
-
-function HeroTile({ visual, value, unit, label, caption, tip }: { visual: ReactNode; value: number; unit: string; label: string; caption: string; tip: string }) {
-  return (
-    <li className="glass-dark border-glass-dark-edge flex items-center gap-4 rounded-card border p-4 sm:flex-col sm:items-start sm:gap-0" data-tip={tip}>
-      <span className="grid size-[60px] shrink-0 place-items-center [&>svg]:bg-glass-dark-edge [&>svg]:size-11 [&>svg]:rounded-control [&>svg]:p-2.5">{visual}</span>
-      <span className="flex min-w-0 flex-col">
-        <span className="flex items-baseline gap-1.5 sm:mt-3">
-          <span className="text-[32px] leading-none font-bold tracking-tight tabular-nums">{value}</span>
-          <span className="text-lavender-300 text-[13.5px]">{unit}</span>
-        </span>
-        <span className="mt-1.5 text-[14px] font-semibold">{label}</span>
-        <span className="text-lavender-300 text-xs">{caption}</span>
-      </span>
-    </li>
-  )
-}
+const CAPTION = "text-muted text-xs leading-[1.6]"
 
 /** The ways to fill a post, one card each, with two figures of what is under way. */
 export function ChannelCards({ channels, role }: { channels: RecruitOverviewDto["channels"]; role: RoleKey }) {
@@ -150,46 +85,31 @@ export function ChannelCards({ channels, role }: { channels: RecruitOverviewDto[
 function ChannelCard({ c, a, b, open, className }: { c: ChannelMeta; a?: { label: string; value: number }; b?: { label: string; value: number }; open: boolean; className?: string }) {
   const body = (
     <>
-      {/* depth without colour of its own: a light in the corner, and the channel's icon very faint behind the text */}
-      <span className="pointer-events-none absolute -top-14 -right-14 size-44 rounded-full bg-[radial-gradient(closest-side,var(--aura-3),transparent)] opacity-70 transition-opacity duration-500 group-hover:opacity-100" aria-hidden />
-      <c.icon className="text-primary/[0.04] pointer-events-none absolute top-16 -right-8 size-32 transition-transform duration-500 ease-fluid group-hover:-translate-x-1 group-hover:scale-105" aria-hidden />
-      <span className="relative flex items-start justify-between gap-2">
-        <span className="from-primary to-navy-700 text-primary-fg shadow-raised grid size-12 place-items-center rounded-[13px] bg-linear-to-br">
-          <c.icon className="size-6" aria-hidden />
+      <span className="flex items-center gap-3">
+        <span className="bg-info-bg text-primary grid size-10 shrink-0 place-items-center rounded-control" aria-hidden>
+          <c.icon className="size-5" />
         </span>
+        <span className="min-w-0 text-[16px] leading-[1.35] font-semibold">{c.name}</span>
       </span>
-      <span className="relative mt-4 block text-[19px] leading-tight font-bold">{c.name}</span>
-      <span className="text-ink-2 relative mt-1.5 block flex-1 text-[13.5px] leading-relaxed">{c.blurb}</span>
-      <span className="border-line bg-surface/70 relative mt-4 grid grid-cols-2 rounded-control border">
+      <span className="text-ink-2 mt-3 block flex-1 text-[13px] leading-[1.6]">{c.blurb}</span>
+      <span className="border-line mt-4 grid grid-cols-2 gap-3 border-t pt-3.5">
         {[a, b].map((f, i) => (
-          <span key={i} className={cn("min-w-0 px-3.5 py-2.5", i > 0 && "border-line border-l")}>
-            <span className="text-primary block text-[22px] leading-tight font-bold tabular-nums">{f ? num(f.value) : "—"}</span>
-            <span className="text-muted block text-xs leading-snug">{f?.label}</span>
+          <span key={i} className="min-w-0">
+            <span className="text-ink block text-[22px] leading-tight font-bold tabular-nums">{f ? num(f.value) : "—"}</span>
+            <span className="text-muted block text-xs leading-[1.5]">{f?.label}</span>
           </span>
         ))}
       </span>
-      <span className={cn("relative mt-4 flex items-center justify-between gap-2 text-[13.5px] font-semibold", open ? "text-primary" : "text-faint")}>
-        {open ? `เข้าสู่เมนู${c.name}` : "บทบาทนี้เปิดเมนูนี้ไม่ได้"}
-        {open ? (
-          <span className="bg-info-bg group-hover:bg-primary group-hover:text-primary-fg grid size-7 place-items-center rounded-full transition-colors duration-300">
-            <ArrowRight className="size-4 transition-transform duration-300 group-hover:translate-x-0.5" aria-hidden />
-          </span>
-        ) : null}
+      <span className={cn("mt-3.5 flex items-center gap-1 text-[13px] font-semibold", open ? "text-primary" : "text-idle")}>
+        {open ? "เข้าสู่เมนูนี้" : "บทบาทนี้เปิดเมนูนี้ไม่ได้"}
+        {open ? <ArrowRight className="size-4 transition-transform duration-300 group-hover:translate-x-0.5" aria-hidden /> : null}
       </span>
     </>
   )
-  const shell = cn("bg-surface border-line shadow-soft rounded-card relative flex flex-col overflow-hidden border p-5", className)
-  if (!open) return <div className={cn(shell, "opacity-75")}>{body}</div>
+  const shell = cn("bg-surface border-line shadow-soft rounded-card relative flex flex-col border p-4", className)
+  if (!open) return <div className={shell}>{body}</div>
   return (
-    <Link
-      href={c.href}
-      className={cn(
-        shell,
-        "group hover:shadow-raised hover:border-lavender-300 transition-[translate,box-shadow,border-color] duration-300 ease-fluid hover:-translate-y-1 active:translate-y-0",
-        // a line of the brand's colours along the top edge, drawn in on hover
-        "after:from-primary after:to-accent after:absolute after:inset-x-0 after:top-0 after:h-[3px] after:origin-left after:scale-x-0 after:bg-linear-to-r after:transition-transform after:duration-500 hover:after:scale-x-100",
-      )}
-    >
+    <Link href={c.href} className={cn(shell, "group hover:border-lavender-300 hover:shadow-raised transition-[box-shadow,border-color] duration-300")}>
       {body}
       <LinkPending />
     </Link>
@@ -212,7 +132,6 @@ function Steps({ at, of }: { at: number; of: number }) {
  * come; an idle one offers the channels it can start on. One post is one seat, so one channel at a time.
  */
 export function VacancyTable({ rows, role, canStart, canManage }: { rows: VacancyRowDto[]; role: RoleKey; canStart: boolean; canManage: boolean }) {
-  const busy = rows.filter((r) => r.channel).length
   return (
     <section className="pill-panel min-w-0">
       <header className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2 px-4 pt-3.5 pb-3">
@@ -227,11 +146,10 @@ export function VacancyTable({ rows, role, canStart, canManage }: { rows: Vacanc
         ) : null}
       </header>
       <div className="pill-sheet overflow-x-auto">
-        <table className="pill-table min-w-[880px] text-[13.5px]!">
+        <table className="pill-table pill-stack min-w-[880px] text-[13.5px]!">
           <thead>
             <tr>
               <th>ตำแหน่ง / หน่วยงาน</th>
-              <th>ระดับ</th>
               <th>ความคืบหน้า</th>
               <th>ช่องทางการสรรหา</th>
               <th>สถานะ</th>
@@ -244,28 +162,27 @@ export function VacancyTable({ rows, role, canStart, canManage }: { rows: Vacanc
               const Icon = r.channel ? CHANNEL[r.channel].icon : r.blocked ? Lock : CircleDashed
               return (
                 <tr key={r.position.no} id={`post-${r.position.no}`} className="scroll-mt-24">
-                  <td className="px-5 py-3.5">
+                  <td>
                     <span className="flex items-center gap-3">
                       <span className={cn("grid size-10 shrink-0 place-items-center rounded-control", r.channel ? "bg-info-bg text-primary" : "border-line-strong text-faint border border-dashed")}>
                         <Icon className="size-[18px]" aria-hidden />
                       </span>
                       <span className="min-w-0">
-                        <span className="block text-[14.5px] font-semibold whitespace-nowrap">{r.position.fullTitle}</span>
-                        <span className="text-muted block text-xs whitespace-nowrap">
+                        <span className="block text-[14.5px] font-semibold sm:whitespace-nowrap">{r.position.fullTitle}</span>
+                        <span className="text-muted block text-xs sm:whitespace-nowrap">
                           {r.position.unitName} · เลขที่ {r.position.no}
                         </span>
                       </span>
                     </span>
                   </td>
-                  <td className="text-ink-2 px-3 py-3.5 whitespace-nowrap">{r.position.level}</td>
-                  <td className="px-3 py-3.5">
+                  <td data-label="ความคืบหน้า">
                     {/* the name of the stretch the work is in, not "step 4 of 6": a number alone told nobody what was going on */}
                     <span className="block w-44 cursor-help" data-tip={p ? `${p.label}\nช่วงที่ ${p.at} จาก ${p.of} ของช่องทางนี้` : r.blocked ? "ตำแหน่งนี้ยังเปิดสรรหาไม่ได้" : "ยังไม่มีช่องทางใดเดินอยู่"}>
                       <span className={cn("mb-1.5 block text-[13px] leading-snug", p ? "font-semibold" : "text-muted")}>{p ? p.label : r.blocked ? "ยังเริ่มไม่ได้" : "ยังไม่เริ่ม"}</span>
                       {p ? <Steps at={p.at} of={p.of} /> : <span className="bg-line block h-1.5 rounded-full" aria-hidden />}
                     </span>
                   </td>
-                  <td className="px-3 py-3.5">
+                  <td data-label="ช่องทาง">
                     {r.channel && r.ref ? (
                       <span className="flex flex-col items-start gap-1">
                         <ChannelChip channel={r.channel} href={linked ? refHref(r.ref, r.channel) : undefined} tip={linked ? "เปิดดูงานที่เดินอยู่ของตำแหน่งนี้" : "บทบาทนี้เปิดหน้าของช่องทางนี้ไม่ได้"}>
@@ -288,7 +205,7 @@ export function VacancyTable({ rows, role, canStart, canManage }: { rows: Vacanc
                       <StartChips r={r} role={role} canStart={canStart} canManage={canManage} />
                     )}
                   </td>
-                  <td className="px-5 py-3.5 whitespace-nowrap">
+                  <td data-label="สถานะ" className="whitespace-nowrap">
                     <span className="inline-flex items-center gap-2">
                       <span className={cn("size-2 rounded-full", r.channel ? "bg-primary" : r.blocked ? "bg-faint" : "bg-warn-dot")} aria-hidden />
                       {r.channel ? "อยู่ระหว่างสรรหา" : r.blocked ? "ยังสรรหาไม่ได้" : "พร้อมสรรหา"}
@@ -300,12 +217,6 @@ export function VacancyTable({ rows, role, canStart, canManage }: { rows: Vacanc
           </tbody>
         </table>
       </div>
-      <footer className="bg-surface-muted border-line flex flex-wrap justify-between gap-x-6 gap-y-1 border-t px-5 py-3 text-[13px]">
-        <span className="text-ink-2">รวม {rows.length} ตำแหน่ง</span>
-        <span className="font-semibold">
-          อัตราว่าง {rows.length} · อยู่ระหว่างสรรหา {busy} · พร้อมสรรหา {rows.filter((r) => !r.channel && !r.blocked).length} · ยังสรรหาไม่ได้ {rows.filter((r) => r.blocked).length}
-        </span>
-      </footer>
     </section>
   )
 }
@@ -317,10 +228,11 @@ function StartChips({ r, role, canStart, canManage }: { r: VacancyRowDto; role: 
   const transfer = can(role, "transfer")
   if (!(matching || transfer || canStart || canManage)) return <span className="text-muted">ยังไม่กำหนด</span>
   return (
-    <div className="flex flex-wrap items-center gap-1.5">
+    // on a phone the chips are tall enough for a finger
+    <div className="flex flex-wrap items-center gap-1.5 max-sm:gap-2 max-sm:[&_a]:min-h-9 max-sm:[&_a]:px-3.5">
       {matching ? (
         <ChannelChip channel="select" href={`/insight/matching?position=${no}`} tip={`ดูข้าราชการ สป.กค. เปรียบเทียบ แล้วยืนยันตำแหน่ง\n${r.poolIn ? `คะแนนจับคู่ 50% ขึ้นไป ${r.poolIn} คน` : "ยังไม่มีใครได้คะแนนจับคู่ถึง 50%"}`}>
-          คัดสรร{r.poolIn ? ` ${r.poolIn}` : ""}
+          จับคู่ตำแหน่ง{r.poolIn ? ` ${r.poolIn}` : ""}
         </ChannelChip>
       ) : null}
       {transfer && r.poolOut ? (
@@ -331,14 +243,14 @@ function StartChips({ r, role, canStart, canManage }: { r: VacancyRowDto; role: 
       {canManage ? (
         <ChannelChip channel="exam" href={`/recruitment/exams/new?position=${no}`} tip="สร้างตำแหน่งสอบแข่งขันสำหรับตำแหน่งนี้">
           <Plus className="size-3" aria-hidden />
-          แข่งขัน
+          สอบแข่งขัน
         </ChannelChip>
       ) : null}
       {canStart ? (
         <form action={startCase.bind(null, no)} data-tip="เริ่มงานสรรหา: ตรวจตำแหน่งว่าง ตรวจงบประมาณ แล้วให้ผู้บริหารเลือกช่องทาง">
-          <SubmitButton variant="outline" size="sm" pendingLabel="กำลังเปิด…" className="hover:border-primary! hover:text-primary! h-[22px]! rounded-full! px-2.5! text-xs! shadow-none!">
+          <SubmitButton variant="outline" size="sm" pendingLabel="กำลังเปิด…" className="hover:border-primary! hover:text-primary! h-[22px]! max-sm:h-9! rounded-full! px-2.5! max-sm:px-3.5! text-xs! shadow-none!">
             <Plus className="size-3" aria-hidden />
-            เริ่มงานสรรหา
+            เริ่มสรรหา
           </SubmitButton>
         </form>
       ) : null}

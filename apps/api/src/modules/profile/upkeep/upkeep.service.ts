@@ -1,12 +1,12 @@
 import { Injectable } from "@nestjs/common"
 import {
   MOVEMENT_ITEMS, type NewUpkeepInput, type PersonalDto, RECORD_CATEGORIES, ROLES, type RetireRowDto, type RoleKey, type ServiceRecordDto, type TaskDto, type UpkeepActInput, type UpkeepDetailDto, type UpkeepFieldDto,
-  type UpkeepFormDto, type UpkeepKind, type UpkeepPersonRef, type UpkeepStep, type UpkeepSummaryDto, type UpkeepTaskDto, nameText, personalDone, readPersonal, retireDate, upkeepLabel,
+  type UpkeepFormDto, type UpkeepKind, type UpkeepPersonRef, type UpkeepStep, type UpkeepSummaryDto, type UpkeepTaskDto, inService, nameText, personalDone, readPersonal, retireDate, upkeepLabel,
 } from "@mofhr/contracts"
 import { addWorkingDays, beYear, iso, thDate, toDate, today } from "../../../shared/dates"
 import { DomainError, notFound } from "../../../shared/http/domain-error"
 import { ProfileRepository } from "../profile.repository"
-import { SEES_ID, STATUS, clock, count, maskId, personalOf, pictureOf, signName, stamp, toDto } from "../profile.service"
+import { SEES_ID, clock, count, maskId, personalOf, pictureOf, signName, stamp, toDto } from "../profile.service"
 import {
   EDIT_ITEMS, type FieldDef, M1B, MAY_START, STEP_ROLE, UPKEEP_TASKS, UpkeepError, type UpkeepData, type UpkeepLog, type UpkeepState, act, applyEdit, categoryName, editItem, fiscalBeOf, headingOf, laneLabel, logLine, movementCategory,
   movementLabel, movementShort, newEdit, newMovement, newRetire, retireDayOf, sendByOf, stagesOf,
@@ -98,9 +98,9 @@ export class UpkeepService {
     const [people, rows] = await Promise.all([this.repo.list(), this.repo.upkeeps()])
     const day = today()
     const canCreate = MAY_START[kind] === role
-    const inService = people.filter((p) => p.status !== STATUS.left)
+    const inOffice = people.filter((p) => inService(p.status))
     // a request to change data is for a record whose part 1 is certified: before that the owner still fills it in
-    const pool = kind === "edit" ? inService.filter((p) => p.personalDone > 0 && !recordStepOf(p)) : inService
+    const pool = kind === "edit" ? inOffice.filter((p) => p.personalDone > 0 && !recordStepOf(p)) : inOffice
     const picked = personId ? pool.find((p) => p.id === personId) : undefined
     const full = kind === "edit" && picked ? await this.repo.find(picked.id) : null
     const personal = readPersonal(full?.personal)
@@ -116,7 +116,7 @@ export class UpkeepService {
           })
         : [],
       // a round the committee did not agree with leaves its fiscal year free for a new one
-      fiscalYears: kind === "retire" ? [next, next + 1].map((be) => ({ be, count: inService.filter((p) => retireOf(p) === retireDayOf(be)).length, taken: roundsOf(rows.map(toState), be).find((x) => x.status !== "rejected")?.no ?? null, sendBy: sendByOf(be) })) : [],
+      fiscalYears: kind === "retire" ? [next, next + 1].map((be) => ({ be, count: inOffice.filter((p) => retireOf(p) === retireDayOf(be)).length, taken: roundsOf(rows.map(toState), be).find((x) => x.status !== "rejected")?.no ?? null, sendBy: sendByOf(be) })) : [],
       today: day,
     }
   }
@@ -130,7 +130,7 @@ export class UpkeepService {
     const person = input.kind === "retire" ? null : await this.repo.find(input.personId ?? "")
     if (input.kind !== "retire") {
       if (!person) throw notFound("บุคลากร")
-      if (person.status === STATUS.left) throw new DomainError("person_left", 409, `${person.name} ออกจากราชการแล้ว`)
+      if (!inService(person.status)) throw new DomainError("person_left", 409, `${person.name} ${person.status}แล้ว`)
     }
     return this.repo.transaction(async (tx) => {
       let k: UpkeepState
@@ -149,7 +149,7 @@ export class UpkeepService {
           if (![next, next + 1].includes(be)) throw new DomainError("fiscal_invalid", 422, "เลือกปีงบประมาณของบัญชีจากรายการ")
           const rounds = roundsOf((await this.repo.upkeeps(tx)).map(toState), be)
           if (rounds.some((x) => x.status !== "rejected")) throw new DomainError("round_exists", 409, `มีรอบควบคุมเกษียณอายุของปีงบประมาณ พ.ศ. ${be} อยู่แล้ว`)
-          const due = (await this.repo.list(tx)).filter((p) => p.status !== STATUS.left && retireOf(p) === retireDayOf(be))
+          const due = (await this.repo.list(tx)).filter((p) => inService(p.status) && retireOf(p) === retireDayOf(be))
           if (!due.length) throw new DomainError("nobody_retires", 422, `ไม่มีผู้ที่จะอายุครบ 60 ปีในปีงบประมาณ พ.ศ. ${be}`)
           const rows = (await this.repo.findManyFull(due.map((p) => p.id), tx))
             .map((p) => ({ id: p.id, name: p.name, nationalId: ((p.personal ?? null) as PersonalDto | null)?.nationalId ?? "", bornAt: p.bornAt ? iso(p.bornAt) : "", retireAt: retireDayOf(be), note: "" }))
@@ -280,7 +280,7 @@ function taskOf(k: UpkeepState, role: RoleKey, person: FullRow | null, day: stri
   const sample = canAct ? samples(k, person, day) : {}
   return {
     step, title: def.title, todo: def.todo, lane, laneName: laneLabel(lane), canAct, dueAt: dueOf(k),
-    dueNote: step === "12" ? "บัญชีต้องส่งภายในเดือนกรกฎาคม ก่อนปีงบประมาณของบัญชีเริ่ม" : def.days ? `นับ ${def.days} วันทำการจาก${step === "02" ? "วันที่ได้รับแจ้งคำสั่ง" : "วันที่เจ้าของประวัติยื่นคำขอ"} ไม่นับเสาร์ อาทิตย์ (ต้นแบบยังไม่นับวันหยุดราชการ)` : null,
+    dueNote: step === "12" ? "บัญชีต้องส่งภายในเดือนกรกฎาคม ก่อนปีงบประมาณของบัญชีเริ่ม" : def.days ? `นับ ${def.days} วันทำการจาก${step === "02" ? "วันที่ได้รับแจ้งคำสั่ง" : "วันที่เจ้าของประวัติยื่นคำขอ"} ไม่นับเสาร์ อาทิตย์` : null,
     choices: [{ index: 0, label: def.button, tone: "primary" as const }, ...(def.other ? [{ index: 1, label: def.other.label, tone: def.other.tone }] : [])],
     // the heading of the corrected order is asked for a correction or cancellation only (movement 20)
     fields: step === "03" ? resendFields(k) : def.fields.filter((f) => f.key !== "category" || k.data.movement?.item === 20).map((f) => fieldDto(f, sample[f.key] ?? "")), sign: def.sign ?? null, mock: def.mock ?? null,

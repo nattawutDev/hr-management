@@ -1,9 +1,10 @@
-import { OTHER_DEPTS, PERSONAL_ITEMS, type PersonDetailDto, type PositionDto, holdLabel } from "@mofhr/contracts"
+import { OTHER_DEPTS, PERSONAL_ITEMS, type PersonDetailDto, type PositionDto, holdLabel, inService } from "@mofhr/contracts"
 import { Database, FileClock, Lock, Pencil, Plus } from "lucide-react"
 import Link from "next/link"
 import type { ReactNode } from "react"
 import { PersonHub, readHubWork } from "@/features/profile/hub-person"
 import { KnowledgeGraph } from "@/features/profile/knowledge-graph"
+import { NextStep, readAhead } from "@/features/profile/next-step"
 import { PersonalItems } from "@/features/profile/personal-items"
 import { PrintButton } from "@/features/profile/print-button"
 import { VerifyCard } from "@/features/profile/verify-card"
@@ -18,7 +19,7 @@ import { Card, CardHeader } from "@/shared/ui/card"
 import { PageHeader } from "@/shared/ui/page-header"
 import { MockTag, Pill, Tag, type TagTone, statusTone } from "@/shared/ui/pill"
 
-const LEDGER_TONE: Record<string, TagTone> = { บรรจุ: "neutral", ย้าย: "info", รับโอน: "accent", เลื่อนระดับ: "ok", พ้นทดลองงาน: "ok", ออกจากราชการ: "danger" }
+const LEDGER_TONE: Record<string, TagTone> = { บรรจุ: "neutral", ย้าย: "info", รับโอน: "accent", เลื่อนระดับ: "ok", พ้นทดลองงาน: "ok", ออกจากราชการ: "danger", ให้โอน: "neutral" }
 // [mock] Systems named in the ideation deck's Integration Hub. None is connected yet.
 const SYSTEMS = [
   { code: "SEIS", note: "ทะเบียนประวัติอิเล็กทรอนิกส์ของ ก.พ.", color: "var(--green-700)" },
@@ -42,14 +43,16 @@ function serviceLength(startedAt: string): string {
 /** W7 of the team's Figma (J02-2 · โปรไฟล์พนักงาน): person card · knowledge graph · career ledger, then cross-department data. */
 export default async function PersonPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ from?: string }> }) {
   const [{ id }, { from }] = await Promise.all([params, searchParams])
-  // the hub's reads (every system's list, the person's evaluation forms) run beside the person's own
-  const [p, positions, role, work] = await Promise.all([api<PersonDetailDto>(`/profile/people/${id}`).catch(notFoundOn404), api<PositionDto[]>("/org/positions"), currentRole(), readHubWork(id)])
+  // the hub's reads (every system's list, the person's evaluation forms) and what is ahead run beside the person's own
+  const [p, positions, role, work, ahead] = await Promise.all([api<PersonDetailDto>(`/profile/people/${id}`).catch(notFoundOn404), api<PositionDto[]>("/org/positions"), currentRole(), readHubWork(id), readAhead(id)])
   const canSearch = can(role, "talent")
   // the civil servant opens one profile, their own (`OWN_PERSON`, proxy.ts): it is their ทะเบียนประวัติ
   const own = role === "emp"
   // an IDP is started by สบค. or by the person themself (`work/systems.ts`, develop's kind "idp")
   const canPlan = role === "hr" || own
   const pos = positions.find((x) => x.occupant?.id === p.id) ?? null
+  // come from the skill gap of a plan, new ("idp") or already begun (its number): the way back leads there again
+  const idp = from === "idp" ? `/work/develop/new/idp?person=${p.id}` : from && /^[A-Z]{2}\d+$/.test(from) ? `/work/develop/${from}` : null
   const facts: { label: string; value: ReactNode; wide?: boolean }[] = [
     { label: "วันเกิด", value: p.bornAt ? thDate(p.bornAt) : `พ.ศ. ${p.bornBe}` },
     { label: "วันเริ่มรับราชการ", value: thDate(p.startedAt) },
@@ -80,8 +83,9 @@ export default async function PersonPage({ params, searchParams }: { params: Pro
     <>
       <PageHeader
         crumbs={own ? [{ label: "ข้อมูลบุคลากร" }, { label: "ทะเบียนประวัติ" }] : [{ label: "ทะเบียนประวัติ", href: "/people" }, { label: p.name }]}
-        back={own ? undefined : { href: "/people", label: "ทะเบียนประวัติทั้งหมด" }}
-        title={own ? "ทะเบียนประวัติของฉัน" : "โปรไฟล์พนักงาน"}
+        back={idp && mayOpen(role, idp) ? { href: idp, label: "กลับไปที่แผนพัฒนารายบุคคล" } : own ? undefined : { href: "/people", label: "ทะเบียนประวัติทั้งหมด" }}
+        eyebrow={own ? "ทะเบียนประวัติของฉัน" : "โปรไฟล์บุคลากร"}
+        title={p.name}
         actions={
           <span className="flex flex-wrap items-center gap-2 print:hidden">
             <PrintButton />
@@ -157,17 +161,19 @@ export default async function PersonPage({ params, searchParams }: { params: Pro
 
       <PersonHub person={p} position={pos} role={role} work={work} />
 
+      {/* the page's solid button is สบค.'s "รับแจ้งคำสั่ง"; the owner has none, so their next step may be it */}
+      {ahead ? <NextStep a={ahead} plan={canPlan && pos ? `/work/develop/new/idp?person=${p.id}` : null} lead={own} /> : null}
+
       <div className="grid gap-4 xl:grid-cols-[minmax(0,453fr)_minmax(0,571fr)_336px]">
         <Card className="flex flex-col gap-4 print:break-inside-avoid">
           <h2 className="text-[17px]">ข้อมูลบุคลากร</h2>
-          {/* the photo, name and the nine items' bar are the hub's on screen (the lead, 22 Dec 2026: the page showed them
-              three times, "ดูล้นๆ"); the hub is not printed, so the paper keeps them here */}
+          {/* the photo and the nine items' bar are the hub's on screen (the lead, 22 Dec 2026: the page showed them
+              three times, "ดูล้นๆ"); the hub is not printed, so the paper keeps them here. The name is the page's heading. */}
           <div className="hidden flex-col items-center gap-2 text-center print:flex">
             <Avatar name={p.name} src={p.avatarUrl} className="size-24 text-3xl" />
-            <p className="mt-1 text-xl leading-[1.4] font-bold">{p.name}</p>
             <p className="text-muted">{pos?.fullTitle ?? "ไม่ได้ครองตำแหน่ง"}</p>
             <p className="flex flex-wrap justify-center gap-1.5">
-              {p.status !== "ออกจากราชการ" ? <Tag>ข้าราชการ</Tag> : null}
+              {inService(p.status) ? <Tag>ข้าราชการ</Tag> : null}
               {pos ? <Tag tone="accent">{pos.level}</Tag> : null}
               <Pill tone={statusTone(p.status)}>{p.status}</Pill>
             </p>
@@ -206,7 +212,7 @@ export default async function PersonPage({ params, searchParams }: { params: Pro
           </div>
         </Card>
 
-        <Card className="flex flex-col print:break-inside-avoid">
+        <Card id="graph" className="flex scroll-mt-24 flex-col print:break-inside-avoid">
           {/* "Personnel Knowledge Graph" on the team's W7 screen; a Thai name since 22 Dec 2026 (the lead: "เขียนผิด") */}
           <CardHeader
             title="ผังความเชื่อมโยงของบุคคล"
@@ -215,8 +221,9 @@ export default async function PersonPage({ params, searchParams }: { params: Pro
               <>
                 <MockTag />
                 {/* the SA team's round of 22-12-2569: "+ เพิ่มแผนพัฒนา" leads to พัฒนาบุคลากร's IDP for this person, which
-                    shows their skill gap and the courses for it (M4A A07–A10) */}
-                {canPlan && pos ? (
+                    shows their skill gap and the courses for it (M4A A07–A10). Once on the page: since "ก้าวต่อไป" says
+                    which skills to add, the button stands there, and here only where that card is not drawn. */}
+                {canPlan && pos && !ahead ? (
                   <LinkButton href={`/work/develop/new/idp?person=${p.id}`} variant="quiet" size="sm" className="print:hidden" tip="จัดทำแผนพัฒนารายบุคคล (IDP) จากช่องว่างสมรรถนะในผลประเมิน และเลือกหลักสูตรที่แนะนำ">
                     <Plus className="size-4" aria-hidden />
                     เพิ่มแผนพัฒนา
@@ -306,7 +313,7 @@ export default async function PersonPage({ params, searchParams }: { params: Pro
                 <span className="block font-semibold">{d.name}</span>
                 <span className="text-muted block text-[13px]">{d.data}</span>
               </span>
-              {p.otherDept === key ? <Pill tone="ok">เคยสังกัด</Pill> : <span className="text-faint shrink-0 text-[13px]">ไม่พบประวัติ</span>}
+              {p.otherDept === key ? <Pill tone="ok">เคยสังกัด</Pill> : <span className="text-muted shrink-0 text-[13px]">ไม่พบประวัติ</span>}
             </div>
           ))}
         </div>

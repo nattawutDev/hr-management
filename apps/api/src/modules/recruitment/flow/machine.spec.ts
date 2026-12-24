@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 import { FLOW, stageOf } from "./flow"
-import { type CaseState, MARK_SETS, autoStep, channelOf, choiceBlocked, complete, current, examPassed, hasNext, newCase, partsOf, settle, skipToList } from "./machine"
+import { type CaseState, MARK_SETS, autoStep, calledAt, channelOf, choiceBlocked, complete, current, examPassed, hasNext, newCase, partsOf, settle, skipToList } from "./machine"
 
 const D = "2026-12-03"
 const LISTS = [
@@ -67,12 +67,79 @@ describe("SA flow, channel (ก)", () => {
     runTo(k, "A14")
     complete(FLOW, k, "A14", 1, D)
     complete(FLOW, k, "A15", 0, D)
-    expect(k).toMatchObject({ tokens: ["A07"], listIdx: 1 })
+    // none is in use while the case looks for one; the system then takes the other
+    expect(k).toMatchObject({ tokens: ["A07"], listIdx: null })
+    runTo(k, "A10")
+    expect(k.listIdx).toBe(1)
+    expect(k.log.at(-1)).toMatchObject({ box: "A09", data: { list: "กรม ข (สมมติ)" } })
     runTo(k, "A14")
     complete(FLOW, k, "A14", 1, D)
     expect(choiceBlocked(FLOW, k, "A15", 0)).toBe("ไม่มีบัญชีอื่นแล้ว")
     complete(FLOW, k, "A15", 1, D)
     expect(k.tokens).toEqual(["A05"])
+  })
+
+  it("uses the list the person chose at A09, and the one the system would take when they chose none", () => {
+    const own = fresh()
+    runTo(own, "A09")
+    complete(FLOW, own, "A09", null, D, { list: "กรม ข (สมมติ)" })
+    expect(own).toMatchObject({ listIdx: 1, tokens: ["A10"] })
+    const system = fresh()
+    runTo(system, "A09")
+    complete(FLOW, system, "A09", null, D)
+    expect(system.listIdx).toBe(0)
+  })
+
+  it("ranks by the marks the board gave, against its own pass mark", () => {
+    const k = fresh()
+    runTo(k, "A22")
+    complete(FLOW, k, "A22", null, D, { criteria: "สัมภาษณ์:60|ผลงาน:40", pass: "70" })
+    runTo(k, "B05")
+    // the ninth is best, the first reaches exactly the pass mark, the rest fall short of it by one
+    complete(FLOW, k, "B05", null, D, Object.fromEntries(Array.from({ length: 9 }, (_, i) => [`m${i + 1}`, i === 8 ? "58,39" : i === 0 ? "40,30" : "39,30"])))
+    expect(k.cands.slice(0, 9).map((c) => c.score)).toEqual([70, 69, 69, 69, 69, 69, 69, 69, 97])
+    expect(k.cands.map((c) => c.status).slice(0, 10)).toEqual(["ผ่านเกณฑ์", ...Array(7).fill("ไม่ผ่านเกณฑ์"), "ผ่านเกณฑ์", "ไม่สมัคร"])
+    complete(FLOW, k, "B06", null, D)
+    expect(k.cands.filter((c) => c.rank).map((c) => [c.no, c.rank])).toEqual([[1, 2], [9, 1]])
+    expect(current(k)!.no).toBe(9)
+  })
+
+  it("leads back to the choice of a channel when nobody reaches the pass mark", () => {
+    const k = fresh()
+    runTo(k, "A22")
+    complete(FLOW, k, "A22", null, D, { pass: "95" })
+    runTo(k, "B10")
+    expect(current(k)).toBeNull()
+    expect(k.cands.every((c) => c.rank === null)).toBe(true)
+    expect(choiceBlocked(FLOW, k, "B10", 0)).toBe("ไม่มีผู้ผ่านเกณฑ์")
+    complete(FLOW, k, "B10", 1, D)
+    expect(choiceBlocked(FLOW, k, "B11", 0)).toBe("ไม่มีผู้ผ่านเกณฑ์")
+    complete(FLOW, k, "B11", 1, D)
+    expect(k.tokens).toEqual(["A05"])
+    // the shortcut passes the same way by itself
+    const auto = fresh()
+    runTo(auto, "A22")
+    complete(FLOW, auto, "A22", null, D, { pass: "95" })
+    runTo(auto, "B10")
+    for (let i = 0; i < 3 && !auto.tokens.includes("A05"); i += 1) autoStep(FLOW, auto, D)
+    expect(auto.tokens).toEqual(["A05"])
+  })
+
+  it("remembers who was being called at each line of the history", () => {
+    const k = fresh()
+    runTo(k, "B12")
+    const first = current(k)!.name
+    complete(FLOW, k, "B12", null, D)
+    complete(FLOW, k, "B13", 1, D)
+    complete(FLOW, k, "B11", 0, D)
+    runTo(k, "B13")
+    const second = current(k)!.name
+    expect(second).not.toBe(first)
+    const names = calledAt(k).map((c, i) => `${k.log[i]!.box}:${c?.name ?? ""}`)
+    expect(names.filter((x) => x.startsWith("B12"))).toEqual([`B12:${first}`, `B12:${second}`])
+    expect(names).toContain(`B13:${first}`)
+    // nobody is being called before there is a ranked list
+    expect(names.slice(0, k.log.findIndex((e) => e.box === "B06") + 1).every((x) => x.endsWith(":"))).toBe(true)
   })
 
   it("calls the next rank until the list is used up, then goes back to choose a channel", () => {

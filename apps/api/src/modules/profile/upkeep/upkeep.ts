@@ -173,7 +173,8 @@ export const UPKEEP_TASKS: Record<UpkeepStep, TaskDef> = {
       { key: "approvalDate", label: "ลงวันที่", kind: "date", required: true },
     ],
     button: "แก้ไขวัน เดือน ปีเกิดในระบบ",
-    mock: "ต้นแบบให้บทบาท ก.พ. กดแทนสำนักงาน ก.พ. ในระบบจริงขั้นนี้ทำในระบบ SEIS และการอนุมัติตามระเบียบทำนอกระบบ",
+    // [mock] the role "ก.พ." presses for the OCSC, whose own system (SEIS) does this step
+    mock: "การอนุมัติตามระเบียบทำนอกระบบ ขั้นนี้บันทึกหนังสืออนุมัติ แล้วแก้ไขวัน เดือน ปีเกิด",
   },
   "10": {
     title: "จัดทำบัญชีผู้มีสิทธิได้รับบำเหน็จบำนาญที่จะอายุครบ 60 ปีในปีงบประมาณถัดไป แล้วเสนอ อ.ก.พ. กรม",
@@ -204,7 +205,8 @@ export const UPKEEP_TASKS: Record<UpkeepStep, TaskDef> = {
       { key: "sentAt", label: "วันที่ส่ง", kind: "date", required: true },
     ],
     button: "บันทึกว่าส่งบัญชีแล้ว",
-    mock: "ต้นแบบบันทึกเฉพาะเลขที่และวันที่ส่ง ในระบบจริงบัญชีส่งออกจากระบบ SEIS",
+    // [mock] the list itself goes out of the OCSC's SEIS
+    mock: "การส่งบัญชีทำนอกระบบ ขั้นนี้บันทึกเลขที่หนังสือนำส่งและวันที่ส่ง",
   },
 }
 

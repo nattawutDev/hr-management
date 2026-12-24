@@ -4,6 +4,7 @@ import { thDate } from "@/shared/lib/format"
 import { ActionForm } from "@/shared/ui/action-form"
 import { buttonClass } from "@/shared/ui/button"
 import { ConfirmButton } from "@/shared/ui/confirm-button"
+import { DateField } from "@/shared/ui/date-field"
 import { LaneTag } from "@/shared/ui/lane"
 import { MockTag, Pill } from "@/shared/ui/pill"
 import { SubmitButton } from "@/shared/ui/submit-button"
@@ -39,7 +40,7 @@ export function RecordTask({ r }: { r: RecordDto }) {
           )}
           <LaneTag lane={t.lane} name={t.laneName} />
           {t.dueAt ? (
-            <span className="text-ink-2 inline-flex items-center gap-1.5 text-[13px]" data-tip="นับ 5 วันทำการจากวันที่ขั้นนี้เริ่ม ไม่นับเสาร์ อาทิตย์ (ต้นแบบยังไม่นับวันหยุดราชการ)">
+            <span className="text-ink-2 inline-flex items-center gap-1.5 text-[13px]" data-tip="นับ 5 วันทำการจากวันที่ขั้นนี้เริ่ม ไม่นับเสาร์ อาทิตย์">
               <CalendarClock className="size-4" aria-hidden />
               ภายใน {thDate(t.dueAt)}
             </span>
@@ -56,7 +57,7 @@ export function RecordTask({ r }: { r: RecordDto }) {
         <ol className="flex flex-col gap-1.5">
           {t.todo.map((line, i) => (
             <li key={line} className="flex gap-2.5 text-[14px] leading-[1.6]">
-              <span className="bg-info-bg text-primary mt-0.5 grid size-5 shrink-0 place-items-center rounded-full text-[11px] font-bold tabular-nums">{i + 1}</span>
+              <span className="bg-info-bg text-primary mt-0.5 grid size-5 shrink-0 place-items-center rounded-full text-[12px] font-bold tabular-nums">{i + 1}</span>
               <span className="min-w-0">{line}</span>
             </li>
           ))}
@@ -70,10 +71,7 @@ export function RecordTask({ r }: { r: RecordDto }) {
         </div>
       ) : null}
       {t.step === "03" ? (
-        <p className="text-muted flex flex-wrap items-center gap-2 text-xs">
-          <MockTag tip="ต้นแบบไม่ได้เชื่อมกับระบบ Digital ID และทะเบียนราษฎรจริง การกดปุ่มคือการจำลองว่ายืนยันตัวตนสำเร็จ และมีข้อมูลกลับมา">จำลองการยืนยันตัวตน</MockTag>
-          ในระบบจริงขั้นนี้ทำที่ระบบ SEIS ของสำนักงาน ก.พ.
-        </p>
+        <MockTag tip="ต้นแบบไม่ได้เชื่อมกับระบบ Digital ID และทะเบียนราษฎรจริง การกดปุ่มคือการจำลองว่ายืนยันตัวตนสำเร็จ และมีข้อมูลกลับมา ในระบบจริงขั้นนี้ทำที่ระบบ SEIS ของสำนักงาน ก.พ.">จำลองการยืนยันตัวตน</MockTag>
       ) : null}
 
       {t.canAct && t.step === "05" && r.canEdit ? (
@@ -101,7 +99,7 @@ export function RecordTask({ r }: { r: RecordDto }) {
             pending="กำลังลงลายมือชื่อ…"
           >
             <p>{SIGN[t.step]!(r.person.name)}</p>
-            <p className="text-muted text-xs">ต้นแบบบันทึกชื่อผู้ลงนามและเวลาไว้กับทะเบียนประวัติ ในระบบจริงการลงลายมือชื่ออิเล็กทรอนิกส์ทำผ่านระบบ SEIS ของสำนักงาน ก.พ.</p>
+            <p className="text-muted text-xs">ระบบบันทึกชื่อผู้ลงนามและเวลาไว้กับทะเบียนประวัติ</p>
           </ConfirmButton>
         </div>
       ) : t.canAct ? (
@@ -122,10 +120,12 @@ export function RecordTask({ r }: { r: RecordDto }) {
                     </span>
                     {f.kind === "select" ? (
                       <Select name={`f.${f.key}`} defaultValue={f.sample} required={f.required} options={f.options} label={f.label} className={FIELD} />
+                    ) : f.kind === "date" ? (
+                      <DateField name={`f.${f.key}`} defaultValue={f.sample} required={f.required} label={f.label} className={FIELD} />
                     ) : (
                       <input
                         name={`f.${f.key}`}
-                        type={f.kind === "date" ? "date" : f.key === "email" ? "email" : "text"}
+                        type={f.key === "email" ? "email" : "text"}
                         inputMode={f.key === "nationalId" || f.key === "phone" ? "numeric" : undefined}
                         defaultValue={f.sample}
                         required={f.required}

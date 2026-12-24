@@ -144,7 +144,7 @@ export function CommandPalette({ role }: { role: RoleKey }) {
               aria-activedescendant={hits[sel] ? `pal-${sel}` : undefined}
               className="h-16 min-w-0 flex-1 bg-transparent text-[17px] outline-none"
             />
-            <kbd className="border-line text-muted rounded-tag border px-1.5 py-0.5 font-mono text-[11px]">esc</kbd>
+            <kbd className="border-line text-muted rounded-tag border px-1.5 py-0.5 font-mono text-[12px]">esc</kbd>
           </label>
           <ul ref={list} id="palette-list" role="listbox" className="flex-1 overflow-y-auto p-2">
             {hits.map((h, i) => {

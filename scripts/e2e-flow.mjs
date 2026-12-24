@@ -28,7 +28,12 @@
 // from the table of เอกสารแนบ 6, the posts given up that must cover a rise, the definitions exempt from it, the report
 // forms แบบ บอ. 1 and บอ. 2, and the half-yearly report to the OCSC.
 //
+// Scenarios 23–26 cover the round of 24 Dec 2026 (the meetings of 14–22 Dec 2569): what the system writes, compares and
+// proposes in a recruitment case; a move, a leaving and a promotion change the chart and the record when they end; one
+// fact reads the same on every page that says it; whom a post may be offered to and what a complaint is about.
+//
 // It changes demo data, then asks the API to reset it.   Usage (from poc/, API running):  node scripts/e2e-flow.mjs
+// A part of it, by number:  node scripts/e2e-flow.mjs 17,24
 import { readFileSync } from "node:fs"
 import { dirname, resolve } from "node:path"
 import { fileURLToPath } from "node:url"
@@ -144,7 +149,9 @@ async function open(positionNo) {
   return made.json.no
 }
 
+const ONLY = process.argv[2]?.split(",")
 async function scenario(name, run) {
+  if (ONLY && !ONLY.includes(name.split(".")[0])) return
   const before = { failed, checks }
   const t = Date.now()
   console.log(`\n■ ${name}`)
@@ -869,7 +876,7 @@ await scenario("14. กำหนดเวลาของขั้นตอน (M
   d = (await walk(ex, { until: (x) => x.tokens.includes("A28") })).detail
   const a28 = d.active[0]
   const sets = a28.task.fields.find((f) => f.key === "marks")
-  check(a28.id === "A28" && sets?.kind === "select" && sets.options.length === 2 && sets.label.includes("จำลอง") && sets.sample === sets.options[0], "box A28: the board picks which set of invented marks is recorded, and the field says the marks are mock data")
+  check(a28.id === "A28" && sets?.kind === "select" && sets.options.length === 2 && !/จำลอง|ต้นแบบ/.test(sets.label + sets.hint) && sets.sample === sets.options[0], "box A28: the board picks which set of marks is recorded, and the field speaks of the marks, not of the prototype")
   check((await step("board", ex, "A28", { marks: sets.options[1] })).status === 204, "the board records the set in which nobody passes")
   d = await detail(ex)
   const a29 = d.active[0]
@@ -903,6 +910,12 @@ await scenario("14. กำหนดเวลาของขั้นตอน (M
 // Every kind of work of each system: someone may start it and another may not, it walks to its end by the roles that own
 // its steps (each refusing a role once), leaves no task behind, and no screen names the SA. Scenarios 15 and 17.
 const ALL_ROLES = [...ROLES, "emp"]
+/** A day `n` days from today, by the clock in Bangkok, as the API counts it. */
+const fromToday = (n) => new Date(Date.now() + 7 * 3_600_000 + n * 86_400_000).toISOString().slice(0, 10)
+/** The days a rule reads: when a resignation is to take effect (30 days off or more), and until when it is held back (90 days past that at the most). */
+const DAYS = { วันขอลาออก: 45, ยับยั้งถึงวันที่: 60 }
+/** What the walk answers a field with: something its kind takes. */
+const answerTo = (f) => (f.key in DAYS ? fromToday(DAYS[f.key]) : f.kind === "date" ? "2026-12-21" : f.kind === "period" ? "2026-12-21/2026-12-22" : f.kind === "number" ? "1" : f.kind === "select" ? f.value || f.options[0] : "ทดสอบ")
 const leaksOf = (x) => JSON.stringify({ ...x, source: undefined }).match(/SANHA|\[เสนอ\]|\bSA\b/g) ?? []
 async function walkEvery(SYSTEMS) {
   const ALL = ALL_ROLES
@@ -919,7 +932,7 @@ async function walkEvery(SYSTEMS) {
       const personId = kind.subject === "person" ? form.people[0]?.id : undefined
       if (starter === "emp") check(form.people.length === 1, `${sys}/${kind.key}: a civil servant starts work about themself only`)
       check((await call(outsider, "POST", `/work/${sys}`, { kind: kind.key, personId })).status === 403, `${sys}/${kind.key}: ${outsider} may not start it`)
-      const values = Object.fromEntries((form.first?.fields ?? []).map((f) => [f.key, f.kind === "date" ? "2026-12-21" : f.kind === "number" ? "1" : f.kind === "select" ? f.value || f.options[0] : "ทดสอบ"]))
+      const values = Object.fromEntries([...(form.about ? [form.about] : []), ...(form.first?.fields ?? [])].map((f) => [f.key, answerTo(f)]))
       const made = await call(starter, "POST", `/work/${sys}`, { kind: kind.key, personId, values, choice: form.first?.choices[0] })
       check(made.status === 201 && /^[A-Z]{2}\d{3}$/.test(made.json?.no ?? ""), `${sys}/${kind.key}: started by ${starter} (${made.status})`)
       if (made.status !== 201) continue
@@ -939,7 +952,7 @@ async function walkEvery(SYSTEMS) {
         visits[t.box] = (visits[t.box] ?? 0) + 1
         // a choice changes on each visit, so a loop back (ส่งกลับแก้ไข) is walked once and then left
         const choice = t.choices.length ? t.choices[(visits[t.box] - 1) % t.choices.length] : undefined
-        const vals = Object.fromEntries(t.fields.map((f) => [f.key, f.kind === "date" ? "2026-12-21" : f.kind === "number" ? "1" : f.kind === "select" ? f.value || f.options[0] : "ทดสอบ"]))
+        const vals = Object.fromEntries(t.fields.map((f) => [f.key, answerTo(f)]))
         const r = await call(t.lane, "POST", `/work/${sys}/${no}/act`, { box: t.box, choice, values: vals })
         if (r.status !== 204) {
           check(false, `${sys}/${no} ${t.box}: ${t.lane} acts (${r.status} ${r.json?.title ?? ""})`)
@@ -953,6 +966,36 @@ async function walkEvery(SYSTEMS) {
       check(feed.every((x) => x.caseNo !== no), `${sys}/${no}: leaves no task behind`)
     }
   }
+}
+
+/**
+ * One piece of work walked to its end, or until `stop` waits: each step by the role whose page says it is theirs, its
+ * fields as the form opens unless `over` says otherwise, its way out by `choose` or the first that goes on.
+ */
+async function finish(sys, no, { choose = {}, over = {}, stop } = {}) {
+  let d
+  for (let i = 0; i < 60; i += 1) {
+    let acted = false
+    for (const role of ALL_ROLES) {
+      d = (await call(role, "GET", `/work/${sys}/${no}`)).json
+      if (!d || d.status === "done") return d
+      const t = d.tasks.find((x) => x.mine)
+      if (stop && d.waiting.some((w) => w.box === stop)) return d
+      if (!t) continue
+      const choice = t.choices.length ? (choose[t.box] ?? t.choices.find((c) => !/^ไม่|ส่งกลับ|ปรับลด|แก้ไข/.test(c)) ?? t.choices[0]) : undefined
+      const values = Object.fromEntries(t.fields.filter((f) => f.kind !== "auto").map((f) => [f.key, over[f.key] ?? (f.value || answerTo(f))]))
+      const r = await call(role, "POST", `/work/${sys}/${no}/act`, { box: t.box, choice, values })
+      check(r.status === 204, `${sys}/${no} ${t.box}: ${role} acts (${r.status} ${r.json?.title ?? ""})`)
+      if (r.status !== 204) return d
+      acted = true
+      break
+    }
+    if (!acted) {
+      check(false, `${sys}/${no}: nobody can take ${d?.waiting.map((w) => w.box)}`)
+      return d
+    }
+  }
+  return d
 }
 
 await scenario("15. เจ็ดระบบใหม่ (21 ธ.ค. 2569): พัฒนาบุคลากร · ทดลองปฏิบัติหน้าที่ราชการ · HiPPS · บริหารวงเงินฯ · วินัย · ร้องทุกข์ · อุทธรณ์ เดินทุกประเภทงานจนจบ", async () => {
@@ -999,10 +1042,13 @@ await scenario("16. ประเมินการปฏิบัติราช
   const units = base.units.filter((u) => u.inRound).map((u) => u.id)
   const kpis = r.kpis.map(({ group, name, target, criteria, weight, unit, from, to }) => ({ group, name, target, criteria, weight, unit, from, to }))
   check((await call("hr", "POST", `/perf/${no}/kpis`, { units, kpis: [{ ...kpis[0], from: "2027-09-01", to: "2027-05-01" }, ...kpis.slice(1)] })).json?.code === "kpi_period", "an indicator cannot end before it starts")
+  // KPI and CMP are two flows with no order between them: the competencies first, and the forms only once both are set
+  const comps = r.competencies.map(({ kind, name, behavior }) => ({ kind, name, behavior }))
+  check((await call("hr", "POST", `/perf/${no}/competencies`, { scale: r.scale, competencies: comps, expected: r.expected })).status === 204, "สบค. may set the competencies before the indicators")
+  check((await call("hr", "POST", `/perf/${no}/forms`)).json?.code === "setup_first", "no form is made while the indicators are still to be set")
   check((await call("div", "POST", `/perf/${no}/kpis`, { units, kpis })).status === 403, "a division cannot set the indicators")
   check((await call("hr", "POST", `/perf/${no}/kpis`, { units, kpis })).status === 204, `สบค. saves 5 indicators passed down to ${units.length} units`)
   // CMP-01 and CMP-02, with CMP R2
-  const comps = r.competencies.map(({ kind, name, behavior }) => ({ kind, name, behavior }))
   check((await call("hr", "POST", `/perf/${no}/competencies`, { scale: r.scale, competencies: comps.filter((c) => c.kind !== r.competencies[0].kind), expected: r.expected })).json?.code === "core_required", "CMP R2: no round without a core competency")
   check((await call("hr", "POST", `/perf/${no}/competencies`, { scale: r.scale, competencies: comps, expected: r.expected })).status === 204, "สบค. saves the competencies and the levels expected")
   // OM01, KPI-03, CMP-03
@@ -1157,6 +1203,10 @@ await scenario("17. หกระบบจาก flow ของ 21 ธ.ค. 2569:
   check((await does("board", "CP001", "A09", {}, "ไม่เห็นชอบ")).status === 422 && (await does("board", "CP001", "A09", {}, "เห็นชอบ")).status === 204, "career: a refusal asks for its reason; agreed, the order is made")
   req = await cp("CP001")
   check(req.status === "done" && req.outcome.tone === "ok" && req.outcome.title.endsWith(ask.ตำแหน่งที่ขอ) && req.papers.some((x) => x.docs.some((d) => d.body.join(" ").includes(ask.ตำแหน่งที่ขอ))), `career: ${req.outcome.title}, on the page and on the order`)
+  // the order changes the chart and the record (24 Dec 2026): the same post, one level up
+  const raised = (await call("hr", "GET", "/org/positions")).json.find((p) => p.occupant?.id === "p05")
+  check(raised.no === "211" && raised.fullTitle === ask.ตำแหน่งที่ขอ && (await person("p05")).ledger[0].type === "เลื่อนระดับ", `career: the chart and the record say so too (post ${raised.no}, ${raised.fullTitle})`)
+  await call("hr", "POST", "/demo/reset")
   const strict = (await call("hr", "POST", "/work/career", { kind: "promote", personId: "p05", values: { ผลการประเมินไม่ต่ำกว่าระดับ: "ดีมาก", จำนวนรอบติดต่อกัน: "3 รอบ" } })).json.no
   await does("hr", strict, "A02", {})
   req = await cp(strict)
@@ -1165,6 +1215,27 @@ await scenario("17. หกระบบจาก flow ของ 21 ธ.ค. 2569:
   const sick = (await call("emp", "GET", "/work/leave/form/sick")).json
   const type = sick.first?.fields.find((f) => f.label === "ประเภทการลา")
   check(type?.kind === "select" && type.options.join() === "ลาป่วย,ลากิจส่วนตัว,ลาพักผ่อน", "the sick-leave form chooses among ลาป่วย, ลากิจส่วนตัว and ลาพักผ่อน")
+  // each kind asks for its own only and the system counts the days (24 Dec 2026)
+  const labels = async (kind) => (await call("emp", "GET", `/work/leave/form/${kind}`)).json.first?.fields.map((f) => f.label) ?? []
+  const [forBirth, forWife] = await Promise.all(["maternity", "paternity"].map(labels))
+  check(forBirth.length > 0 && !forBirth.some((l) => /ภริยา|คู่สมรส/.test(l)) && forWife.some((l) => l === "วันที่ภริยาคลอด"), `leave: a maternity leave asks nothing about a wife (${forBirth.join(", ")})`)
+  const key = (label) => sick.first.fields.find((f) => f.label === label).key
+  // three days of one week, two weeks off or more, with no public holiday of a fixed date in them
+  const FIXED = ["01-01", "04-06", "04-13", "04-14", "04-15", "05-01", "05-04", "06-03", "07-28", "08-12", "10-13", "10-23", "12-05", "12-10", "12-31"]
+  const monday = Array.from({ length: 60 }, (_, i) => 14 + i).find((n) => new Date(`${fromToday(n)}T00:00:00Z`).getUTCDay() === 1 && [0, 1, 2].every((k) => !FIXED.includes(fromToday(n + k).slice(5))))
+  const leave = (values) => call("emp", "POST", "/work/leave", { kind: "sick", personId: "p05", values })
+  const vacation = { [key("ประเภทการลา")]: "ลาพักผ่อน" }
+  const past = await leave({ ...vacation, [key("วันลา")]: `${fromToday(-3)}/${fromToday(-1)}` })
+  check(past.status === 422 && past.json.code === "leave_days", `leave: a vacation in the past is refused (${past.json?.title})`)
+  const long = await leave({ ...vacation, [key("วันลา")]: `${fromToday(monday)}/${fromToday(monday + 88)}` })
+  check(long.status === 422 && long.json.code === "leave_days", `leave: a vacation over the year's right is refused (${long.json?.title})`)
+  const three = await leave({ ...vacation, [key("วันลา")]: `${fromToday(monday)}/${fromToday(monday + 2)}` })
+  const asked = (await call("div", "GET", `/work/leave/${three.json.no}`)).json
+  const counted = JSON.stringify(asked.log.map((e) => e.values))
+  check(three.status === 201 && counted.includes("3 วันทำการ") && /ลาพักผ่อนเหลือ [\d.]+ จาก [\d.]+ วันทำการ/.test(counted), "leave: three working days are counted by the system, with what is left of the year")
+  check(asked.tasks[0].docs.some((d) => d.body.join(" ").includes("มีกำหนด 3 วัน")), "leave: the paper the superior reads says the same days")
+  const halfDay = await leave({ ...vacation, [key("วันลา")]: `${fromToday(monday)}/${fromToday(monday)}`, [key("ช่วงเวลา")]: "ครึ่งวันเช้า" })
+  check(halfDay.status === 201 && JSON.stringify((await call("emp", "GET", `/work/leave/${halfDay.json.no}`)).json.log.map((e) => e.values)).includes("0.5 วันทำการ"), "leave: half a day counts as half a day")
   await walkEvery(SYSTEMS)
 })
 
@@ -1234,15 +1305,18 @@ await scenario("18. สองระบบจาก flow ของ 22 ธ.ค. 25
   check(t08?.box === "T08" && t08.docs.some((d) => d.label === "หนังสือขอตัวจากส่วนราชการอื่น" && d.stamp), "the director sees the other agency's letter, stamped as received, when agreeing to let the person go (T08)")
 
   // the civil servant's own request, then the move within the department that the executive does not approve
-  const own = await waitsAt("relocate", "request")
   const mine = () => call("emp", "GET", "/boards/relocate").then((r) => r.json.blocks[0].block)
+  const form = (await call("emp", "GET", "/work/relocate/form/request")).json
+  check((await mine()).value === "ยังไม่มีคำขอ", "the civil servant with no request is told so")
+  const own = (await call("emp", "POST", "/work/relocate", { kind: "request", personId: "p05", values: Object.fromEntries(form.first.fields.map((f) => [f.key, f.value || answerTo(f)])) })).json
+  const ownAt = () => waitingOf("relocate", own.no)
   check((await mine()).value === "สบค. จำแนกประเภท", "the civil servant's overview shows their request waiting for สบค. to sort it")
   const act = (role, box, choice) => actOn("relocate", own.no, role, box, choice)
   const t02 = (await call("hr", "GET", `/work/relocate/${own.no}`)).json.tasks[0]
   check(t02?.choices.join() === "การโอน (ภายนอกกรม),การย้าย (ภายในกรม)", `T02 asks สบค. to choose a transfer or a move (${t02?.choices})`)
-  check((await act("hr", "T02", "การย้าย (ภายในกรม)")) === 204 && (await waitsAt("relocate", "request")).at === "T09:hr", "a move goes to the check of vacant posts within the department (T09)")
-  check((await act("hr", "T09")) === 204 && (await waitsAt("relocate", "request")).at === "T11:hr", "the system checks the record and the evaluations by itself (T10) and the order is drafted (T11)")
-  check((await act("hr", "T11")) === 204 && (await waitsAt("relocate", "request")).at === "T12:head", "the draft goes to the executive (T12)")
+  check((await act("hr", "T02", "การย้าย (ภายในกรม)")) === 204 && (await ownAt()) === "T09:hr", "a move goes to the check of vacant posts within the department (T09)")
+  check((await act("hr", "T09")) === 204 && (await ownAt()) === "T11:hr", "the system checks the record and the evaluations by itself (T10) and the order is drafted (T11)")
+  check((await act("hr", "T11")) === 204 && (await ownAt()) === "T12:head", "the draft goes to the executive (T12)")
   check((await act("div", "T12", "ไม่อนุมัติ")) === 403, "only the executive approves a move")
   check((await act("head", "T12", "ไม่อนุมัติ")) === 204, "the executive does not approve it")
   const ended = (await call("hr", "GET", `/work/relocate/${own.no}`)).json
@@ -1310,7 +1384,9 @@ await scenario("20. ค่าล่วงเวลา (M4.3A–C, 22 ธ.ค. 25
   const grid = pay.find((b) => b.kind === "payroll")
   const now = grid?.months.findIndex((m) => m.now)
   const otNow = grid ? Object.values(grid.pay).reduce((a, cells) => a + (cells[now]?.ot ?? 0), 0) : -1
-  check(grid && grid.pickable && grid.picked.length > 0 && grid.people.length === Object.keys(grid.pay).length, "the pay overview lists everyone to pick from, some picked")
+  check(grid && grid.pickable && grid.people.length === Object.keys(grid.pay).length && grid.months.at(-1).now, "the pay overview lists everyone to pick from, month by month up to this one")
+  const owing = grid?.people.filter((p) => p.owed) ?? []
+  check(owing.length >= 1 && owing.length <= 3 && grid.people.slice(0, owing.length).every((p) => p.owed) && owing.every((p) => p.owed.total === p.owed.amount * p.owed.months), `whoever is owed pay comes first, a month's times the months (${owing.map((p) => `${p.owed.since} ${p.owed.total}`).join(" · ")})`)
   check(otNow === money(figure.value), `the pay overview's overtime this month is the overtime overview's (${otNow} / ${figure?.value})`)
   const salaries = grid ? Object.values(grid.pay).reduce((a, cells) => a + cells[now].salary, 0) : -1
   check(money(pay.find((b) => b.kind === "stats").items[0].value) === salaries, "the salaries on top are the rows' salaries")
@@ -1387,6 +1463,36 @@ await scenario("21. ช่องว่างสมรรถนะสำหรั
   const target = assessed.find((g) => g.skills.some((s) => s.gap > 0))
   const form = (await call("hr", "GET", "/work/develop/form/idp")).json
   check(form.people.some((p) => p.id === target.person.id), `สบค. may start an IDP for ${target.person.name}`)
+  // the plan is chosen, not typed: what is short comes first and is ticked, and no course that has begun is offered
+  for (const g of gaps) {
+    // short for the post held now, else what the next level asks more of
+    const short = g.skills.filter((s) => s.gap > 0).map((s) => s.name)
+    const lead = short.length ? short : g.plan.skills.filter((s) => s.next).map((s) => s.name)
+    const first = g.plan.skills.slice(0, lead.length).map((s) => s.name)
+    const runs = g.plan.skills.flatMap((s) => s.courses).flatMap((c) => c.runs)
+    check(first.every((n) => lead.includes(n)) && g.plan.picked.length === Math.min(lead.length, 2) && g.plan.picked.every((n) => lead.includes(n)), `${g.person.name}: what is to build stands first, two at the most ticked (${g.plan.picked.join(", ") || "none"})`)
+    check(runs.length > 0 && runs.every((x) => x.from >= g.plan.from && x.from <= x.to && x.to <= g.plan.to), `${g.person.name}: every run offered starts after today and ends within the fiscal year`)
+  }
+  const mine = (await call("emp", "GET", "/perf/gap/p05")).json.plan
+  const skill = mine.skills[0]
+  const course = skill.courses[0]
+  const plan = { สมรรถนะ: skill.name, รูปแบบการพัฒนา: course.way, หลักสูตร: course.title, สถาบัน: course.by, ชั่วโมง: String(course.hours), ระยะเวลา: `${course.runs[0].from}/${course.runs[0].to}`, ค่าใช้จ่าย: String(course.cost), เป้าหมาย: "ทดสอบ", ผลลัพธ์: "ทดสอบ", กิจกรรม: "ทดสอบ" }
+  const startWith = (values) => call("emp", "POST", "/work/develop", { kind: "idp", personId: "p05", values })
+  const today = new Date(Date.parse(mine.from) - 864e5).toISOString().slice(0, 10)
+  for (const [code, change] of [["plan_many", { สมรรถนะ: "ก · ข · ค" }], ["plan_days", { ระยะเวลา: `${mine.from}/${Number(mine.to.slice(0, 4))}-10-01` }], ["course_begun", { ระยะเวลา: `${today}/${mine.to}` }]]) check((await startWith({ ...plan, ...change })).json?.code === code, `an IDP is refused with ${code}`)
+  const bare = await startWith({})
+  check(bare.status === 201 && (await call("emp", "POST", `/work/develop/${bare.json.no}/act`, { box: "A10", values: {} })).json?.code === "plan_empty", "an IDP may be opened empty and is not sent on empty (plan_empty)")
+  const own = await startWith(plan)
+  const at = async (role) => (await call(role, "GET", `/work/develop/${own.json.no}`)).json
+  check(own.status === 201 && (await at("div")).waiting[0].box === "A11", "a plan chosen on the first form goes straight to the superior (A11)")
+  for (const [role, box, choice] of [["div", "A11", "เห็นชอบ"], ["hr", "A13"], ["head", "A14"]]) check((await call(role, "POST", `/work/develop/${own.json.no}/act`, { box, choice, values: {} })).status === 204, `${box} by ${role}`)
+  const ask = (await at("emp")).tasks[0]
+  check(ask.box === "A16" && ask.fields.some((f) => f.value.includes(course.title.replace(/^หลักสูตร/, ""))), "the request to attend (A16) opens with the plan's course")
+  for (const [role, box, choice] of [["emp", "A16"], ["hr", "A17", "ผ่าน"]]) await call(role, "POST", `/work/develop/${own.json.no}/act`, { box, choice, values: {} })
+  check((await at("head")).tasks[0].checks.every((c) => c.box !== "A20"), "the plan's way answers A20, which nobody is asked again")
+  await call("head", "POST", `/work/develop/${own.json.no}/act`, { box: "A18", values: {} })
+  const done = await at("emp")
+  check(done.waiting[0].box === "A24" && JSON.stringify(done.papers).includes(course.title.replace(/^หลักสูตร/, "")), "the training goes by the plan's channel to A24, and the order names its course")
 })
 
 await scenario("22. ใครเห็นข้อมูลอะไร (ชีท Side Bar, 22 ธ.ค. 2569): กองเห็นภาพรวมของกองตัวเอง ข้าราชการเห็นงานของตัวเอง ผู้สมัครไม่เห็นผู้สมัครคนอื่น", async () => {
@@ -1413,6 +1519,287 @@ await scenario("22. ใครเห็นข้อมูลอะไร (ชี�
     const [all, mine] = await Promise.all(["hr", "emp"].map(async (r) => (await call(r, "GET", `/work/${sys}`)).json.items))
     check(mine.every((i) => !i.person || i.person.id === "p05") && all.filter((i) => i.person?.id === "p05").every((i) => mine.some((m) => m.no === i.no)), `${sys}: the civil servant's list is of their own work (${mine.length} of ${all.length})`)
   }
+})
+
+// ── the round of 24 Dec 2026, from the meetings of 14–22 Dec 2569 ────────────────────────────────────────────────────
+
+await scenario("23. ข้อค้างจากการประชุม 16 ธ.ค. 2569 ในงานสรรหาจากบัญชี: หนังสือที่ระบบเขียนให้ (A01) · ทางเลือกที่บอกว่าไปไหนต่อ (A03, A06) · เลือกบัญชี (A08–A15) · เกณฑ์และคะแนน (A22, B05) · ตรวจสิทธิ 2 จุด (B10, B16)", async () => {
+  const act = (role, no, box, choice = null, fields = undefined) => call(role, "POST", `/recruitment/cases/${no}/steps/${box}/complete`, { choice, ...(fields ? { fields } : {}) })
+  const at = async (no, box, plan) => (await walk(no, { choose: plan ? once(plan) : undefined, until: (x) => x.tokens.includes(box) })).detail
+  const refused = (r, code) => r.status === 422 && r.json.code === code
+
+  // A01: the letter and the report exist before the case does, one pair for each cause, with the number and the day left open
+  const form = (await call("div", "GET", "/recruitment/start-form/212")).json
+  const causes = form.fields.find((f) => f.key === "cause").options
+  check(form.papers.length === causes.length && form.papers.every((p) => causes.includes(p.cause) && p.docs.length === 2 && p.docs[0].no.includes("{memoNo}") && p.docs[0].date.includes("{memoDate}")), "A01: the system writes the notice and the report for every cause, leaving the number and the day to the form")
+  const made = await call("div", "POST", "/recruitment/cases", { positionNo: "212", fields: { cause: causes[2], memoNo: "กค 0207/55", memoDate: "2026-12-21" } })
+  const no = made.json.no
+
+  // A03 and A06: facts, and ways out that say where they lead
+  let d = await at(no, "A03")
+  let s = d.active[0]
+  check(s.facts.some((f) => f.value === causes[2]) && s.facts.some((f) => f.value.includes("กค 0207/55")), "A03 shows what the unit reported")
+  check(s.choices.length === 2 && s.choices.every((c) => c.title && c.next) && s.choices[0].fields.some((f) => f.key === "budget") && !s.choices[1].fields.length, "A03: both ways out say what they lead to, and only a post with a budget is asked for its source")
+  await act("hr", no, "A03", 0, { budget: "งบบุคลากร ปีงบประมาณ 2570" })
+  d = await at(no, "A06")
+  s = d.active[0]
+  check(s.facts.some((f) => f.value === "งบบุคลากร ปีงบประมาณ 2570") && s.choices.length === 4 && s.choices.filter((c) => !c.blocked).map((c) => c.index).join() === "0,1" && s.choices.slice(2).every((c) => c.blocked.includes("เมนู")), "A06: the budget's source is there, two channels are open, the other two name the menu they are under")
+
+  // A08–A09: the system says what it found; an answer against it owes a reason; the list is chosen among the usable
+  d = await at(no, "A08", { A06: 0 })
+  check(d.active[0].finding?.propose === 0 && d.lists.length === 4 && d.lists.every((l) => l.points.length === 6) && d.lists.filter((l) => l.usable).length === 2 && d.lists.filter((l) => !l.usable).every((l) => l.why), "A08: four lists by six points each, two usable, the others say why not")
+  check(refused(await act("hr", no, "A08", 1, {}), "reason_required"), "A08: saying none was found, against the system, owes a reason")
+  await act("hr", no, "A08", 0, {})
+  const [first, second, expired] = d.lists.map((l) => l.agency)
+  check(refused(await act("hr", no, "A09", null, { list: expired }), "list_unusable") && refused(await act("hr", no, "A09", null, { list: "กรมที่ไม่มีบัญชี" }), "list_unknown"), "A09: an expired list and an unknown one are refused")
+  check((await act("hr", no, "A09", null, { list: second })).status === 204 && (await detail(no)).listIdx === 1, "A09: the list chosen in the table is the one in use")
+  await at(no, "A14")
+  await act("owner", no, "A14", 1)
+  d = await detail(no)
+  check(d.active[0].id === "A15" && d.active[0].finding.propose === 0 && d.lists[1].refused, "A14 → A15: the owner says no, and the system finds that another list is left")
+  await act("hr", no, "A15", 0)
+  d = await at(no, "A09")
+  check(d.lists[1].refused && !d.lists[1].usable && d.lists.find((l) => l.best)?.agency === first && refused(await act("hr", no, "A09", null, { list: second }), "list_unusable"), "the refused list is not offered again")
+  await act("hr", no, "A09", null, { list: first })
+
+  // A22 → B05 → B06: the board's own criteria mark and rank the applicants
+  d = await at(no, "A22")
+  check(refused(await act("board", no, "A22", null, { criteria: "ความรู้:50|บุคลิกภาพ:40", pass: "60" }), "criteria_rule") && refused(await act("board", no, "A22", null, { criteria: "ความรู้:60|บุคลิกภาพ:40", pass: "0" }), "criteria_rule"), "A22: criteria that do not add up to 100, or a pass mark of nothing, are refused")
+  check((await act("board", no, "A22", null, { method: "สัมภาษณ์", criteria: "ความรู้:60|บุคลิกภาพ:40", pass: "70" })).status === 204, "A22: the board's own criteria are kept")
+  d = await at(no, "B05")
+  const sheet = d.active[0].sheet
+  check(sheet.pass === 70 && sheet.criteria.map((c) => `${c.name} ${c.full}`).join() === "ความรู้ 60,บุคลิกภาพ 40" && sheet.rows.length === 9 && sheet.rows.every((r) => r.marks.length === 2 && r.marks.every((m, i) => m <= sheet.criteria[i].full)), "B05: the sheet has the board's criteria and opens with a mark for every applicant")
+  const marks = Object.fromEntries(sheet.rows.map((r, i) => [`m${r.no}`, `${60 - i * 3},${40 - i * 2}`]))
+  check(refused(await act("board", no, "B05", null, { ...marks, m1: "61,40" }), "marks_rule") && refused(await act("board", no, "B05", null, { m1: "60,40" }), "marks_rule"), "B05: a mark over the criterion's full one, and a sheet half filled, are refused")
+  check((await act("board", no, "B05", null, { ...marks, m1: "36,34", m9: "60,39" })).status === 204, "B05: the marks given are kept")
+  await act("hr", no, "B06")
+  d = await detail(no)
+  const ranked = d.candidates.filter((c) => c.rank).sort((a, b) => a.rank - b.rank)
+  check(ranked[0].no === 9 && ranked.every((c, i) => c.score >= 70 && (!i || c.score <= ranked[i - 1].score)) && d.candidates.filter((c) => c.score !== null && c.score < 70).every((c) => c.rank === null) && ranked.at(-1).no === 7, "B06: ranked by those marks, nobody under the pass mark among them")
+
+  // B10 and B16: five conditions before the call, six on the day; whoever has lost the right has the cause on record
+  d = await at(no, "B10")
+  s = d.active[0]
+  check(s.finding.lines.length === 5 && s.finding.lines.every((l) => l.ok) && s.finding.propose === 0, "B10: the first check compares five conditions")
+  check(refused(await act("owner", no, "B10", 1, {}), "reason_required"), "B10: saying the right is lost, against the system, owes the cause")
+  const cause = s.choices[1].fields[0].options[2]
+  check((await act("owner", no, "B10", 1, { cause })).status === 204 && (await detail(no)).log[0].data.some((x) => x.value === cause), "B10: with a cause it is recorded")
+  const run = await walk(no, { until: (x) => x.tokens.includes("B16") })
+  s = run.detail.active[0]
+  check(s.finding.lines.length === 6 && s.finding.lines[0].label.includes("รายงานตัว"), "B16: the second check compares six, the reporting itself among them")
+  const calls = run.detail.log.filter((e) => e.box === "B10").map((e) => e.title)
+  check(new Set(calls).size === calls.length && ranked.slice(0, calls.length).every((c) => calls.some((t) => t.includes(c.name))), "the history names the person each check was about, not the one called now")
+  check((await act("hr", no, "A03", 0)).json.code === "step_not_waiting", "a step already taken is refused as such")
+  const end = await walk(no, {})
+  check(end.detail.status === "closed" && end.detail.appointee, "and the case runs to its end with someone appointed")
+  check(end.detail.outcome.note.includes("ผ่านการทดลองปฏิบัติหน้าที่ราชการแล้ว") && !/Phase|Module|→/.test(end.detail.outcome.note), "a closed case says in plain words what it came to, whichever branch closed last")
+
+  // nobody reaches the pass mark: nothing to check, nothing to ask, and the choice of a channel says why it is back
+  const none = await open("225")
+  await at(none, "A22")
+  await act("board", none, "A22", null, { criteria: "ความรู้:100", pass: "100" })
+  d = await at(none, "B10")
+  s = d.active[0]
+  check(d.candidates.every((c) => c.rank === null) && s.choices[0].blocked && !s.choices[1].fields.length && s.finding.propose === 1, "nobody passed: B10 has one answer left and asks no cause")
+  d = await at(none, "A05")
+  check(d.active[0].facts.some((f) => f.value.includes("ไม่มีผู้ผ่านเกณฑ์")), "back at A05, the step says how the last round ended")
+})
+
+await scenario("24. เรื่องที่จบแล้วเปลี่ยนผังและทะเบียนประวัติ (24 ธ.ค. 2569): รับโอน ย้ายสับเปลี่ยน โอนออก ลาออก · ตำแหน่งที่กันไว้ให้การโอนย้าย · วันขอลาออกและการยับยั้ง", async () => {
+  const again = () => call("hr", "POST", "/demo/reset")
+  const posts = async () => (await call("hr", "GET", "/org/positions")).json
+  const held = async () => (await posts()).filter((p) => p.occupant).length
+  const seatOf = async (id) => (await posts()).find((p) => p.occupant?.id === id)
+  const lastLine = async (id) => (await person(id)).ledger[0]
+  const theirs = async (sys, kind) => (await call("hr", "GET", `/work/${sys}`)).json.items.find((i) => i.kind === kind)
+
+  // ── a transfer in: the post is shown beside the work, kept once approved, and filled at the end
+  await again()
+  const before = await held()
+  const inn = await theirs("relocate", "incoming")
+  const shown = (await call("hr", "GET", `/work/relocate/${inn.no}`)).json.seat
+  check(inn.post === "225" && shown?.no === "225" && shown.open && shown.unit === "ฝ่ายบัญชี", `the list and the page of ${inn.no} name the post it is for (${shown?.no}, ${shown?.title})`)
+  await finish("relocate", inn.no, { stop: "T13" })
+  const kept = await position("225")
+  check(kept.heldFor === inn.no && kept.vacancy === "blocked" && kept.blockKind === "move" && !kept.occupant, "once approved, the post is kept for the person who is coming")
+  const [toRecruit, toFund] = await Promise.all([call("div", "POST", "/recruitment/cases", { positionNo: "225" }), call("hr", "POST", "/org/positions/225/fund")])
+  check(toRecruit.status === 409 && toRecruit.json.title.includes(inn.no) && toFund.status === 409 && toFund.json.code === "post_kept", `a post kept cannot be recruited for or opened (${toFund.json?.title})`)
+  const came = await finish("relocate", inn.no)
+  const newcomer = came.outcome.links?.find((l) => l.href.startsWith("/people/"))?.href.split("/").pop()
+  check(came.status === "done" && (await seatOf(newcomer))?.no === "225" && (await position("225")).heldFor === null && (await held()) === before + 1, `the newcomer holds post 225, and the office has one person more (${before} → ${before + 1})`)
+  check((await lastLine(newcomer)).type === "รับโอน" && (await person(newcomer)).status === "รับราชการ", "their record begins with the transfer in")
+
+  // ── a post put up for recruitment meanwhile cannot be approved for a transfer
+  await again()
+  const late = (await call("hr", "POST", "/work/relocate", { kind: "incoming", values: {}, choice: "การโอน (ภายนอกกรม)" })).json.no
+  await finish("relocate", late, { stop: "T04" })
+  const pick = (await call("hr", "GET", `/work/relocate/${late}`)).json.tasks[0].fields.find((f) => f.empty)
+  const wanted = pick.options.find((o) => !o.includes("225"))
+  await finish("relocate", late, { stop: "T12", over: { [pick.key]: wanted } })
+  const no = /เลขที่ (\S+)/.exec(wanted)[1]
+  check((await call("div", "POST", "/recruitment/cases", { positionNo: no })).status === 201 && (await call("head", "POST", `/work/relocate/${late}/act`, { box: "T12", choice: "อนุมัติ" })).json?.code === "post_taken", `post ${no} went to recruitment first, so the transfer to it is refused (post_taken)`)
+
+  // ── a move within the office: two people change places
+  await again()
+  const request = async (values = {}) => {
+    const f = (await call("emp", "GET", "/work/relocate/form/request")).json.first.fields
+    return (await call("emp", "POST", "/work/relocate", { kind: "request", personId: "p05", values: Object.fromEntries(f.map((x) => [x.key, values[x.key] ?? (x.value || answerTo(x))])) })).json.no
+  }
+  const old = await seatOf("p05")
+  const swapped = await finish("relocate", await request(), { choose: { T02: "การย้าย (ภายในกรม)" } })
+  const now = await seatOf("p05")
+  const other = (await position(old.no)).occupant
+  check(swapped.status === "done" && now.no !== old.no && now.fullTitle === old.fullTitle && other && other.id !== "p05" && (await held()) === before, `a swap: p05 goes from post ${old.no} to ${now.no}, its holder comes to ${old.no}, and nobody is lost`)
+  check((await lastLine("p05")).type === "ย้าย" && (await lastLine(other.id)).type === "ย้าย", "both records have the move")
+
+  // ── a transfer out: the post is vacant and ready, the person starts nothing new here
+  await again()
+  const wish = (await call("emp", "GET", "/work/relocate/form/request")).json.first.fields.find((f) => f.options.includes("โอนไปส่วนราชการอื่น"))
+  const out = await finish("relocate", await request({ [wish.key]: "โอนไปส่วนราชการอื่น" }), { choose: { T02: "การโอน (ภายนอกกรม)", T03: "ส่งโอนออกนอกกรม" } })
+  const gone = await person("p05")
+  const left = await position(old.no)
+  check(out.status === "done" && gone.status === "โอนไปส่วนราชการอื่น" && !left.occupant && left.vacancy === "ready" && (await held()) === before - 1, `a transfer out leaves post ${old.no} vacant and ready to recruit for`)
+  const more = await call("hr", "POST", "/work/exit", { kind: "sick", personId: "p05", values: {} })
+  check(more.status === 409 && more.json.code === "person_left" && !(await call("hr", "GET", "/work/leave/form/sick")).json.people.some((p) => p.id === "p05"), `nothing new is started about someone gone (${more.json?.title})`)
+  const boards = await Promise.all(["time", "leave", "career", "pay", "overtime", "relocate", "exit"].map(async (sys) => [sys, await call("emp", "GET", `/boards/${sys}`)]))
+  check(boards.every(([, r]) => r.status === 200 && JSON.stringify(r.json).includes("โอนไปส่วนราชการอื่น") && !/undefined|NaN/.test(JSON.stringify(r.json))), "their own pages say so and still open")
+
+  // ── a resignation: the day asked for, held back within its limit, and the end
+  await again()
+  const f = (await call("emp", "GET", "/work/exit/form/resign")).json.first.fields
+  const [DAY, SOON] = ["วันขอลาออก", "เหตุผลเมื่อยื่นน้อยกว่า 30 วัน"]
+  const resign = (day, soon = "") => call("emp", "POST", "/work/exit", { kind: "resign", personId: "p05", values: { ...Object.fromEntries(f.map((x) => [x.key, x.value || answerTo(x)])), [DAY]: day, [SOON]: soon } })
+  const [yesterday, hasty] = [await resign(fromToday(-1)), await resign(fromToday(10))]
+  check(yesterday.json?.code === "exit_day" && hasty.json?.code === "exit_notice", `a resignation is not for a day past, and says why within 30 days (${hasty.json?.title})`)
+  const asked = fromToday(60)
+  const ex = (await resign(asked)).json.no
+  await finish("exit", ex, { choose: { A04: "ระบุ", A09: "ยับยั้ง" }, stop: "A10" })
+  const [until, why] = ["ยับยั้งถึงวันที่", "เหตุผลที่ยับยั้ง"]
+  const hold = (day) => call("head", "POST", `/work/exit/${ex}/act`, { box: "A10", values: { [until]: day, [why]: "ต้องส่งมอบงานโครงการสำคัญ" } })
+  check((await hold(fromToday(160))).json?.code === "hold_limit" && (await hold(fromToday(100))).status === 204, "it may be held back, for 90 days past the day asked at the most")
+  const end = await finish("exit", ex, { choose: { A14: "ไม่ถอน", F07: "ไม่อุทธรณ์" } })
+  check(end.status === "done" && (await person("p05")).status === "ออกจากราชการ" && !(await position(old.no)).occupant && (await lastLine("p05")).type === "ออกจากราชการ", `the person has left and post ${old.no} is vacant (${end.outcome.title})`)
+
+  // ── an officer writes down a letter sent on paper: a day where the letter names one, none where it does not
+  await again()
+  const paper = await theirs("exit", "resign")
+  check(paper.person.id !== "p05", `the resignation seeded is another person's (${paper.person.name})`)
+  await finish("exit", paper.no, { choose: { A04: "ไม่ระบุ" }, stop: "A06" })
+  const note = (await call("hr", "GET", `/work/exit/${paper.no}`)).json.tasks.find((t) => t.box === "A06")
+  const told = note?.fields.find((x) => x.options.length)
+  const write = (way, day) => call("hr", "POST", `/work/exit/${paper.no}/act`, { box: "A06", choice: note.choices[0], values: { ...Object.fromEntries(note.fields.filter((x) => x.kind !== "auto").map((x) => [x.key, x.value || answerTo(x)])), [told.key]: told.options[way], [DAY]: day } })
+  check(note?.mine && (await write(0, "")).json?.code === "exit_day" && (await write(1, asked)).json?.code === "exit_day" && (await write(0, asked)).status === 204, "สบค. records the letter for its owner, with a day only where it names one")
+})
+
+await scenario("25. ข้อเท็จจริงเดียวกันอ่านได้ตรงกันทุกหน้า (24 ธ.ค. 2569): รอบเลื่อนเงินเดือนกับคำสั่ง · ชื่อแผนอัตรากำลัง · งานตัวอย่างของแต่ละคน · ก้าวต่อไปกับหน้าความก้าวหน้า · ทักษะ · วันนี้ใครขาด ลา มาสาย · ไม่มีรหัสของผังบนจอ", async () => {
+  await call("hr", "POST", "/demo/reset")
+  const get = async (role, path) => (await call(role, "GET", path)).json
+  const blocks = async (role, sys) => (await get(role, `/boards/${sys}`)).blocks.map((b) => b.block)
+
+  // the round of raises: who may have one on the overview, and how many the order names
+  const round = (await get("hr", "/work/pay")).items.find((i) => i.waiting.some((w) => w.box === "A15"))
+  const captions = (await blocks("hr", "pay")).find((b) => b.kind === "steps").items.map((i) => i.caption ?? "")
+  const [all, may, not] = [captions[0], ...captions[1].split(" · ")].map((t) => Number(/\d+/.exec(t)[0]))
+  const order = (await get("hr", `/work/pay/${round.no}`)).tasks.flatMap((t) => t.docs).find((d) => d.label === "คำสั่งเลื่อนเงินเดือน")
+  check(may + not === all && order.body.join(" ").includes(`จำนวน ${may} ราย`) && order.annex.rows.at(-1).join(" ").includes(`รวม ${may} ราย`), `pay: ${may} of ${all} people may be raised, ${not} not, and the order names ${may}`)
+
+  // two plans of one year are told apart by their names; the form asks for a year, a division and a kind of staff from lists
+  const plans = (await get("hr", "/work/workforce")).items.map((i) => i.title)
+  check(new Set(plans).size === plans.length && plans.every((t) => /ปีงบประมาณ 25\d\d/.test(t)), `workforce: ${plans.join(" / ")}`)
+  const w01 = (await get("hr", "/work/workforce/form/plan")).first.fields
+  check(w01.length === 3 && w01.every((x) => x.kind === "select" && x.options.length > 1), "workforce: a plan is set up from three lists")
+
+  // the demo's work is spread over the office: the demo's own person apart, nobody has two matters under way
+  const SYSTEMS = ["develop", "probation", "hipps", "pay", "discipline", "grievance", "appeal", "time", "leave", "career", "qual", "decor", "exit", "workforce", "relocate", "overtime"]
+  const lists = await Promise.all(SYSTEMS.map(async (sys) => [sys, (await get("hr", `/work/${sys}`)).items]))
+  const about = lists.flatMap(([, items]) => items).filter((i) => i.person).map((i) => i.person.id)
+  const twice = about.filter((id, i) => id !== "p05" && about.indexOf(id) !== i)
+  check(twice.length === 0 && about.filter((id) => id === "p05").length < about.length / 2, `the demo's work is about ${new Set(about).size} people, ${about.filter((id) => id === "p05").length} of ${about.length} matters about its own person`)
+
+  // no code of the flow's drawing in what a screen says; the law's own numbers stay
+  const CODE = /(?<![A-Za-z.])(?:Module|Phase|BitFlow)|(?<![A-Za-z])M\d+(?:\.\d+)?[A-Z]?(?![A-Za-z0-9])|\((?:[A-Z]{1,3}-?\d{1,2}[a-z]?)\)|\(\s*\)/
+  const words = lists.flatMap(([, items]) => items.flatMap((i) => [i.title, i.stage, ...i.waiting.map((w) => w.title)]))
+  const forms = await Promise.all(lists.flatMap(([sys]) => views(sys)))
+  function views(sys) {
+    return ALL_ROLES.map(async (role) => {
+      const kinds = (await get(role, `/work/${sys}`)).kinds.filter((k) => k.canStart)
+      return Promise.all(kinds.map((k) => get(role, `/work/${sys}/form/${k.key}`)))
+    })
+  }
+  const steps = await Promise.all(lists.flatMap(([sys, items]) => items.map((i) => get("hr", `/work/${sys}/${i.no}`))))
+  const say = (t) => (t ? [t.title, t.purpose, t.send, ...t.choices, ...t.fields.flatMap((x) => [x.label, x.hint])] : [])
+  const read = [...words, ...forms.flat().flatMap((x) => [x.kind.verb, x.kind.hint, ...say(x.first)]), ...steps.flatMap((d) => [...d.tasks.flatMap(say), ...d.log.map((e) => e.title)])].filter(Boolean)
+  const odd = [...new Set(read.filter((t) => CODE.test(t)))]
+  check(read.length > 500 && odd.length === 0, `${read.length} headlines, sentences, buttons and names of fields hold no code of the drawing (${odd.slice(0, 3).join(" | ") || "none"})`)
+
+  // what is ahead of a person reads the same on their profile and on the career page, and the plan it leads to is chosen from the same skills
+  const rows = (await blocks("hr", "career"))[0].rows
+  const some = rows.filter((_, i) => i % 9 === 0)
+  const ahead = await Promise.all(some.map((r) => get("hr", `/boards/career/person/${r.id}`)))
+  check(some.every((r, i) => ahead[i]?.next?.level === r.group && ahead[i].sides.filter((x) => x.ok).length === r.asks.filter((x) => x.ok).length && ahead[i].action?.href === r.action?.href), `career: ${some.length} of ${rows.length} rows say the same as the person's own profile`)
+  const [mine, plan] = [await get("emp", "/boards/career/person/p05"), (await get("emp", "/perf/gap/p05")).plan]
+  const short = mine.skills.rows.filter((x) => x.has < x.need).map((x) => x.name)
+  check(short.length > 0 && plan.ahead === mine.skills.level && plan.skills.filter((x) => x.next).map((x) => x.name).join() === short.join() && plan.picked.join() === short.slice(0, 2).join(), `the plan opens with what the profile says is still to build for ระดับ${plan.ahead}: ${short.join(", ")}`)
+  const division = new Set((await blocks("div", "career"))[0].rows.map((r) => r.id))
+  const outsider = rows.find((r) => !division.has(r.id)).id
+  check((await call("emp", "GET", `/boards/career/person/${outsider}`)).status === 404 && (await call("div", "GET", `/boards/career/person/${outsider}`)).status === 404, "career: a civil servant opens their own only, a director their division's")
+
+  // searching by skill: a few buttons, a page of people and the full count
+  const [talent, whole] = [await get("hr", "/insight/talent?limit=24"), await get("hr", "/insight/talent")]
+  const buttons = talent.skillCounts.filter((x) => x.button)
+  check(talent.hits.length === 24 && talent.total === whole.hits.length && buttons.length > 0 && buttons.length <= 10, `talent: ${buttons.length} buttons, the first 24 of ${talent.total} people`)
+
+  // who is away today and what was paid last, on the executive's page as on the pages they come from
+  const [today, board] = [await get("hr", "/boards/time/today"), (await blocks("hr", "time"))[0]]
+  const figure = (label) => Number(board.items?.find((i) => i.label === label)?.value ?? 0)
+  const group = (label) => today.groups.find((g) => g.label.includes(label))?.rows.length ?? 0
+  check(today.off || (group("มาสาย") === figure("มาสายวันนี้") && group("ยังไม่ลงเวลา") === figure("ยังไม่ลงเวลาเข้า") && today.came === figure("ลงเวลาเข้าแล้ว")), `today: ${group("มาสาย")} late and ${group("ยังไม่ลงเวลา")} not stamped in on both pages`)
+  const paid = await get("hr", "/boards/pay/last")
+  const salaries = (await blocks("hr", "pay"))[0].items.find((i) => i.label.startsWith("เงินเดือนรวม")).value
+  check(paid.parts.reduce((n, p) => n + p.amount, 0) === paid.total && paid.parts[0].amount.toLocaleString("en-US") === salaries, `paid last: ${paid.month}, its parts add up and the salaries are the pay page's (${salaries})`)
+
+  // each system in stages: every matter stands in one of them, and a role sees names of its own people only
+  for (const sys of ["hipps", "discipline", "develop", "grievance", "appeal"]) {
+    const [office, division, own] = (await Promise.all(["hr", "div", "emp"].map((r) => blocks(r, sys)))).map((b) => b.find((x) => x.kind === "stages"))
+    const items = lists.find(([x]) => x === sys)[1].filter((i) => i.status === "open" && i.person)
+    const count = (b) => b.items.reduce((n, i) => n + i.count, 0)
+    check(office.items.length === 3 && count(office) === items.length && count(division) <= count(office), `${sys}: ${items.length} matters under way stand in its three stages (${office.items.map((i) => i.count).join(" + ")})`)
+    check(own.items.flatMap((i) => i.rows).every((r) => r.person?.id === "p05"), `${sys}: the civil servant reads no name but their own`)
+  }
+  // a paper is signed by the person who holds the post in the chart
+  const [secretary, deputy] = (await Promise.all(["1", "2"].map(position))).map((p) => p.occupant.name)
+  const letter = (await get("hr", `/work/exit/${lists.find(([x]) => x === "exit")[1].find((i) => i.kind === "resign").no}`)).tasks.flatMap((t) => t.docs).flatMap((d) => d.boxes ?? [])
+  await walk("R002", { until: (x) => x.tokens.includes("A12") })
+  const asking = (await detail("R002")).active[0].task.docs.find((d) => d.form === "letter")
+  check(letter.some((b) => b.signer === "ปลัดกระทรวงการคลัง" && b.signerName === secretary) && asking.signer.startsWith("รองปลัดกระทรวงการคลัง") && asking.signerName === deputy, `papers are signed by who holds the post in the chart (${secretary}, ${deputy})`)
+  // who retires within two years: as many names as the figures say, whole in the address of the full list
+  const exit = await blocks("hr", "exit")
+  const due = exit[0].items.filter((i) => i.label.startsWith("เกษียณอายุราชการ")).reduce((n, i) => n + Number(i.value), 0)
+  const people = exit.find((b) => b.kind === "people")
+  check(people.rows.length === due, `exit: ${due} people retire within two years, each by name`)
+})
+
+await scenario("26. เสนอคนเข้าตำแหน่งได้ตั้งแต่ 50% · เรื่องที่ร้องเรียนเลือกจากรายการและเอกสารพูดเรื่องนั้น (24 ธ.ค. 2569)", async () => {
+  await call("hr", "POST", "/demo/reset")
+  const board = (await call("hr", "GET", "/insight/matching?position=502")).json
+  const [low, fit] = [board.candidates.find((c) => c.score < 50), board.candidates.find((c) => c.score >= 50)]
+  const nominate = (c) => call("hr", "POST", "/insight/matching/nominations", { positionNo: "502", key: c.key })
+  const refused = await nominate(low)
+  check(refused.status === 422 && refused.json.code === "match_too_low" && low.tier === "weak", `${low.name} fits the post by ${low.score}% and may not be offered it (${refused.json?.title})`)
+  check([200, 201, 204].includes((await nominate(fit)).status), `${fit.name}, by ${fit.score}%, may`)
+
+  const form = (await call("div", "GET", "/work/discipline/form/case")).json
+  const accuse = (subject) => call("div", "POST", "/work/discipline", { kind: "case", personId: "s040", values: subject ? { [form.about.key]: subject } : {} })
+  check(form.about.options.length > 5 && (await accuse()).json?.code === "about_required" && (await accuse("เรื่องที่ไม่มีในรายการ")).json?.code === "about_required", `a complaint says what it is about, from the list of ${form.about.options.length}`)
+  // the superior's report of the same person says what each of two complaints is about
+  const report = async (subject) => {
+    const no = (await accuse(subject)).json.no
+    await finish("discipline", no, { stop: "A05" })
+    const d = (await call("div", "GET", `/work/discipline/${no}`)).json
+    return { about: d.about, text: d.tasks.flatMap((t) => t.docs).flatMap((x) => x.body).join(" ") }
+  }
+  const [orders, late] = [await report("ไม่ปฏิบัติตามคำสั่งผู้บังคับบัญชา"), await report("ไม่มาปฏิบัติราชการโดยไม่ยื่นใบลา")]
+  check(orders.about === "ไม่ปฏิบัติตามคำสั่งผู้บังคับบัญชา" && orders.text.includes("หนังสือสั่งการ") && !late.text.includes("หนังสือสั่งการ") && late.text.includes("บันทึกเวลาปฏิบัติราชการ"), `the page and its report are about ${orders.about}, and another complaint's about ${late.about}`)
 })
 
 const reset = await call("hr", "POST", "/demo/reset")

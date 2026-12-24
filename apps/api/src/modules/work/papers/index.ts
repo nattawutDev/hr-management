@@ -7,7 +7,7 @@ import { LEAVE, TIME } from "./leave"
 import { OVERTIME } from "./overtime"
 import { type PaperCtx, type SystemPapers, dress } from "./paper"
 
-export { type PaperCtx, postTitle } from "./paper"
+export { type PaperCtx, careerOrderNo, exitOrderNo, longDate, moveOrderNo, postTitle } from "./paper"
 
 const PAPERS: Partial<Record<WorkSystemKey, SystemPapers>> = {
   develop: DEVELOP,

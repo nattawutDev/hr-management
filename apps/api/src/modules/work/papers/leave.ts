@@ -5,19 +5,19 @@
 // boxes under it are signed as those steps are passed. [mock] Dates, places and the year's count of leave are invented
 // when the work recorded none.
 import type { DocSampleDto } from "@mofhr/contracts"
+import { ALLOWED_AT, askedFor, lengthOf, yearOf as leaveYear } from "../leave/leave"
 import { HR, HR_HEAD, OFFICE, PERM_SEC, type PaperCtx, type SystemPapers, after, fiscalOf, headOf, letterNo, longDate, nameOf, on, ownPost, shift, val, whoIs } from "./paper"
 
 /** Each kind of leave: the form's printed name, what it asks for, who allows it, the box where they do. */
 interface LeaveKind {
-  heading: string
+  heading: string | ((c: PaperCtx) => string)
   /** "ลาป่วย", the words after "ขอ". */
   what: (c: PaperCtx) => string
   /** The lines of the body after "ข้าพเจ้า …". */
-  body: (c: PaperCtx, from: string, to: string, days: number) => string[]
+  body: (c: PaperCtx, from: string, to: string, days: number, length: string) => string[]
   /** The one who may allow it, as "เรียน" names them. */
   to: (c: PaperCtx) => string
-  /** The box where it is allowed, and where a superior comments first (if any). */
-  allow: string
+  /** The box where a superior comments first (if any); where it is allowed is `ALLOWED_AT`. */
   comment?: string
   days: number
   /** The year's count of leave, as a table, on the forms that carry one. */
@@ -27,15 +27,23 @@ interface LeaveKind {
 const SICK_TYPES = ["ลาป่วย", "ลากิจส่วนตัว", "ลาพักผ่อน"]
 const contact = (c: PaperCtx): string => val(c, "สถานที่ติดต่อ", "บ้านเลขที่ 89/12 ถนนพระรามที่ 6 แขวงสามเสนใน เขตพญาไท กรุงเทพมหานคร โทร. 08 1234 5678")
 
+/** What someone goes away to do, read from the course they gave: the regulation has one form for study, training, research and a visit. */
+function studyOf(c: PaperCtx): { act: string; course: string; abroad: boolean } {
+  const course = val(c, "หลักสูตร", "ระดับปริญญาโท วิชาการบริหารการเงินสาธารณะ ณ มหาวิทยาลัยแห่งชาติออสเตรเลีย ประเทศออสเตรเลีย ด้วยทุนรัฐบาลออสเตรเลีย (Australia Awards)")
+  const act = /^(ฝึกอบรม|ดูงาน|ปฏิบัติการวิจัย)/.exec(course)?.[1] ?? "ศึกษาต่อ"
+  return { act, course: course.replace(new RegExp(`^${act}\\s*`), ""), abroad: val(c, "ศึกษา / ฝึกอบรม", "ต่างประเทศ") !== "ในประเทศ" }
+}
+
 const KINDS: Record<string, LeaveKind> = {
   sick: {
-    heading: "แบบใบลาป่วย ลาคลอดบุตร ลากิจส่วนตัว",
+    // the regulation has a form of its own for vacation
+    heading: (c) => (KINDS.sick!.what(c) === "ลาพักผ่อน" ? "แบบใบลาพักผ่อน" : "แบบใบลาป่วย ลาคลอดบุตร ลากิจส่วนตัว"),
     what: (c) => SICK_TYPES.find((t) => val(c, "ประเภทการลา", "").startsWith(t)) ?? "ลาป่วย",
     body: (c, from, to, days) => {
       const what = KINDS.sick!.what(c)
       if (what === "ลาพักผ่อน")
         return [
-          `มีวันลาพักผ่อนสะสม 4 วันทำการ มีสิทธิลาพักผ่อนประจำปีนี้อีก 10 วันทำการ รวมเป็น 14 วันทำการ ขอลาพักผ่อนตั้งแต่วันที่ ${from} ถึงวันที่ ${to} มีกำหนด ${days} วัน`,
+          `มีวันลาพักผ่อนสะสม ${leaveYear(c.person ?? {}, c.day("A02")).carry} วันทำการ มีสิทธิลาพักผ่อนประจำปีนี้อีก 10 วันทำการ รวมเป็น ${leaveYear(c.person ?? {}, c.day("A02")).total} วันทำการ ขอลาพักผ่อนตั้งแต่วันที่ ${from} ถึงวันที่ ${to} มีกำหนด ${days} วัน`,
           `ในระหว่างลาจะติดต่อข้าพเจ้าได้ที่ ${contact(c)}`,
         ]
       const why = val(c, "รายละเอียด", what === "ลาป่วย" ? "ป่วยเป็นไข้หวัดใหญ่ แพทย์ให้พักรักษาตัว" : "ต้องไปดำเนินการเรื่องทะเบียนบ้านของบิดาที่ต่างจังหวัด")
@@ -45,7 +53,6 @@ const KINDS: Record<string, LeaveKind> = {
       ]
     },
     to: headOf,
-    allow: "A08",
     comment: "A06",
     days: 2,
     stats: true,
@@ -58,7 +65,6 @@ const KINDS: Record<string, LeaveKind> = {
       `ข้าพเจ้ายังไม่เคยลาคลอดบุตรในปีงบประมาณนี้ ในระหว่างลาจะติดต่อข้าพเจ้าได้ที่ ${contact(c)}`,
     ],
     to: headOf,
-    allow: "B06",
     days: 90,
     stats: true,
   },
@@ -66,22 +72,20 @@ const KINDS: Record<string, LeaveKind> = {
     heading: "แบบใบลาไปช่วยเหลือภริยาที่คลอดบุตร",
     what: () => "ลาไปช่วยเหลือภริยาที่คลอดบุตร",
     body: (c, from, to, days) => [
-      `มีความประสงค์ขอลาไปช่วยเหลือ${val(c, "ภริยา", "นางสาวพิมพ์ชนก ใจงาม")} ซึ่งเป็นภริยาโดยชอบด้วยกฎหมาย ที่คลอดบุตรเมื่อวันที่ ${val(c, "วันที่ภริยาคลอด", after(c, "B12", -2))}`,
+      `มีความประสงค์ขอลาไปช่วยเหลือนางสาวพิมพ์ชนก ใจงาม ซึ่งเป็นภริยาโดยชอบด้วยกฎหมาย ที่คลอดบุตรเมื่อวันที่ ${val(c, "วันที่ภริยาคลอด", after(c, "B12", -2))}`,
       `จึงขอลาตั้งแต่วันที่ ${from} ถึงวันที่ ${to} มีกำหนด ${days} วันทำการ ในระหว่างลาจะติดต่อข้าพเจ้าได้ที่ ${contact(c)}`,
     ],
     to: headOf,
-    allow: "B13",
     days: 10,
   },
   spouse: {
     heading: "แบบใบลาติดตามคู่สมรส",
     what: () => "ลาติดตามคู่สมรส",
-    body: (c, from, to) => [
-      `มีความประสงค์ขอลาติดตามคู่สมรส คือ ${val(c, "คู่สมรส", "นายวีรยุทธ ศรีประเสริฐ")} ตำแหน่งที่ปรึกษาการพาณิชย์ ซึ่งไปปฏิบัติราชการ ณ ประเทศญี่ปุ่น มีกำหนด 2 ปี`,
-      `จึงขอลาติดตามคู่สมรสตั้งแต่วันที่ ${from} ถึงวันที่ ${to} มีกำหนด 2 ปี ในระหว่างลาจะติดต่อข้าพเจ้าได้ที่ สถานเอกอัครราชทูต ณ กรุงโตเกียว`,
+    body: (c, from, to, _days, length) => [
+      `มีความประสงค์ขอลาติดตามคู่สมรส คือ ${val(c, "ข้อมูลคู่สมรส", "นายวีรยุทธ ศรีประเสริฐ ตำแหน่งที่ปรึกษาการพาณิชย์ ซึ่งไปปฏิบัติราชการ ณ ประเทศญี่ปุ่น มีกำหนด 2 ปี")}`,
+      `จึงขอลาติดตามคู่สมรสตั้งแต่วันที่ ${from} ถึงวันที่ ${to} มีกำหนด ${length} ในระหว่างลาจะติดต่อข้าพเจ้าได้ที่ สถานเอกอัครราชทูต ณ กรุงโตเกียว`,
     ],
     to: () => PERM_SEC,
-    allow: "B19",
     days: 730,
   },
   ordain: {
@@ -92,7 +96,6 @@ const KINDS: Record<string, LeaveKind> = {
       `กำหนดอุปสมบทวันที่ ${from} และจะจำพรรษาอยู่ ณ วัดบวรนิเวศวิหาร จึงขอลาตั้งแต่วันที่ ${from} ถึงวันที่ ${to} มีกำหนด ${days} วัน`,
     ],
     to: () => PERM_SEC,
-    allow: "C08",
     days: 120,
   },
   military: {
@@ -103,29 +106,26 @@ const KINDS: Record<string, LeaveKind> = {
       `ตั้งแต่วันที่ ${from} ถึงวันที่ ${to} มีกำหนด ${days} วัน จึงรายงานลาเพื่อไปเข้ารับการตรวจเลือกตามหมายเรียกดังกล่าว`,
     ],
     to: headOf,
-    allow: "D06",
     days: 1,
   },
   study: {
     heading: "แบบใบลาไปศึกษา ฝึกอบรม ปฏิบัติการวิจัย หรือดูงาน",
-    what: () => "ลาไปศึกษาต่อ",
-    body: (c, from, to) => [
-      `ขอลาไปศึกษาต่อระดับปริญญาโท วิชา${val(c, "หลักสูตร", "การบริหารการเงินสาธารณะ")} ณ มหาวิทยาลัยแห่งชาติออสเตรเลีย ประเทศออสเตรเลีย ด้วยทุนรัฐบาลออสเตรเลีย (Australia Awards)`,
-      `มีกำหนด 2 ปี ตั้งแต่วันที่ ${from} ถึงวันที่ ${to} ในระหว่างลาจะติดต่อข้าพเจ้าได้ที่ สถานเอกอัครราชทูต ณ กรุงแคนเบอร์รา`,
+    what: (c) => `ลาไป${studyOf(c).act}`,
+    body: (c, from, to, _days, length) => [
+      `ขอลาไป${studyOf(c).act} ${studyOf(c).course}`,
+      `มีกำหนด ${length} ตั้งแต่วันที่ ${from} ถึงวันที่ ${to} ในระหว่างลาจะติดต่อข้าพเจ้าได้ที่ ${studyOf(c).abroad ? "สถานเอกอัครราชทูตไทยในประเทศที่ไป" : contact(c)}`,
     ],
     to: () => PERM_SEC,
-    allow: "E06",
     days: 730,
   },
   intl: {
     heading: "แบบใบลาไปปฏิบัติงานในองค์การระหว่างประเทศ",
     what: () => "ลาไปปฏิบัติงานในองค์การระหว่างประเทศ",
-    body: (c, from, to) => [
+    body: (c, from, to, _days, length) => [
       `ได้รับการคัดเลือกให้ไปปฏิบัติงานในตำแหน่งเจ้าหน้าที่วิเคราะห์นโยบายการคลัง ณ ${val(c, "องค์การ", "ธนาคารพัฒนาเอเชีย (ADB) กรุงมะนิลา สาธารณรัฐฟิลิปปินส์")}`,
-      `จึงขอลาไปปฏิบัติงานดังกล่าว ตั้งแต่วันที่ ${from} ถึงวันที่ ${to} มีกำหนด 1 ปี`,
+      `จึงขอลาไปปฏิบัติงานดังกล่าว ตั้งแต่วันที่ ${from} ถึงวันที่ ${to} มีกำหนด ${length}`,
     ],
     to: () => "รัฐมนตรีว่าการกระทรวงการคลัง",
-    allow: "E17",
     days: 365,
   },
   rehab: {
@@ -136,7 +136,6 @@ const KINDS: Record<string, LeaveKind> = {
       `ขอลาไปเข้ารับการฝึกอบรมหลักสูตรฟื้นฟูสมรรถภาพด้านอาชีพ ณ ศูนย์ฟื้นฟูสมรรถภาพคนพิการ กรมส่งเสริมและพัฒนาคุณภาพชีวิตคนพิการ ตั้งแต่วันที่ ${from} ถึงวันที่ ${to} มีกำหนด ${days} วัน`,
     ],
     to: () => PERM_SEC,
-    allow: "E27",
     days: 180,
   },
   cancel: {
@@ -147,7 +146,6 @@ const KINDS: Record<string, LeaveKind> = {
       `เนื่องจาก${val(c, "เหตุผล", "มีราชการจำเป็นต้องเข้าร่วมการประชุมจัดทำงบประมาณ")} จึงขอยกเลิกวันลาพักผ่อนดังกล่าว จำนวน 3 วัน`,
     ],
     to: headOf,
-    allow: "A15",
     days: 3,
   },
 }
@@ -162,35 +160,41 @@ const OWN = new Set(["A02", "A13", "B02", "B03", "B05", "B12", "B18", "C02", "C0
 function leaveForm(c: PaperCtx, box: string): DocSampleDto[] {
   const k = KINDS[c.kind]
   const entry = ENTRY[c.kind]
+  const allow = ALLOWED_AT[c.kind] ?? ""
   if (!k || !entry) return []
-  const start = shift(c.day(entry), c.kind === "cancel" ? 10 : c.kind === "sick" ? 0 : 14)
-  const days = k.days
-  const end = shift(start, Math.max(0, days - 1))
-  const from = val(c, "วันลา", longDate(start))
+  // the period the form recorded; [mock] one of the kind's usual length where the work recorded none (the seed)
+  const asked = askedFor(c.kind, c.values, c.person ?? {}, c.day(entry))
+  const start = asked?.from ?? shift(c.day(entry), c.kind === "cancel" ? 10 : c.kind === "sick" ? 0 : 14)
+  const days = asked?.days ?? k.days
+  const end = asked?.to ?? shift(start, Math.max(0, days - 1))
+  const from = longDate(start)
   const p = c.person
+  const year = leaveYear(p ?? {}, c.day(entry))
   const what = k.what(c)
+  const heading = typeof k.heading === "string" ? k.heading : k.heading(c)
   const doc: DocSampleDto = {
     dir: "out",
     form: "form",
-    label: k.heading.replace(/^แบบ/, ""),
-    heading: k.heading,
+    label: heading.replace(/^แบบ/, ""),
+    heading,
     place: OFFICE,
     no: "",
     date: longDate(c.day(entry)),
     from: p?.unit ?? OFFICE,
     to: k.to(c),
     subject: what === "รายงานลาเข้ารับการตรวจเลือก" ? "รายงานลาเข้ารับการตรวจเลือก" : `ขอ${what.replace(/^ขอ/, "")}`,
-    body: [`ข้าพเจ้า ${nameOf(c)} ตำแหน่ง${p?.title ?? ""}${p?.unit ? ` สังกัด${p.unit} ${OFFICE}` : ""}`, ...k.body(c, from, longDate(end), days)],
+    body: [`ข้าพเจ้า ${nameOf(c)} ตำแหน่ง${p?.title ?? ""}${p?.unit ? ` สังกัด${p.unit} ${OFFICE}` : ""}`, ...k.body(c, from, longDate(end), days, asked ? lengthOf(start, end, days) : days === 730 ? "2 ปี" : days === 365 ? "1 ปี" : `${days} วัน`)],
     signer: ownPost(c),
     stamp: null,
     close: "ขอแสดงความนับถือ",
-    ...(k.stats
+    ...(what === "ลาพักผ่อน"
+      ? { table: { head: ["ประเภทลา", "ลามาแล้ว (วันทำการ)", "ลาครั้งนี้ (วันทำการ)", "รวมเป็น (วันทำการ)"], rows: [["พักผ่อน", String(year.used.ลาพักผ่อน), String(days), String(year.used.ลาพักผ่อน + days)]] } }
+      : k.stats
       ? {
           table: {
             head: ["ประเภทลา", "ลามาแล้ว (วันทำการ)", "ลาครั้งนี้ (วันทำการ)", "รวมเป็น (วันทำการ)"],
             rows: [
-              ["ป่วย", "3", what === "ลาป่วย" ? String(days) : "–", what === "ลาป่วย" ? String(3 + days) : "3"],
-              ["กิจส่วนตัว", "1", what === "ลากิจส่วนตัว" ? String(days) : "–", what === "ลากิจส่วนตัว" ? String(1 + days) : "1"],
+              ...(["ลาป่วย", "ลากิจส่วนตัว"] as const).map((t) => [t.replace("ลา", ""), String(year.used[t]), what === t ? String(days) : "–", String(year.used[t] + (what === t ? days : 0))]),
               ["คลอดบุตร", "–", what === "ลาคลอดบุตร" ? String(days) : "–", what === "ลาคลอดบุตร" ? String(days) : "–"],
             ],
           },
@@ -202,9 +206,9 @@ function leaveForm(c: PaperCtx, box: string): DocSampleDto[] {
         : []),
       {
         title: c.kind === "military" ? "ผู้รับรายงาน" : "คำสั่ง",
-        lines: c.kind === "military" ? ["ได้รับรายงานแล้ว"] : [c.passed(k.allow) ? `☑ อนุญาต   ☐ ไม่อนุญาต` : "☐ อนุญาต   ☐ ไม่อนุญาต"],
+        lines: c.kind === "military" ? ["ได้รับรายงานแล้ว"] : [c.passed(allow) ? `☑ อนุญาต   ☐ ไม่อนุญาต` : "☐ อนุญาต   ☐ ไม่อนุญาต"],
         signer: k.to(c),
-        signed: c.passed(k.allow),
+        signed: c.passed(allow),
       },
     ],
   }

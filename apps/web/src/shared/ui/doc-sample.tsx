@@ -13,6 +13,16 @@ const cm = (n: number): string => `calc(var(--cm) * ${n})`
 const gap = (n: number): CSSProperties => ({ marginTop: cm(n) })
 
 /**
+ * Where an official paper is kept: the office's own registry, the e-saraban system, is the master of its correspondence,
+ * which each paper says beside its name (the meetings of 14 and 22 Dec 2026). A form a person fills in here is not a
+ * letter of the registry, unless it carries the registry's stamp. [mock] Nothing is connected to that system.
+ */
+function registryOf(doc: DocSampleDto): string | null {
+  if (doc.form === "form" && !doc.stamp) return null
+  return doc.dir === "in" ? "ดึงมาจากระบบสารบรรณอิเล็กทรอนิกส์" : "ออกเลขที่และส่งทางระบบสารบรรณอิเล็กทรอนิกส์"
+}
+
+/**
  * The paper a step receives, or the document it sends out, drawn as the official document it would be: an A4 sheet
  * laid out by the Regulation on Correspondence (the Garuda, the reference, the address block, the signature at the
  * centre). Made from the case's own data, so the paper shown is this case's paper. [mock] No file is read and nothing
@@ -23,6 +33,7 @@ export function DocSamples({ docs, title }: { docs: DocSampleDto[]; title?: stri
   const doc = docs[at] ?? docs[0]
   if (!doc) return null
   const incoming = doc.dir === "in"
+  const registry = registryOf(doc)
   const Icon = incoming ? FileInput : FileOutput
   return (
     <section aria-label={title ?? (incoming ? "หนังสือที่รับเข้า" : "เอกสารที่จัดทำในขั้นนี้")} className="bg-surface-muted/70 border-line rounded-control border p-3 sm:p-4">
@@ -31,7 +42,8 @@ export function DocSamples({ docs, title }: { docs: DocSampleDto[]; title?: stri
           <Icon className="text-primary size-4" aria-hidden />
           {title ?? (incoming ? "หนังสือที่รับเข้า" : "เอกสารที่จัดทำในขั้นนี้")}
         </span>
-        <MockTag tip="ระบบจัดทำเอกสารนี้จากข้อมูลของงานนี้ ตามระเบียบงานสารบรรณ ชื่อผู้ลงนามและเลขโทรศัพท์เป็นข้อมูลสมมติของต้นแบบ">ชื่อผู้ลงนามสมมติ</MockTag>
+        {registry ? <span className="text-muted text-xs">{registry}</span> : null}
+        <MockTag tip="ระบบจัดทำเอกสารนี้จากข้อมูลของงานนี้ ตามระเบียบงานสารบรรณ ชื่อผู้ลงนามและเลขโทรศัพท์เป็นข้อมูลสมมติของต้นแบบ และยังไม่ได้เชื่อมกับระบบสารบรรณจริง">ชื่อผู้ลงนามสมมติ</MockTag>
         {docs.length > 1 ? (
           <span role="tablist" aria-label="เลือกเอกสาร" className="bg-surface border-line ml-auto inline-flex rounded-full border p-0.5">
             {docs.map((d, i) => (
@@ -280,11 +292,12 @@ function Sheet({ doc }: { doc: DocSampleDto }) {
     )
   }
 
-  // an external letter: the reference on the Garuda's foot at the left, the office and its address at the right
+  // an external letter: the reference at the left and the office at the right on one line, the Garuda's foot, and the
+  // office's address under its name (the regulation's form 1), which leaves the corner above it to the receiving stamp
   return (
     <PaperPage>
       {head}
-      <div className="grid items-end" style={{ gridTemplateColumns: "1fr auto 1fr", columnGap: cm(0.4) }}>
+      <div className="grid items-baseline" style={{ gridTemplateColumns: "1fr auto 1fr", columnGap: cm(0.4) }}>
         <span>ที่&nbsp;&nbsp;{docText(doc.no)}</span>
         <Garuda />
         <span>

@@ -22,7 +22,7 @@ export function SearchLauncher({ hint }: { hint: string }) {
     >
       <Search className="text-primary size-5 shrink-0" aria-hidden />
       <span className="text-muted min-w-0 flex-1 truncate text-[15px]">{hint}</span>
-      <kbd className="border-line bg-surface text-ink-2 rounded-control hidden shrink-0 border px-2 py-1 font-mono text-[11px] font-semibold sm:block">{keys}</kbd>
+      <kbd className="border-line bg-surface text-ink-2 rounded-control hidden shrink-0 border px-2 py-1 font-mono text-[12px] font-semibold sm:block">{keys}</kbd>
     </button>
   )
 }

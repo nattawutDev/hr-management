@@ -76,7 +76,7 @@ export function UpkeepSignForm({ action, fields, today, label, text, refuse }: {
           </header>
           <div className="text-ink-2 flex flex-col gap-3 text-[13.5px] leading-relaxed">
             <p>{mode === "refuse" ? refuse?.text : text}</p>
-            {mode === "sign" ? <p className="text-muted text-xs">ต้นแบบบันทึกชื่อผู้ลงนามและเวลาไว้กับบัญชี ในระบบจริงการลงลายมือชื่ออิเล็กทรอนิกส์ทำผ่านระบบ SEIS ของสำนักงาน ก.พ.</p> : null}
+            {mode === "sign" ? <p className="text-muted text-xs">ระบบบันทึกชื่อผู้ลงนามและเวลาไว้กับบัญชี</p> : null}
           </div>
           <footer className="flex flex-wrap justify-end gap-2">
             <button type="button" onClick={() => dialog.current?.close()} className={buttonClass("outline")}>

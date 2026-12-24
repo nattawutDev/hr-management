@@ -1,9 +1,10 @@
-import type { WorkFieldDto, WorkTaskDto } from "@mofhr/contracts"
+import type { WorkTaskDto } from "@mofhr/contracts"
 import { Cpu, Info, ListChecks } from "lucide-react"
-import { ScoreField } from "@/features/perf/score-field"
-import { StarInput } from "@/features/perf/stars"
 import { CareerStep } from "./career-step"
-import { FileField } from "@/features/recruitment/file-field"
+import { FieldInput } from "./field-input"
+import { INPUT, isWide } from "./input"
+import { LeaveForm } from "./leave-form"
+import { PlanForm } from "./plan-form"
 import { ActionForm, type ActionResult } from "@/shared/ui/action-form"
 import { DocSamples } from "@/shared/ui/doc-sample"
 import { LaneTag } from "@/shared/ui/lane"
@@ -11,50 +12,18 @@ import { MockTag, Pill } from "@/shared/ui/pill"
 import { SubmitButton } from "@/shared/ui/submit-button"
 import { Select } from "@/shared/ui/select"
 
-const INPUT = "border-line bg-surface focus:border-primary focus:ring-selected rounded-control w-full border px-3 py-2 text-[14px] outline-none focus:ring-4"
-
-/** One input of a step, by the kind its spec suggests; a value the system fills in is shown, not typed. */
-export function FieldInput({ f }: { f: WorkFieldDto }) {
-  const name = `f.${f.key}`
-  // the scores of a trial (ทดลองปฏิบัติหน้าที่ราชการ): the mentor's 1–5 in stars, the two marks against the pass mark
-  if (f.key === "ระดับ 1–5" || f.key === "คะแนนผลสัมฤทธิ์" || f.key === "คะแนนพฤติกรรม") {
-    return (
-      <div className="flex flex-col gap-1.5 text-[13.5px]">
-        <span className="text-ink-2 font-medium">{f.label}</span>
-        {f.kind === "number" ? <ScoreField name={name} label={f.label} value={f.value} /> : <StarInput name={name} label={f.label} value={Number(f.value) || null} />}
-      </div>
-    )
-  }
-  return (
-    <label className="flex flex-col gap-1.5 text-[13.5px]">
-      <span className="text-ink-2 font-medium">{f.label}</span>
-      {f.kind === "auto" ? (
-        <span className="bg-surface-muted text-muted rounded-control inline-flex items-center gap-1.5 px-3 py-2 text-[13px]">
-          <Cpu className="size-3.5 shrink-0" aria-hidden />
-          {f.value || "ระบบเติมให้อัตโนมัติ"}
-        </span>
-      ) : f.kind === "long" ? (
-        <textarea name={name} defaultValue={f.value} rows={3} className={INPUT} />
-      ) : f.kind === "select" ? (
-        <Select name={name} defaultValue={f.value} options={f.options} label={f.label} segments className={INPUT} />
-      ) : f.kind === "file" ? (
-        <FileField name={name} sample={`${f.label}.pdf`} />
-      ) : (
-        <input name={name} defaultValue={f.value} type={f.kind === "date" ? "date" : f.kind === "number" ? "number" : "text"} className={INPUT} />
-      )}
-      {f.hint ? <span className="text-muted text-xs leading-[1.5]">{f.hint}</span> : null}
-    </label>
-  )
-}
-
 /** The inputs, checks and buttons of a step; also the start form of a piece of work whose first step is the starter's. */
 export function StepInputs({ t, send }: { t: WorkTaskDto; send?: string }) {
+  // a development plan is chosen from what the person lacks, and writes itself
+  if (t.plan) return <PlanForm plan={t.plan} values={Object.fromEntries(t.fields.filter((f) => f.value).map((f) => [f.key, f.value]))} send={send ?? t.send} />
+  // a leave form follows its own answers: the type, the days, what they call for
+  if (t.fields.some((f) => f.kind === "period" || f.when)) return <LeaveForm t={t} send={send} />
   return (
     <>
       {t.fields.length ? (
         <section aria-label="สิ่งที่ต้องบันทึก" className="grid gap-3 sm:grid-cols-2">
           {t.fields.map((f) => (
-            <div key={f.key} className={f.kind === "long" || f.kind === "file" ? "sm:col-span-2" : undefined}>
+            <div key={f.key} className={isWide(f) ? "sm:col-span-2" : undefined}>
               <FieldInput f={f} />
             </div>
           ))}
@@ -128,7 +97,7 @@ export function WorkTask({ t, to = t.laneName, action }: { t: WorkTaskDto; to?: 
             {t.shows.map((f) => (
               <div key={f.key}>
                 <dt className="text-muted text-xs">{f.label}</dt>
-                <dd className="font-medium">{f.value}</dd>
+                <dd className="font-medium whitespace-pre-line">{f.value}</dd>
               </div>
             ))}
           </dl>

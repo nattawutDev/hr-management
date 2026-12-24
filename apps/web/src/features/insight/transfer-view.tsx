@@ -7,6 +7,7 @@ import { useMemo, useState } from "react"
 import { cn } from "@/shared/lib/cn"
 import { Avatar } from "@/shared/ui/avatar"
 import { Card, CardHeader } from "@/shared/ui/card"
+import { PersonName } from "@/shared/ui/person-name"
 import { MockTag } from "@/shared/ui/pill"
 import { NOMINATION, compareHref, listHref, personHref } from "./match-ui"
 import { ScoreRing } from "./score-ring"
@@ -22,9 +23,10 @@ const stageOf = (s: NominationStatus | undefined): Stage => (s === "consent" ? "
 /**
  * Transfer into one vacant post, on the SANHA guide's screen 04: where the people would come from, the seat, the
  * stages a request passes through, and the people themselves. The data is the matching's, narrowed to staff of other
- * departments; a request is the matching's "นำเข้าตำแหน่งว่าง", so the consent and the import happen on 01c.
+ * departments; a request is the matching's "ยืนยันตำแหน่ง", so the consent and the import happen on 01c. `moves` are the
+ * requests of การโอนย้าย that take someone into the same post, and `start` begins one: whoever is taken in first has it.
  */
-export function TransferView({ m }: { m: MatchDto }) {
+export function TransferView({ m, moves, start }: { m: MatchDto; moves: { no: string; title: string; to: string }[]; start: { href: string; label: string } | null }) {
   const position = m.position!
   // A match under 50 is "not recommended yet": the matching lists those people, this screen leaves them out.
   const others = useMemo(() => m.candidates.filter((c) => !c.inOrg && c.tier !== "weak"), [m.candidates])
@@ -54,7 +56,9 @@ export function TransferView({ m }: { m: MatchDto }) {
     ? { tone: "bg-faint", label: "ยังรับโอนไม่ได้", note: m.blocked ?? "" }
     : live
       ? { tone: live.status === "consent" ? "bg-warn-dot" : "bg-primary", label: NOMINATION[live.status].label, note: `${live.name} · ${live.deptName}${liveOut ? "" : " (คัดสรรภายใน สป.กค.)"}` }
-      : { tone: "bg-ok-dot", label: "ว่าง พร้อมรับโอน", note: "ยังไม่มีคำขอ เลือกคนจากตารางด้านล่าง" }
+      : moves.length
+        ? { tone: "bg-warn-dot", label: "ว่าง มีเรื่องรับโอนอยู่", note: "ดูเรื่องเดิมก่อนเสนอคนใหม่" }
+        : { tone: "bg-ok-dot", label: "ว่าง พร้อมรับโอน", note: "ยังไม่มีคำขอ เลือกคนจากตารางด้านล่าง" }
 
   return (
     <>
@@ -77,7 +81,7 @@ export function TransferView({ m }: { m: MatchDto }) {
                       </span>
                       <span className="text-right">
                         <span className="text-primary block text-lg leading-tight font-bold tabular-nums">{s.count}</span>
-                        <span className="text-muted block text-[11px]">คน</span>
+                        <span className="text-muted block text-[12px]">คน</span>
                       </span>
                     </button>
                   </li>
@@ -119,7 +123,7 @@ export function TransferView({ m }: { m: MatchDto }) {
                 </dl>
               </div>
               <Link href={listHref(position.no)} className="text-primary mt-2 inline-flex items-center gap-1 text-xs font-semibold underline-offset-2 hover:underline" data-tip="รายชื่อทุกคนที่ระบบจับคู่ให้ รวมคนใน สป.กค. และผู้ที่คะแนนต่ำกว่า 50%">
-                ดูทุกคนในหน้าคัดสรร <ChevronRight className="size-3.5" aria-hidden />
+                ดูทุกคนในหน้าจับคู่ตำแหน่งว่าง <ChevronRight className="size-3.5" aria-hidden />
               </Link>
             </div>
           </div>
@@ -149,6 +153,27 @@ export function TransferView({ m }: { m: MatchDto }) {
             <Link href={`${personHref(position.no, live.key)}#status`} className="text-primary mt-1 inline-flex items-center gap-1 text-[13px] font-semibold underline-offset-2 hover:underline">
               ติดตามสถานะคำขอ <ChevronRight className="size-4" aria-hidden />
             </Link>
+          ) : null}
+          {moves.length || (start && !position.caseNo) ? (
+            <div className="border-line mt-2 border-t pt-3 text-[13px]">
+              <p className="text-ink-2">{moves.length ? "เรื่องโอนย้ายเข้าตำแหน่งนี้" : "มีหนังสือขอโอนเข้ามาแล้ว"}</p>
+              {moves.map((x) => (
+                <Link key={x.no} href={`/work/relocate/${x.no}`} className="group mt-1.5 flex items-center justify-between gap-3">
+                  <span className="min-w-0">
+                    <span className="text-primary block font-semibold underline-offset-2 group-hover:underline">{x.title}</span>
+                    <span className="text-muted text-xs">
+                      {x.no} · {x.to}
+                    </span>
+                  </span>
+                  <ChevronRight className="text-faint size-4 shrink-0" aria-hidden />
+                </Link>
+              ))}
+              {!moves.length && start ? (
+                <Link href={start.href} className="text-primary mt-1 inline-flex items-center gap-1 font-semibold underline-offset-2 hover:underline">
+                  {start.label} <ChevronRight className="size-4" aria-hidden />
+                </Link>
+              ) : null}
+            </div>
           ) : null}
         </Card>
       </div>
@@ -217,7 +242,7 @@ export function TransferView({ m }: { m: MatchDto }) {
                     <td className="px-5 py-2.5">
                       <Link href={personHref(position.no, c.key)} className="group flex items-center gap-2.5" data-tip="เปิดข้อมูลรายบุคคล: ตรวจคุณสมบัติ แล้วขอรับโอนจากหน้านั้น">
                         <Avatar name={c.name} src={c.avatarUrl} className="size-9 text-sm" />
-                        <span className="font-semibold group-hover:underline">{c.name}</span>
+                        <span className="font-semibold group-hover:underline"><PersonName name={c.name} /></span>
                       </Link>
                     </td>
                     <td className="px-3 py-2.5">{c.deptName}</td>

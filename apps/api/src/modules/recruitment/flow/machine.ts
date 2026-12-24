@@ -2,6 +2,8 @@
 // "Tokens" are the boxes waiting for someone right now; after B21 there are three at once.
 import type { LaneKey } from "@mofhr/contracts"
 import { type CaseChannel, type Flow, isExamBox } from "./flow"
+import { best, judge } from "./lists"
+import { marksOf, ranking, rulesOf } from "./marks"
 
 export interface Candidate {
   no: number
@@ -10,11 +12,25 @@ export interface Candidate {
   score: number | null
   rank: number | null
 }
+/** A list the search in the OCSC's system found (box A07). What follows `expires` is missing on one stored before 24 Dec 2026. */
 export interface EligibleList {
   agency: string
+  /** The post it was made for. */
   title: string
+  /** People on it not yet appointed. */
   remain: number
+  /** The last day it may be used. */
   expires: string
+  /** The day it was announced. */
+  listed?: string
+  /** The degree its exam asked for. */
+  degree?: string
+  /** What the exam covered and how it was held, where that differs from the post's. */
+  course?: string
+  /** What does not fit the post, as the search compared them; nothing when all three do. */
+  unfit?: ("title" | "degree" | "course")[]
+  /** Its owner has not finished checking the degrees of those on it. */
+  unchecked?: boolean
 }
 export interface LogEntry {
   box: string
@@ -47,11 +63,10 @@ export type Effect =
   /** A04: the post has no budget to hire, so it is closed to recruitment until it has. */
   | { type: "block"; note: string }
 
-// Demo data: fifteen invented names (five times one vacancy, at least fifteen) and invented scores.
+// Demo data: fifteen invented names (five times one vacancy, at least fifteen). Nine of them apply.
 const FIRST = ["กฤษณะ", "ขวัญใจ", "จิรายุ", "ชุติมา", "ณัฐวุฒิ", "ดารุณี", "ทศพล", "นันทนา", "บุญญฤทธิ์", "ปวีณา", "พงศกร", "มนัสนันท์", "ยศวริศ", "รวิสรา", "ศุภณัฐ"]
 const LAST = ["สุขสำราญกิจ", "ธนพิทักษ์วงศ์", "เรืองศรีสกุล", "วัฒนไพศาล", "อุดมทรัพย์เจริญ", "ประเสริฐแก้ว", "ศิริมงคลชัย", "พูนผลอนันต์", "จิตต์สว่าง", "บวรธรรมรัตน์", "เกษมสันติ", "รุ่งโรจน์วณิช", "ทวีศักดิ์ชัย", "ลิ้มสกุลไทย", "หิรัญวัฒนา"]
-const SCORES = [88, 74, 91, 66, 58, 79, 83, 61, 70]
-const FAIL_SCORE = 58
+const APPLY = 9
 // [mock] the competitive exam: twelve applicants, their marks of part ข (of 200) and part ค (of 100). Three do not
 // reach 60% in one part or the other.
 const EXAM_B = [164, 148, 176, 132, 110, 156, 170, 124, 140, 150, 118, 138]
@@ -102,6 +117,22 @@ export function current(k: CaseState): Candidate | null {
 export function hasNext(k: CaseState): boolean {
   return k.cands.some((c) => c.rank === (k.ptr ?? 0) + 2)
 }
+/**
+ * Who was being called when each line of the history was written: the call passes to the next rank at box B11, so the
+ * steps of the one before must go on naming that one. Null before there is a ranked list, and for the lines of an
+ * earlier list, whose names the case no longer holds.
+ */
+export function calledAt(k: CaseState): (Candidate | null)[] {
+  const drawn = k.log.map((e) => e.box === "A17" || e.box === "A27").lastIndexOf(true)
+  let ptr: number | null = null
+  return k.log.map((e, i) => {
+    const who = ptr === null || i < drawn ? null : (k.cands.find((c) => c.rank === ptr! + 1) ?? null)
+    if (e.box === "B06" || e.box === "A30") ptr = 0
+    else if (i === drawn) ptr = null
+    else if (e.box === "B11" && ptr !== null && !e.choice?.startsWith("ไม่")) ptr += 1
+    return who
+  })
+}
 
 export interface Choice {
   index: number
@@ -116,14 +147,17 @@ export function choicesOf(flow: Flow, box: string): Choice[] | null {
   return s.main.map((m, index) => ({ index, label: m.label || m.to, to: m.to, note: m.note, inScope: flow.byId.has(m.to) }))
 }
 
-/** Why a choice cannot be taken right now, or null when it can. */
-export function choiceBlocked(flow: Flow, k: CaseState, box: string, index: number): string | null {
+/** Why a choice cannot be taken right now, or null when it can. `day` is what the age of a list is judged on: the day the case was last worked on, when none is given. */
+export function choiceBlocked(flow: Flow, k: CaseState, box: string, index: number, day = k.log.at(-1)?.at ?? k.openedAt): string | null {
   const c = choicesOf(flow, box)?.[index]
   if (!c) return "ไม่มีตัวเลือกนี้"
-  if (!c.inScope) return "ไม่อยู่ใน POC"
-  if (box === "B11" && index === 0 && !hasNext(k)) return "เรียกครบทุกลำดับแล้ว"
+  if (!c.inScope) return "ช่องทางนี้ไม่ได้ทำต่อในงานสรรหานี้"
+  if (box === "B11" && index === 0 && !hasNext(k)) return k.cands.some((x) => x.rank !== null) ? "เรียกครบทุกลำดับแล้ว" : "ไม่มีผู้ผ่านเกณฑ์"
   if (box === "B11" && index === 1 && hasNext(k)) return "ยังมีลำดับถัดไป"
-  if (box === "A15" && index === 0 && k.listIdx !== null && k.listIdx >= k.lists.length - 1) return "ไม่มีบัญชีอื่นแล้ว"
+  // a list whose owner refused is not another one, nor is one that fails a point of box A09
+  if ((box === "A08" || box === "A15") && index === 0 && !judge(k, day).some((j) => j.usable)) return box === "A08" ? "ไม่มีบัญชีที่ใช้ได้" : "ไม่มีบัญชีอื่นแล้ว"
+  // nobody reached the board's pass mark: the drawing leads on only by "หมดสิทธิ" (→ B11 ไม่มี → B35 → A05)
+  if ((box === "B10" || box === "B16") && index === 0 && !current(k)) return "ไม่มีผู้ผ่านเกณฑ์"
   // A29 is asked of each applicant; a case answers it once, by whether anyone reached 60% of both parts
   if (box === "A29" && index === 0 && !k.cands.some((c) => examPassed(c, k))) return "ไม่มีผู้ผ่านเกณฑ์"
   if (box === "A29" && index === 1 && k.cands.some((c) => examPassed(c, k))) return "มีผู้ผ่านเกณฑ์"
@@ -156,7 +190,7 @@ function step(flow: Flow, k: CaseState, box: string, choice: number | null, at: 
   let label: string | null = null
   if (options) {
     if (choice === null || !options[choice]) throw new Error(`box ${box} needs a choice`)
-    const blocked = choiceBlocked(flow, k, box, choice)
+    const blocked = choiceBlocked(flow, k, box, choice, at)
     if (blocked) throw new Error(`choice not allowed at ${box}: ${blocked}`)
     targets = [options[choice]!.to]
     label = options[choice]!.label
@@ -164,6 +198,8 @@ function step(flow: Flow, k: CaseState, box: string, choice: number | null, at: 
     targets = s.main.map((m) => m.to).filter((t) => flow.byId.has(t))
   }
   const cur = current(k)
+  // compared before this step's own line is in the log, which would count its list as one tried already
+  const offered = box === "A09" ? judge(k, at) : []
   k.tokens.splice(at0, 1)
   k.log.push({ box, by: auto ? "auto" : s.lk, at, choice: label, side: s.side.map((x) => x.to), data })
   // B26: the appointee is ordered to leave, which ends every parallel branch.
@@ -177,11 +213,18 @@ function step(flow: Flow, k: CaseState, box: string, choice: number | null, at: 
     case "A04":
       effects.push({ type: "block", note: `ตำแหน่งว่างไม่มีงบประมาณจ้าง (งานสรรหา ${k.no})` })
       break
-    case "A09":
-      k.listIdx ??= 0
+    case "A09": {
+      // the list the person chose, else the one the system would take; a case is never left without one here, since the
+      // drawing has no way back from this box
+      const take = offered.find((j) => j.list.agency === data?.list) ?? best(offered) ?? offered.find((j) => !j.refused) ?? offered[0]
+      k.listIdx = take?.index ?? null
+      if (take) k.log.at(-1)!.data = { ...data, list: take.list.agency }
       break
+    }
+    case "A07":
     case "A15":
-      if (choice === 0) k.listIdx = (k.listIdx ?? 0) + 1
+      // no list is in use until box A09 chooses one; which one was refused, or used up, stays in the log
+      k.listIdx = null
       break
     case "A17":
       k.cands = FIRST.map((f, i) => ({ no: i + 1, name: `${i % 2 ? "นางสาว" : "นาย"}${f} ${LAST[i]}`, status: "ได้รับรายชื่อ", score: null, rank: null }))
@@ -229,17 +272,20 @@ function step(flow: Flow, k: CaseState, box: string, choice: number | null, at: 
       if (cur) cur.status = "รายงานตัวแล้ว"
       break
     case "B03":
-      k.cands.forEach((c, i) => (c.status = i < SCORES.length ? "สมัครแล้ว" : "ไม่สมัคร"))
+      k.cands.forEach((c, i) => (c.status = i < APPLY ? "สมัครแล้ว" : "ไม่สมัคร"))
       break
-    case "B05":
-      k.cands.forEach((c, i) => {
-        if (i >= SCORES.length) return
-        c.score = SCORES[i]!
-        c.status = c.score === FAIL_SCORE ? "ไม่ผ่านเกณฑ์" : "ผ่านเกณฑ์"
-      })
+    case "B05": {
+      // this step's own line is in the log by now, so the marks it recorded are the case's
+      const { pass } = rulesOf(k)
+      for (const [no, marks] of marksOf(k)) {
+        const c = k.cands.find((x) => x.no === no)!
+        c.score = marks.reduce((a, n) => a + n, 0)
+        c.status = c.score >= pass ? "ผ่านเกณฑ์" : "ไม่ผ่านเกณฑ์"
+      }
       break
+    }
     case "B06":
-      k.cands.filter((c) => c.status === "ผ่านเกณฑ์").sort((a, b) => b.score! - a.score!).forEach((c, i) => {
+      ranking(k.cands).forEach((c, i) => {
         c.rank = i + 1
         c.status = "ขึ้นบัญชี"
       })
@@ -303,7 +349,7 @@ export function autoStep(flow: Flow, k: CaseState, at: string): { box: string; e
   let choice: number | null = null
   const options = choicesOf(flow, box)
   if (options) {
-    choice = options.findIndex((_, i) => !choiceBlocked(flow, k, box, i))
+    choice = options.findIndex((_, i) => !choiceBlocked(flow, k, box, i, at))
     if (choice < 0) return null
   }
   return { box, effects: complete(flow, k, box, choice, at) }

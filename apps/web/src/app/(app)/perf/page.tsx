@@ -20,7 +20,7 @@ export default async function PerfPage() {
       <PageHeader crumbs={[{ label: "ประเมินผลและผลงาน" }, { label: "ประเมินการปฏิบัติราชการ" }]} title="ประเมินการปฏิบัติราชการ" meta={<span>ผลสัมฤทธิ์ของงาน (ตัวชี้วัด) และสมรรถนะ ปีละ 2 รอบ</span>} />
       <PerfTabs at="rounds" />
       <Card>
-        <CardHeader title="ยังไม่มีรอบการประเมิน" subtitle="เริ่มจากตั้งรอบและหลักเกณฑ์ แล้วตั้งตัวชี้วัด ตั้งสมรรถนะ และสร้างใบประเมินให้ทุกคน" />
+        <CardHeader title="ยังไม่มีรอบการประเมิน" subtitle="เริ่มจากตั้งรอบและหลักเกณฑ์ แล้วตั้งค่าตัวชี้วัดกับสมรรถนะ อย่างใดก่อนก็ได้ จากนั้นสร้างใบประเมินให้ทุกคน" />
         {canCreate ? (
           <LinkButton href="/perf/new" variant="primary">
             <Plus className="size-4" aria-hidden />

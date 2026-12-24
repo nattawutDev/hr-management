@@ -9,6 +9,7 @@ import { Banner } from "@/shared/ui/banner"
 import { LinkButton } from "@/shared/ui/button"
 import { Card, CardHeader } from "@/shared/ui/card"
 import { PageHeader } from "@/shared/ui/page-header"
+import { PersonName } from "@/shared/ui/person-name"
 import { MockTag, Pill, Tag } from "@/shared/ui/pill"
 
 const ICON = { movement: FileClock, edit: ClipboardPen, retire: Hourglass } as const
@@ -118,7 +119,7 @@ export default async function UpkeepPage({ searchParams }: { searchParams: Promi
                       <span className="flex items-center gap-2.5">
                         {i.person ? <Avatar name={i.person.name} src={i.person.avatarUrl} className="size-9 shrink-0 text-[13px]" /> : null}
                         <span className="min-w-0">
-                          {i.person ? <span className="block font-medium">{i.person.name}</span> : null}
+                          {i.person ? <span className="block font-medium"><PersonName name={i.person.name} /></span> : null}
                           <span className={i.person ? "text-ink-2 block" : "block font-medium"}>{i.subject}</span>
                         </span>
                       </span>

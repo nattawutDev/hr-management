@@ -1,10 +1,10 @@
-import { type MatchDto, type PositionDto, holdLabel } from "@mofhr/contracts"
+import { MATCH_MIN, type MatchDto, type PositionDto, holdLabel } from "@mofhr/contracts"
 import { ArrowRight, ChevronDown, Sparkles } from "lucide-react"
 import Link from "next/link"
 import { cn } from "@/shared/lib/cn"
 import { Banner } from "@/shared/ui/banner"
 import { ChannelTiles } from "./match-channels"
-import { NOMINATION, personHref } from "./match-ui"
+import { NOMINATION, isListed, personHref } from "./match-ui"
 
 /**
  * The post being filled (the SANHA guide's "ตำแหน่งเป้าหมาย", screen 01 ①): what it is, what it asks for, its
@@ -40,14 +40,14 @@ export function MatchTarget({ m, position, canStart }: { m: MatchDto; position: 
           {(
             [
               ["อัตราว่าง", 1, "ยืนยันได้ 1 คน"],
-              ["ผู้เข้าเกณฑ์", m.candidates.length, "ผ่านเงื่อนไขพื้นฐาน"],
+              [`ตรงตั้งแต่ ${MATCH_MIN}%`, m.candidates.filter(isListed).length, "เลือกได้จากรายชื่อ"],
               ["เหมาะสม 65%+", fits, "คะแนน 65 ขึ้นไป"],
             ] as const
           ).map(([label, value, note], i) => (
             <div key={label} className="bg-surface flex flex-col px-3.5 py-3 sm:min-w-[8.5rem] sm:px-5">
               <dt className="text-muted text-xs">{label}</dt>
               <dd className={cn("mt-1 text-[26px] leading-none font-bold tabular-nums", i === 2 && "text-primary")}>{value}</dd>
-              <span className="text-muted mt-1.5 text-[11.5px] max-sm:hidden">{note}</span>
+              <span className="text-muted mt-1.5 text-xs max-sm:hidden">{note}</span>
             </div>
           ))}
         </dl>

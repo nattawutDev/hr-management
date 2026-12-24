@@ -14,6 +14,7 @@ import { Banner } from "@/shared/ui/banner"
 import { buttonClass } from "@/shared/ui/button"
 import { Card, CardHeader } from "@/shared/ui/card"
 import { PageHeader } from "@/shared/ui/page-header"
+import { PersonName } from "@/shared/ui/person-name"
 import { MockTag, Pill } from "@/shared/ui/pill"
 
 /**
@@ -44,7 +45,7 @@ export default async function NewUserPage({ searchParams }: { searchParams: Prom
   return (
     <>
       <PageHeader
-        crumbs={[{ label: "System" }, { label: "ผู้ใช้งานและสิทธิ์", href: "/users" }, { label: "สร้างผู้ใช้งาน" }]}
+        crumbs={[{ label: "ตั้งค่าระบบ" }, { label: "ผู้ใช้งานและสิทธิ์", href: "/users" }, { label: "สร้างผู้ใช้งาน" }]}
         back={{ href: "/users", label: "ผู้ใช้งานและสิทธิ์" }}
         title="สร้างผู้ใช้งานให้เจ้าของประวัติ"
         meta={
@@ -74,7 +75,7 @@ export default async function NewUserPage({ searchParams }: { searchParams: Prom
                     >
                       <Avatar name={w.person.name} src={w.person.avatarUrl} className="size-10 text-[13px]" />
                       <span className="min-w-0 flex-1">
-                        <span className="block font-semibold">{w.person.name}</span>
+                        <span className="block font-semibold"><PersonName name={w.person.name} /></span>
                         <span className="text-muted block truncate text-xs">{post ? `${post.fullTitle} · ${post.unitName}` : w.person.status}</span>
                         <span className="text-muted block text-xs">คำสั่งมีผล {thDate(w.person.startedAt)}</span>
                       </span>
@@ -121,7 +122,7 @@ export default async function NewUserPage({ searchParams }: { searchParams: Prom
                   <Avatar name={r.person.name} src={r.person.avatarUrl} className="size-14 text-lg" />
                   <div className="min-w-0 flex-1">
                     <p className="text-muted text-xs">เจ้าของประวัติ</p>
-                    <p className="text-[18px] font-bold">{r.person.name}</p>
+                    <p className="text-[18px] font-bold"><PersonName name={r.person.name} /></p>
                     <p className="text-ink-2 text-[13.5px]">{postOf(r.person.id) ? `${postOf(r.person.id)!.fullTitle} · ${postOf(r.person.id)!.unitName}` : "ยังไม่ได้ครองตำแหน่ง"}</p>
                   </div>
                   <dl className="grid grid-cols-2 gap-x-6 gap-y-1 text-[13px]">

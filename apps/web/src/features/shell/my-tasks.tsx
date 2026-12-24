@@ -50,7 +50,7 @@ export function MyTasks({ mine, fresh, elsewhere }: { mine: TaskDto[]; fresh: st
         <span className={cn("hidden text-sm leading-[22px] whitespace-nowrap sm:inline", here ? "font-semibold" : "font-medium")}>งานของฉัน</span>
         {news ? <span className="bg-warn-bg text-warn hidden h-5 items-center rounded-full px-2 text-xs font-semibold whitespace-nowrap sm:inline-flex">ใหม่ {news}</span> : null}
         {mine.length ? (
-          <span className="bg-danger-dot text-primary-fg ring-surface absolute top-1 right-1 grid h-[18px] min-w-[18px] place-items-center rounded-full px-1 text-[11px] leading-none font-bold tabular-nums ring-2 sm:static sm:h-5 sm:min-w-5 sm:px-1.5 sm:text-xs sm:ring-0">
+          <span className="bg-danger-dot text-primary-fg ring-surface absolute -top-0.5 -right-1 grid h-[18px] min-w-[18px] place-items-center rounded-full px-1 text-[12px] leading-none font-bold tabular-nums ring-2 sm:static sm:h-5 sm:min-w-5 sm:px-1.5 sm:text-xs sm:ring-0">
             {mine.length}
           </span>
         ) : null}
@@ -72,7 +72,7 @@ export function MyTasks({ mine, fresh, elsewhere }: { mine: TaskDto[]; fresh: st
                     <span className="min-w-0 flex-1">
                       <span className="block text-[13px] leading-[1.5] font-medium">
                         {t.title}
-                        {isNew(t) ? <span className="bg-warn-bg text-warn ml-1.5 inline-block rounded-full px-1.5 text-[11px] leading-[18px] font-semibold">ใหม่</span> : null}
+                        {isNew(t) ? <span className="bg-warn-bg text-warn ml-1.5 inline-block rounded-full px-1.5 text-[12px] leading-[18px] font-semibold">ใหม่</span> : null}
                       </span>
                       <span className="text-muted block text-xs">
                         {t.positionTitle} · ทำที่หน้าจอ {t.screen}

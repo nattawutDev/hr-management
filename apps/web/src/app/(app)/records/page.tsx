@@ -9,6 +9,7 @@ import { Banner } from "@/shared/ui/banner"
 import { buttonClass } from "@/shared/ui/button"
 import { Card, CardHeader, StatCard } from "@/shared/ui/card"
 import { PageHeader } from "@/shared/ui/page-header"
+import { PersonName } from "@/shared/ui/person-name"
 import { MockTag, Pill } from "@/shared/ui/pill"
 
 /** E-records being made for people appointed or transferred in through this system (the SA's M1A). */
@@ -65,7 +66,7 @@ export default async function RecordsPage() {
                       <span className="flex items-center gap-2.5">
                         <Avatar name={r.person.name} src={r.person.avatarUrl} className="size-9 text-[13px]" />
                         <Link href={`/records/${r.person.id}`} className="row-target text-primary font-semibold">
-                          {r.person.name}
+                          <PersonName name={r.person.name} />
                         </Link>
                       </span>
                     </td>

@@ -1,15 +1,16 @@
 import { Injectable } from "@nestjs/common"
 import {
-  type ChannelKey, type DashboardDto, EXAM_STEPS, type HoldRef, type MatchCandidateDto, type MatchDto, type MatchPersonDto, type NominateInput, type NominationDto, type NominationStatus, OTHER_DEPTS, type PersonDto, POST_TYPES,
-  type PositionDto, ROLES, type RecruitActivityDto, type RecruitOverviewDto, type RoleKey, TALENT_ROLES, type TalentHitDto, type TalentScope, type TalentSearchDto, type VacancyRowDto, holdKind, holdLabel, postBlock, postTypeOf,
+  type ChannelKey, type DashboardDto, EXAM_STEPS, type HoldRef, MATCH_MIN, type MatchCandidateDto, type MatchDto, type MatchPersonDto, type NominateInput, type NominationDto, type NominationStatus, OTHER_DEPTS, type PersonDto, POST_TYPES,
+  type PositionDto, ROLES, type RecruitActivityDto, type RecruitOverviewDto, type RoleKey, TALENT_ROLES, type TalentScope, type TalentSearchDto, type VacancyRowDto, holdKind, holdLabel, inService, postBlock, postTypeOf,
 } from "@mofhr/contracts"
 import { beYear, iso, toDate, today } from "../../shared/dates"
 import { DomainError, notFound } from "../../shared/http/domain-error"
-import { OrgService } from "../org"
+import { OrgService, homeDivision } from "../org"
 import { ProfileService, STATUS } from "../profile"
 import { ExamService, RecruitmentService, SpecialService } from "../recruitment"
 import { InsightRepository, type NominationRow } from "./insight.repository"
-import { FIT, LADDERS, type Person, type Ranking, type Seat, WEIGHTS, channels, kindOf, needDto, rank, splitTitle } from "./matching/rules"
+import { type Findable, findPeople, skillCounts } from "./insight.talent"
+import { LADDERS, type Person, type Ranking, type Seat, WEIGHTS, channels, kindOf, needDto, rank, splitTitle } from "./matching/rules"
 import { MOF_DEPTS, OTHER_DEPT_STAFF } from "./talent.mock"
 
 /** Bands of age for the dashboard's picture of the workforce: a civil servant leaves at 60. */
@@ -22,11 +23,7 @@ const AGE_BANDS: { label: string; holds: (age: number) => boolean }[] = [
 
 /** [mock] The person whose division the demo's director looks after: the work engine's `EMP_PERSON`, as its overviews do. */
 const DIRECTOR_OF = "p05"
-/** The code a division's units begin with ("stt" for stt, stt3, stt4a), or null when that person holds no post. */
-const divisionOf = (positions: PositionDto[]): string | null => {
-  const unitId = positions.find((p) => p.occupant?.id === DIRECTOR_OF)?.unitId
-  return unitId ? (/^[a-z]+/.exec(unitId)?.[0] ?? unitId) : null
-}
+const divisionOf = (positions: PositionDto[]): string | null => homeDivision(positions, DIRECTOR_OF)
 
 /** Only the office's personnel division puts people forward and imports them (the SANHA guide's คัดสรร). */
 const MAY_NOMINATE: RoleKey[] = ["hr"]
@@ -125,7 +122,7 @@ export class InsightService {
       totals: {
         vacant: vacancies.length, units: new Set(vacancies.map((x) => x.position.unitId)).size, recruiting: vacancies.length - idle.length - closed.length,
         channelsInUse: new Set(vacancies.flatMap((x) => (x.channel ? [x.channel] : []))).size, idle: idle.length, blocked: closed.length,
-        appointed: people.filter((p) => p.viaCaseNo && p.status !== STATUS.left).length + nominations.filter((n) => n.status === "imported").length,
+        appointed: people.filter((p) => p.viaCaseNo && inService(p.status)).length + nominations.filter((n) => n.status === "imported").length,
       },
       channels: [
         { key: "select", a: { label: "รอเลือกช่องทาง", value: idle.length }, b: { label: "ผู้เหมาะสม", value: poolIn.size } },
@@ -146,7 +143,7 @@ export class InsightService {
     const mine = (unitId: string) => !division || unitId.startsWith(division)
     const positions = all.filter((p) => mine(p.unitId))
     const held = new Set(positions.flatMap((p) => (p.occupant ? [p.occupant.id] : [])))
-    const active = everyone.filter((p) => p.status !== STATUS.left && (!division || held.has(p.id)))
+    const active = everyone.filter((p) => inService(p.status) && (!division || held.has(p.id)))
     const cases = allCases.filter((c) => mine(c.position.unitId))
     const vacant = positions.filter((p) => !p.occupant)
     const at = (state: PositionDto["vacancy"]) => vacant.filter((p) => p.vacancy === state).length
@@ -166,7 +163,7 @@ export class InsightService {
     const thisYear = beYear(today())
     const ages = AGE_BANDS.map((b) => ({ label: b.label, count: active.filter((p) => b.holds(thisYear - p.bornBe)).length }))
     return {
-      scope: division ? { name: chart.units.find((u) => u.id === division)?.name ?? "", units: chart.units.filter((u) => mine(u.id)).map((u) => u.name) } : null,
+      scope: division ? { id: division, name: chart.units.find((u) => u.id === division)?.name ?? "", units: chart.units.filter((u) => mine(u.id)).map((u) => u.name) } : null,
       people: active.length, vacant: vacant.length, posts: positions.length,
       vacancy: { ready: at("ready"), recruiting: at("recruiting"), blocked: at("blocked") },
       openCases: cases.filter((c) => c.status === "open").length,
@@ -178,42 +175,28 @@ export class InsightService {
   }
 
   /**
-   * People by skill, in สป.กค. only or across the ministry. Picked skills must all be held; free text matches
-   * a skill, a name or a title. [mock] People of other departments come from talent.mock.ts.
+   * People by skill, in สป.กค. only or across the ministry (the search itself: insight.talent.ts); `limit` is how many
+   * of them the caller draws. [mock] People of other departments come from talent.mock.ts.
    */
-  async talent(input: { q: string; skills: string[]; scope: TalentScope; dept: string | null }): Promise<TalentSearchDto> {
+  async talent(input: { q: string; skills: string[]; scope: TalentScope; dept: string | null; limit?: number }): Promise<TalentSearchDto> {
     const [positions, people] = await Promise.all([this.org.positions(), this.profile.list()])
     const now = today()
     const ops = MOF_DEPTS[0]!
-    const own: Omit<TalentHitDto, "matched">[] = people
-      .filter((p) => p.status !== STATUS.left)
+    const own: Findable[] = people
+      .filter((p) => inService(p.status))
       .map((p) => {
         const pos = positions.find((x) => x.occupant?.id === p.id)
         return { personId: p.id, name: p.name, avatarUrl: p.avatarUrl, title: pos?.fullTitle ?? "—", unitName: pos?.unitName ?? "—", deptKey: ops.key, deptName: ops.name, inOrg: true, skills: p.skills, years: Math.max(0, beYear(now) - beYear(p.startedAt)) }
       })
-    const others: Omit<TalentHitDto, "matched">[] =
+    const others: Findable[] =
       input.scope === "mof"
         ? OTHER_DEPT_STAFF.map((m) => ({ personId: null, name: m.name, avatarUrl: `/avatars/pool/${m.avatar}.jpg`, title: m.title, unitName: m.unitName, deptKey: m.dept, deptName: MOF_DEPTS.find((d) => d.key === m.dept)?.name ?? m.dept, inOrg: false, skills: m.skills, years: m.years }))
         : []
     const pool = [...own, ...others]
-
-    const counts = new Map<string, number>()
-    for (const p of pool) for (const k of p.skills) counts.set(k, (counts.get(k) ?? 0) + 1)
-    const skillCounts = [...counts].map(([name, count]) => ({ name, count })).sort((a, b) => b.count - a.count || a.name.localeCompare(b.name, "th"))
-
-    const q = input.q.trim().toLowerCase()
-    const hits: TalentHitDto[] = []
-    for (const p of pool) {
-      if (!input.skills.every((k) => p.skills.includes(k))) continue
-      const bySkill = q ? p.skills.filter((k) => k.toLowerCase().includes(q)) : []
-      if (q && !bySkill.length && !`${p.name} ${p.title} ${p.unitName}`.toLowerCase().includes(q)) continue
-      hits.push({ ...p, matched: [...new Set([...input.skills, ...bySkill])] })
-    }
-    hits.sort((a, b) => b.matched.length - a.matched.length || Number(b.inOrg) - Number(a.inOrg) || b.years - a.years)
-
+    const hits = findPeople(pool, input)
     const depts = MOF_DEPTS.filter((d) => input.scope === "mof" || d.key === ops.key).map((d) => ({ key: d.key, name: d.name, count: hits.filter((h) => h.deptKey === d.key).length }))
     const shown = input.dept ? hits.filter((h) => h.deptKey === input.dept) : hits
-    return { q: input.q, skills: input.skills, scope: input.scope, dept: input.dept, hits: shown, skillCounts, depts, mock: true }
+    return { q: input.q, skills: input.skills, scope: input.scope, dept: input.dept, hits: shown.slice(0, input.limit), total: shown.length, skillCounts: skillCounts(pool), depts, mock: true }
   }
 
   /**
@@ -224,7 +207,7 @@ export class InsightService {
   async match(positionNo: string | undefined, pickKey: string | undefined, role: RoleKey): Promise<MatchDto> {
     const ctx = await this.context(positionNo, role)
     const canNominate = MAY_NOMINATE.includes(role)
-    const vacancies = ctx.ranked.map(({ v, r }) => ({ ...v, best: r.candidates[0]?.score ?? null, bestName: r.candidates[0]?.name ?? null, fits: r.candidates.filter((c) => c.score >= FIT).length, others: r.candidates.filter((c) => !c.inOrg && c.tier !== "weak").length }))
+    const vacancies = ctx.ranked.map(({ v, r }) => ({ ...v, best: r.candidates[0]?.score ?? null, bestName: r.candidates[0]?.name ?? null, fits: r.candidates.filter((c) => c.tier !== "weak").length, others: r.candidates.filter((c) => !c.inOrg && c.tier !== "weak").length }))
     if (!ctx.at) return { position: null, vacancies: [], need: null, candidates: [], pick: null, excluded: [], channels: [], ladder: [], crossDept: ctx.crossDept, weights: WEIGHTS, canNominate, blocked: null, active: null, transferred: [], mock: true }
     const { v, r } = ctx.at
     const candidates = withNominations(r.candidates, ctx.nominations, v.no)
@@ -271,7 +254,7 @@ export class InsightService {
       }
     }
     return {
-      position: v, need: needDto(seatOf(v), r.need), candidate: c, rank: i + 1, total: candidates.length,
+      position: v, need: needDto(seatOf(v), r.need), candidate: c, rank: i + 1, total: c.tier === "weak" ? candidates.length : candidates.filter((x) => x.tier !== "weak").length,
       ladder: LADDERS[kindOf(v.level).kind], weights: WEIGHTS, canNominate: MAY_NOMINATE.includes(role),
       blocked: blockedReason(v, active), active: active ? toNomination(active) : null, profile, mock: true,
     }
@@ -290,6 +273,7 @@ export class InsightService {
     if (blocked) throw new DomainError("post_blocked", 409, blocked)
     const c = r.candidates.find((x) => x.key === input.key)
     if (!c) throw new DomainError("not_a_candidate", 422, "บุคคลนี้ไม่อยู่ในผู้เข้าเกณฑ์ของตำแหน่งนี้")
+    if (c.tier === "weak") throw new DomainError("match_too_low", 422, `${c.name} ตรงกับตำแหน่งนี้ ${c.score}% ต้องตรงตั้งแต่ ${MATCH_MIN}% จึงเสนอเข้าตำแหน่งได้`)
     const failed = c.checks.filter((x) => x.state === "fail")
     if (failed.length) throw new DomainError("checks_failed", 422, `ยังไม่ผ่านคุณสมบัติตามหลักเกณฑ์ ก.พ.: ${failed.map((x) => x.label).join(", ")}`)
     const busy = ctx.nominations.find((n) => n.personKey === c.key && LIVE.includes(n.status as NominationStatus))
@@ -437,7 +421,7 @@ function matchPool(positions: PositionDto[], people: PersonDto[], crossDept: boo
   const ops = MOF_DEPTS[0]!
   const own: Person[] = positions.flatMap((pos) => {
     const person = pos.occupant ? byId.get(pos.occupant.id) : undefined
-    if (!person || person.status === STATUS.left) return []
+    if (!person || !inService(person.status)) return []
     return [{
       key: person.id, personId: person.id, name: person.name, avatarUrl: person.avatarUrl, title: pos.title, level: pos.level, fullTitle: pos.fullTitle,
       unitId: pos.unitId, unitName: pos.unitName, deptKey: ops.key, deptName: ops.name, inOrg: true, skills: person.skills, education: person.education,

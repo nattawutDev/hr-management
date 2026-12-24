@@ -1,6 +1,6 @@
 // Position matching: who could fill a vacant post, how well, and why. Pure functions over plain data, so the
 // rules can be read and tested on their own. [mock] The rules are a stand-in written for the demo, not a model.
-import type { CheckState, DevelopDto, Gender, LadderStepDto, MatchCandidateDto, MatchChannelDto, MatchFactorDto, MatchFactorKey, MatchMove, MatchNeedDto, MatchTier, QualificationCheckDto, SkillNeedDto } from "@mofhr/contracts"
+import { type CheckState, type DevelopDto, type Gender, type LadderStepDto, MATCH_MIN, type MatchCandidateDto, type MatchChannelDto, type MatchFactorDto, type MatchFactorKey, type MatchMove, type MatchNeedDto, type MatchTier, type QualificationCheckDto, type SkillNeedDto } from "@mofhr/contracts"
 import { NEEDS, type Need, UNIT_NEEDS } from "./needs.mock"
 
 // ── levels ──────────────────────────────────────────────────────────────────────────────────────
@@ -125,7 +125,7 @@ export function genderOf(name: string): Gender | null {
 export type Scored = { ok: true; candidate: MatchCandidateDto } | { ok: false; reason: string }
 
 export function tierOf(score: number): MatchTier {
-  return score >= 80 ? "strong" : score >= 65 ? "good" : score >= 50 ? "fair" : "weak"
+  return score >= 80 ? "strong" : score >= 65 ? "good" : score >= MATCH_MIN ? "fair" : "weak"
 }
 
 function list(xs: string[]): string {
@@ -314,8 +314,8 @@ export function channels(candidates: MatchCandidateDto[], flowChannels: { name: 
     transfer: `ภายใน สป.กค. ยังไม่มีคนที่ตรงพอ${bestOwn !== null ? ` (สูงสุด ${bestOwn}%)` : ""} แต่${topOther?.deptName ?? "กรมอื่น"}มีคนที่ตรง ${bestOther}%`,
     list:
       bestAny >= FIT
-        ? `ผู้เหมาะสมสูงสุด ${bestAny}% ยังไม่ถึงเกณฑ์เหมาะสมมาก (${STRONG}%) จึงแนะนำบัญชีผู้สอบแข่งขันได้ ซึ่งเดินได้ครบทุกขั้นในต้นแบบ`
-        : `${crossDept ? "ทั้งภายในและข้ามกรม" : "ภายใน สป.กค."}ยังไม่มีคนที่ตรงพอ${bestAny ? ` (สูงสุด ${bestAny}%)` : ""} จึงแนะนำบัญชีผู้สอบแข่งขันได้ ซึ่งเดินได้ครบทุกขั้นในต้นแบบ`,
+        ? `ผู้เหมาะสมสูงสุด ${bestAny}% ยังไม่ถึงเกณฑ์เหมาะสมมาก (${STRONG}%) จึงแนะนำให้คัดเลือกจากบัญชีผู้สอบแข่งขันได้`
+        : `${crossDept ? "ทั้งภายในและข้ามกรม" : "ภายใน สป.กค."}ยังไม่มีคนที่ตรงพอ${bestAny ? ` (สูงสุด ${bestAny}%)` : ""} จึงแนะนำให้คัดเลือกจากบัญชีผู้สอบแข่งขันได้`,
   }
   // A channel that is not picked says why not; the figures on its card say the rest.
   const notPicked = (best: number | null, none: string): string => (best === null ? none : `ยังไม่ถึงเกณฑ์เหมาะสมมาก (${STRONG}%)`)

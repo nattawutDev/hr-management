@@ -28,7 +28,7 @@ export const weekdayName = (s: string) => WEEKDAYS[weekday(s)]!
  * shows them. The holidays fixed by the calendar only: those set by the moon (มาฆบูชา, วิสาขบูชา, อาสาฬหบูชา and
  * เข้าพรรษา) and any extra day the cabinet declares are left out. The real calendar is CFG-14 of the time system.
  */
-const HOLIDAYS: Record<string, string> = {
+export const HOLIDAYS: Record<string, string> = {
   "2025-12-05": "วันพ่อแห่งชาติ",
   "2025-12-10": "วันรัฐธรรมนูญ",
   "2025-12-31": "วันสิ้นปี",
@@ -48,6 +48,15 @@ const HOLIDAYS: Record<string, string> = {
   "2026-12-10": "วันรัฐธรรมนูญ",
   "2026-12-31": "วันสิ้นปี",
   "2027-01-01": "วันขึ้นปีใหม่",
+  // ahead of today, for leave asked for in advance
+  "2027-04-06": "วันจักรี",
+  "2027-04-13": "วันสงกรานต์",
+  "2027-04-14": "วันสงกรานต์",
+  "2027-04-15": "วันสงกรานต์",
+  "2027-05-04": "วันฉัตรมงคล",
+  "2027-06-03": "วันเฉลิมพระชนมพรรษาสมเด็จพระราชินี",
+  "2027-07-28": "วันเฉลิมพระชนมพรรษาพระบาทสมเด็จพระเจ้าอยู่หัว",
+  "2027-08-12": "วันแม่แห่งชาติ",
 }
 /** The name of a public holiday, or null on any other day. */
 export const holidayName = (s: string): string | null => HOLIDAYS[s] ?? null
@@ -197,6 +206,11 @@ export const YEARS_BY_DEGREE: Record<string, number> = { ปริญญาต�
 export const degreeOf = (education: string): string =>
   /ดุษฎีบัณฑิต|ปริญญาเอก/.test(education) ? "ปริญญาเอก" : /มหาบัณฑิต|ปริญญาโท/.test(education) ? "ปริญญาโท" : /บัณฑิต|ปริญญาตรี/.test(education) ? "ปริญญาตรี" : ""
 export const trackOf = (level: string) => TRACKS.find((t) => t.levels.includes(level))
+/** The level after a level in its line of work; none after the last, or for a post outside the two lines. */
+export const levelAfter = (level: string): string | undefined => {
+  const levels = trackOf(level)?.levels
+  return levels?.[levels.indexOf(level) + 1]
+}
 
 /**
  * [mock] Since when a person has held their level: from six months to a year and a half past what the level asks

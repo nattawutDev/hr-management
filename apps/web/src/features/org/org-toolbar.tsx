@@ -121,7 +121,7 @@ export function OrgToolbar(props: {
               สายบังคับบัญชา จากหน่วยงานสูงสุดถึงหน่วยงานที่เลือก
             </li>
             <li className="flex items-center gap-2.5">
-              <span className="bg-primary text-primary-fg flex h-5 shrink-0 items-center rounded-full px-1.5 text-[11px] font-semibold">+2</span>
+              <span className="bg-primary text-primary-fg flex h-5 shrink-0 items-center rounded-full px-1.5 text-[12px] font-semibold">+2</span>
               กดเพื่อเปิดหน่วยงานย่อย (เลขคือจำนวน)
             </li>
             <li className="flex items-center gap-2.5">

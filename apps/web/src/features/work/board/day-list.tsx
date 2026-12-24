@@ -64,7 +64,7 @@ export function DayList({ days: all, axis, round, lunch, now, legend, today, bar
                 onClick={() => setPick(f.key)}
                 className={cn("cursor-pointer rounded-full border px-3 py-1 text-[13px] font-medium transition-colors", pick === f.key ? "bg-highlight-bg text-highlight border-transparent" : "border-line text-ink-2 hover:bg-surface-muted")}
               >
-                {f.label} <span className="tabular-nums opacity-70">{f.n}</span>
+                {f.label} <span className="font-normal tabular-nums">{f.n}</span>
               </button>
             ))}
         </div>
@@ -105,7 +105,7 @@ export function DayList({ days: all, axis, round, lunch, now, legend, today, bar
         {shown.length ? (
           shown.map((s) =>
             s.kind === "off" ? (
-              <div key={s.from} role="row" className={cn(grid, "text-faint px-3 py-0.5 text-xs")}>
+              <div key={s.from} role="row" className={cn(grid, "text-muted px-3 py-0.5 text-xs")}>
                 <span role="cell" className="col-span-full flex items-center gap-2">
                   <span className="border-line w-6 border-t border-dashed" aria-hidden />
                   {s.from === s.to ? short(s.from) : `${short(s.from)} – ${short(s.to)}`} · {s.names.length ? [...new Set(s.names)].join(" · ") : "วันหยุด"}
@@ -137,7 +137,7 @@ export function DayRow({ d, grid, x, ticks, round, lunch, now, isToday }: { d: B
         <span className={cn("text-[15px] font-semibold tabular-nums", isToday && "text-primary")}>
           {DAY_NAMES[weekday(d.date)]} {dayNo(d.date)}
         </span>
-        <span className={cn("text-[11.5px]", isToday ? "text-primary font-semibold" : "text-muted")}>{isToday ? "วันนี้" : MONTHS[Number(d.date.slice(5, 7)) - 1]}</span>
+        <span className={cn("text-[12px]", isToday ? "text-primary font-semibold" : "text-muted")}>{isToday ? "วันนี้" : MONTHS[Number(d.date.slice(5, 7)) - 1]}</span>
       </span>
       <span role="cell" className={cn("text-[13.5px] tabular-nums max-lg:hidden", d.code === "PL" ? "text-warn font-semibold" : missingIn ? "text-danger font-semibold" : "text-ink")}>
         {d.in !== null ? hh(d.in) : missingIn ? "ไม่มี" : "–"}
@@ -151,7 +151,7 @@ export function DayRow({ d, grid, x, ticks, round, lunch, now, isToday }: { d: B
         {parts.map((p, i) => (
           <span
             key={i}
-            className={cn("absolute inset-y-1 flex items-center justify-center overflow-hidden rounded-[5px] text-[11px] font-semibold whitespace-nowrap", PART[p.kind])}
+            className={cn("absolute inset-y-1 flex items-center justify-center overflow-hidden rounded-[5px] text-[12px] font-semibold whitespace-nowrap", PART[p.kind])}
             style={{ left: `calc(${x(p.from)}% + 1px)`, width: `calc(${x(p.to) - x(p.from)}% - 2px)` }}
           >
             {p.label && p.to - p.from >= ROOM[p.kind] ? <span className="truncate px-1.5 max-sm:hidden">{p.label}</span> : null}
@@ -167,7 +167,7 @@ export function DayRow({ d, grid, x, ticks, round, lunch, now, isToday }: { d: B
         {d.out !== null ? hh(d.out) : missingOut ? "ไม่มี" : "–"}
       </span>
       <span role="cell" className="text-right text-[13px] tabular-nums">
-        {total !== null ? <span className={cn(d.out === null ? "text-muted" : "text-ink font-medium")}>{hours(total)}</span> : <span className="text-faint">–</span>}
+        {total !== null ? <span className={cn(d.out === null ? "text-muted" : "text-ink font-medium")}>{hours(total)}</span> : <span className="text-muted">–</span>}
       </span>
       <span role="cell" className="flex justify-end max-lg:hidden">
         {d.tag ? (

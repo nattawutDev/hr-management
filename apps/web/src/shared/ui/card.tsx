@@ -5,8 +5,8 @@ import { cn } from "@/shared/lib/cn"
 import { LinkPending } from "./link-pending"
 
 /** A reading surface: solid white on a soft shadow, so text never sits on glass. */
-export function Card({ children, className }: { children: ReactNode; className?: string }) {
-  return <section className={cn("bg-surface border-line shadow-soft rounded-card min-w-0 border p-5", className)}>{children}</section>
+export function Card({ children, className, id }: { children: ReactNode; className?: string; id?: string }) {
+  return <section id={id} className={cn("bg-surface border-line shadow-soft rounded-card min-w-0 border p-5", className)}>{children}</section>
 }
 
 export function CardHeader({ title, subtitle, aside }: { title: ReactNode; subtitle?: ReactNode; aside?: ReactNode }) {

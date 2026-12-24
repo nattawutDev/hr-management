@@ -1,6 +1,6 @@
 import type { RoleKey } from "@mofhr/contracts"
 import { describe, expect, it } from "vitest"
-import { type FormState, PerfError, type RoundState, SITTINGS, type Step, actForm, checkCompetencies, checkCriteria, criteriaOf, inputOf, newForm, openEnd, roundDates, roundStage, roundStep, scores } from "./perf.machine"
+import { type FormState, PerfError, type RoundState, SITTINGS, type Step, actForm, checkCompetencies, checkCriteria, criteriaOf, inputOf, newForm, openEnd, roundDates, roundStage, roundSteps, scores } from "./perf.machine"
 import { DEFAULT_COMPETENCIES, DEFAULT_EXPECTED, DEFAULT_SCALE, defaultCriteria, newRound, seedRounds } from "./perf.seed"
 
 const at = "2026-12-21"
@@ -41,9 +41,41 @@ describe("evaluation round", () => {
     expect(code(() => checkCompetencies(DEFAULT_COMPETENCIES.filter((c) => c.id === "c6"), DEFAULT_SCALE, DEFAULT_EXPECTED))).toBe("core_required")
     expect(code(() => checkCompetencies(DEFAULT_COMPETENCIES, DEFAULT_SCALE, DEFAULT_EXPECTED))).toBe("none")
   })
+  it("the indicators and the competencies are set in either order; the forms wait for both", () => {
+    const { from, to } = roundDates(2570, 1)
+    const fresh = () => newRound(2570, 1, defaultCriteria(from, to), null, "hr", at)
+    expect(roundSteps(fresh(), [])).toEqual(["kpis", "competencies"])
+    const first = (key: "kpis" | "competencies") => {
+      const r = fresh()
+      r.done[key] = at
+      return r
+    }
+    expect(roundSteps(first("competencies"), [])).toEqual(["kpis"])
+    expect(roundSteps(first("kpis"), [])).toEqual(["competencies"])
+    const both = first("competencies")
+    both.done.kpis = at
+    expect(roundSteps(both, [])).toEqual(["forms"])
+    both.done.forms = at
+    expect(roundSteps(both, [])).toEqual([])
+  })
   it("scores: Σ score × weight ÷ 5, competencies against the level expected, 70:30, levels by their lowest score", () => {
     const s = scores({ rows: [{ score: 4, weight: 50 }, { score: 5, weight: 50 }] as FormState["rows"], comps: [{ level: 2, expected: 2 }, { level: 1, expected: 2 }] as FormState["comps"] }, defaultCriteria("2026-10-01", "2027-03-31"))
     expect(s).toEqual({ kpiPct: 90, cmpPct: 75, total: 85.5, level: "ดีมาก" })
+  })
+})
+
+describe("a library carried into the next round", () => {
+  it("an indicator worked the whole round is worked the whole of the next; every period stays inside it", () => {
+    const base = round()
+    const { from, to } = roundDates(2570, 2)
+    const next = newRound(2570, 2, defaultCriteria(from, to), base, "hr", at)
+    expect(next.kpis.map((k) => k.name)).toEqual(base.kpis.map((k) => k.name))
+    base.kpis.forEach((k, i) => {
+      const c = next.kpis[i]!
+      if (k.from === base.from && k.to === base.to) expect([c.from, c.to]).toEqual([from, to])
+      expect(from <= c.from && c.from <= c.to && c.to <= to).toBe(true)
+    })
+    expect(next.done).toEqual({ criteria: at })
   })
 })
 
@@ -52,7 +84,7 @@ describe("one person's form", () => {
     const r = round()
     let f = newForm("PR2570-1", r, { unit: "u1", postLevel: "ชำนาญงาน" }, at)
     expect(f.active).toEqual(["KPI-04"])
-    expect(roundStep(r, [f])).toBe(null)
+    expect(roundSteps(r, [f])).toEqual([])
     f = act(f, r, "assign", { kpiIds: ["k1", "k3"] })
     expect(f.active.sort()).toEqual(["CMP-04", "KPI-05"])
     // R3: the weights add up to 100
@@ -93,7 +125,7 @@ describe("one person's form", () => {
     f = act(f, r, "confirm", { note: "คงผลเดิม" })
     expect(f.status).toBe("done")
     expect(roundStage(r, [f])).toBe("screening")
-    expect(roundStep(r, [f])).toBe("screen")
+    expect(roundSteps(r, [f])).toEqual(["screen"])
   })
   it("a wrong role is refused, and the competency check goes to สบค. when it is wrong", () => {
     const r = round()
@@ -112,7 +144,7 @@ describe("the demo's rounds", () => {
   it("round 2/2569 waits for the committee; round 1/2570 has a step waiting on the evaluator, the person and สบค.", () => {
     const people = ["p05", "p06", "p07", "p08"].map((id, i) => ({ id, unit: "u1", postLevel: i % 2 ? "ปฏิบัติงาน" : "ชำนาญงาน" }))
     const [old, now] = seedRounds(people, "u1", names, "p05")
-    expect(roundStep(old!.round, old!.forms.map((x) => x.form))).toBe("screen")
+    expect(roundSteps(old!.round, old!.forms.map((x) => x.form))).toEqual(["screen"])
     expect(old!.forms.map((x) => x.form.level).sort()).toEqual(["ดีมาก", "ดีมาก", "ดีเด่น", "พอใช้"].sort())
     const waits = now!.forms.flatMap((x) => x.form.active)
     expect(now!.forms[0]!.personId).toBe("p05")

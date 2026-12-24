@@ -1,6 +1,7 @@
 import type { UpkeepFieldDto } from "@mofhr/contracts"
 import { FileField } from "@/features/recruitment/file-field"
 import { NamesField } from "./name-inputs"
+import { DateField } from "@/shared/ui/date-field"
 import { Select } from "@/shared/ui/select"
 
 export const UPKEEP_INPUT = "border-line-strong bg-surface focus:border-accent focus:ring-selected h-10 w-full min-w-0 rounded-control border px-3 text-sm outline-none transition-shadow focus:ring-4"
@@ -34,8 +35,10 @@ export function UpkeepFields({ fields, today }: { fields: UpkeepFieldDto[]; toda
             <textarea name={`f.${f.key}`} rows={3} defaultValue={f.value} required={f.required} maxLength={600} className={AREA} />
           ) : f.kind === "file" ? (
             <FileField name={`f.${f.key}`} sample={f.value || "เอกสารหลักฐาน.pdf"} />
+          ) : f.kind === "date" ? (
+            <DateField name={`f.${f.key}`} defaultValue={f.value} max={f.key !== "effectiveAt" ? today : undefined} required={f.required} label={f.label} className={UPKEEP_INPUT} />
           ) : (
-            <input name={`f.${f.key}`} type={f.kind === "date" ? "date" : "text"} defaultValue={f.value} max={f.kind === "date" && f.key !== "effectiveAt" ? today : undefined} required={f.required} maxLength={200} autoComplete="off" className={UPKEEP_INPUT} />
+            <input name={`f.${f.key}`} defaultValue={f.value} required={f.required} maxLength={200} autoComplete="off" className={UPKEEP_INPUT} />
           )}
           {f.hint ? <span className="text-muted text-xs leading-[1.5]">{f.hint}</span> : null}
         </label>

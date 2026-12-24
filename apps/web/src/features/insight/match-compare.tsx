@@ -4,6 +4,7 @@ import type { ReactNode } from "react"
 import { cn } from "@/shared/lib/cn"
 import { Avatar } from "@/shared/ui/avatar"
 import { Card, CardHeader } from "@/shared/ui/card"
+import { PersonName } from "@/shared/ui/person-name"
 import { Pill } from "@/shared/ui/pill"
 import { CHECK, TIER, compareHref, deptShort } from "./match-ui"
 
@@ -44,11 +45,13 @@ export function CompareTable({ cols, pick, position, keys, rankOf, weights }: { 
             <tr>
               <th className="text-muted w-44 text-xs">ด้าน</th>
               {cols.map((c) => (
-                <th key={c.key} className={cn("px-3 py-2 font-normal", c.key === pick.key && "bg-selected")}>
+                <th key={c.key} className={cn("px-3 py-2 font-normal whitespace-normal!", c.key === pick.key && "bg-selected")}>
                   <Link href={compareHref(position, keys, c.key)} scroll={false} className="group flex items-center gap-2">
                     <Avatar name={c.name} src={c.avatarUrl} className="size-8 text-xs" />
                     <span className="min-w-0">
-                      <span className="group-hover:text-primary block truncate font-semibold">{c.name}</span>
+                      <span className="group-hover:text-primary block leading-[1.4] font-semibold">
+                        <PersonName name={c.name} />
+                      </span>
                       <span className="text-muted block truncate text-xs">
                         {deptShort(c.deptKey, c.deptName)} · อันดับ {rankOf(c)}
                       </span>

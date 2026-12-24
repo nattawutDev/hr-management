@@ -1,5 +1,5 @@
 import type { DashboardDto, OrgChangeSummaryDto, OrgChartDto, RecruitOverviewDto, RoleKey } from "@mofhr/contracts"
-import { can } from "@/features/shell/role-views"
+import { can, mayOpen } from "@/features/shell/role-views"
 import { thDate } from "@/shared/lib/format"
 
 // "สิ่งที่ควรรู้วันนี้": a few sentences worked out from the data the role can already open, each with the one
@@ -34,23 +34,33 @@ function sample(names: string[], total: number, unit: string): string {
   return `${shown.join(" · ")}${total > shown.length ? ` และอีก ${total - shown.length} ${unit}` : ""}`
 }
 
+/** Vacant posts concern those who run recruitment or report a vacancy; reading the chart alone does not. */
+const actsOnVacancies = (role: RoleKey): boolean => can(role, "recruitment") || mayOpen(role, "/recruitment/cases/new")
+
+/** Whether any sentence can ever be for this role: without one, home has no such card. */
+export const mayHaveInsights = (role: RoleKey): boolean => actsOnVacancies(role) || can(role, "changes") || can(role, "matching") || can(role, "dashboard")
+
 /** The sentences for one role, the most pressing first. */
 export function buildInsights(role: RoleKey, f: HomeFacts, limit = 5): Insight[] {
   const out: Insight[] = []
   const rows = f.recruiting?.vacancies ?? []
   const idleRows = rows.filter((v) => !v.channel && !v.blocked)
-  const idle = f.recruiting ? f.recruiting.totals.idle : (f.chart?.totals.ready ?? 0)
-  const blocked = f.recruiting ? f.recruiting.totals.blocked : (f.chart?.totals.blocked ?? 0)
+  // a director's overview is of their own division: the sentences count the posts it counts, not the whole chart's
+  const own = f.dash?.scope ? { ...f.dash.scope, ...f.dash.vacancy } : null
+  const idle = own ? own.ready : f.recruiting ? f.recruiting.totals.idle : (f.chart?.totals.ready ?? 0)
+  const blocked = own ? own.blocked : f.recruiting ? f.recruiting.totals.blocked : (f.chart?.totals.blocked ?? 0)
+  const has = own ? `${own.name}มี` : ""
+  const inChart = { href: own ? `/org?unit=${own.id}&vacant=1` : "/org", label: "ดูในผังองค์กร" }
 
   // 1. Vacant posts with money that nothing has been started on: the work that is waiting to be begun.
-  if (idle > 0) {
+  if (idle > 0 && actsOnVacancies(role)) {
     const names = sample(idleRows.map((v) => v.position.fullTitle), idle, "ตำแหน่ง")
     out.push({
       kind: "idle",
       tone: "warn",
-      title: `ตำแหน่งว่าง ${idle} ตำแหน่ง พร้อมสรรหาแต่ยังไม่เริ่ม`,
+      title: `${has}ตำแหน่งว่าง ${idle} ตำแหน่ง พร้อมสรรหาแต่ยังไม่เริ่ม`,
       note: names ? `${names} · มีงบประมาณแล้ว เลือกช่องทางสรรหาได้ทันที` : "มีงบประมาณแล้ว เลือกช่องทางสรรหาได้ทันที",
-      action: can(role, "recruitment") ? { href: "/recruitment", label: "เลือกช่องทางสรรหา" } : { href: "/org", label: "ดูในผังองค์กร" },
+      action: can(role, "recruitment") ? { href: "/recruitment", label: "เลือกช่องทางสรรหา" } : inChart,
     })
   }
 
@@ -95,14 +105,14 @@ export function buildInsights(role: RoleKey, f: HomeFacts, limit = 5): Insight[]
   }
 
   // 5. Vacant posts that cannot be recruited yet, and why.
-  if (blocked > 0) {
+  if (blocked > 0 && actsOnVacancies(role)) {
     const why = [...new Set(rows.flatMap((v) => (v.blocked ? [v.blocked] : [])))].slice(0, 2).join(" · ")
     out.push({
       kind: "blocked",
       tone: "neutral",
-      title: `ตำแหน่งว่าง ${blocked} ตำแหน่ง ยังสรรหาไม่ได้`,
+      title: `${has}ตำแหน่งว่าง ${blocked} ตำแหน่ง ยังสรรหาไม่ได้`,
       note: why || "ไม่มีงบประมาณจ้าง หรืออยู่ระหว่างขอเปลี่ยนตำแหน่ง",
-      action: can(role, "org") ? { href: "/org", label: "ดูในผังองค์กร" } : { href: "/recruitment", label: "ดูตำแหน่งว่าง" },
+      action: can(role, "org") ? inChart : { href: "/recruitment", label: "ดูตำแหน่งว่าง" },
     })
   }
   return out.slice(0, limit)

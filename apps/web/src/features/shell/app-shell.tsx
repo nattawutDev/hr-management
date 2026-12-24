@@ -36,11 +36,17 @@ export async function AppShell({ children }: { children: ReactNode }) {
 
   return (
     <div className="xl:flex" style={{ "--role": `var(--lane-${role})` } as React.CSSProperties}>
+      {/* first in the tab order: past the menu and the top bar, to the page itself; off the screen until focused */}
+      <a href="#content" className="bg-primary text-primary-fg shadow-float fixed top-3 left-3 z-[100] -translate-y-24 rounded-control px-4 py-2 text-sm font-semibold focus:translate-y-0">
+        ข้ามไปเนื้อหา
+      </a>
       <SeenTracker known={known} mine={mine.map((t) => ({ key: taskKey(t), path: taskPath(t.href) }))} fresh={fresh.map(taskKey)} />
       <SideNav role={role} badges={badges} folded={jar.get(NAV_COOKIE)?.value === "folded"} />
       <div className="flex min-w-0 flex-1 flex-col">
         <TopBar role={role} mine={mine} fresh={fresh.map(taskKey)} elsewhere={elsewhere} load={load} badges={badges} />
-        {children}
+        <div id="content" tabIndex={-1} className="flex flex-1 scroll-mt-20 flex-col outline-none">
+          {children}
+        </div>
       </div>
     </div>
   )

@@ -1,4 +1,5 @@
 import type { WorkSystemKey } from "@mofhr/contracts"
+import { ACCUSATIONS, SUBJECT } from "./accusations"
 import type { SystemDef } from "./engine"
 import { HR_SYSTEMS } from "./systems-hr"
 import { MOVE_SYSTEMS } from "./systems-move"
@@ -51,11 +52,19 @@ export const SYSTEMS: Record<WorkSystemKey, SystemDef> = {
     },
     kinds: [
       // A01–A09 are the owner opening their profile and the system working out the skill gap; the IDP starts there
-      { key: "idp", name: "แผนพัฒนารายบุคคล (IDP)", hint: "จัดทำ IDP ขอไปอบรม พัฒนา ส่งหลักฐาน จนรับรองประวัติการอบรม", entry: "A01", starts: ["emp", "hr"], subject: "person", title: "IDP ปีงบประมาณ {year} · {person}" },
+      { key: "idp", name: "แผนพัฒนารายบุคคล (IDP)", verb: "จัดทำแผนพัฒนารายบุคคล (IDP)", hint: "จัดทำ IDP ขอไปอบรม พัฒนา ส่งหลักฐาน จนรับรองประวัติการอบรม", entry: "A01", starts: ["emp", "hr"], subject: "person", whom: "เจ้าของแผน", title: "IDP ปีงบประมาณ {year} · {person}" },
     ],
     edges: {
       // "จบ Phase A / วนกลับ A07": the new IDP cycle is a new piece of work, so this one ends here
-      A33: [{ to: null, label: "จบ Phase A", dashed: false }],
+      A33: [{ to: null, label: "จบรอบแผนพัฒนา เริ่มแผนรอบใหม่ได้", dashed: false }],
+    },
+    // two screens of the spec serve two boxes each, so a step read as the one before it come back; no screen heads A32
+    titles: {
+      A14: "อนุมัติแผนพัฒนาประจำปีและงบประมาณ",
+      A18: "อนุมัติคำสั่งให้ไปฝึกอบรม",
+      A28: "ตรวจข้อมูลการอบรมตามมาตรฐาน ก.พ. 7",
+      A30: "รับรองและส่งออกประวัติการอบรม",
+      A32: "ประเมินสมรรถนะในรอบประเมินถัดไป",
     },
     does: { emp: "ทำ IDP ขอไปอบรม ส่งหลักฐาน และยืนยันประวัติ", div: "เห็นชอบ IDP และประเมินผลการพัฒนา", hr: "ทำแผนและงบ ตรวจคำขอ และรับรองประวัติการอบรม", head: "อนุมัติแผน งบ และคำสั่งไปอบรม" },
   },
@@ -82,7 +91,7 @@ export const SYSTEMS: Record<WorkSystemKey, SystemDef> = {
       "ระบบ PMS": "sys",
       ส่วนบริหารงานบุคคล: "hr",
     },
-    kinds: [{ key: "prb", name: "ทดลองปฏิบัติหน้าที่ราชการ", hint: "ผู้บรรจุใหม่: มอบหมายงาน พัฒนา บันทึกผล ประเมิน จนมีคำสั่ง", entry: "PRB-01", starts: ["hr"], subject: "person", title: "ทดลองปฏิบัติหน้าที่ราชการ · {person}" }],
+    kinds: [{ key: "prb", name: "ทดลองปฏิบัติหน้าที่ราชการ", verb: "เริ่มทดลองปฏิบัติหน้าที่ราชการ", hint: "ผู้บรรจุใหม่: มอบหมายงาน พัฒนา บันทึกผล ประเมิน จนมีคำสั่ง", entry: "PRB-01", starts: ["hr"], subject: "person", title: "ทดลองปฏิบัติหน้าที่ราชการ · {person}" }],
     edges: {
       // "ไม่ต่ำกว่า → ดูว่าครบระยะเวลาทดลองฯ หรือยัง / ต่ำกว่า → พิจารณาว่าควรให้ทดลองต่อหรือขยายเวลาหรือไม่"
       "PRB-13-D1": [
@@ -110,7 +119,7 @@ export const SYSTEMS: Record<WorkSystemKey, SystemDef> = {
       "เจ้าหน้าที่ HiPPS": "hr",
     },
     kinds: [
-      { key: "join", name: "ผู้สมัคร HiPPS", hint: "ประกาศรับสมัคร สมัคร คัดเลือก 2 ขั้นตอน ขึ้นทะเบียน พัฒนาตามกรอบ จนแต่งตั้ง", entry: "A01", starts: ["board", "hr"], subject: "person", title: "HiPPS รุ่นปี {year} · {person}" },
+      { key: "join", name: "ผู้สมัคร HiPPS", verb: "เปิดรับสมัคร HiPPS", hint: "ประกาศรับสมัคร สมัคร คัดเลือก 2 ขั้นตอน ขึ้นทะเบียน พัฒนาตามกรอบ จนแต่งตั้ง", entry: "A01", starts: ["board", "hr"], subject: "person", title: "HiPPS รุ่นปี {year} · {person}", whom: "ผู้ได้รับการเสนอชื่อ" },
       { key: "leave", name: "ขอลาออกจากระบบ HiPPS", hint: "เจ้าของประวัติขอลาออกจากระบบ ตรวจเหตุ แจ้งสำนักงาน ก.พ.", entry: "C11", starts: ["emp"], subject: "person", title: "ขอลาออกจากระบบ HiPPS · {person}" },
     ],
     edges: {
@@ -141,8 +150,8 @@ export const SYSTEMS: Record<WorkSystemKey, SystemDef> = {
       "เจ้าหน้าที่ HR / กองบริหารการเงิน": "hr",
     },
     kinds: [
-      { key: "round", name: "รอบเลื่อนเงินเดือน", hint: "เปิดรอบ ตั้งสูตร ตรวจสิทธิ จัดสรรวงเงิน ลงนามคำสั่ง แล้วเบิกจ่ายจนส่งกรมบัญชีกลาง", entry: "A01", starts: ["hr"], subject: "none", title: "รอบเลื่อนเงินเดือน ปีงบประมาณ {year}" },
-      { key: "claim", name: "เบิกเงินสำรองจ่าย", hint: "ข้าราชการยื่นเบิก การเงินตรวจใบเสร็จ แล้วจ่าย", entry: "B05", starts: ["emp"], subject: "person", title: "เบิกเงินสำรองจ่าย · {person}" },
+      { key: "round", name: "รอบเลื่อนเงินเดือน", verb: "เปิดรอบเลื่อนเงินเดือน", hint: "เปิดรอบ ตั้งสูตร ตรวจสิทธิ จัดสรรวงเงิน ลงนามคำสั่ง แล้วเบิกจ่ายจนส่งกรมบัญชีกลาง", entry: "A01", starts: ["hr"], subject: "none", title: "รอบเลื่อนเงินเดือน ปีงบประมาณ {year}" },
+      { key: "claim", name: "เบิกเงินสำรองจ่าย", verb: "ยื่นเบิกเงินสำรองจ่าย", hint: "ข้าราชการยื่นเบิก การเงินตรวจใบเสร็จ แล้วจ่าย", entry: "B05", starts: ["emp"], subject: "person", title: "เบิกเงินสำรองจ่าย · {person}" },
       { key: "defer", name: "ขอพักชำระหนี้", hint: "ยื่นหนังสือพักชำระหนี้ การเงินบันทึก แล้วประมวลผลหักหนี้ในรอบจ่าย", entry: "B08A", starts: ["emp"], subject: "person", title: "ขอพักชำระหนี้ · {person}" },
     ],
     edges: {
@@ -184,7 +193,9 @@ export const SYSTEMS: Record<WorkSystemKey, SystemDef> = {
       "ผู้มีอำนาจสั่งบรรจุตามมาตรา 57": "head",
       "อ.ก.พ. สามัญ · ก.พ. · ก.พ.ค.": "board",
     },
-    kinds: [{ key: "case", name: "เรื่องกล่าวหาทางวินัย", hint: "รับคำกล่าวหา รายงาน สืบสวน วินิจฉัยมูล แล้วดำเนินการตามความร้ายแรง", entry: "A01", starts: ["div", "hr"], subject: "person", title: "เรื่องวินัย · {person}" }],
+    // whom the complaint is about and what of, both searched as one types (the meeting of 22 Dec 2026: "ร้องเรียน ต้องค้นหา
+    // ได้ว่าร้องใคร เรื่องอะไร"); the file has the system sort the case by kind at A03
+    kinds: [{ key: "case", name: "เรื่องกล่าวหาทางวินัย", verb: "แจ้งเรื่องร้องเรียน", hint: "รับคำกล่าวหา รายงาน สืบสวน วินิจฉัยมูล แล้วดำเนินการตามความร้ายแรง", entry: "A01", starts: ["div", "hr"], subject: "person", title: "เรื่องวินัย · {person}", whom: "ร้องเรียนใคร", about: { key: SUBJECT, label: "เรื่องอะไร", empty: "เลือกเรื่อง", options: ACCUSATIONS } }],
     edges: {
       // "พิจารณาในเบื้องต้นเอง หรือสืบสวน หรือสั่งให้สืบสวน": the second way is the box's own words
       A06: [
@@ -270,7 +281,7 @@ export const SYSTEMS: Record<WorkSystemKey, SystemDef> = {
       "ผู้ร้องทุกข์ และคู่กรณีในการร้องทุกข์": "emp",
       "สำนักงาน ก.พ. (พนักงานผู้รับคำร้องทุกข์)": "out",
     },
-    kinds: [{ key: "case", name: "คำร้องทุกข์", hint: "ปรึกษาหารือ ทำคำร้องทุกข์ ยื่นต่อผู้มีอำนาจวินิจฉัย จนปฏิบัติตามคำวินิจฉัย", entry: "G01", starts: ["emp"], subject: "person", title: "คำร้องทุกข์ · {person}" }],
+    kinds: [{ key: "case", name: "คำร้องทุกข์", verb: "ยื่นคำร้องทุกข์", hint: "ปรึกษาหารือ ทำคำร้องทุกข์ ยื่นต่อผู้มีอำนาจวินิจฉัย จนปฏิบัติตามคำวินิจฉัย", entry: "G01", starts: ["emp"], subject: "person", title: "คำร้องทุกข์ · {person}" }],
     usual: { G03: "ประสงค์", G04: "ไม่ได้รับคำชี้แจง หรือไม่พอใจ", G07: "ข้อ 20", G22: "รับ", G28: "เพียงพอ", G32: "ใช่" },
     does: { emp: "ผู้ร้องทุกข์: ปรึกษา ทำคำร้องทุกข์ แถลง และรับแจ้งผล", div: "ผู้บังคับบัญชาที่เป็นเหตุ: รับฟัง ส่งคำร้อง ทำคำแก้ และปฏิบัติตามคำวินิจฉัย", head: "ผู้บังคับบัญชาชั้นเหนือ: รับคำร้องและวินิจฉัย", ocsc: "ก.พ.ค.: รับหรือไม่รับคำร้อง และวินิจฉัย", hr: "กลุ่มงานวินัย: ร่างคำสั่งตามคำวินิจฉัย และรายงานผล" },
   },
@@ -290,7 +301,7 @@ export const SYSTEMS: Record<WorkSystemKey, SystemDef> = {
       "ผู้อุทธรณ์ (ผู้ถูกลงโทษ ทายาท ผู้รับมอบหมาย)": "emp",
       "สำนักงาน ก.พ. (พนักงานผู้รับอุทธรณ์ นิติกร)": "out",
     },
-    kinds: [{ key: "case", name: "อุทธรณ์คำสั่งลงโทษ", hint: "ทำหนังสืออุทธรณ์ ยื่นที่สำนักงาน ก.พ. คำแก้อุทธรณ์ นั่งพิจารณา จนปฏิบัติตามคำวินิจฉัย", entry: "U01", starts: ["emp"], subject: "person", title: "อุทธรณ์คำสั่งลงโทษ · {person}" }],
+    kinds: [{ key: "case", name: "อุทธรณ์คำสั่งลงโทษ", verb: "ยื่นอุทธรณ์คำสั่งลงโทษ", hint: "ทำหนังสืออุทธรณ์ ยื่นที่สำนักงาน ก.พ. คำแก้อุทธรณ์ นั่งพิจารณา จนปฏิบัติตามคำวินิจฉัย", entry: "U01", starts: ["emp"], subject: "person", title: "อุทธรณ์คำสั่งลงโทษ · {person}" }],
     // U14 is the party's further answer; whether the facts suffice is ก.พ.ค.'s to weigh, so both lines go on
     forks: ["U14"],
     usual: { U08: "รับ", U23: "ให้เปลี่ยนแปลง", U26: "ไม่ใช่" },

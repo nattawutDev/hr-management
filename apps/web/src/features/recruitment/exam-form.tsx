@@ -7,6 +7,7 @@ import { type ReactNode, useMemo, useRef, useState, useTransition } from "react"
 import { cn } from "@/shared/lib/cn"
 import { thDate } from "@/shared/lib/format"
 import { buttonClass } from "@/shared/ui/button"
+import { DateField } from "@/shared/ui/date-field"
 import { MockTag } from "@/shared/ui/pill"
 import { saveExam } from "./actions"
 import { Select } from "@/shared/ui/select"
@@ -161,11 +162,11 @@ export function ExamForm({ form, preset }: { form: ExamFormDto; preset: string |
           </Field>
         </Part>
 
-        <Part n={3} title="กำหนดการ" sub="วันที่แสดงเป็นปี พ.ศ. ใต้ช่อง ระบบเสนอระยะห่างให้ก่อน แก้ไขได้ และตรวจลำดับให้ทุกครั้งที่เปลี่ยน">
+        <Part n={3} title="กำหนดการ" sub="ระบบเสนอวันให้ก่อน แก้ไขได้ และตรวจลำดับให้ทุกครั้งที่เปลี่ยน">
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {EXAM_DATES.map((d) => (
-              <Field key={d.key} label={d.label} required={d.required} error={problems[d.key]} hint={f[d.key] && !problems[d.key] ? thDate(f[d.key]) : undefined}>
-                <input type="date" value={f[d.key]} onChange={(e) => set(d.key, e.target.value)} aria-invalid={Boolean(problems[d.key])} className={cn(INPUT, problems[d.key] && "border-danger-dot! focus:border-danger!")} />
+              <Field key={d.key} label={d.label} required={d.required} error={problems[d.key]}>
+                <DateField value={f[d.key]} onChange={(v) => set(d.key, v)} invalid={Boolean(problems[d.key])} label={d.label} className={cn(INPUT, problems[d.key] && "border-danger-dot! focus:border-danger!")} />
               </Field>
             ))}
           </div>
@@ -264,11 +265,15 @@ export function ExamForm({ form, preset }: { form: ExamFormDto; preset: string |
 
         {form.canManage ? (
           <div className="flex flex-col gap-2">
-            <span data-tip={ready ? "ตรวจสรุปอีกครั้งก่อนเผยแพร่" : `ยังเผยแพร่ไม่ได้:\n${missing.join("\n")}`} className={cn("flex", !ready && "cursor-not-allowed")} tabIndex={ready ? undefined : 0}>
-              <button type="button" disabled={!ready || pending} onClick={() => dialog.current?.showModal()} className={buttonClass("primary", "lg", "w-full")}>
-                เผยแพร่ประกาศรับสมัคร
-              </button>
-            </span>
+            <button type="button" disabled={!ready || pending} onClick={() => dialog.current?.showModal()} className={buttonClass("primary", "lg", "w-full")} aria-describedby={ready ? undefined : "publish-why"}>
+              เผยแพร่ประกาศรับสมัคร
+            </button>
+            {ready ? null : (
+              <p id="publish-why" className="text-muted text-[13px]">
+                ยังเผยแพร่ไม่ได้: {missing.slice(0, 2).join(" · ")}
+                {missing.length > 2 ? ` และอีก ${missing.length - 2} เรื่อง` : ""}
+              </p>
+            )}
             <button type="button" disabled={pending} onClick={() => send(false)} className={buttonClass("outline", "lg", "w-full")} data-tip="บันทึกไว้ทำต่อ ไม่ต้องกรอกครบ ร่างยังไม่นับเป็นตำแหน่งสอบ">
               {sending === "draft" ? "กำลังบันทึก…" : draftNo ? `บันทึกร่าง ${draftNo}` : "บันทึกร่าง"}
             </button>

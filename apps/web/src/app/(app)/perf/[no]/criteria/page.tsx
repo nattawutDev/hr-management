@@ -2,6 +2,7 @@ import type { PerfRoundDto } from "@mofhr/contracts"
 import { saveCriteria } from "@/features/perf/actions"
 import { CriteriaFields } from "@/features/perf/criteria-fields"
 import { BoxDetails, RoundNav } from "@/features/perf/round-nav"
+import { SETUP, setupLeft } from "@/features/perf/setup"
 import { api, currentRole, notFoundOn404 } from "@/shared/lib/api"
 import { thDate } from "@/shared/lib/format"
 import { ActionForm } from "@/shared/ui/action-form"
@@ -15,12 +16,16 @@ export default async function CriteriaPage({ params }: { params: Promise<{ no: s
   const { no } = await params
   const [r, role] = await Promise.all([api<PerfRoundDto>(`/perf/${no}`).catch(notFoundOn404), currentRole()])
   const edit = role === "hr" && !r.setup.forms
+  // what may be done next: the indicators and the competencies in either order, then the forms
+  const left = setupLeft(r)
+  const next = left.length ? left : (["forms"] as const)
   const fields = <CriteriaFields fiscalYear={r.fiscalYear} round={r.round} c={r.criteria} fixedRound withDates disabled={!edit} />
   return (
     <>
       <PageHeader
-        crumbs={[{ label: "ประเมินผลและผลงาน" }, { label: "ประเมินการปฏิบัติราชการ", href: "/perf" }, { label: r.title, href: `/perf/${r.no}` }, { label: "หลักเกณฑ์" }]}
-        title={`ตั้งรอบและหลักเกณฑ์ · ${r.title}`}
+        crumbs={[{ label: "ประเมินผลและผลงาน" }, { label: "ประเมินการปฏิบัติราชการ", href: "/perf" }, { label: r.title, href: `/perf/${r.no}` }, { label: "ตั้งรอบและหลักเกณฑ์" }]}
+        eyebrow={r.title}
+        title="ตั้งรอบและหลักเกณฑ์"
         meta={<span>{thDate(r.from)} – {thDate(r.to)}</span>}
       />
       <RoundNav r={r} at="criteria" />
@@ -31,7 +36,11 @@ export default async function CriteriaPage({ params }: { params: Promise<{ no: s
             {fields}
             <div className="flex flex-wrap gap-2">
               <SubmitButton>บันทึกหลักเกณฑ์</SubmitButton>
-              <LinkButton href={`/perf/${r.no}/kpis`}>ไปขั้นถัดไป: ตั้งตัวชี้วัด</LinkButton>
+              {next.map((k) => (
+                <LinkButton key={k} href={`/perf/${r.no}/${k}`}>
+                  ไป{SETUP[k].name}
+                </LinkButton>
+              ))}
             </div>
           </ActionForm>
         ) : (

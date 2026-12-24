@@ -1,7 +1,7 @@
 import { Injectable } from "@nestjs/common"
 import {
   type OrgBo1Dto, type OrgBo2Dto, type OrgChangeActInput, type OrgChangeCostDto, type OrgChangeDetailDto, type OrgChangeFormDto, type OrgChangeInput, type OrgChangeKind, type OrgChangeStep, type OrgChangeSummaryDto,
-  type OrgChangeTaskDto, type OrgChartDto, type OrgHalfYearDto, type OrgHalfYearRowDto, type OrgOrderDto, type OrgStaffingRowDto, type PositionDto, type PostOnFormDto, type PostShape, ROLES, type RoleKey, type TaskDto,
+  type OrgChangeTaskDto, type OrgChartDto, type OrgHalfYearDto, type OrgHalfYearRowDto, type OrgOrderDto, type OrgStaffingRowDto, type PositionDto, type PostOnFormDto, type PostShape, type RoleKey, type TaskDto,
   type UnitDto, type VacancyState, holdLabel, orgChangeLabel,
 } from "@mofhr/contracts"
 import { addDays, iso, thDate, toDate, today } from "../../shared/dates"
@@ -12,6 +12,17 @@ import { CHANGE_TASKS, ChangeError, type ChangeData, type ChangeState, M2B, MAY_
 import { AVERAGE_PAY, PAY_SOURCE, baht, coverage, levelOnForm, payOf, typeOf } from "./change/cost"
 import { OrgRepository } from "./org.repository"
 import { CHANGES_SEED, CHART_SOURCE, POSTS_SEED, STAFF_SLOTS, UNITS_SEED } from "./org.seed"
+
+/**
+ * [mock] The post the demo's own person (p05) holds when the demo begins. The demo's director looks after that person's
+ * division; once they have left the office, it stays the division this post is in.
+ */
+const HOME_POST = "211"
+/** The code the units of a division begin with ("stt" for stt, stt3, stt4a): the demo person's own, or the one they left. */
+export function homeDivision(positions: Pick<PositionDto, "no" | "unitId" | "occupant">[], personId: string): string | null {
+  const unitId = (positions.find((p) => p.occupant?.id === personId) ?? positions.find((p) => p.no === HOME_POST))?.unitId
+  return unitId ? (/^[a-z]+/.exec(unitId)?.[0] ?? unitId) : null
+}
 
 type PositionRow = NonNullable<Awaited<ReturnType<OrgRepository["position"]>>>
 type UnitRow = Awaited<ReturnType<OrgRepository["units"]>>[number]
@@ -119,6 +130,28 @@ export class OrgService {
   async setBlock(no: string, note: string | null, tx?: Tx): Promise<void> {
     await this.repo.update(no, { blockNote: note }, tx)
   }
+  /**
+   * Keep a post for a move or a transfer that has been approved (TR…): a vacant one is closed to recruitment and to other
+   * moves meanwhile, and one still held (a swap) stays kept if its holder goes first. False when something is under way on it.
+   */
+  keepFor(no: string, work: string, tx: Tx): Promise<boolean> {
+    return this.repo.keep(no, keptNote(work), tx)
+  }
+  /**
+   * A person takes a post by an order: what kept it is lifted, and it is written with the level they hold (posts of the
+   * operational grades are filled in a range, so a level goes with its holder), or with the title and level of a promotion.
+   */
+  async seat(no: string, personId: string, as: { title?: string; level?: string }, tx: Tx): Promise<void> {
+    await this.repo.update(no, { occupantId: personId, blockNote: null, ...as }, tx)
+  }
+  /** The work a post was kept for ended without anybody taking it: open again as it was. */
+  async release(no: string, work: string, tx: Tx): Promise<void> {
+    await this.repo.unkeep(no, keptNote(work), tx)
+  }
+  /** The post its holder left because it was done away with (EX…): vacant and closed for good. */
+  async abolish(no: string, work: string, tx: Tx): Promise<void> {
+    await this.repo.update(no, { occupantId: null, blockNote: abolishedNote(work) }, tx)
+  }
   /** The personnel division records that a vacant post now has its budget: it is open to recruitment again. */
   async fund(no: string, role: RoleKey): Promise<void> {
     if (!MAY_FUND.includes(role)) throw new DomainError("role_mismatch", 403, "บันทึกว่าตำแหน่งมีงบประมาณแล้วได้เฉพาะ ส่วนบริหารงานบุคคล (สบค.)")
@@ -129,6 +162,9 @@ export class OrgService {
     // budget must not open it again (found on 11 Dec 2026: the button did).
     const by = givenUp(await this.repo.changes()).get(no)
     if (by) throw new DomainError("post_abolished", 409, `ตำแหน่งนี้ถูกนำไปยุบเลิกตามคำขอ ${by} แล้ว จึงเปิดสรรหาอีกไม่ได้`)
+    const { heldFor, abolishedBy } = readNote(p.blockNote)
+    if (heldFor) throw new DomainError("post_kept", 409, `ตำแหน่งนี้กันไว้ให้การโอนย้ายที่อนุมัติแล้ว (เรื่อง ${heldFor})`)
+    if (abolishedBy) throw new DomainError("post_abolished", 409, `ตำแหน่งนี้ยุบเลิกแล้ว (เรื่อง ${abolishedBy}) จึงเปิดสรรหาอีกไม่ได้`)
     await this.repo.update(no, { blockNote: null })
   }
   async raw(no: string, tx?: Tx): Promise<PositionRow> {
@@ -384,11 +420,20 @@ function givenUp(changes: { no: string; status: string; effectiveAt: Date | null
   return gone
 }
 
+/** What closes a post for a piece of work of another system is said in its note, which ends with that work's number. */
+const keptNote = (work: string): string => `กันไว้ให้การโอนย้ายที่อนุมัติแล้ว เรื่อง ${work}`
+const abolishedNote = (work: string): string => `ยุบเลิกตำแหน่งแล้ว ผู้ดำรงตำแหน่งออกจากราชการ เรื่อง ${work}`
+const readNote = (note: string | null): { heldFor: string | null; abolishedBy: string | null } => ({
+  heldFor: /^กันไว้.* เรื่อง (TR\d+)$/.exec(note ?? "")?.[1] ?? null,
+  abolishedBy: /^ยุบเลิก.* เรื่อง (EX\d+)$/.exec(note ?? "")?.[1] ?? null,
+})
+
 function toDto(r: PositionRow, unitName: string, occupant: PositionDto["occupant"], gone: Map<string, string>): PositionDto {
-  const abolishedBy = gone.get(r.no) ?? null
+  const said = readNote(r.blockNote)
+  const abolishedBy = gone.get(r.no) ?? said.abolishedBy
   const vacancy: VacancyState | null = occupant ? null : r.caseNo ? "recruiting" : r.changeNo || r.blockNote || abolishedBy ? "blocked" : "ready"
-  const blockKind = vacancy !== "blocked" ? null : r.changeNo ? "change" : abolishedBy ? "abolished" : "budget"
-  return { no: r.no, title: r.title, level: r.level, fullTitle: fullTitle(r.title, r.level), roleTitle: r.roleTitle, unitId: r.unitId, unitName, occupant, caseNo: r.caseNo, blockNote: r.blockNote, changeNo: r.changeNo, vacancy, blockKind, abolishedBy: blockKind === "abolished" ? abolishedBy : null }
+  const blockKind = vacancy !== "blocked" ? null : r.changeNo ? "change" : abolishedBy ? "abolished" : said.heldFor ? "move" : "budget"
+  return { no: r.no, title: r.title, level: r.level, fullTitle: fullTitle(r.title, r.level), roleTitle: r.roleTitle, unitId: r.unitId, unitName, occupant, caseNo: r.caseNo, blockNote: r.blockNote, changeNo: r.changeNo, vacancy, blockKind, abolishedBy: blockKind === "abolished" ? abolishedBy : null, heldFor: said.heldFor }
 }
 
 function staffOf(u: UnitRow): UnitDto["staff"] {
@@ -430,6 +475,7 @@ function ladderOf(level: string): string[] | undefined {
 function cannotChange(p: PositionDto): string | null {
   if (p.changeNo) return `มีคำขอเปลี่ยนตำแหน่ง ${p.changeNo} อยู่แล้ว`
   if (p.caseNo) return `มี${holdLabel(p.caseNo)} เปิดอยู่ ต้องรอให้การสรรหาสิ้นสุดก่อน`
+  if (p.heldFor) return `กันไว้ให้การโอนย้ายที่อนุมัติแล้ว (เรื่อง ${p.heldFor}) ต้องรอให้รายงานตัวก่อน`
   if (!ladderOf(p.level)) return "ตำแหน่งประเภทบริหารและอำนวยการ ขอเปลี่ยนผ่านหน้านี้ไม่ได้"
   return null
 }
@@ -442,7 +488,6 @@ function offsetsFor(positions: PositionDto[], own: string | null): PositionDto[]
 function taskOf(step: OrgChangeStep, role: RoleKey, positions: PositionDto[], own: string | null, d: ChangeData): OrgChangeTaskDto {
   const def = CHANGE_TASKS[step]
   const lane = STEP_ROLE[step]
-  const persona = ROLES.find((r) => r.key === lane)!
   let choices: OrgChangeTaskDto["choices"] = def.choices.map((c, index) => ({ index, label: c.label, tone: c.tone, blocked: null }))
   if (step === "04") {
     // the cost is worked out from the table of average pay: one way out fits, the other says why it does not
@@ -453,7 +498,7 @@ function taskOf(step: OrgChangeStep, role: RoleKey, positions: PositionDto[], ow
     ]
   }
   return {
-    step, title: def.title, todo: def.todo, lane, laneName: `${M2B.laneOfBox(step)} · ในต้นแบบใช้บทบาท ${persona.name}`, canAct: lane === role,
+    step, title: def.title, todo: def.todo, lane, laneName: M2B.laneOfBox(step), canAct: lane === role,
     choices, fields: def.fields,
     offsets: step === "05" ? offsetsFor(positions, own).map((p) => ({ no: p.no, label: `เลขที่ ${p.no} · ${p.fullTitle} · ${p.unitName}`, pay: payOf(p.level) ?? 0 })) : [],
     need: step === "05" ? (d.cost?.increase ?? costCheck(d).increase) : null,

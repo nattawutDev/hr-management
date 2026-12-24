@@ -117,23 +117,26 @@ function bandOf(level: string): Band {
 const BORN: Record<Band, [number, number]> = { entry: [2534, 2544], mid: [2524, 2536], senior: [2514, 2526], top: [2510, 2515] }
 
 /**
- * [mock] The portraits the prototype has: 25 pictures, so one face stands for several people. Young and senior
- * faces are kept apart so that a picture does not contradict a year of birth.
+ * [mock] The portraits the prototype has: 25 pictures, so one face stands for several people. Each list takes turns
+ * between the kinds of picture, and everyone draws on the whole list of their title so that faces repeat as seldom
+ * as they can; only the grey-haired ones are kept from the young.
  */
 const PORTRAITS = {
-  f: { young: ["it-f-1", "prof-f-1", "it-f-2", "prof-f-2", "it-f-3"], senior: ["dir-f-1", "exec-f-1", "dir-f-2", "exec-f-2", "dir-f-3", "exec-f-3", "dir-f-4"] },
-  m: { young: ["it-m-1", "prof-m-1", "it-m-2", "prof-m-2", "it-m-3"], senior: ["dir-m-1", "exec-m-1", "dir-m-2", "exec-m-2", "dir-m-3", "exec-m-3", "dir-m-4", "exec-m-4"] },
+  f: ["dir-f-1", "it-f-1", "exec-f-1", "dir-f-2", "prof-f-1", "exec-f-2", "dir-f-3", "it-f-2", "exec-f-3", "dir-f-4", "prof-f-2", "it-f-3"],
+  m: ["dir-m-1", "it-m-1", "exec-m-1", "dir-m-2", "prof-m-1", "exec-m-2", "dir-m-3", "it-m-2", "exec-m-3", "dir-m-4", "prof-m-2", "exec-m-4", "it-m-3"],
 }
+const GREY_HAIRED = new Set(["exec-f-1", "exec-m-1", "exec-m-3", "dir-m-3"])
 /**
- * The portrait of an invented person who was given none: by the title in the name and the year of birth, then by
- * the number in the id, so that people listed side by side (ids run in the order of the chart) get different faces.
- * A pure function of the person: the list, the profile and the chart all show the same picture. The lead asked that
- * every mock person have a picture (11 Dec 2026).
+ * The portrait of an invented person who was given none: by the title in the name, then by the number in the id, so
+ * that people listed side by side (ids run in the order of the chart) get different faces; someone under 40 whose
+ * turn falls on a grey-haired face takes the one four places on. A pure function of the person: the list, the profile
+ * and the chart all show the same picture. The lead asked that every mock person have a picture (11 Dec 2026).
  */
 export function portraitOf(id: string, name: string, bornBe: number): string {
-  const list = PORTRAITS[/^(นางสาว|นาง)/.test(name) ? "f" : "m"][2569 - bornBe < 42 ? "young" : "senior"]
+  const list = PORTRAITS[/^(นางสาว|นาง)/.test(name) ? "f" : "m"]
   const digits = id.replace(/\D/g, "")
-  const n = digits ? Number(digits) : [...id].reduce((sum, ch) => sum + ch.charCodeAt(0), 0)
+  let n = digits ? Number(digits) : [...id].reduce((sum, ch) => sum + ch.charCodeAt(0), 0)
+  while (2569 - bornBe < 40 && GREY_HAIRED.has(list[n % list.length]!)) n += 4
   return list[n % list.length]!
 }
 

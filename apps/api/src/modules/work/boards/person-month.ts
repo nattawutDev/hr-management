@@ -38,7 +38,7 @@ export function rosterOrder(c: Ctx): { p: Staff; s: Stamp }[] {
 }
 
 /** [mock] The days of leave a person took this fiscal year: the days of leave of their time stamps. */
-export function leaveTaken(id: string, c: Ctx): { day: string; type: LeaveType }[] {
+export function leaveTaken(id: string, c: Pick<Ctx, "now">): { day: string; type: LeaveType }[] {
   const fy = fiscalOf(c.now.day)
   return daysIn(fy.start, c.now.day)
     .map((d) => ({ d, s: stampOf(id, d, c.now) }))
@@ -51,7 +51,7 @@ export const byType = (taken: { type: LeaveType }[]) => Object.fromEntries(LEAVE
  * Vacation leave of the fiscal year. ระเบียบสำนักนายกรัฐมนตรีว่าด้วยการลาฯ 2555 ข้อ 23: 10 working days a year; what is
  * left carries over, up to 20 with this year's, or 30 after ten years of service. [mock] what was left last year.
  */
-export function vacationOf(p: Staff, c: Ctx): { total: number; used: number; carry: number; cap: number } {
+export function vacationOf(p: Pick<Staff, "id" | "startedAt">, c: Pick<Ctx, "now">): { total: number; used: number; carry: number; cap: number } {
   const cap = monthsBetween(p.startedAt, c.now.day) >= 120 ? 30 : 20
   const carry = Math.min(cap - 10, 4 + (hash(`carry|${p.id}`) % 9))
   return { total: 10 + carry, used: byType(leaveTaken(p.id, c)).ลาพักผ่อน, carry, cap }
@@ -103,9 +103,9 @@ const FIX_LOOKBACK = 92
 
 /**
  * Every day of a month, newest first, today cut at the present minute and the days after it without a stamp, with the
- * work about a day marked on it. [mock] Neither kind of request records the day it is about, so: a request to correct
- * the time sits on the person's latest day with a stamp missing up to today (in whichever month that is), and a leave
- * request still waiting on the working days after today, one a request (a leave to cancel or a recall is about leave
+ * work about a day marked on it: a leave request on the days it asks for. [mock] A request to correct the time does not
+ * record its day, so it sits on the person's latest day with a stamp missing up to today (in whichever month that is);
+ * a leave request that recorded no days takes the next working day (a leave to cancel or a recall is about leave
  * already taken, and is left out).
  */
 export function monthDays(p: Staff, c: Ctx, first: string): BoardDayDto[] {
@@ -121,12 +121,14 @@ export function monthDays(p: Staff, c: Ctx, first: string): BoardDayDto[] {
   })
   // the request filed first takes the first day
   const leave = c.related.filter((w: Work) => w.open && w.personId === p.id && LEAVE_SHORT[w.kind]).toSorted((a, b) => a.no.localeCompare(b.no))
-  // `days` runs from the first of the month: the next working day comes first
   const ahead = days.filter((d) => d.code === "FUT")
-  leave.forEach((w, i) => {
-    const d = ahead[i]
-    if (d) d.mark = { text: `${LEAVE_SHORT[w.kind]} · รออนุญาต`, tone: "info", href: `/work/leave/${w.no}` }
-  })
+  const mark = (w: Work) => ({ text: `${w.leave?.name ?? LEAVE_SHORT[w.kind]} · ${w.leave?.allowed ? "อนุญาตแล้ว" : "รออนุญาต"}`, tone: "info" as const, href: `/work/leave/${w.no}` })
+  for (const w of leave.filter((x) => x.leave?.from)) for (const d of ahead) if (!d.mark && d.date >= w.leave!.from! && d.date <= w.leave!.to!) d.mark = mark(w)
+  // `days` runs from the first of the month: one that recorded no days takes the next working day still free
+  for (const w of leave.filter((x) => !x.leave?.from)) {
+    const d = ahead.find((x) => !x.mark)
+    if (d) d.mark = mark(w)
+  }
   return days.toReversed()
 }
 

@@ -23,7 +23,7 @@ export interface PaperCtx {
   kind: string
   kindName: string
   /** Whom the work is about, with the post they hold; null for work about no one (a round, a plan). */
-  person: { id?: string; name: string; title: string; unit: string; level: string; postNo: string; education?: string } | null
+  person: { id?: string; name: string; title: string; unit: string; level: string; postNo: string; education?: string; startedAt?: string } | null
   /** A few people of the chart, in the order of their post numbers, for a list attached to an order. */
   roster: { id?: string; name: string; title: string; unit: string; level: string; postNo: string }[]
   /** Everyone holding a post, for a paper that lists the whole office (the month's evidence of ค่าล่วงเวลา). */
@@ -85,15 +85,23 @@ export function orderNo(c: PaperCtx, box: string, base: number): string {
   const y = yearOf(c.day(box))
   return c.done ? `ที่ ${base + seq(c.no)}/${y}` : `ที่ ........ /${y}`
 }
+/** The number of the order that ends a matter, the same on its paper, in the person's record and on the matter's page. */
+export function moveOrderNo(c: PaperCtx): string {
+  // สบค. types it as they issue the order (T13)
+  const typed = c.done ? val(c, /^เลขที่คำสั่ง$/, "") : ""
+  return typed ? (typed.startsWith("ที่") ? typed : `ที่ ${typed}`) : orderNo(c, "T13", 1200)
+}
+export const exitOrderNo = (c: PaperCtx): string => orderNo(c, c.kind === "resign" ? "A13" : "F01", 1000)
+export const careerOrderNo = (c: PaperCtx): string => orderNo(c, "A11", 900)
 /** The number of a memorandum or a letter: the office's code and a running number. [mock] */
 export function letterNo(c: PaperCtx, box: string, code = "กค 0201.3", circular = false): string {
   return c.done ? `${code}/${circular ? "ว " : ""}${100 + seq(c.no) + (box.charCodeAt(box.length - 1) % 7)}` : `${code}/${circular ? "ว " : ""}........`
 }
 
-/** [mock] Who signs for each post: the demo's own personas, and invented names for the rest. */
+/** [mock] Who signs for each post: the two at the top as the chart has them (posts 1 and 2; `pnpm e2e` compares), the demo's own personas, and invented names for the rest. */
 const SIGNERS: [RegExp, string][] = [
-  [/^ปลัดกระทรวงการคลัง/, "นายประสิทธิ์ ตัวอย่างดี"],
-  [/^รองปลัดกระทรวงการคลัง/, "นายสมชาย ใจดี"],
+  [/^ปลัดกระทรวงการคลัง/, "นายสมชาย ใจดี"],
+  [/^รองปลัดกระทรวงการคลัง/, "นายเอกชัย มณีมหาโชค"],
   [/สำนักบริหารทรัพยากรบุคคล/, "นางสาวอรุณี มีสุข"],
   [/^ประธาน/, "นายวิชัย ปัญญาดี"],
   [/^เลขาธิการ ก\.พ\./, "นางสาววรรณี ระเบียบดี"],

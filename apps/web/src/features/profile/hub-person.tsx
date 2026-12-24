@@ -1,4 +1,4 @@
-import { PERSONAL_ITEMS, type PersonDetailDto, type PerfFormDto, type PerfRoundSummaryDto, type PositionDto, type RoleKey, type WorkSummaryDto, type WorkSystemDto } from "@mofhr/contracts"
+import { PERSONAL_ITEMS, type PersonDetailDto, type PerfFormDto, type PerfRoundSummaryDto, type PositionDto, type RoleKey, type WorkSummaryDto, type WorkSystemDto, inService } from "@mofhr/contracts"
 import Link from "next/link"
 import type { ReactNode } from "react"
 import { type NavGroup, navFor, pagesIn } from "@/features/shell/nav-items"
@@ -180,12 +180,10 @@ export function PersonHub({ person, position, role, work }: { person: PersonDeta
           <span className="border-line rounded-full border p-1.5">
             <Avatar name={person.name} src={person.avatarUrl} className="size-20 text-2xl" />
           </span>
-          <span>
-            <span className="text-ink block text-lg leading-snug font-bold">{person.name}</span>
-            <span className="text-muted block text-[13px]">{position?.fullTitle ?? "ไม่ได้ครองตำแหน่ง"}</span>
-          </span>
+          {/* the name is the page's heading, so it is not said again here */}
+          <span className="text-ink text-[15px] leading-snug font-semibold">{position?.fullTitle ?? "ไม่ได้ครองตำแหน่ง"}</span>
           <span className="flex flex-wrap justify-center gap-1.5">
-            {person.status !== "ออกจากราชการ" ? <Tag>ข้าราชการ</Tag> : null}
+            {inService(person.status) ? <Tag>ข้าราชการ</Tag> : null}
             {position ? <Tag tone="accent">{position.level}</Tag> : null}
             <Pill tone={statusTone(person.status)}>{person.status}</Pill>
           </span>
@@ -194,10 +192,11 @@ export function PersonHub({ person, position, role, work }: { person: PersonDeta
               <Link href={unitHref} data-tip="สังกัดปัจจุบัน ดูในผังองค์กร" className="text-primary underline-offset-2 hover:underline">
                 {position?.unitName}
               </Link>
-            ) : (
-              <span>{position?.unitName ?? "ไม่ได้ครองตำแหน่ง"}</span>
-            )}
-            <span aria-hidden>·</span>
+            ) : position ? (
+              <span>{position.unitName}</span>
+            ) : null}
+            {/* who holds no post is told so by the line above */}
+            {position ? <span aria-hidden>·</span> : null}
             <a href="#ledger" data-tip="ประวัติการรับราชการ: บันทึกถาวร ตรวจสอบย้อนหลังได้" className="text-primary underline-offset-2 hover:underline">
               สมุดประวัติ {person.ledger.length} รายการ
             </a>
@@ -249,7 +248,7 @@ export function PersonHub({ person, position, role, work }: { person: PersonDeta
               ))}
             </ul>
           ) : null}
-          {quiet.length ? <p className="text-faint mt-3 text-xs leading-relaxed">ไม่มีเรื่องใน {quiet.map((r) => r.label).join(" · ")}</p> : null}
+          {quiet.length ? <p className="text-muted mt-3 text-xs leading-relaxed">ไม่มีเรื่องใน {quiet.map((r) => r.label).join(" · ")}</p> : null}
         </div>
       </div>
 

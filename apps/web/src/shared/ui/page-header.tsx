@@ -24,8 +24,8 @@ export async function PageHeader({ crumbs, eyebrow, title, meta, actions, back: 
   const trail = (crumbs[0]?.label === "หน้าหลัก" ? crumbs.slice(1) : crumbs).map((c) => (c.href && !mayOpen(role, c.href) ? { label: c.label } : c))
   const back = !asked || mayOpen(role, asked.href) ? asked : asked.href === "/recruitment" ? undefined : { href: "/tasks", label: "งานของฉัน" }
   const trailNav = (
-    <nav aria-label="ตำแหน่งของหน้า" className="text-muted flex flex-wrap items-center gap-1 text-[13px] xl:flex-nowrap xl:overflow-hidden xl:text-sm">
-      <Link href="/" className="hover:text-ink hover:bg-surface-muted -ml-1 flex shrink-0 items-center gap-1 rounded-tag px-1 py-0.5 whitespace-nowrap transition-colors">
+    <nav aria-label="ตำแหน่งของหน้า" className="text-muted flex flex-wrap items-center gap-1 text-[13px] xl:-my-2.5 xl:flex-nowrap xl:overflow-hidden xl:py-2.5 xl:text-sm">
+      <Link href="/" className="hover:text-ink hover:bg-surface-muted relative before:absolute before:-inset-y-2.5 before:inset-x-0 before:content-[''] -ml-1 flex shrink-0 items-center gap-1 rounded-tag px-1 py-0.5 whitespace-nowrap transition-colors">
         <House className="size-3.5" aria-hidden />
         หน้าหลัก
       </Link>
@@ -34,7 +34,7 @@ export async function PageHeader({ crumbs, eyebrow, title, meta, actions, back: 
         <span key={c.label} className={`flex items-center gap-1 whitespace-nowrap ${i === trail.length - 1 ? "min-w-0" : "shrink-0"}`}>
           <ChevronRight className="text-faint size-3.5 shrink-0" aria-hidden />
           {c.href ? (
-            <Link href={c.href} className="hover:text-ink hover:bg-surface-muted rounded-tag px-1 py-0.5 transition-colors">
+            <Link href={c.href} className="hover:text-ink hover:bg-surface-muted rounded-tag relative px-1 py-0.5 transition-colors before:absolute before:inset-x-0 before:-inset-y-2.5 before:content-['']">
               {c.label}
             </Link>
           ) : (

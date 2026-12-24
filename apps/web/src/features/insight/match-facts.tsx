@@ -21,8 +21,8 @@ export function Breakdown({ c, weights, bare }: { c: MatchCandidateDto; weights:
         return (
           <li key={f.key} data-tip={w?.how}>
             <span className="flex items-center gap-2 text-[13px]">
-              <span className="min-w-0 flex-1 truncate font-medium">{f.label}</span>
-              <span className="bg-surface-muted text-muted rounded-full px-1.5 py-px text-[11px] tabular-nums">{f.max}%</span>
+              <span className="min-w-0 flex-1 leading-[1.4] font-medium">{f.label}</span>
+              <span className="bg-surface-muted text-muted rounded-full px-1.5 py-px text-[12px] tabular-nums">{f.max}%</span>
               <span className="bg-surface-muted relative h-2 w-[38%] overflow-hidden rounded-full">
                 <span className="bg-primary absolute inset-y-0 left-0 rounded-full" style={{ width: `${pct}%` }} />
               </span>

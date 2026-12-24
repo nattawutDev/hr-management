@@ -13,17 +13,22 @@ import { LinkPending } from "@/shared/ui/link-pending"
 // hatched ground with the one that matters solid, a segmented ring with dotted leaders, people in rows with a
 // state on the right, one dark card to act on. Our colours, type and data; the reference's orange is our navy.
 
-/** A card of the dashboard: a title, something small on its right, the body. */
-export function DashCard({ title, aside, className, children }: { title: string; aside?: ReactNode; className?: string; children: ReactNode }) {
+/** A card of the dashboard: a title, something small on its right, the body. It fills the cells its size takes (`dash-layout.ts`). */
+export function DashCard({ title, aside, children }: { title: string; aside?: ReactNode; children: ReactNode }) {
   return (
-    <section className={cn("bg-surface border-line shadow-soft rounded-card flex min-w-0 flex-col border p-5", className)}>
-      <header className="mb-3 flex min-h-9 items-center justify-between gap-3">
-        <h2 className="text-[16px] font-semibold">{title}</h2>
+    <section className="bg-surface border-line shadow-soft rounded-card @container flex h-full min-w-0 flex-col border p-5">
+      <header className="mb-3 flex min-h-9 shrink-0 items-center justify-between gap-3">
+        <h2 className="truncate text-[16px] font-semibold">{title}</h2>
         {aside}
       </header>
       {children}
     </section>
   )
+}
+
+/** The part of a card that may be longer than its size allows: it scrolls inside the card. */
+export function DashScroll({ children }: { children: ReactNode }) {
+  return <div className="-mx-2 min-h-0 flex-1 overflow-y-auto overscroll-contain px-2">{children}</div>
 }
 
 /** A quiet chip that names what the card counts (where the reference has its period picker). */
@@ -67,10 +72,10 @@ export function scoresOf(r: PerfRoundDto) {
   return { scored: scored.length, mean, levels, below }
 }
 
-export function ScoreCard({ round, className }: { round: PerfRoundDto | null; className?: string }) {
+export function ScoreCard({ round, size }: { round: PerfRoundDto | null; size: "s" | "m" }) {
   if (!round) {
     return (
-      <DashCard title="ผลการประเมินเฉลี่ย" className={className}>
+      <DashCard title="ผลการประเมินเฉลี่ย">
         <p className="text-muted text-[13px]">ยังไม่มีรอบที่ประเมินครบทุกคน</p>
       </DashCard>
     )
@@ -78,8 +83,26 @@ export function ScoreCard({ round, className }: { round: PerfRoundDto | null; cl
   const s = scoresOf(round)
   const top = Math.max(...s.levels.map((l) => l.count), 1)
   const most = s.levels.findIndex((l) => l.count === top)
+  if (size === "s")
+    return (
+      <DashCard title="ผลการประเมินเฉลี่ย" aside={<CornerLink href={`/perf/${round.no}`} label={`ดูผล${round.title}`} />}>
+        <p className="flex items-baseline gap-2">
+          <span className="text-[38px] leading-none font-semibold tabular-nums">{s.mean.toFixed(2)}</span>
+          <span className="text-muted text-[15px]">/100</span>
+        </p>
+        <div className="mt-4 flex h-3 gap-1" aria-hidden>
+          {s.levels.map((l, i) => (l.count ? <span key={l.name} className={cn("rounded-full", i === most ? "bg-primary" : "bg-lavender-300")} style={{ flexGrow: l.count }} data-tip={`${l.name} ${num(l.count)} คน`} /> : null))}
+        </div>
+        <p className="text-muted mt-auto truncate text-[12.5px]">
+          <b className="text-ink font-semibold">
+            {s.levels[most]?.name} {s.scored ? Math.round((top / s.scored) * 100) : 0}%
+          </b>{" "}
+          มากที่สุด · {round.title}
+        </p>
+      </DashCard>
+    )
   return (
-    <DashCard title="ผลการประเมินเฉลี่ย" aside={<Scope>{round.title}</Scope>} className={className}>
+    <DashCard title="ผลการประเมินเฉลี่ย" aside={<Scope>{round.title}</Scope>}>
       <p className="flex items-baseline gap-2">
         <span className="text-[38px] leading-none font-semibold tabular-nums">{s.mean.toFixed(2)}</span>
         <span className="text-muted text-[15px]">/100</span>
@@ -112,7 +135,7 @@ export function ScoreCard({ round, className }: { round: PerfRoundDto | null; cl
           </span>
         ))}
       </div>
-      <Link href={`/perf/${round.no}`} className="group bg-surface-muted hover:bg-selected relative mt-4 flex flex-1 flex-col gap-3 rounded-[12px] p-4 transition-colors">
+      <Link href={`/perf/${round.no}`} className="group bg-surface-muted hover:bg-selected relative mt-4 flex min-h-0 flex-1 flex-col gap-3 rounded-[12px] p-4 transition-colors">
         <span className="flex items-start justify-between gap-3">
           <span>
             <span className="block text-[14px] font-semibold">ต่ำกว่าค่าเฉลี่ยของรอบ</span>
@@ -136,41 +159,48 @@ export function ScoreCard({ round, className }: { round: PerfRoundDto | null; cl
 
 // ── งานสรรหาที่เปิดอยู่ ──────────────────────────────────────────────────────────────────────────
 
-export function CasesCard({ cases, vacant, vacancy, canOpenList, className }: { cases: CaseSummaryDto[]; vacant: number; vacancy: DashboardDto["vacancy"]; canOpenList: boolean; className?: string }) {
+export function CasesCard({ cases, vacant, vacancy, canOpenList, size }: { cases: CaseSummaryDto[]; vacant: number; vacancy: DashboardDto["vacancy"]; canOpenList: boolean; size: "s" | "m" }) {
   return (
-    <DashCard title="งานสรรหาที่เปิดอยู่" aside={canOpenList ? <CornerLink href="/recruitment/cases" label="ดูงานสรรหาทั้งหมด" solid /> : null} className={className}>
-      {cases.length ? (
-        <ul className="-mx-2 flex flex-col">
-          {cases.map((c) => (
-            <li key={c.no}>
-              <Link href={`/recruitment/${c.no}`} className="hover:bg-selected relative flex items-start gap-3 rounded-[10px] px-2 py-2.5 transition-colors">
-                <span className="bg-info-bg text-primary grid size-10 shrink-0 place-items-center rounded-full">
-                  <BriefcaseBusiness className="size-[18px]" aria-hidden />
-                </span>
-                <span className="min-w-0 flex-1">
-                  <span className="flex items-baseline justify-between gap-2">
-                    <span className="line-clamp-2 text-[13.5px] leading-snug font-medium">{c.position.fullTitle}</span>
-                    <span className="shrink-0 text-[13px] font-semibold tabular-nums">
-                      {c.stageAt}/{c.stageCount}
+    <DashCard title="งานสรรหาที่เปิดอยู่" aside={canOpenList ? <CornerLink href="/recruitment/cases" label="ดูงานสรรหาทั้งหมด" solid /> : null}>
+      {size === "s" ? (
+        <p className="flex items-baseline gap-2">
+          <span className="text-[38px] leading-none font-semibold tabular-nums">{num(cases.length)}</span>
+          <span className="text-muted text-[15px]">งาน</span>
+        </p>
+      ) : cases.length ? (
+        <DashScroll>
+          <ul className="-mx-2 flex flex-col">
+            {cases.map((c) => (
+              <li key={c.no}>
+                <Link href={`/recruitment/${c.no}`} className="hover:bg-selected relative flex items-start gap-3 rounded-[10px] px-2 py-2.5 transition-colors">
+                  <span className="bg-info-bg text-primary grid size-10 shrink-0 place-items-center rounded-full">
+                    <BriefcaseBusiness className="size-[18px]" aria-hidden />
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    <span className="flex items-baseline justify-between gap-2">
+                      <span className="line-clamp-2 text-[13.5px] leading-snug font-medium">{c.position.fullTitle}</span>
+                      <span className="shrink-0 text-[13px] font-semibold tabular-nums">
+                        {c.stageAt}/{c.stageCount}
+                      </span>
                     </span>
+                    <span className="text-muted mt-0.5 block truncate text-[12px]" data-tip={c.stageName}>
+                      {c.no} · {c.stageName}
+                    </span>
+                    <span className="bg-surface-muted mt-1.5 block h-1.5 overflow-hidden rounded-full">
+                      <span className="bg-primary grow-x block h-full rounded-full" style={{ width: `${(c.stageAt / Math.max(c.stageCount, 1)) * 100}%` }} />
+                    </span>
+                    <span className="text-warn mt-1 block truncate text-[12px]">รอ {c.waitingFor.join(" · ")}</span>
                   </span>
-                  <span className="text-muted mt-0.5 block truncate text-[12px]" data-tip={c.stageName}>
-                    {c.no} · {c.stageName}
-                  </span>
-                  <span className="bg-surface-muted mt-1.5 block h-1.5 overflow-hidden rounded-full">
-                    <span className="bg-primary grow-x block h-full rounded-full" style={{ width: `${(c.stageAt / Math.max(c.stageCount, 1)) * 100}%` }} />
-                  </span>
-                  <span className="text-warn mt-1 block truncate text-[12px]">รอ {c.waitingFor.join(" · ")}</span>
-                </span>
-                <LinkPending className="inset-x-2" />
-              </Link>
-            </li>
-          ))}
-        </ul>
+                  <LinkPending className="inset-x-2" />
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </DashScroll>
       ) : (
         <p className="text-muted text-[13px]">ไม่มีงานสรรหาที่เปิดอยู่</p>
       )}
-      <dl className="border-line mt-auto grid grid-cols-3 gap-2 border-t pt-3 text-center">
+      <dl className="border-line mt-auto grid shrink-0 grid-cols-3 gap-2 border-t pt-3 text-center">
         {[
           ["ตำแหน่งว่าง", vacant, "text-ink"],
           ["พร้อมสรรหา", vacancy.ready, "text-ok"],
@@ -188,12 +218,24 @@ export function CasesCard({ cases, vacant, vacancy, canOpenList, className }: { 
 
 // ── อัตราการครองตำแหน่ง ─────────────────────────────────────────────────────────────────────────
 
-export function FillCard({ d, className }: { d: DashboardDto; className?: string }) {
+export function FillCard({ d, size }: { d: DashboardDto; size: "s" | "m" | "w" }) {
   const rate = d.posts ? (d.people / d.posts) * 100 : 0
   const top = Math.max(...d.byType.map((t) => t.posts), 1)
   const most = d.byType.reduce((m, t, i, all) => (t.vacant > (all[m]?.vacant ?? -1) ? i : m), 0)
+  if (size === "s")
+    return (
+      <DashCard title="อัตราการครองตำแหน่ง">
+        <p className="text-[38px] leading-none font-semibold tabular-nums">{rate.toFixed(1)}%</p>
+        <div className="bg-selected mt-4 h-3 overflow-hidden rounded-full" aria-hidden>
+          <div className="bg-primary grow-x h-full rounded-full" style={{ width: `${rate}%` }} />
+        </div>
+        <p className="text-muted mt-auto truncate text-[12.5px]">
+          ครอง {num(d.people)} จาก {num(d.posts)} ตำแหน่ง · <b className="text-warn font-semibold">ว่าง {num(d.vacant)}</b>
+        </p>
+      </DashCard>
+    )
   return (
-    <DashCard title="อัตราการครองตำแหน่ง" aside={<Scope>ตามประเภทตำแหน่ง</Scope>} className={className}>
+    <DashCard title="อัตราการครองตำแหน่ง" aside={<Scope>ตามประเภทตำแหน่ง</Scope>}>
       <p className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
         <span className="text-[38px] leading-none font-semibold tabular-nums">{rate.toFixed(1)}%</span>
         <Chip tone="info">
@@ -242,7 +284,7 @@ export function FillCard({ d, className }: { d: DashboardDto; className?: string
 /** One colour per band of age, the last (nearest to leaving at 60) in amber. */
 const AGE_TONES = ["var(--series-5)", "var(--accent)", "var(--primary)", "var(--warn-dot)"]
 
-export function PeopleCard({ d, className }: { d: DashboardDto; className?: string }) {
+export function PeopleCard({ d, size }: { d: DashboardDto; size: "s" | "m" }) {
   const total = d.ages.reduce((s, a) => s + a.count, 0) || 1
   const r = 80
   const len = 2 * Math.PI * r
@@ -254,59 +296,67 @@ export function PeopleCard({ d, className }: { d: DashboardDto; className?: stri
     at += share
     return arc
   })
+  const small = size === "s"
   return (
-    <DashCard title="บุคลากรทั้งหมด" aside={<Scope>ตามช่วงอายุ</Scope>} className={className}>
-      <div className="relative m-auto grid size-[230px] shrink-0 place-items-center py-3">
-        <svg viewBox="0 0 200 200" className="absolute inset-0 -rotate-90" aria-hidden>
-          <circle cx="100" cy="100" r="64" fill="none" stroke="var(--line)" strokeWidth="1.5" />
-          {arcs.map((a) => (
-            <circle key={a.key} className="ring-draw" cx="100" cy="100" r={r} fill="none" stroke={a.tone} strokeWidth="14" strokeLinecap="round" strokeDasharray={`${a.dash} ${len}`} strokeDashoffset={a.offset} />
+    <DashCard title="บุคลากรทั้งหมด" aside={<Scope>ตามช่วงอายุ</Scope>}>
+      <div className={cn("flex min-h-0 flex-1", small ? "items-center gap-3" : "flex-col")}>
+        <div className={cn("relative grid shrink-0 place-items-center", small ? "size-[132px]" : "m-auto size-[230px]")}>
+          <svg viewBox="0 0 200 200" className="absolute inset-0 -rotate-90" aria-hidden>
+            <circle cx="100" cy="100" r="64" fill="none" stroke="var(--line)" strokeWidth="1.5" />
+            {arcs.map((a) => (
+              <circle key={a.key} className="ring-draw" cx="100" cy="100" r={r} fill="none" stroke={a.tone} strokeWidth="14" strokeLinecap="round" strokeDasharray={`${a.dash} ${len}`} strokeDashoffset={a.offset} />
+            ))}
+          </svg>
+          <span className="relative text-center">
+            <span className={cn("block leading-none font-semibold tabular-nums", small ? "text-[26px]" : "text-[36px]")}>{num(d.people)}</span>
+            <span className={cn("text-muted block", small ? "text-[11.5px]" : "mt-1 text-[13px]")}>คน</span>
+          </span>
+        </div>
+        <ul className={cn("flex flex-col text-[13px]", small ? "min-w-0 flex-1 gap-1.5" : "mt-4 gap-2")}>
+          {d.ages.map((a, i) => (
+            <li key={a.label} className="flex items-center gap-2">
+              <span className="size-2 shrink-0 rounded-full" style={{ background: AGE_TONES[i % AGE_TONES.length] }} aria-hidden />
+              <span className="whitespace-nowrap">{a.label}</span>
+              <span className={cn("flex-1", !small && "border-line-strong mx-1 border-b border-dashed")} aria-hidden />
+              {small ? null : <span className="text-muted tabular-nums">{num(a.count)} คน</span>}
+              <span className="w-10 text-right font-semibold tabular-nums">{Math.round((a.count / total) * 100)}%</span>
+            </li>
           ))}
-        </svg>
-        <span className="relative text-center">
-          <span className="block text-[36px] leading-none font-semibold tabular-nums">{num(d.people)}</span>
-          <span className="text-muted mt-1 block text-[13px]">คน</span>
-        </span>
+        </ul>
       </div>
-      <ul className="mt-4 flex flex-col gap-2 text-[13px]">
-        {d.ages.map((a, i) => (
-          <li key={a.label} className="flex items-center gap-2">
-            <span className="size-2 shrink-0 rounded-full" style={{ background: AGE_TONES[i % AGE_TONES.length] }} aria-hidden />
-            <span>{a.label}</span>
-            <span className="border-line-strong mx-1 flex-1 border-b border-dashed" aria-hidden />
-            <span className="text-muted tabular-nums">{num(a.count)} คน</span>
-            <span className="w-10 text-right font-semibold tabular-nums">{Math.round((a.count / total) * 100)}%</span>
-          </li>
-        ))}
-      </ul>
     </DashCard>
   )
 }
 
 // ── งานที่รอคุณ ────────────────────────────────────────────────────────────────────────────────
 
-export function TasksCard({ tasks, className }: { tasks: TaskDto[]; className?: string }) {
-  const shown = tasks.slice(0, 7)
+/** How many tasks each size has room for. */
+const TASKS_SHOWN = { s: 1, m: 4, l: 8 }
+
+export function TasksCard({ tasks, size }: { tasks: TaskDto[]; size: "s" | "m" | "l" }) {
+  const shown = tasks.slice(0, TASKS_SHOWN[size])
   return (
-    <DashCard title="งานที่รอคุณ" aside={tasks.length ? <span className="bg-danger-dot text-primary-fg rounded-full px-2 py-0.5 text-[12px] font-semibold tabular-nums">{num(tasks.length)}</span> : null} className={className}>
+    <DashCard title="งานที่รอคุณ" aside={tasks.length ? <span className="bg-danger-dot text-primary-fg rounded-full px-2 py-0.5 text-[12px] font-semibold tabular-nums">{num(tasks.length)}</span> : null}>
       {shown.length ? (
-        <ul className="divide-line flex flex-col divide-y">
-          {shown.map((t) => (
-            <li key={`${t.caseNo}-${t.step.id}`} className="flex items-center gap-3 py-2.5">
-              <Avatar name={t.positionTitle} className="size-9 text-[13px]" />
-              <span className="min-w-0 flex-1">
-                <span className="line-clamp-2 text-[13.5px] leading-snug font-medium">{t.title}</span>
-                <span className="text-muted line-clamp-1 text-[12px]">
-                  {t.positionTitle} · {t.screen}
+        <DashScroll>
+          <ul className="divide-line flex flex-col divide-y">
+            {shown.map((t) => (
+              <li key={`${t.caseNo}-${t.step.id}`} className="flex items-center gap-3 py-2.5">
+                <Avatar name={t.positionTitle} className="size-9 text-[13px]" />
+                <span className="min-w-0 flex-1">
+                  <span className="line-clamp-2 text-[13.5px] leading-snug font-medium">{t.title}</span>
+                  <span className="text-muted line-clamp-1 text-[12px]">
+                    {t.positionTitle} · {t.screen}
+                  </span>
                 </span>
-              </span>
-              <Link href={t.href} aria-label={`ทำต่อ: ${t.title}`} className="bg-primary text-primary-fg hover:bg-primary-hover relative grid size-9 shrink-0 place-items-center rounded-[10px] transition-colors">
-                <ArrowRight className="size-4" aria-hidden />
-                <LinkPending className="inset-1" />
-              </Link>
-            </li>
-          ))}
-        </ul>
+                <Link href={t.href} aria-label={`ทำต่อ: ${t.title}`} className="bg-primary text-primary-fg hover:bg-primary-hover relative grid size-9 shrink-0 place-items-center rounded-[10px] transition-colors">
+                  <ArrowRight className="size-4" aria-hidden />
+                  <LinkPending className="inset-1" />
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </DashScroll>
       ) : (
         <p className="text-ok flex items-center gap-2 text-[13px] font-medium">
           <CircleCheck className="size-4" aria-hidden />
@@ -314,7 +364,7 @@ export function TasksCard({ tasks, className }: { tasks: TaskDto[]; className?: 
         </p>
       )}
       {tasks.length > shown.length ? (
-        <Link href="/tasks" className="text-primary mt-2 self-start text-[13px] font-semibold hover:underline">
+        <Link href="/tasks" className="text-primary mt-2 shrink-0 self-start text-[13px] font-semibold hover:underline">
           ดูทั้งหมด {num(tasks.length)} งาน
         </Link>
       ) : null}
@@ -325,20 +375,20 @@ export function TasksCard({ tasks, className }: { tasks: TaskDto[]; className?: 
 // ── สิ่งที่ควรรู้วันนี้ ─────────────────────────────────────────────────────────────────────────
 
 /** The one dark card: the most pressing sentence of "สิ่งที่ควรรู้วันนี้", and the place to act on it. */
-export function InsightCard({ insight, className }: { insight: Insight | null; className?: string }) {
+export function InsightCard({ insight }: { insight: Insight | null }) {
   return (
-    <section className={cn("text-primary-fg shadow-raised rounded-card relative isolate flex min-h-[190px] flex-col overflow-hidden p-5", "bg-[linear-gradient(140deg,var(--navy-900)_0%,var(--navy-800)_60%,var(--navy-700)_100%)]", className)}>
+    <section className="text-primary-fg shadow-raised rounded-card relative isolate flex h-full flex-col overflow-hidden bg-[linear-gradient(140deg,var(--navy-900)_0%,var(--navy-800)_60%,var(--navy-700)_100%)] p-5">
       <span className="bg-accent/50 absolute -top-10 -right-8 -z-10 size-40 rounded-full blur-2xl" aria-hidden />
       <span className="bg-sky/30 absolute top-10 -left-10 -z-10 size-32 rounded-full blur-2xl" aria-hidden />
       <span className="border-primary-fg/15 absolute -top-16 right-6 -z-10 size-44 rounded-full border-[18px]" aria-hidden />
       <span className="bg-primary-fg/10 grid size-11 place-items-center rounded-[12px]" aria-hidden>
         <Sparkles className="size-5" />
       </span>
-      <span className="mt-auto pt-6 text-[12px] font-medium opacity-80">สิ่งที่ควรรู้วันนี้</span>
+      <span className="mt-auto pt-3 text-[12px] font-medium opacity-80">สิ่งที่ควรรู้วันนี้</span>
       <div className="mt-1.5 flex items-end gap-3">
         <span className="min-w-0 flex-1">
-          <span className="block text-[17px] leading-snug font-semibold">{insight ? insight.title : "ไม่มีเรื่องที่ต้องจับตาในตอนนี้"}</span>
-          {insight ? <span className="mt-1 line-clamp-2 block text-[12.5px] opacity-75">{insight.note}</span> : null}
+          <span className="line-clamp-2 text-[17px] leading-snug font-semibold">{insight ? insight.title : "ไม่มีเรื่องที่ต้องจับตาในตอนนี้"}</span>
+          {insight ? <span className="mt-1 line-clamp-2 text-[12.5px] opacity-75">{insight.note}</span> : null}
         </span>
         {insight ? (
           <Link href={insight.action.href} aria-label={insight.action.label} data-tip={insight.action.label} className="bg-surface text-primary hover:bg-selected relative grid size-10 shrink-0 place-items-center rounded-full transition-colors">

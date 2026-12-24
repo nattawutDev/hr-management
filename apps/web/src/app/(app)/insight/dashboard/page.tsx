@@ -1,11 +1,13 @@
 import type { DashboardDto, PerfRoundDto, PerfRoundSummaryDto } from "@mofhr/contracts"
+import { cookies } from "next/headers"
 import { homeFacts } from "@/features/home/data"
 import { buildInsights } from "@/features/home/insights"
+import { DashBoard, DashEdit, DashEditButton } from "@/features/insight/dash-board"
 import { CasesCard, CornerLink, DashCard, FillCard, InsightCard, PeopleCard, ScoreCard, TasksCard } from "@/features/insight/dash-cards"
+import { dashCookie, readLayout } from "@/features/insight/dash-layout"
 import { RetiringTable } from "@/features/insight/dash-retiring"
 import { can } from "@/features/shell/role-views"
 import { api, currentRole } from "@/shared/lib/api"
-import { cn } from "@/shared/lib/cn"
 import { tasksWithHealth } from "@/shared/lib/tasks"
 import { PageHeader } from "@/shared/ui/page-header"
 import { MockTag } from "@/shared/ui/pill"
@@ -22,7 +24,8 @@ async function scoredRound(): Promise<PerfRoundDto | null> {
 
 /**
  * The executive dashboard, laid out after the lead's reference of 21 Dec 2026 (an HR overview of cards of mixed
- * sizes, see `features/insight/dash-cards.tsx`). Every figure is counted from the prototype's data.
+ * sizes, see `features/insight/dash-cards.tsx`). Every figure is counted from the prototype's data. Each role arranges
+ * its own page as an iPhone's widgets (`dash-board.tsx`), so every card is drawn here in each size it comes in.
  */
 export default async function DashboardPage() {
   const role = await currentRole()
@@ -35,23 +38,28 @@ export default async function DashboardPage() {
   const now = new Date()
   const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Bangkok" }).format(now)
   const date = new Intl.DateTimeFormat("th-TH", { dateStyle: "full", timeZone: "Asia/Bangkok" }).format(now)
+  const score = scoped?.formsList.length ? scoped : null
+  const cases = { cases: d.cases, vacant: d.vacant, vacancy: d.vacancy, canOpenList: can(role, "cases") }
+  const retiring = (size: "m" | "l" | "w") => (
+    <DashCard title={`ผู้จะครบเกษียณ ภายใน พ.ศ. ${d.retiringWithinBe}`} aside={can(role, "profile") ? <CornerLink href="/people" label="ดูทะเบียนประวัติทั้งหมด" /> : null}>
+      <RetiringTable rows={d.retiring} withinBe={d.retiringWithinBe} today={today} canOpen={can(role, "profile")} size={size} />
+    </DashCard>
+  )
+  const start = readLayout((await cookies()).get(dashCookie(role))?.value)
   return (
-    <>
-      <PageHeader crumbs={[{ label: "ภาพรวมผู้บริหาร" }]} title="ภาพรวมผู้บริหาร" meta={<span>{d.scope ? `${d.scope.name} · ${date}` : date}</span>} actions={<MockTag>ข้อมูลสาธิต</MockTag>} />
-      <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-12">
-        <ScoreCard round={scoped?.formsList.length ? scoped : null} className="xl:col-span-4" />
-        <CasesCard cases={d.cases} vacant={d.vacant} vacancy={d.vacancy} canOpenList={can(role, "cases")} className="xl:col-span-4" />
-        <FillCard d={d} className="md:col-span-2 xl:col-span-4" />
-        {/* the ring keeps its own height; the dark card under it takes up what the retiring table beside them is taller by */}
-        <div className="flex flex-col gap-4 md:col-span-2 md:grid md:grid-cols-2 xl:col-span-4 xl:flex">
-          <PeopleCard d={d} />
-          <InsightCard insight={insight} className="xl:flex-1" />
-        </div>
-        <DashCard title={`ผู้จะครบเกษียณ ภายใน พ.ศ. ${d.retiringWithinBe}`} aside={can(role, "profile") ? <CornerLink href="/people" label="ดูทะเบียนประวัติทั้งหมด" /> : null} className="md:col-span-2 xl:col-span-5">
-          <RetiringTable rows={d.retiring} withinBe={d.retiringWithinBe} today={today} canOpen={can(role, "profile")} />
-        </DashCard>
-        <TasksCard tasks={mine} className={cn("md:col-span-2 xl:col-span-3", mine.length < 6 && "xl:self-start")} />
-      </div>
-    </>
+    <DashEdit key={role} role={role} start={start}>
+      <PageHeader crumbs={[{ label: "ภาพรวมผู้บริหาร" }]} title="ภาพรวมผู้บริหาร" meta={<span>{d.scope ? `${d.scope.name} · ${date}` : date}</span>} actions={<><MockTag>ข้อมูลสาธิต</MockTag><DashEditButton /></>} />
+      <DashBoard
+        views={{
+          score: { s: <ScoreCard round={score} size="s" />, m: <ScoreCard round={score} size="m" /> },
+          cases: { s: <CasesCard {...cases} size="s" />, m: <CasesCard {...cases} size="m" /> },
+          fill: { s: <FillCard d={d} size="s" />, m: <FillCard d={d} size="m" />, w: <FillCard d={d} size="w" /> },
+          people: { s: <PeopleCard d={d} size="s" />, m: <PeopleCard d={d} size="m" /> },
+          retiring: { m: retiring("m"), l: retiring("l"), w: retiring("w") },
+          tasks: { s: <TasksCard tasks={mine} size="s" />, m: <TasksCard tasks={mine} size="m" />, l: <TasksCard tasks={mine} size="l" /> },
+          insight: { s: <InsightCard insight={insight} />, b: <InsightCard insight={insight} /> },
+        }}
+      />
+    </DashEdit>
   )
 }

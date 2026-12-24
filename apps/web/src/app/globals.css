@@ -431,6 +431,30 @@
   transform-origin: center bottom;
   animation: grow-y 700ms var(--motion-ease) 180ms backwards;
 }
+/* The executive dashboard being arranged (features/insight/dash-board.tsx): its widgets tremble as an iPhone's do, each
+   a little out of step with the next. Once arranged, its charts stay drawn instead of growing again at every move. */
+@keyframes widget-shake {
+  from {
+    rotate: -0.22deg;
+  }
+  to {
+    rotate: 0.22deg;
+  }
+}
+.widget-shake {
+  animation: widget-shake 150ms ease-in-out infinite alternate;
+}
+:nth-child(2n) > .widget-shake {
+  animation-duration: 170ms;
+  animation-delay: -60ms;
+}
+:nth-child(3n) > .widget-shake {
+  animation-duration: 160ms;
+  animation-delay: -110ms;
+}
+[data-settled] :is(.grow-x, .grow-y, .ring-draw) {
+  animation: none;
+}
 /* Nodes of the person's graph come in one after another (features/profile/knowledge-graph.tsx). */
 @keyframes node-in {
   from {
@@ -597,6 +621,7 @@ tr:target,
   .bell-ring,
   .grow-x,
   .grow-y,
+  .widget-shake,
   .node-in,
   .ring-draw {
     animation: none;
